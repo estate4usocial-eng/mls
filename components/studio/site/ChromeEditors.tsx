@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
-import { TextControl } from "@/components/studio/site/fields";
+import { ImageControl, TextControl } from "@/components/studio/site/fields";
 import { TreeForm } from "@/components/studio/site/TreeForm";
 import { COMPANY_CONTACT, COMPANY_SOCIALS, isGenericSocialHome } from "@/lib/content/company";
 import type { ChromeDocument, SeoDocument } from "@/lib/site/types";
 import { validateChrome, validateSeo, type FieldErrors } from "@/lib/site/validate";
+import { cn } from "@/lib/utils/cn";
 
 export function HeaderEditor() {
   return (
@@ -28,7 +29,10 @@ export function HeaderEditor() {
             <EditorCard title="Menu" lede="The links in the header, plus the button on the right.">
               <TreeForm value={chrome.nav} path="nav" errors={errors} onChange={(nav) => update({ ...chrome, nav })} />
             </EditorCard>
-            <EditorCard title="WhatsApp number" lede="Used by every WhatsApp button after you publish. Social profiles, the YouTube link, and the office details are edited under Socials and contact.">
+            <EditorCard
+              title="WhatsApp number"
+              lede="Used by every WhatsApp button after you publish. You can also edit this under Socials and contact."
+            >
               <TreeForm
                 value={{ whatsapp: chrome.contact?.whatsapp ?? "" }}
                 path="contact"
@@ -86,6 +90,7 @@ type CompanyView = {
   facebook: string;
   instagram: string;
   youtube: string;
+  whatsapp: string;
   name: string;
   title: string;
   email: string;
@@ -117,6 +122,7 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     facebook: profileHref(chrome.footer?.socials, "facebook"),
     instagram: profileHref(chrome.footer?.socials, "instagram"),
     youtube: profileHref(chrome.footer?.socials, "youtube"),
+    whatsapp: typeof contact?.whatsapp === "string" ? contact.whatsapp : "",
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
     email: typeof contact?.email === "string" ? contact.email : COMPANY_CONTACT.email,
@@ -142,7 +148,7 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
     },
     contact: {
       ...chrome.contact,
-      whatsapp: chrome.contact?.whatsapp ?? "",
+      whatsapp: view.whatsapp.trim(),
       name: view.name,
       title: view.title,
       email: view.email,
@@ -168,6 +174,7 @@ function companyMatches(chrome: ChromeDocument, view: CompanyView) {
   const savedHours = contact?.hours ?? [];
   return (
     socialsMatch &&
+    (contact?.whatsapp ?? "") === view.whatsapp.trim() &&
     (contact?.name ?? "") === view.name &&
     (contact?.title ?? "") === view.title &&
     (contact?.email ?? "") === view.email &&
@@ -185,7 +192,7 @@ export function SocialsContactEditor() {
     <DocumentEditor
       siteKey="chrome"
       title="Socials and contact"
-      lede="Facebook, Instagram, YouTube, and the phone, email, address, and hours shown on the contact page. These are the only fields on this screen. Publish to update the live site."
+      lede="Manage social profiles and the office details shown on the public contact page. Save draft, preview, then publish."
       validate={validateChrome}
       previewOf={(draft) => ({ kind: "footer", document: draft })}
     >
@@ -205,6 +212,7 @@ function SocialsContactForm({
   errors: FieldErrors;
   update: (next: unknown) => void;
 }) {
+  const [tab, setTab] = useState<"socials" | "office">("socials");
   const view = viewFromChrome(chrome);
   useEffect(() => {
     const next = viewFromChrome(chrome);
@@ -215,72 +223,279 @@ function SocialsContactForm({
     update(applyCompany(chrome, next));
   }
 
+  const socialRows: Array<{
+    key: SocialNetwork;
+    label: string;
+    value: string;
+    placeholder: string;
+    error?: string;
+    onChange: (value: string) => void;
+  }> = [
+    {
+      key: "facebook",
+      label: "Facebook",
+      value: view.facebook,
+      placeholder: "https://www.facebook.com/your-page",
+      error: errors["footer.socials.0.href"],
+      onChange: (facebook) => write({ ...view, facebook }),
+    },
+    {
+      key: "instagram",
+      label: "Instagram",
+      value: view.instagram,
+      placeholder: "https://www.instagram.com/your-handle",
+      error: errors["footer.socials.1.href"],
+      onChange: (instagram) => write({ ...view, instagram }),
+    },
+    {
+      key: "youtube",
+      label: "YouTube",
+      value: view.youtube,
+      placeholder: "https://www.youtube.com/@your-channel",
+      error: errors["footer.socials.2.href"],
+      onChange: (youtube) => write({ ...view, youtube }),
+    },
+  ];
+
+  const filledSocials = socialRows.filter((row) => row.value.trim()).length;
+  const filledPhones = view.phones.filter((phone) => phone.label.trim() || phone.display.trim()).length;
+  const filledHours = view.hours.filter((row) => row.days.trim() || row.hours.trim()).length;
+
   return (
-    <div className="space-y-8">
-      <EditorCard title="Social and video links" lede="Each address must start with https. YouTube can be the channel or a single video. Leave a box blank to hide that icon.">
-        <div className="space-y-4">
-          <TextControl label="Facebook" value={view.facebook} max={300} error={errors["footer.socials.0.href"]} hint="Profile link" onChange={(facebook) => write({ ...view, facebook })} />
-          <TextControl label="Instagram" value={view.instagram} max={300} error={errors["footer.socials.1.href"]} hint="Profile link" onChange={(instagram) => write({ ...view, instagram })} />
-          <TextControl label="YouTube" value={view.youtube} max={300} error={errors["footer.socials.2.href"]} hint="Channel or video link" onChange={(youtube) => write({ ...view, youtube })} />
-        </div>
-      </EditorCard>
-      <EditorCard title="Office and contact" lede="Shown on the contact page. Phone numbers should include the country code, the way a visitor would dial them.">
-        <div className="space-y-4">
-          <TextControl label="Name" value={view.name} max={80} error={errors["contact.name"]} onChange={(name) => write({ ...view, name })} />
-          <TextControl label="Title" value={view.title} max={80} error={errors["contact.title"]} onChange={(title) => write({ ...view, title })} />
-          <TextControl label="Email" value={view.email} max={120} error={errors["contact.email"]} onChange={(email) => write({ ...view, email })} />
-          {view.phones.map((phone, index) => (
-            <div key={index} className="grid gap-4 sm:grid-cols-2">
-              <TextControl
-                label={`Phone ${index + 1} label`}
-                value={phone.label}
-                max={24}
-                error={errors[`contact.phones.${index}.label`] || errors[`contact.phones.${index}`]}
-                onChange={(label) => {
-                  const phones = view.phones.map((item, itemIndex) => (itemIndex === index ? { ...item, label } : item));
-                  write({ ...view, phones });
-                }}
-              />
-              <TextControl
-                label={`Phone ${index + 1} number`}
-                value={phone.display}
-                max={40}
-                error={errors[`contact.phones.${index}.display`]}
-                onChange={(display) => {
-                  const phones = view.phones.map((item, itemIndex) => (itemIndex === index ? { ...item, display } : item));
-                  write({ ...view, phones });
-                }}
-              />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Contact sections" className="flex flex-wrap gap-0.5 rounded-lg border border-[#c9cccf] bg-white p-0.5">
+          <button
+            type="button"
+            className={cn(
+              "rounded-md px-3 py-1.5 text-caption font-medium",
+              tab === "socials" ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+            )}
+            aria-pressed={tab === "socials"}
+            onClick={() => setTab("socials")}
+          >
+            Social profiles
+            <span className="ml-1.5 opacity-80">{filledSocials}/3</span>
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "rounded-md px-3 py-1.5 text-caption font-medium",
+              tab === "office" ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+            )}
+            aria-pressed={tab === "office"}
+            onClick={() => setTab("office")}
+          >
+            Office details
+            <span className="ml-1.5 opacity-80">
+              {filledPhones} phones · {filledHours} hours
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      {tab === "socials" ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <StudioFormSection
+            title="Social and video links"
+            description="Each URL must start with https. Leave a field blank to hide that icon on the site."
+          >
+            <div className="space-y-3">
+              {socialRows.map((row) => {
+                const set = Boolean(row.value.trim());
+                return (
+                  <div key={row.key} className="rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-8 w-8 place-items-center rounded-md bg-white text-caption font-semibold uppercase text-[#202223] shadow-sm">
+                          {row.label.slice(0, 1)}
+                        </span>
+                        <div>
+                          <p className="text-small font-semibold text-[#202223]">{row.label}</p>
+                          <p className="text-caption text-[#6d7175]">{set ? "Visible on site" : "Hidden until a URL is added"}</p>
+                        </div>
+                      </div>
+                      {set ? (
+                        <a
+                          href={row.value}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-caption font-medium text-[#008060] hover:underline"
+                        >
+                          Open ↗
+                        </a>
+                      ) : null}
+                    </div>
+                    <TextControl
+                      label={`${row.label} URL`}
+                      value={row.value}
+                      max={300}
+                      error={row.error}
+                      hint={row.placeholder}
+                      onChange={row.onChange}
+                    />
+                  </div>
+                );
+              })}
             </div>
-          ))}
-          <TextControl label="Office address" value={view.address} max={160} error={errors["contact.address"]} onChange={(address) => write({ ...view, address })} />
-          <TextControl label="Google Maps link" value={view.mapUrl} max={300} error={errors["contact.mapUrl"]} hint="A full https link" onChange={(mapUrl) => write({ ...view, mapUrl })} />
-          {view.hours.map((row, index) => (
-            <div key={index} className="grid gap-4 sm:grid-cols-2">
-              <TextControl
-                label={`Hours ${index + 1} days`}
-                value={row.days}
-                max={40}
-                error={errors[`contact.hours.${index}.days`] || errors[`contact.hours.${index}`]}
-                onChange={(days) => {
-                  const hours = view.hours.map((item, itemIndex) => (itemIndex === index ? { ...item, days } : item));
-                  write({ ...view, hours });
-                }}
-              />
-              <TextControl
-                label={`Hours ${index + 1} time`}
-                value={row.hours}
-                max={40}
-                error={errors[`contact.hours.${index}.hours`]}
-                onChange={(when) => {
-                  const hours = view.hours.map((item, itemIndex) => (itemIndex === index ? { ...item, hours: when } : item));
-                  write({ ...view, hours });
-                }}
-              />
+          </StudioFormSection>
+
+          <aside className="space-y-3 lg:sticky lg:top-4 lg:h-fit">
+            <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
+              <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Live checklist</p>
+              <ul className="mt-3 space-y-2 text-small">
+                {socialRows.map((row) => (
+                  <li key={row.key} className="flex items-center justify-between gap-2">
+                    <span className="text-[#202223]">{row.label}</span>
+                    <span className={row.value.trim() ? "font-medium text-[#008060]" : "text-[#8c9196]"}>
+                      {row.value.trim() ? "Ready" : "Missing"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ))}
+          </aside>
         </div>
-      </EditorCard>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="space-y-4">
+            <StudioFormSection title="Person" description="Primary contact name and role on the contact page.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextControl label="Name" value={view.name} max={80} error={errors["contact.name"]} onChange={(name) => write({ ...view, name })} />
+                <TextControl label="Title" value={view.title} max={80} error={errors["contact.title"]} onChange={(title) => write({ ...view, title })} />
+              </div>
+              <TextControl label="Email" value={view.email} max={120} error={errors["contact.email"]} onChange={(email) => write({ ...view, email })} />
+              <TextControl
+                label="WhatsApp number"
+                value={view.whatsapp}
+                max={32}
+                error={errors["contact.whatsapp"]}
+                hint="Digits with country code, e.g. 14168214200"
+                onChange={(whatsapp) => write({ ...view, whatsapp })}
+              />
+            </StudioFormSection>
+
+            <StudioFormSection title="Phone numbers" description="Include country code the way a visitor would dial.">
+              <div className="space-y-3">
+                {view.phones.map((phone, index) => (
+                  <div key={index} className="rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-caption font-semibold text-[#6d7175]">Phone {index + 1}</p>
+                      {(phone.label.trim() || phone.display.trim()) && view.phones.length > 1 ? (
+                        <button
+                          type="button"
+                          className="text-caption font-medium text-[#d72c0d] hover:underline"
+                          onClick={() => {
+                            const phones = view.phones.map((item, itemIndex) =>
+                              itemIndex === index ? { label: "", display: "" } : item,
+                            );
+                            write({ ...view, phones });
+                          }}
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <TextControl
+                        label="Label"
+                        value={phone.label}
+                        max={24}
+                        error={errors[`contact.phones.${index}.label`] || errors[`contact.phones.${index}`]}
+                        hint="e.g. Direct"
+                        onChange={(label) => {
+                          const phones = view.phones.map((item, itemIndex) => (itemIndex === index ? { ...item, label } : item));
+                          write({ ...view, phones });
+                        }}
+                      />
+                      <TextControl
+                        label="Number"
+                        value={phone.display}
+                        max={40}
+                        error={errors[`contact.phones.${index}.display`]}
+                        hint="+1 (416) 555-0100"
+                        onChange={(display) => {
+                          const phones = view.phones.map((item, itemIndex) => (itemIndex === index ? { ...item, display } : item));
+                          write({ ...view, phones });
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </StudioFormSection>
+
+            <StudioFormSection title="Location" description="Office address and map link.">
+              <TextControl label="Office address" value={view.address} max={160} error={errors["contact.address"]} onChange={(address) => write({ ...view, address })} />
+              <TextControl
+                label="Google Maps link"
+                value={view.mapUrl}
+                max={300}
+                error={errors["contact.mapUrl"]}
+                hint="Full https maps link"
+                onChange={(mapUrl) => write({ ...view, mapUrl })}
+              />
+            </StudioFormSection>
+
+            <StudioFormSection title="Business hours" description="Shown on the contact page. Clear a row to hide it." defaultOpen={false}>
+              <div className="space-y-3">
+                {view.hours.map((row, index) => (
+                  <div key={index} className="grid gap-3 rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5 sm:grid-cols-2">
+                    <TextControl
+                      label="Days"
+                      value={row.days}
+                      max={40}
+                      error={errors[`contact.hours.${index}.days`] || errors[`contact.hours.${index}`]}
+                      hint="Monday – Friday"
+                      onChange={(days) => {
+                        const hours = view.hours.map((item, itemIndex) => (itemIndex === index ? { ...item, days } : item));
+                        write({ ...view, hours });
+                      }}
+                    />
+                    <TextControl
+                      label="Hours"
+                      value={row.hours}
+                      max={40}
+                      error={errors[`contact.hours.${index}.hours`]}
+                      hint="9:00 AM – 7:00 PM"
+                      onChange={(when) => {
+                        const hours = view.hours.map((item, itemIndex) => (itemIndex === index ? { ...item, hours: when } : item));
+                        write({ ...view, hours });
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </StudioFormSection>
+          </div>
+
+          <aside className="lg:sticky lg:top-4 lg:h-fit">
+            <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
+              <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Contact card preview</p>
+              <div className="mt-3 space-y-2">
+                <p className="text-[1.0625rem] font-semibold text-[#202223]">{view.name || "Name"}</p>
+                <p className="text-small text-[#6d7175]">{view.title || "Title"}</p>
+                <p className="text-small text-[#008060]">{view.email || "email@example.com"}</p>
+                <div className="space-y-1 border-t border-[#e3e3e3] pt-3 text-small text-[#202223]">
+                  {view.phones
+                    .filter((phone) => phone.display.trim())
+                    .map((phone, index) => (
+                      <p key={index}>
+                        <span className="text-[#6d7175]">{phone.label || "Phone"}:</span> {phone.display}
+                      </p>
+                    ))}
+                  {!view.phones.some((phone) => phone.display.trim()) ? (
+                    <p className="text-[#8c9196]">No phone numbers yet</p>
+                  ) : null}
+                </div>
+                <p className="border-t border-[#e3e3e3] pt-3 text-small text-[#6d7175]">
+                  {view.address || "Office address"}
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
@@ -290,16 +505,158 @@ export function SeoEditor() {
     <DocumentEditor
       siteKey="seo"
       title="Search and sharing"
-      lede="The title and description browsers and search results use when a page does not set its own. The share image appears when someone sends the homepage link."
+      lede="Default title and description for search engines, plus the image used when someone shares the homepage."
       validate={validateSeo}
       previewOf={(draft) => ({ kind: "seo", document: draft })}
     >
-      {(draft, update, errors) => (
-        <EditorCard title="Defaults" lede="Keep the title under 70 characters and the description under 160.">
-          <TreeForm value={draft as SeoDocument} path="" errors={errors} onChange={update} />
-        </EditorCard>
+      {(draft, update, errors, _setPreviewExtra, openPreview) => (
+        <SeoForm
+          seo={draft as SeoDocument}
+          errors={errors}
+          update={update as (next: SeoDocument) => void}
+          openPreview={openPreview}
+        />
       )}
     </DocumentEditor>
+  );
+}
+
+function SeoForm({
+  seo,
+  errors,
+  update,
+  openPreview,
+}: {
+  seo: SeoDocument;
+  errors: FieldErrors;
+  update: (next: SeoDocument) => void;
+  openPreview: () => void;
+}) {
+  const titleLen = seo.title.length;
+  const descLen = seo.description.length;
+  const titleTone = titleLen === 0 ? "empty" : titleLen <= 60 ? "good" : titleLen <= 70 ? "warn" : "bad";
+  const descTone = descLen === 0 ? "empty" : descLen <= 155 ? "good" : descLen <= 160 ? "warn" : "bad";
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="space-y-4">
+        <StudioFormSection
+          title="Search defaults"
+          description="Used when a page does not set its own title or description. Aim for ~60 / ~155 characters."
+        >
+          <div className="space-y-4">
+            <div>
+              <TextControl
+                label="Default title"
+                value={seo.title}
+                max={70}
+                error={errors.title}
+                onChange={(title) => update({ ...seo, title })}
+              />
+              <SeoMeter length={titleLen} max={70} ideal={60} tone={titleTone} />
+            </div>
+            <div>
+              <TextControl
+                label="Default description"
+                value={seo.description}
+                max={160}
+                multiline
+                error={errors.description}
+                onChange={(description) => update({ ...seo, description })}
+              />
+              <SeoMeter length={descLen} max={160} ideal={155} tone={descTone} />
+            </div>
+          </div>
+        </StudioFormSection>
+
+        <StudioFormSection
+          title="Share image"
+          description="Shown when the homepage link is shared on social apps. Recommended 1200×630."
+        >
+          <ImageControl
+            label="Share image URL"
+            url={seo.shareImageUrl}
+            alt={seo.shareImageAlt}
+            role="section"
+            error={errors.shareImageUrl}
+            altError={errors.shareImageAlt}
+            onChange={({ url, alt }) => update({ ...seo, shareImageUrl: url, shareImageAlt: alt })}
+          />
+          <button
+            type="button"
+            className="text-caption font-medium text-[#008060] hover:underline"
+            onClick={openPreview}
+          >
+            Open full preview
+          </button>
+        </StudioFormSection>
+      </div>
+
+      <aside className="space-y-3 lg:sticky lg:top-4 lg:h-fit">
+        <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
+          <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Google preview</p>
+          <div className="mt-3 space-y-1">
+            <p className="truncate text-[1.125rem] leading-snug text-[#1a0dab]">
+              {seo.title.trim() || "Page title"}
+            </p>
+            <p className="truncate text-caption text-[#006621]">homeatlas.ca</p>
+            <p className="line-clamp-2 text-small text-[#4d5156]">
+              {seo.description.trim() || "Add a description to see how it reads in search results."}
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-[#e3e3e3] bg-white shadow-sm">
+          <p className="border-b border-[#e3e3e3] px-4 py-2.5 text-caption font-semibold uppercase tracking-wide text-[#6d7175]">
+            Social share preview
+          </p>
+          {seo.shareImageUrl.trim() ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={seo.shareImageUrl} alt={seo.shareImageAlt || ""} className="aspect-[1.91/1] w-full object-cover" />
+          ) : (
+            <div className="grid aspect-[1.91/1] place-items-center bg-[#f6f6f7] text-caption text-[#8c9196]">
+              No share image yet
+            </div>
+          )}
+          <div className="space-y-1 px-4 py-3">
+            <p className="text-[0.6875rem] uppercase tracking-wide text-[#8c9196]">homeatlas.ca</p>
+            <p className="line-clamp-2 text-small font-semibold text-[#202223]">{seo.title.trim() || "Page title"}</p>
+            <p className="line-clamp-2 text-caption text-[#6d7175]">
+              {seo.description.trim() || "Description appears here when the link is shared."}
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function SeoMeter({
+  length,
+  max,
+  ideal,
+  tone,
+}: {
+  length: number;
+  max: number;
+  ideal: number;
+  tone: "empty" | "good" | "warn" | "bad";
+}) {
+  const pct = Math.min(100, Math.round((length / max) * 100));
+  const color =
+    tone === "good" ? "bg-[#008060]" : tone === "warn" ? "bg-[#b98900]" : tone === "bad" ? "bg-[#d72c0d]" : "bg-[#c9cccf]";
+  return (
+    <div className="mt-1.5 space-y-1">
+      <div className="h-1.5 overflow-hidden rounded-full bg-[#e3e3e3]">
+        <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="text-caption text-[#6d7175]">
+        {length}/{max} characters
+        {tone === "good" ? ` · ideal around ${ideal}` : ""}
+        {tone === "warn" ? " · a bit long" : ""}
+        {tone === "bad" ? " · too long for search snippets" : ""}
+      </p>
+    </div>
   );
 }
 

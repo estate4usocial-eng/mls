@@ -65,10 +65,33 @@ export function PreviewCanvas() {
   if (payload.kind === "seo") {
     const seo = payload.document as SeoDocument;
     return (
-      <div className="p-8">
-        <p className="text-caption text-ink-muted">Search result</p>
-        <p className="mt-2 text-h3 text-navy">{seo.title}</p>
-        <p className="mt-1 max-w-xl text-small text-ink-muted">{seo.description}</p>
+      <div className="space-y-8 p-8">
+        <div>
+          <p className="text-caption text-ink-muted">Google search result</p>
+          <p className="mt-2 text-[1.25rem] leading-snug text-[#1a0dab]">{seo.title || "Page title"}</p>
+          <p className="mt-0.5 text-caption text-[#006621]">homeatlas.ca</p>
+          <p className="mt-1 max-w-xl text-small text-[#4d5156]">
+            {seo.description || "Add a default description for search snippets."}
+          </p>
+        </div>
+        <div className="max-w-md overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+          <p className="border-b border-line px-3 py-2 text-caption text-ink-muted">Social share card</p>
+          {seo.shareImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={seo.shareImageUrl} alt={seo.shareImageAlt || ""} className="aspect-[1.91/1] w-full object-cover" />
+          ) : (
+            <div className="grid aspect-[1.91/1] place-items-center bg-surface-alt text-caption text-ink-subtle">
+              No share image
+            </div>
+          )}
+          <div className="space-y-1 px-3 py-3">
+            <p className="text-[0.6875rem] uppercase tracking-wide text-ink-subtle">homeatlas.ca</p>
+            <p className="text-small font-semibold text-ink">{seo.title || "Page title"}</p>
+            <p className="line-clamp-2 text-caption text-ink-muted">
+              {seo.description || "Description appears when the homepage is shared."}
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
