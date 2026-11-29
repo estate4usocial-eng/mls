@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   StudioAlert,
   StudioBanner,
-  studioFilter,
   studioTable,
   studioTableWrap,
   studioTd,
@@ -13,6 +12,7 @@ import {
 } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Button } from "@/components/ui/Button";
 import { teamRoleOf, type TeamMember, type TeamRole } from "@/lib/api/studio";
@@ -204,16 +204,16 @@ export function TeamManager({
                       {self ? (
                         <StudioMetaTag>{ROLE_LABEL[currentRole]}</StudioMetaTag>
                       ) : (
-                        <select
+                        <StudioSelect
                           aria-label={`Access level for ${member.email}`}
                           value={currentRole}
                           disabled={busy}
                           onChange={(event) => void changeRole(member, event.target.value as TeamRole)}
-                          className={cn(studioFilter, "disabled:opacity-60")}
+                          className="min-w-[12rem]"
                         >
                           <option value="author">Writer — blog only</option>
                           <option value="admin">Administrator — full Studio</option>
-                        </select>
+                        </StudioSelect>
                       )}
                     </td>
                     <td className={cn(studioTd, "whitespace-nowrap text-ink-muted")}>
@@ -277,18 +277,18 @@ export function TeamManager({
         </label>
         <label htmlFor="team-invite-role" className="block text-small font-medium text-ink">
           Access level
-          <select
+          <StudioSelect
             id="team-invite-role"
+            className="mt-1.5"
             value={inviteRole}
             onChange={(event) => {
               setInviteRole(event.target.value as TeamRole);
               setInviteDirty(true);
             }}
-            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
           >
             <option value="author">Writer — blog only</option>
             <option value="admin">Administrator — full Studio</option>
-          </select>
+          </StudioSelect>
         </label>
       </FormDialog>
 

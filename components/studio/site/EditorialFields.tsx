@@ -1,7 +1,6 @@
 "use client";
 
-import { Input } from "@/components/ui/Field";
-import { Switch } from "@/components/ui/Switch";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import {
   FIELD_HINTS,
   FIELD_LABELS,
@@ -9,6 +8,8 @@ import {
   INCENTIVE_ICONS,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
+import { Input } from "@/components/ui/Field";
+import { Switch } from "@/components/ui/Switch";
 
 export function EditorialFields({
   resource,
@@ -56,8 +57,8 @@ export function EditorialFields({
           return (
             <label key={field} className="block text-small font-medium text-ink">
               {label}
-              <select
-                className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-ink"
+              <StudioSelect
+                className="mt-1.5"
                 value={values[field] == null ? "home" : String(values[field])}
                 disabled={disabled}
                 onChange={(event) => onChange(field, event.target.value)}
@@ -67,7 +68,7 @@ export function EditorialFields({
                     {icon.label}
                   </option>
                 ))}
-              </select>
+              </StudioSelect>
               {FIELD_HINTS[field] ? (
                 <span className="mt-1 block font-normal text-caption text-ink-muted">{FIELD_HINTS[field]}</span>
               ) : null}

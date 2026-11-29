@@ -10,7 +10,8 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
-import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { StudioSelect } from "@/components/studio/StudioSelect";
+import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import {
   generateListingKey,
@@ -487,14 +488,14 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
             defaultOpen={false}
           >
             <Field label="Property type" htmlFor={fid("type")}>
-              <Select id={fid("type")} value={form.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
+              <StudioSelect id={fid("type")} value={form.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
                 <option value="">Select type</option>
                 {LISTING_PROPERTY_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>
                 ))}
-              </Select>
+              </StudioSelect>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {(
@@ -625,7 +626,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
         <aside className="space-y-6 lg:sticky lg:top-0 lg:h-fit">
           <StudioFormSection title="Publishing">
             <Field label="Visibility" htmlFor={fid("publish")} hint="Only Published listings appear on the public site.">
-              <Select
+              <StudioSelect
                 id={fid("publish")}
                 value={form.publishStatus}
                 onChange={(e) => set("publishStatus", e.target.value as ListingPublishStatus)}
@@ -635,16 +636,16 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                     {option.label}
                   </option>
                 ))}
-              </Select>
+              </StudioSelect>
             </Field>
             <Field label="Market status" htmlFor={fid("market")}>
-              <Select id={fid("market")} value={form.standardStatus} onChange={(e) => set("standardStatus", e.target.value)}>
+              <StudioSelect id={fid("market")} value={form.standardStatus} onChange={(e) => set("standardStatus", e.target.value)}>
                 {LISTING_MARKET_STATUSES.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
-              </Select>
+              </StudioSelect>
             </Field>
             <Field label="Expires on" htmlFor={fid("expires")} hint="Optional. Leave blank for no expiry.">
               <Input

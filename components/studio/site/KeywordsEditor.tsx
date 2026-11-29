@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Button } from "@/components/ui/Button";
 import { ChipToggle } from "@/components/ui/Field";
@@ -369,8 +370,8 @@ function KeywordsForm({
                     />
                     <label className="block text-caption text-ink-muted">
                       Group
-                      <select
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                      <StudioSelect
+                        className="mt-1"
                         value={page.group}
                         onChange={(event) => patch(index, { group: event.target.value as CuratedGroup })}
                       >
@@ -379,7 +380,7 @@ function KeywordsForm({
                             {group}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                       {errors[`pages.${index}.group`] ? (
                         <span className="mt-1 block text-red-700">{errors[`pages.${index}.group`]}</span>
                       ) : null}
@@ -464,8 +465,8 @@ function KeywordsForm({
                       <>
                     <label className="block text-caption text-ink-muted">
                       Transaction
-                      <select
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                      <StudioSelect
+                        className="mt-1"
                         value={page.query.transaction ?? ""}
                         onChange={(event) =>
                           patchQuery(index, {
@@ -476,12 +477,12 @@ function KeywordsForm({
                         <option value="">Sale (default)</option>
                         <option value="sale">Sale</option>
                         <option value="rent">Rent</option>
-                      </select>
+                      </StudioSelect>
                     </label>
                     <label className="block text-caption text-ink-muted">
                       Property type
-                      <select
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                      <StudioSelect
+                        className="mt-1"
                         value={page.query.type ?? ""}
                         onChange={(event) =>
                           patchQuery(index, { type: event.target.value || undefined })
@@ -493,7 +494,7 @@ function KeywordsForm({
                             {type}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                     </label>
 
                     <div className="space-y-1.5 sm:col-span-2">
@@ -640,8 +641,7 @@ function KeywordsForm({
 
                     <label className="block space-y-1.5">
                       <span className="block text-caption text-ink-muted">Property age</span>
-                      <select
-                        className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+                      <StudioSelect
                         value={
                           matchPropertyAgePreset(page.query.yearBuiltMin, page.query.yearBuiltMax)
                             ?.id ?? ""
@@ -662,7 +662,7 @@ function KeywordsForm({
                             {option.label}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                     </label>
 
                     <TextControl
@@ -733,8 +733,8 @@ function KeywordsForm({
 
                     <label className="block text-caption text-ink-muted">
                       Building type
-                      <select
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                      <StudioSelect
+                        className="mt-1"
                         value={page.query.buildingType ?? ""}
                         onChange={(event) =>
                           patchQuery(index, { buildingType: event.target.value || undefined })
@@ -746,7 +746,7 @@ function KeywordsForm({
                             {option}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                       {errors[`pages.${index}.query.buildingType`] ? (
                         <span className="mt-1 block text-red-700">
                           {errors[`pages.${index}.query.buildingType`]}
@@ -755,8 +755,8 @@ function KeywordsForm({
                     </label>
                     <label className="block text-caption text-ink-muted">
                       Ownership / title
-                      <select
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                      <StudioSelect
+                        className="mt-1"
                         value={page.query.ownership ?? ""}
                         onChange={(event) =>
                           patchQuery(index, { ownership: event.target.value || undefined })
@@ -768,7 +768,7 @@ function KeywordsForm({
                             {option}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                       {errors[`pages.${index}.query.ownership`] ? (
                         <span className="mt-1 block text-red-700">
                           {errors[`pages.${index}.query.ownership`]}
@@ -884,20 +884,20 @@ function KeywordsForm({
         </label>
         <label className="block text-small font-medium text-ink">
           Group
-          <select
+          <StudioSelect
             value={createGroup}
             onChange={(event) => {
               setCreateGroup(event.target.value as CuratedGroup);
               setCreateDirty(true);
             }}
-            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+            className="mt-1.5"
           >
             {CURATED_GROUPS.map((group) => (
               <option key={group} value={group}>
                 {group}
               </option>
             ))}
-          </select>
+          </StudioSelect>
         </label>
       </FormDialog>
 

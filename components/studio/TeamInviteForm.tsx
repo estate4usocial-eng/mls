@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { StudioAlert, StudioBack, StudioPage } from "@/components/studio/chrome";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Button } from "@/components/ui/Button";
 import { useGrantStudioAccess } from "@/lib/queries/studio";
 import type { TeamRole } from "@/lib/api/studio";
@@ -51,15 +52,15 @@ export function TeamInviteForm() {
           </label>
           <label htmlFor="team-role" className="block text-small font-medium text-ink">
             Access level
-            <select
+            <StudioSelect
               id="team-role"
+              className="mt-1.5"
               value={role}
               onChange={(event) => setRole(event.target.value as TeamRole)}
-              className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
             >
               <option value="author">Writer — blog only</option>
               <option value="admin">Administrator — full Studio</option>
-            </select>
+            </StudioSelect>
           </label>
           <div className="flex flex-wrap gap-2 border-t border-line pt-4">
             <Button type="submit" variant="primary" disabled={grantAccess.isPending || !email.trim()}>

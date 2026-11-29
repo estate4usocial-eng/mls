@@ -17,6 +17,7 @@ import {
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
 import { LinkButton } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import type { StudioPost } from "@/lib/api/studio";
@@ -142,19 +143,16 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
           ))}
         </StudioSegment>
 
-        <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
-          <span className="text-[#6d7175]">Sort</span>
-          <select
-            aria-label="Sort posts"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as SortKey)}
-            className="bg-transparent focus:outline-none"
-          >
-            <option value="updated">Recently updated</option>
-            <option value="title">Title A–Z</option>
-            <option value="status">Status</option>
-          </select>
-        </label>
+        <StudioToolbarSelect
+          label="Sort"
+          aria-label="Sort posts"
+          value={sort}
+          onChange={(event) => setSort(event.target.value as SortKey)}
+        >
+          <option value="updated">Recently updated</option>
+          <option value="title">Title A–Z</option>
+          <option value="status">Status</option>
+        </StudioToolbarSelect>
 
         {filter !== "all" ? (
           <StudioFilterChip

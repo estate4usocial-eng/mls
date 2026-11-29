@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/Field";
+import { StudioSelect } from "@/components/studio/StudioSelect";
+import { Field, Input, PasswordInput, Textarea } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";
 import type { ConnectionDocument, ConnectionField } from "@/lib/api/integrations";
 
@@ -325,12 +326,12 @@ function ConnectionControl({
     <div className={wide ? "md:col-span-2" : undefined}>
       <Field label={field.label} htmlFor={id} hint={field.hint || undefined}>
         {FLAGS.has(field.key) ? (
-          <Select id={id} value={value === "False" ? "False" : value === "True" ? "True" : value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <StudioSelect id={id} value={value === "False" ? "False" : value === "True" ? "True" : value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
             {value !== "True" && value !== "False" && value !== "" ? <option value={value}>{value}</option> : null}
             <option value="">Not set</option>
             <option value="True">True</option>
             <option value="False">False</option>
-          </Select>
+          </StudioSelect>
         ) : wide ? (
           <Textarea
             id={id}

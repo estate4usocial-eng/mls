@@ -1,7 +1,8 @@
 "use client";
 
-import { Switch } from "@/components/ui/Switch";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
+import { Switch } from "@/components/ui/Switch";
 import type { FieldErrors } from "@/lib/site/validate";
 
 const LABELS: Record<string, string> = {
@@ -273,15 +274,15 @@ function FieldEditor({
       return (
         <label className="block text-small text-ink">
           Icon
-          <select
-            className="mt-1.5 h-11 w-full rounded-control border border-line bg-surface px-3 text-small"
+          <StudioSelect
+            className="mt-1.5"
             value={value}
             onChange={(event) => onChange(event.target.value)}
           >
             {options.map((option) => (
               <option key={option} value={option}>{option}</option>
             ))}
-          </select>
+          </StudioSelect>
         </label>
       );
     }
@@ -289,8 +290,8 @@ function FieldEditor({
       return (
         <label className="block text-small text-ink">
           Network
-          <select
-            className="mt-1.5 h-11 w-full rounded-control border border-line bg-surface px-3 text-small"
+          <StudioSelect
+            className="mt-1.5"
             value={value}
             onChange={(event) => onChange(event.target.value)}
           >
@@ -299,7 +300,7 @@ function FieldEditor({
             <option value="youtube">YouTube</option>
             <option value="x">X</option>
             <option value="linkedin">LinkedIn</option>
-          </select>
+          </StudioSelect>
         </label>
       );
     }

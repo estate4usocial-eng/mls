@@ -10,7 +10,8 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
-import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { StudioSelect } from "@/components/studio/StudioSelect";
+import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import {
   isNamedMetaKey,
@@ -373,7 +374,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               return (
                 <Field key={field.key} label={field.label} htmlFor={fid(field.key)} hint={field.hint}>
                   {options ? (
-                    <Select
+                    <StudioSelect
                       id={fid(field.key)}
                       value={form.meta[field.key] ?? ""}
                       onChange={(e) => setMeta(field.key, e.target.value)}
@@ -388,7 +389,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                         !(options as readonly string[]).includes(form.meta[field.key]) && (
                           <option value={form.meta[field.key]}>{form.meta[field.key]}</option>
                         )}
-                    </Select>
+                    </StudioSelect>
                   ) : "multiline" in field && field.multiline ? (
                     <Textarea
                       id={fid(field.key)}
@@ -538,23 +539,23 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         <aside className="space-y-6 lg:sticky lg:top-0 lg:h-fit">
           <StudioFormSection title="Publishing">
             <Field label="Status" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
-              <Select id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
+              <StudioSelect id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
                 {PRECON_STATUSES.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
-              </Select>
+              </StudioSelect>
             </Field>
             <Field label="Sales stage" htmlFor={fid("stage")} error={errors.sales_stage}>
-              <Select id={fid("stage")} value={form.salesStage} onChange={(e) => set("salesStage", e.target.value as PreconSalesStage | "")}>
+              <StudioSelect id={fid("stage")} value={form.salesStage} onChange={(e) => set("salesStage", e.target.value as PreconSalesStage | "")}>
                 <option value="">Not set</option>
                 {SALES_STAGES.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
-              </Select>
+              </StudioSelect>
             </Field>
             <Field label="Developer" htmlFor={fid("developer")} error={errors.developer_name}>
               <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} maxLength={255} />

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, PromptDialog } from "@/components/ui/Dialogs";
 import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
 import type { BlogCategory } from "@/lib/api/blog";
@@ -517,10 +518,10 @@ export function PostEditor({ post, categories }: PostEditorProps) {
           <StudioFormSection title="Organise" description="Category, tags, and optional video." defaultOpen={false}>
             <Field label="Category">
               <div className="flex gap-2">
-                <select
+                <StudioSelect
                   value={form.categoryId}
                   onChange={(event) => set("categoryId", event.target.value)}
-                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+                  className="min-w-0 flex-1"
                 >
                   <option value="">No category</option>
                   {categoryList.map((category) => (
@@ -528,7 +529,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
                       {category.name}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
                 <button
                   type="button"
                   onClick={() => {

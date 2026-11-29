@@ -230,9 +230,16 @@ export function segmentItem(active: boolean) {
   );
 }
 
-/** Compact select used in page toolbars. */
+/** Compact select used in page toolbars (alias of the shared Studio select). */
 export const studioFilter =
-  "h-9 shrink-0 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223] focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20";
+  "h-9 w-full cursor-pointer appearance-none rounded-md border border-[#c9cccf] bg-white px-3 pr-9 text-small text-[#202223] focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20 disabled:cursor-not-allowed disabled:opacity-60";
+
+/** Full-width / form select — same boxy control as toolbar filters. */
+export const studioSelect = studioFilter;
+
+/** Labeled toolbar shell around a compact select (Status / Sort). */
+export const studioSelectShell =
+  "inline-flex h-9 max-w-full items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]";
 
 /** Boxy search field — use everywhere in Studio lists (not pills). */
 export const studioSearch =
