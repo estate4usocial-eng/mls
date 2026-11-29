@@ -146,12 +146,13 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
           label="Sort"
           aria-label="Sort posts"
           value={sort}
-          onChange={(event) => setSort(event.target.value as SortKey)}
-        >
-          <option value="updated">Recently updated</option>
-          <option value="title">Title A–Z</option>
-          <option value="status">Status</option>
-        </StudioToolbarSelect>
+          onChange={(next) => setSort(next as SortKey)}
+          options={[
+            { value: "updated", label: "Recently updated" },
+            { value: "title", label: "Title A–Z" },
+            { value: "status", label: "Status" },
+          ]}
+        />
 
         {filter !== "all" ? (
           <StudioFilterChip

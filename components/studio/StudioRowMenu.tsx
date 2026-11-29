@@ -2,24 +2,59 @@
 
 import Link from "next/link";
 import { MoreHorizontal } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils/cn";
 
 export type StudioRowAction =
   | { type: "link"; label: string; href: string; external?: boolean }
   | { type: "button"; label: string; onClick: () => void; tone?: "danger" | "default" };
 
+type MenuCoords = { top: number; right: number; openUp: boolean };
+
 export function StudioRowMenu({ actions, label = "Row actions" }: { actions: StudioRowAction[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [coords, setCoords] = useState<MenuCoords | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    function place() {
+      const el = triggerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const estimated = actions.length * 36 + 12;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUp = spaceBelow < estimated && rect.top > spaceBelow;
+      setCoords({
+        top: openUp ? rect.top - 4 : rect.bottom + 4,
+        right: window.innerWidth - rect.right,
+        openUp,
+      });
+    }
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, actions.length]);
+
   useEffect(() => {
     if (!open) return;
     function onPointer(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      const menu = document.getElementById(menuId);
+      if (menu?.contains(target)) return;
+      setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -33,16 +68,86 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       window.removeEventListener("mousedown", onPointer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, menuId]);
 
   if (actions.length === 0) return null;
 
   function move(delta: number) {
-    setActiveIndex((current) => {
-      const next = (current + delta + actions.length) % actions.length;
-      return next;
-    });
+    setActiveIndex((current) => (current + delta + actions.length) % actions.length);
   }
+
+  const menu =
+    open && coords
+      ? createPortal(
+          <ul
+            id={menuId}
+            role="menu"
+            aria-label={label}
+            className="fixed z-[80] min-w-[10rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+            style={{
+              top: coords.openUp ? undefined : coords.top,
+              bottom: coords.openUp ? window.innerHeight - coords.top : undefined,
+              right: coords.right,
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                move(1);
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                move(-1);
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                setActiveIndex(0);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                setActiveIndex(actions.length - 1);
+              }
+            }}
+          >
+            {actions.map((action, index) => (
+              <li key={action.label} role="none">
+                {action.type === "link" ? (
+                  <Link
+                    role="menuitem"
+                    href={action.href}
+                    target={action.external ? "_blank" : undefined}
+                    rel={action.external ? "noreferrer" : undefined}
+                    tabIndex={index === activeIndex ? 0 : -1}
+                    className={cn(
+                      "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
+                      index === activeIndex && "bg-navy-tint",
+                    )}
+                    onClick={() => setOpen(false)}
+                    onMouseEnter={() => setActiveIndex(index)}
+                  >
+                    {action.label}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={index === activeIndex ? 0 : -1}
+                    className={cn(
+                      "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
+                      action.tone === "danger" ? "text-[#d72c0d]" : "text-[#202223]",
+                      index === activeIndex && "bg-navy-tint",
+                    )}
+                    onClick={() => {
+                      setOpen(false);
+                      action.onClick();
+                    }}
+                    onMouseEnter={() => setActiveIndex(index)}
+                  >
+                    {action.label}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )
+      : null;
 
   return (
     <div className="relative flex justify-end" ref={rootRef}>
@@ -68,69 +173,7 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden />
       </button>
-      {open ? (
-        <ul
-          id={menuId}
-          role="menu"
-          aria-label={label}
-          className="absolute right-0 top-[calc(100%+0.25rem)] z-20 min-w-[10rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              move(1);
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              move(-1);
-            } else if (event.key === "Home") {
-              event.preventDefault();
-              setActiveIndex(0);
-            } else if (event.key === "End") {
-              event.preventDefault();
-              setActiveIndex(actions.length - 1);
-            }
-          }}
-        >
-          {actions.map((action, index) => (
-            <li key={action.label} role="none">
-              {action.type === "link" ? (
-                <Link
-                  role="menuitem"
-                  href={action.href}
-                  target={action.external ? "_blank" : undefined}
-                  rel={action.external ? "noreferrer" : undefined}
-                  tabIndex={index === activeIndex ? 0 : -1}
-                  className={cn(
-                    "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
-                    index === activeIndex && "bg-navy-tint",
-                  )}
-                  onClick={() => setOpen(false)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                >
-                  {action.label}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  tabIndex={index === activeIndex ? 0 : -1}
-                  className={cn(
-                    "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
-                    action.tone === "danger" ? "text-[#d72c0d]" : "text-[#202223]",
-                    index === activeIndex && "bg-navy-tint",
-                  )}
-                  onClick={() => {
-                    setOpen(false);
-                    action.onClick();
-                  }}
-                  onMouseEnter={() => setActiveIndex(index)}
-                >
-                  {action.label}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {menu}
     </div>
   );
 }

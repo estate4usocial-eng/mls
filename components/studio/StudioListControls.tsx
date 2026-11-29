@@ -94,6 +94,7 @@ export function StudioListControls({
             pathname={pathname}
             keep={sortKeep}
             options={sortOptions}
+            allowEmpty={false}
           />
         ) : null}
 

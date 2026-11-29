@@ -239,7 +239,7 @@ export const studioSelect = studioFilter;
 
 /** Labeled toolbar shell around a compact select (Status / Sort). */
 export const studioSelectShell =
-  "inline-flex h-9 max-w-full items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]";
+  "inline-flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223] transition-colors hover:bg-[#f6f6f7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
 
 /** Boxy search field — use everywhere in Studio lists (not pills). */
 export const studioSearch =
