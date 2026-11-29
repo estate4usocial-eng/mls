@@ -66,7 +66,35 @@ function splitName(full: string) {
 function cityFromAddress(address: string): string {
   const lower = address.toLowerCase();
   const hit = MARKET_CITIES.find((city) => lower.includes(city.toLowerCase()));
-  return hit ?? "Toronto";
+  return hit ?? "";
+}
+
+function sanitizeDecimal(raw: string): string {
+  const clean = raw.replace(/[^0-9.]/g, "");
+  const [whole, ...fraction] = clean.split(".");
+  return fraction.length ? `${whole}.${fraction.join("")}` : whole;
+}
+
+function sanitizeCurrency(raw: string): string {
+  return raw.replace(/[^0-9,$.\s]/g, "");
+}
+
+function parseCurrencyToNumber(raw: string): number | null {
+  const normalized = raw.replace(/[^0-9.]/g, "");
+  if (!normalized) return null;
+  const parsed = Number.parseFloat(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parsePositiveNumber(raw: string): number | null {
+  const parsed = Number.parseFloat(raw.trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function bedsBathsSummary(raw: string, label: string): string {
+  if (!raw.trim()) return "";
+  const value = raw.trim().replace(/\+$/, "");
+  return ` · ${value}+ ${label}`;
 }
 
 function IconChevronRight() {
@@ -171,6 +199,9 @@ export function SellPageClient() {
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [asgSubmitted, setAsgSubmitted] = useState(false);
   const [asgError, setAsgError] = useState<string | null>(null);
+  const [compsError, setCompsError] = useState<string | null>(null);
+  const [lotWidthError, setLotWidthError] = useState<string | null>(null);
+  const [asgPriceError, setAsgPriceError] = useState<string | null>(null);
 
   const formRef = useRef<HTMLElement>(null);
   const compsRef = useRef<HTMLElement>(null);
@@ -194,6 +225,43 @@ export function SellPageClient() {
   function resetDraft() {
     clearSellFormDraft();
     setDraft(EMPTY_SELL_FORM_DRAFT);
+  }
+
+  function clearSidebarDraft() {
+    setDraft((current) => ({
+      ...current,
+      sidebarName: "",
+      sidebarPhone: "",
+      sidebarEmail: "",
+    }));
+  }
+
+  function clearFormDraft() {
+    setDraft((current) => ({
+      ...current,
+      formName: "",
+      formEmail: "",
+      formPhone: "",
+      formAddress: "",
+      formPropertyType: "",
+      formValueRange: "",
+      formBestTime: "",
+      formMessage: "",
+    }));
+  }
+
+  function clearAssignmentDraft() {
+    setDraft((current) => ({
+      ...current,
+      asgName: "",
+      asgEmail: "",
+      asgPhone: "",
+      asgProject: "",
+      asgUnit: "",
+      asgAskingPrice: "",
+      asgClosingDate: "",
+      asgMessage: "",
+    }));
   }
 
   const {
@@ -225,7 +293,11 @@ export function SellPageClient() {
     asgMessage,
   } = draft;
 
-  const compsCity = useMemo(() => cityFromAddress(address || formAddress), [address, formAddress]);
+  const compsAddress = useMemo(
+    () => (address.trim() ? address.trim() : formAddress.trim()),
+    [address, formAddress],
+  );
+  const compsCity = useMemo(() => cityFromAddress(compsAddress), [compsAddress]);
   const compsFilters = useMemo(
     () => ({
       propertyType: propertyType || undefined,
@@ -241,6 +313,15 @@ export function SellPageClient() {
   const liveSales = (salesQuery.data?.results ?? []).slice(0, 6);
 
   function handleSeeComps() {
+    setCompsError(null);
+    if (!compsAddress) {
+      setCompsError("Enter your full property address first.");
+      return;
+    }
+    if (!compsCity) {
+      setCompsError("Include a GTA city in the address so we can load accurate neighbourhood comps.");
+      return;
+    }
     patchDraft("compsVisible", true);
     window.setTimeout(() => compsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
@@ -267,7 +348,7 @@ export function SellPageClient() {
         ...names,
         email: sidebarEmail.trim(),
         phone: sidebarPhone.trim(),
-        intent: "sell",
+        intent: "sell_valuation",
         message: [
           "Sell page — free home valuation request.",
           address ? `Property: ${address}` : null,
@@ -282,8 +363,20 @@ export function SellPageClient() {
         preferred_locations: compsCity,
         page_url: typeof window !== "undefined" ? window.location.href : undefined,
         listing_key: "",
+        metadata_json: {
+          flow: "valuation",
+          source_page: "/sell",
+          property_context: {
+            address: address || null,
+            type: propertyType || null,
+            beds: minBedsOrBaths(beds) ?? null,
+            baths: minBedsOrBaths(baths) ?? null,
+            garage: garage || null,
+            lot_width: parsePositiveNumber(lotWidth) ?? null,
+          },
+        },
       });
-      resetDraft();
+      clearSidebarDraft();
       setSidebarSubmitted(true);
     } catch (caught) {
       setSidebarError(caught instanceof Error ? caught.message : "Could not send your request.");
@@ -293,13 +386,18 @@ export function SellPageClient() {
   async function handleFormSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
+    const parsedLotWidth = lotWidth ? parsePositiveNumber(lotWidth) : null;
+    if (lotWidth && parsedLotWidth === null) {
+      setLotWidthError("Enter a valid lot width in feet (numbers only).");
+      return;
+    }
     try {
       const names = splitName(formName);
       await submitInquiry.mutateAsync({
         ...names,
         email: formEmail.trim(),
         phone: formPhone.trim(),
-        intent: "sell",
+        intent: "sell_valuation",
         message: [
           "Sell page — free market analysis.",
           `Property: ${formAddress.trim()}`,
@@ -313,8 +411,20 @@ export function SellPageClient() {
         preferred_locations: cityFromAddress(formAddress),
         page_url: typeof window !== "undefined" ? window.location.href : undefined,
         listing_key: "",
+        metadata_json: {
+          flow: "valuation",
+          source_page: "/sell",
+          property_context: {
+            address: formAddress.trim() || address || null,
+            type: formPropertyType || propertyType || null,
+            beds: minBedsOrBaths(beds) ?? null,
+            baths: minBedsOrBaths(baths) ?? null,
+            garage: garage || null,
+            lot_width: parsedLotWidth,
+          },
+        },
       });
-      resetDraft();
+      clearFormDraft();
       setFormSubmitted(true);
     } catch (caught) {
       setFormError(caught instanceof Error ? caught.message : "Could not send your request.");
@@ -324,18 +434,23 @@ export function SellPageClient() {
   async function handleAssignmentSubmit(event: FormEvent) {
     event.preventDefault();
     setAsgError(null);
+    const askingPrice = parseCurrencyToNumber(asgAskingPrice);
+    if (askingPrice === null) {
+      setAsgPriceError("Enter a valid asking price (numbers only).");
+      return;
+    }
     try {
       const names = splitName(asgName);
       await submitInquiry.mutateAsync({
         ...names,
         email: asgEmail.trim(),
         phone: asgPhone.trim(),
-        intent: "sell",
+        intent: "sell_assignment",
         message: [
           "[Preconstruction assignment inquiry]",
           `Project: ${asgProject.trim()}`,
           `Unit: ${asgUnit.trim()}`,
-          `Asking price: ${asgAskingPrice.trim()}`,
+          `Asking price: ${formatPrice(askingPrice)}`,
           asgClosingDate.trim() ? `Closing / occupancy: ${asgClosingDate.trim()}` : null,
           asgMessage.trim() || null,
         ]
@@ -344,8 +459,18 @@ export function SellPageClient() {
         preferred_locations: "",
         page_url: typeof window !== "undefined" ? window.location.href : undefined,
         listing_key: "",
+        metadata_json: {
+          flow: "assignment",
+          source_page: "/sell",
+          property_context: {
+            project: asgProject.trim(),
+            unit: asgUnit.trim(),
+            asking_price: askingPrice,
+            closing_or_occupancy: asgClosingDate.trim() || null,
+          },
+        },
       });
-      resetDraft();
+      clearAssignmentDraft();
       setAsgSubmitted(true);
     } catch (caught) {
       setAsgError(caught instanceof Error ? caught.message : "Could not send your request.");
@@ -360,31 +485,31 @@ export function SellPageClient() {
       <button
         type="button"
         onClick={scrollToAssignment}
-        className="fixed bottom-24 right-5 z-50 flex items-center gap-2.5 rounded-full border border-gold/30 bg-navy px-5 py-3.5 text-caption font-bold uppercase tracking-widest text-gold shadow-2xl transition hover:bg-navy-deep active:scale-95 sm:bottom-28"
+        className="fixed bottom-24 right-5 z-50 hidden items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted shadow-xl transition hover:border-navy/40 hover:text-navy active:scale-95 xl:flex"
         aria-label="Jump to Preconstruction Assignment section"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M9 22V12h6v10" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        Preconstruction Assignment
+        Assignment help
       </button>
 
       {/* Hero */}
-      <section className="bg-navy px-4 pb-20 pt-16">
+      <section className="bg-navy px-4 pb-14 pt-12 sm:pb-20 sm:pt-16">
         <div className="mx-auto max-w-3xl text-center">
           <span className="mb-4 inline-block text-caption font-semibold uppercase tracking-widest text-gold">
             HomeAtlas GTA · Seller Services
           </span>
-          <h1 className="mb-4 text-4xl font-bold leading-tight text-white md:text-5xl">
+          <h1 className="mb-4 text-3xl font-bold leading-tight text-white sm:text-4xl md:text-5xl">
             Sell Your Home <span className="text-gold">Smarter</span>
           </h1>
-          <p className="mx-auto mb-10 max-w-xl text-lg text-white/70">
+          <p className="mx-auto mb-8 max-w-xl text-base text-white/70 sm:mb-10 sm:text-lg">
             Get a data-backed market analysis, full MLS exposure, and expert negotiation — all tailored
             to your GTA neighbourhood.
           </p>
 
-          <div className="rounded-2xl bg-surface p-6 text-left shadow-xl md:p-8">
+          <div className="rounded-2xl bg-surface p-4 text-left shadow-xl sm:p-6 md:p-8">
             <h2 className="mb-5 text-body font-bold text-ink">Enter Your Property Details</h2>
             <p className="mb-4 text-caption text-ink-muted">
               Type, beds, baths, garage and lot width all refine the sold comps below (after you sign in).
@@ -396,7 +521,10 @@ export function SellPageClient() {
                   type="text"
                   placeholder="e.g. 91 Sherwood Ave, Toronto, ON"
                   value={address}
-                  onChange={(e) => patchDraft("address", e.target.value)}
+                  onChange={(e) => {
+                    setCompsError(null);
+                    patchDraft("address", e.target.value);
+                  }}
                   className={inputClass}
                 />
               </div>
@@ -462,19 +590,38 @@ export function SellPageClient() {
                   inputMode="decimal"
                   placeholder="e.g. 40"
                   value={lotWidth}
-                  onChange={(e) => patchDraft("lotWidth", e.target.value)}
+                  onChange={(e) => {
+                    setLotWidthError(null);
+                    patchDraft("lotWidth", sanitizeDecimal(e.target.value));
+                  }}
                   className={inputClass}
                 />
+                {lotWidthError ? <p className="mt-1 text-caption text-negative">{lotWidthError}</p> : null}
               </div>
             </div>
             <button
               type="button"
               onClick={handleSeeComps}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-6 py-4 text-small font-bold uppercase tracking-wide text-gold transition hover:bg-navy-deep active:scale-[0.99]"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3.5 text-center text-[12px] font-bold uppercase leading-snug tracking-wide text-gold transition hover:bg-navy-deep active:scale-[0.99] sm:px-6 sm:py-4 sm:text-small"
             >
               See Last 3 Months Sold Homes Comparable in Your Neighbourhood
               <IconChevronRight />
             </button>
+            {compsError ? <p className="mt-2 text-caption text-negative">{compsError}</p> : null}
+            <p className="mt-1 text-caption text-ink-muted">
+              Enter full address with city (e.g., Toronto, Oakville) for accurate comps.
+            </p>
+            <p className="mt-2 text-caption text-ink-muted">
+              Selling an assignment instead?{" "}
+              <button
+                type="button"
+                onClick={scrollToAssignment}
+                className="font-semibold text-navy underline underline-offset-2"
+              >
+                Jump to assignment inquiry
+              </button>
+              .
+            </p>
           </div>
         </div>
       </section>
@@ -543,8 +690,8 @@ export function SellPageClient() {
 
         <div className="min-w-0 flex-1">
           {/* Sold comps */}
-          <section ref={compsRef} className="scroll-mt-24 py-14">
-            <div className="mb-8 flex items-end justify-between gap-4">
+          <section ref={compsRef} className="scroll-mt-24 py-10 sm:py-14">
+            <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
               <div>
                 <span className="text-caption font-semibold uppercase tracking-widest text-gold">
                   Comparable Sales · Last 3 Months
@@ -564,6 +711,13 @@ export function SellPageClient() {
                 <p className="text-small text-ink-muted">
                   Enter your address above and click the button to reveal comparable sold homes in your
                   neighbourhood.
+                </p>
+              </div>
+            ) : !compsCity ? (
+              <div className="rounded-2xl border border-line bg-surface p-10 text-center shadow-card">
+                <p className="text-small text-ink-muted">
+                  Add the city in your property address (for example, Toronto or Mississauga), then try
+                  again to see true neighbourhood comps.
                 </p>
               </div>
             ) : showLiveComps ? (
@@ -589,10 +743,10 @@ export function SellPageClient() {
                     {propertyType
                       ? ` · ${RECENT_SALES_PROPERTY_TYPES.find((t) => t.value === propertyType)?.label ?? propertyType}`
                       : ""}
-                    {beds ? ` · ${beds}+ beds` : ""}
-                    {baths ? ` · ${baths}+ baths` : ""}
+                    {bedsBathsSummary(beds, "beds")}
+                    {bedsBathsSummary(baths, "baths")}
                     {garage ? ` · ${garage}` : ""}
-                    {lotWidth ? ` · ${lotWidth}+ ft lot` : ""} in the last 90 days. Widen a filter, try a nearby
+                    {lotWidth ? ` · at least ${lotWidth} ft lot` : ""} in the last 90 days. Widen a filter, try a nearby
                     city, or{" "}
                     <Link href="/recently-sold" className="font-semibold text-navy underline">
                       browse recently sold
@@ -648,10 +802,10 @@ export function SellPageClient() {
           </section>
 
           {/* Why Sell */}
-          <section className="mb-0 rounded-3xl bg-ink px-8 py-14">
-            <div className="mb-10 text-center">
+          <section className="mb-0 rounded-3xl bg-ink px-4 py-10 sm:px-8 sm:py-14">
+            <div className="mb-8 text-center sm:mb-10">
               <span className="text-caption font-semibold uppercase tracking-widest text-gold">Our Advantage</span>
-              <h2 className="mt-2 text-3xl font-bold text-white md:text-4xl">Why Sell with HomeAtlas</h2>
+              <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl md:text-4xl">Why Sell with HomeAtlas</h2>
               <p className="mx-auto mt-3 max-w-xl text-small leading-relaxed text-white/60">
                 We combine local market expertise with cutting-edge technology so your home sells faster,
                 for more money.
@@ -699,13 +853,13 @@ export function SellPageClient() {
                 description="Tap into our private database of pre-qualified buyers and investor clients who are actively looking for homes just like yours in the GTA."
               />
             </div>
-            <div className="mt-8 flex flex-col items-center justify-between gap-6 rounded-2xl bg-gold p-8 md:flex-row">
+            <div className="mt-8 flex flex-col items-center justify-between gap-5 rounded-2xl bg-gold p-5 sm:gap-6 sm:p-8 md:flex-row">
               <div>
                 <p className="mb-1 text-caption font-bold uppercase tracking-widest text-navy">Proven Results</p>
-                <h3 className="text-xl font-bold leading-tight text-navy md:text-2xl">
+                <h3 className="text-lg font-bold leading-tight text-navy sm:text-xl md:text-2xl">
                   Ready to Sell? Our Team Achieves
                   <br />
-                  <span className="text-3xl md:text-4xl">103% of Asking</span> on Average
+                  <span className="text-2xl sm:text-3xl md:text-4xl">103% of Asking</span> on Average
                 </h3>
               </div>
               <button
@@ -720,10 +874,10 @@ export function SellPageClient() {
           </section>
 
           {/* Seller form */}
-          <section ref={formRef} className="scroll-mt-24 py-16">
-            <div className="mb-10 text-center">
+          <section ref={formRef} className="scroll-mt-24 py-12 sm:py-16">
+            <div className="mb-8 text-center sm:mb-10">
               <span className="text-caption font-semibold uppercase tracking-widest text-gold">No Obligation</span>
-              <h2 className="mt-2 text-3xl font-bold text-ink">Get Your Free Market Analysis</h2>
+              <h2 className="mt-2 text-2xl font-bold text-ink sm:text-3xl">Get Your Free Market Analysis</h2>
               <p className="mx-auto mt-2 max-w-md text-small text-ink-muted">
                 Fill in the form below and a HomeAtlas advisor will prepare a complimentary, data-backed
                 valuation for your property.
@@ -762,8 +916,8 @@ export function SellPageClient() {
                     <input required type="email" placeholder="jane@email.com" value={formEmail} onChange={(e) => patchDraft("formEmail", e.target.value)} className={inputClass} />
                   </div>
                   <div>
-                    <label className={labelClass}>Phone Number</label>
-                    <input type="tel" placeholder="(416) 555-0100" value={formPhone} onChange={(e) => patchDraft("formPhone", e.target.value)} className={inputClass} />
+                    <label className={labelClass}>Phone Number *</label>
+                    <input required type="tel" placeholder="(416) 555-0100" value={formPhone} onChange={(e) => patchDraft("formPhone", e.target.value)} className={inputClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Property Address *</label>
@@ -848,16 +1002,16 @@ export function SellPageClient() {
       </div>
 
       {/* Preconstruction Assignment */}
-      <section ref={assignmentRef} className="scroll-mt-20 border-t border-line bg-surface px-4 py-20">
+      <section ref={assignmentRef} className="scroll-mt-20 border-t border-line bg-surface px-4 py-12 sm:py-20">
         <div className="mx-auto max-w-3xl">
-          <div className="mb-12">
+          <div className="mb-8 sm:mb-12">
             <span className="mb-3 inline-block text-caption font-semibold uppercase tracking-widest text-gold">
               Preconstruction Assignment
             </span>
-            <h2 className="text-3xl font-bold leading-tight text-ink md:text-4xl">How It Works</h2>
+            <h2 className="text-2xl font-bold leading-tight text-ink sm:text-3xl md:text-4xl">How It Works</h2>
           </div>
 
-          <ol className="mb-14 flex flex-col gap-10">
+          <ol className="mb-10 flex flex-col gap-8 sm:mb-14 sm:gap-10">
             {[
               {
                 title: "Register your assignment in 3 quick steps",
@@ -906,7 +1060,7 @@ export function SellPageClient() {
             ))}
           </ol>
 
-          <div className="mb-12 flex flex-col gap-5 border-b border-line pb-12 md:flex-row md:items-center">
+          <div className="mb-10 flex flex-col gap-4 border-b border-line pb-10 sm:mb-12 sm:gap-5 sm:pb-12 md:flex-row md:items-center">
             <div className="flex flex-1 items-center gap-2 text-small text-ink-muted">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M3 17l4-8 4 4 4-6 4 10" stroke="#c7a45a" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -921,14 +1075,14 @@ export function SellPageClient() {
               <button
                 type="button"
                 onClick={scrollToAssignmentForm}
-                className="flex items-center gap-2 rounded-xl bg-navy px-6 py-3 text-caption font-bold uppercase tracking-widest text-gold transition hover:bg-navy-deep active:scale-[0.99]"
+                className="flex items-center gap-2 rounded-xl bg-navy px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-gold transition hover:bg-navy-deep active:scale-[0.99] sm:px-6 sm:text-caption sm:tracking-widest"
               >
                 Quick inquiry
                 <IconChevronRight />
               </button>
               <Link
                 href="/sell/list"
-                className="flex items-center gap-2 rounded-xl border border-navy px-6 py-3 text-caption font-bold uppercase tracking-widest text-navy transition hover:bg-navy-tint"
+                className="flex items-center gap-2 rounded-xl border border-navy px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-navy transition hover:bg-navy-tint sm:px-6 sm:text-caption sm:tracking-widest"
               >
                 Full listing form
               </Link>
@@ -976,8 +1130,8 @@ export function SellPageClient() {
                     <input required type="email" placeholder="jane@email.com" value={asgEmail} onChange={(e) => patchDraft("asgEmail", e.target.value)} className={inputClass} />
                   </div>
                   <div>
-                    <label className={labelClass}>Phone Number</label>
-                    <input type="tel" placeholder="(416) 555-0100" value={asgPhone} onChange={(e) => patchDraft("asgPhone", e.target.value)} className={inputClass} />
+                    <label className={labelClass}>Phone Number *</label>
+                    <input required type="tel" placeholder="(416) 555-0100" value={asgPhone} onChange={(e) => patchDraft("asgPhone", e.target.value)} className={inputClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Project / Building Name *</label>
@@ -989,7 +1143,19 @@ export function SellPageClient() {
                   </div>
                   <div>
                     <label className={labelClass}>Assignment Asking Price *</label>
-                    <input required type="text" placeholder="e.g. $750,000" value={asgAskingPrice} onChange={(e) => patchDraft("asgAskingPrice", e.target.value)} className={inputClass} />
+                    <input
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. $750,000"
+                      value={asgAskingPrice}
+                      onChange={(e) => {
+                        setAsgPriceError(null);
+                        patchDraft("asgAskingPrice", sanitizeCurrency(e.target.value));
+                      }}
+                      className={inputClass}
+                    />
+                    {asgPriceError ? <p className="mt-1 text-caption text-negative">{asgPriceError}</p> : null}
                   </div>
                   <div className="md:col-span-2">
                     <label className={labelClass}>Estimated Closing / Occupancy Date</label>

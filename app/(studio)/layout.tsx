@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import "@shopify/polaris/build/esm/styles.css";
+import { StudioPolarisProvider } from "@/components/studio/StudioPolarisProvider";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { requireStudioAccess } from "@/lib/auth/session";
 
@@ -25,8 +27,10 @@ export default async function StudioLayout({ children }: { children: ReactNode }
   if (!session) notFound();
 
   return (
-    <StudioShell isStaff={session.user.isStaff} email={session.user.email}>
-      {children}
-    </StudioShell>
+    <StudioPolarisProvider>
+      <StudioShell isStaff={session.user.isStaff} email={session.user.email}>
+        {children}
+      </StudioShell>
+    </StudioPolarisProvider>
   );
 }

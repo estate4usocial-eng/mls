@@ -77,6 +77,17 @@ const ORDERBY_TO_SORT: Record<string, ListingSort> = {
 const HOME_TYPE_TO_UI: Record<string, string> = Object.fromEntries(
   Object.entries(HOME_TYPE_PARAM).map(([ui, home]) => [home, ui]),
 );
+const HOME_TYPE_VALUES = new Set(["detached", "semi", "townhouse", "condo"]);
+
+function parseHomeTypes(value: string | string[] | undefined): string[] | undefined {
+  const raw = Array.isArray(value) ? value : value ? [value] : [];
+  const values = raw
+    .flatMap((entry) => entry.split(","))
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry): entry is string => HOME_TYPE_VALUES.has(entry));
+  if (values.length === 0) return undefined;
+  return Array.from(new Set(values));
+}
 
 /**
  * `transaction_type=sale|rent|sold` (aliases `tx=`).
@@ -90,9 +101,13 @@ function parseTransaction(params: RawParams): {
   const homeType = pick(params, "home_type");
   const legacyRent = typeRaw?.toLowerCase() === "rental";
   const raw = pick(params, "transaction_type", "tx")?.toLowerCase();
+  const mappedHomeType =
+    homeType && !homeType.includes(",")
+      ? HOME_TYPE_TO_UI[homeType.toLowerCase()] ?? homeType
+      : undefined;
   const type = legacyRent
     ? undefined
-    : typeRaw || (homeType ? HOME_TYPE_TO_UI[homeType.toLowerCase()] ?? homeType : undefined);
+    : typeRaw || mappedHomeType;
   if (raw === "sold") return { transaction: "sold", type };
   if (raw === "rent" || legacyRent) return { transaction: "rent", type };
   return { transaction: "sale", type };
@@ -118,6 +133,14 @@ export function parseListingParams(params: RawParams): ListingQuery {
   const semantic = pick(params, "semantic", "ai")?.slice(0, 300) || undefined;
   const sort = parseSort(params, semantic);
   const openHouseRaw = pick(params, "has_open_house", "openHouse");
+  const homeTypes = parseHomeTypes(params.home_type);
+  const livestreamRaw = pick(params, "has_livestream", "livestream");
+  const livestream =
+    livestreamRaw === "1" || livestreamRaw === "true" || undefined;
+  // Livestream is stricter; don't keep a redundant open-house flag alongside it.
+  const openHouse = livestream
+    ? undefined
+    : openHouseRaw === "1" || openHouseRaw === "true" || undefined;
 
   return {
     search: pick(params, "search", "q") || undefined,
@@ -125,6 +148,7 @@ export function parseListingParams(params: RawParams): ListingQuery {
     status: pick(params, "status_group", "status") || undefined,
     transaction,
     type,
+    homeTypes,
     priceMin: int(pick(params, "price_min", "priceMin")),
     priceMax: int(pick(params, "price_max", "priceMax")),
     bedsMin: int(pick(params, "bedrooms", "beds_min", "beds")),
@@ -147,7 +171,8 @@ export function parseListingParams(params: RawParams): ListingQuery {
     ownership: pick(params, "common_interest", "ownership") || undefined,
     keywords: parseKeywords(pick(params, "keywords")),
     postalCodes: postal.length > 0 ? postal : undefined,
-    openHouse: openHouseRaw === "1" || openHouseRaw === "true" || undefined,
+    openHouse,
+    livestream,
     polygon: polygon ?? undefined,
     schoolLabel: pick(params, "school")?.slice(0, 120) || undefined,
     schoolKm: (() => {
@@ -165,7 +190,18 @@ export function parseListingParams(params: RawParams): ListingQuery {
 /** Same as `parseListingParams`, for a URLSearchParams (client components). */
 export function parseListingSearch(search: URLSearchParams | string): ListingQuery {
   const params = typeof search === "string" ? new URLSearchParams(search) : search;
-  return parseListingParams(Object.fromEntries(params.entries()));
+  const raw: RawParams = {};
+  for (const [key, value] of params.entries()) {
+    const existing = raw[key];
+    if (existing === undefined) {
+      raw[key] = value;
+    } else if (Array.isArray(existing)) {
+      existing.push(value);
+    } else {
+      raw[key] = [existing, value];
+    }
+  }
+  return parseListingParams(raw);
 }
 
 /** Serializes a query into a bare querystring (no "?"), dropping defaults and blanks. */
@@ -183,7 +219,11 @@ export function buildListingQueryString(
   // Sale is the default — only rent/sold are written.
   if (query.transaction === "rent") params.set("transaction_type", "rent");
   if (query.transaction === "sold") params.set("transaction_type", "sold");
-  if (query.type) {
+  if (query.homeTypes?.length) {
+    for (const homeType of query.homeTypes) {
+      params.append("home_type", homeType);
+    }
+  } else if (query.type) {
     const home = HOME_TYPE_PARAM[query.type];
     if (home) params.set("home_type", home);
     else params.set("type", query.type); // e.g. Luxury size-band chip
@@ -220,7 +260,8 @@ export function buildListingQueryString(
   if (query.ownership) params.set("common_interest", query.ownership);
   if (query.keywords?.length) params.set("keywords", query.keywords.join(","));
   if (query.postalCodes?.length) params.set("postal_code", query.postalCodes.join(","));
-  if (query.openHouse) params.set("has_open_house", "1");
+  if (query.livestream) params.set("has_livestream", "1");
+  else if (query.openHouse) params.set("has_open_house", "1");
   const poly = serializePolygonParam(query.polygon);
   if (poly) params.set("poly", poly);
   // School label only makes sense with an area; drop orphans from hand-edited URLs.
@@ -255,6 +296,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
     query.search ||
       query.city ||
       query.type ||
+      query.homeTypes?.length ||
       query.transaction === "rent" ||
       query.transaction === "sold" ||
       query.priceMin ||
@@ -278,6 +320,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.keywords?.length ||
       query.postalCodes?.length ||
       query.openHouse ||
+      query.livestream ||
       query.semantic ||
       query.polygon?.length ||
       query.schoolLabel,
@@ -309,6 +352,7 @@ export const LEGACY_LISTING_PARAM_KEYS = [
   "ownership",
   "postal",
   "openHouse",
+  "livestream",
   "ai",
   "domMax",
   "familyRoom",

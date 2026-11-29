@@ -20,9 +20,10 @@ function withMapListingDefaults(query: ListingQuery): ListingQuery {
       transaction: "sold",
       status: query.status ?? "Sold",
       openHouse: undefined,
+      livestream: undefined,
     };
   }
-  if (query.status || query.openHouse) return { ...query, transaction };
+  if (query.status || query.openHouse || query.livestream) return { ...query, transaction };
   return { ...query, transaction, status: "Active" };
 }
 

@@ -159,10 +159,11 @@ export const DEFAULT_FIXED_PAGES: CuratedPage[] = [
   {
     slug: "luxury-homes",
     label: "Luxury homes (3500+ sq ft)",
-    h1: "Luxury homes 3,500+ sq ft",
-    description: "Homes for sale with 3,500+ sq ft of living area across the GTA.",
+    h1: "Luxury detached homes 3,500+ sq ft",
+    description:
+      "Detached homes for sale with 3,500+ sq ft and 2+ garages across the GTA.",
     group: "By type",
-    query: { ...FOR_SALE, sqftMin: 3500 },
+    query: { ...FOR_SALE, type: "Detached", sqftMin: 3500, garagesMin: 2 },
   },
   {
     slug: "3-bedroom-houses",

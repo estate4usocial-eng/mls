@@ -2,15 +2,24 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { HighReturnCard } from "@/components/home/HighReturnCard";
 import { ProfitableInvestmentCard } from "@/components/home/ProfitableInvestmentCard";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
-import { Eyebrow } from "@/components/ui/Badge";
-import { EmptyState, PropertyGridSkeleton } from "@/components/ui/States";
+import { SoldLockedEmptyState, SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
+import { Badge, Eyebrow } from "@/components/ui/Badge";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { EmptyState, ErrorState, PropertyGridSkeleton } from "@/components/ui/States";
 import { getProfitableInvestments } from "@/lib/api/home";
-import type { InvestorPick, InvestorPicksFeed, ProfitableInvestmentsFeed } from "@/lib/api/homeMappers";
+import { getSoldBelowPurchase } from "@/lib/api/home";
+import type {
+  InvestorPick,
+  InvestorPicksFeed,
+  ProfitableInvestmentsFeed,
+  SoldBelowFeed,
+  SoldBelowRow,
+} from "@/lib/api/homeMappers";
 import {
   HOME_RAIL_LIMIT,
   RAIL_PAGE_LIMIT,
@@ -18,11 +27,17 @@ import {
   loadHighReturnPage,
   loadTodaysNewRail,
 } from "@/lib/home/rails";
+import { readClientVisitor } from "@/lib/personalize/clientVisitor";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { textOf } from "@/lib/site/read";
 import type { PropertySummary } from "@/lib/types/domain";
+import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+type HighReturnSort = "yield_desc" | "price_asc" | "price_desc";
+type FeaturedSort = "featured" | "price_asc" | "price_desc" | "newest";
+type ProfitableSort = "gain_desc" | "gain_asc" | "close_desc" | "close_asc";
 
 function RailPageShell({
   eyebrow,
@@ -110,6 +125,34 @@ export function FeaturedListingsBrowse() {
     { listings: [], description: "Hand-picked homes from the HomeAtlas team." },
   );
   const listings = data?.listings ?? [];
+  const [sort, setSort] = useState<FeaturedSort>("featured");
+  const sortedListings = useMemo(() => {
+    const list = [...listings];
+    if (sort === "price_asc") {
+      return list.sort((a, b) => {
+        if (a.price === null && b.price === null) return 0;
+        if (a.price === null) return 1;
+        if (b.price === null) return -1;
+        return a.price - b.price;
+      });
+    }
+    if (sort === "price_desc") {
+      return list.sort((a, b) => {
+        if (a.price === null && b.price === null) return 0;
+        if (a.price === null) return 1;
+        if (b.price === null) return -1;
+        return b.price - a.price;
+      });
+    }
+    if (sort === "newest") {
+      return list.sort((a, b) => {
+        const aTime = a.listedAt ? new Date(a.listedAt).getTime() : Number.NEGATIVE_INFINITY;
+        const bTime = b.listedAt ? new Date(b.listedAt).getTime() : Number.NEGATIVE_INFINITY;
+        return bTime - aTime;
+      });
+    }
+    return list;
+  }, [listings, sort]);
 
   return (
     <RailPageShell
@@ -126,7 +169,25 @@ export function FeaturedListingsBrowse() {
           action={{ label: "Browse listings", href: "/listings" }}
         />
       ) : (
-        <PropertyGrid listings={listings} />
+        <>
+          <div className="mb-5 flex items-center justify-end">
+            <label htmlFor="featured-sort" className="text-small text-ink-muted">
+              Sort by
+            </label>
+            <select
+              id="featured-sort"
+              className="ml-2 rounded-lg border border-line bg-surface px-3 py-2 text-small text-ink outline-none transition focus:border-navy"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as FeaturedSort)}
+            >
+              <option value="featured">Featured order</option>
+              <option value="newest">Newest first</option>
+              <option value="price_asc">List price (low to high)</option>
+              <option value="price_desc">List price (high to low)</option>
+            </select>
+          </div>
+          <PropertyGrid listings={sortedListings} />
+        </>
       )}
     </RailPageShell>
   );
@@ -178,6 +239,24 @@ export function HighReturnBrowse() {
     emptyFeed,
   );
   const picks: InvestorPick[] = (feed?.picks ?? []).slice(0, RAIL_PAGE_LIMIT);
+  const [sort, setSort] = useState<HighReturnSort>("yield_desc");
+  const sortedPicks = useMemo(() => {
+    const list = [...picks];
+    if (sort === "price_asc") {
+      return list.sort((a, b) => a.listPrice - b.listPrice);
+    }
+    if (sort === "price_desc") {
+      return list.sort((a, b) => b.listPrice - a.listPrice);
+    }
+    return list.sort((a, b) => {
+      const ay = a.grossYieldPct;
+      const by = b.grossYieldPct;
+      if (ay === null && by === null) return 0;
+      if (ay === null) return 1;
+      if (by === null) return -1;
+      return by - ay;
+    });
+  }, [picks, sort]);
 
   return (
     <RailPageShell
@@ -197,13 +276,30 @@ export function HighReturnBrowse() {
           action={{ label: "Browse listings", href: "/listings" }}
         />
       ) : (
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {picks.map((pick) => (
-            <li key={pick.listingKey} className="h-full min-w-0">
-              <HighReturnCard pick={pick} tone="light" />
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-5 flex items-center justify-end">
+            <label htmlFor="high-return-sort" className="text-small text-ink-muted">
+              Sort by
+            </label>
+            <select
+              id="high-return-sort"
+              className="ml-2 rounded-lg border border-line bg-surface px-3 py-2 text-small text-ink outline-none transition focus:border-navy"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as HighReturnSort)}
+            >
+              <option value="yield_desc">Gross yield (high to low)</option>
+              <option value="price_asc">List price (low to high)</option>
+              <option value="price_desc">List price (high to low)</option>
+            </select>
+          </div>
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {sortedPicks.map((pick) => (
+              <li key={pick.listingKey} className="h-full min-w-0">
+                <HighReturnCard pick={pick} tone="light" />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </RailPageShell>
   );
@@ -219,6 +315,14 @@ export function ProfitableInvestmentsBrowse() {
   );
   const locked = Boolean(!user || feed?.soldLocked);
   const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
+  const [sort, setSort] = useState<ProfitableSort>("gain_desc");
+  const sortedRows = useMemo(() => {
+    const list = [...displayRows];
+    if (sort === "gain_asc") return list.sort((a, b) => a.gainAmount - b.gainAmount);
+    if (sort === "close_desc") return list.sort((a, b) => b.closePrice - a.closePrice);
+    if (sort === "close_asc") return list.sort((a, b) => a.closePrice - b.closePrice);
+    return list.sort((a, b) => b.gainAmount - a.gainAmount);
+  }, [displayRows, sort]);
 
   return (
     <RailPageShell
@@ -237,13 +341,156 @@ export function ProfitableInvestmentsBrowse() {
           action={{ label: "Back to home", href: "/" }}
         />
       ) : (
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <>
+          <div className="mb-5 flex items-center justify-end">
+            <label htmlFor="profitable-sort" className="text-small text-ink-muted">
+              Sort by
+            </label>
+            <select
+              id="profitable-sort"
+              className="ml-2 rounded-lg border border-line bg-surface px-3 py-2 text-small text-ink outline-none transition focus:border-navy"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as ProfitableSort)}
+            >
+              <option value="gain_desc">Gain amount (high to low)</option>
+              <option value="gain_asc">Gain amount (low to high)</option>
+              <option value="close_desc">Sold price (high to low)</option>
+              <option value="close_asc">Sold price (low to high)</option>
+            </select>
+          </div>
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {sortedRows.map((row) => (
+              <li key={row.listingKey}>
+                <ProfitableInvestmentCard
+                  row={row}
+                  locked={locked || row.soldLocked}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </RailPageShell>
+  );
+}
+
+function compactLoss(amount: number): string {
+  const abs = Math.abs(amount);
+  if (abs >= 1_000_000) {
+    const millions = abs / 1_000_000;
+    return `$${millions >= 10 ? Math.round(millions) : millions.toFixed(1)}M`;
+  }
+  return `$${Math.round(abs / 1000)}K`;
+}
+
+function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
+  const pct =
+    !locked && row.previousClosePrice > 0
+      ? ((row.lossAmount / row.previousClosePrice) * 100).toFixed(1)
+      : null;
+  const href = `/property/${encodeURIComponent(row.listingKey)}`;
+  const bottomLine = locked
+    ? "Sign in to view sold data"
+    : `Sold ${compactLoss(row.lossAmount)} below previous purchase`;
+
+  return (
+    <Link
+      href={href}
+      className="group overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+    >
+      <div className="relative h-[180px] overflow-hidden bg-surface-alt">
+        <SafeImage
+          src={row.imageUrl}
+          alt={row.address}
+          fill
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          className={cn(
+            "object-cover transition-transform duration-500 group-hover:scale-105",
+            locked && "blur-sm scale-105",
+          )}
+        />
+        {locked ? (
+          <SoldLockedOverlay dense />
+        ) : (
+          <Badge tone="navy" className="absolute left-3 top-3 font-bold">
+            {pct}% below last purchase
+          </Badge>
+        )}
+      </div>
+      <div className="p-4">
+        <div className="mb-1 flex items-start justify-between gap-2">
+          <div>
+            <p className="text-h3 text-ink">{locked ? "Sold" : formatPrice(row.closePrice)}</p>
+            {!locked ? (
+              <p className="text-caption text-ink-muted line-through">
+                Prev: {formatPrice(row.previousClosePrice)}
+              </p>
+            ) : null}
+          </div>
+          {!locked ? (
+            <Badge tone="warm" className="shrink-0 px-2 py-0.5 font-bold">
+              Saved {formatPrice(row.lossAmount)}
+            </Badge>
+          ) : null}
+        </div>
+        <p className="truncate text-small font-medium text-ink">{row.address}</p>
+        <p className="mt-0.5 text-caption text-ink-muted">
+          {row.city ? `${row.city} · ` : ""}
+          {bottomLine}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+/** Dedicated /sold-below-last-purchase page — sold below previous purchase rows. */
+export function SoldBelowLastPurchaseBrowse({ content }: { content?: Record<string, unknown> } = {}) {
+  const { user } = useAuth();
+  const { data: feed, isPending, refetch } = useMlsQuery<SoldBelowFeed | null>(
+    ["rail", "sold-below", RAIL_PAGE_LIMIT, user?.id ?? "anon"],
+    () => {
+      const visitor = readClientVisitor();
+      return getSoldBelowPurchase(RAIL_PAGE_LIMIT, {
+        cities: visitor.cities,
+        cache: "no-store",
+      });
+    },
+    null,
+  );
+
+  const eyebrow = textOf(content, "eyebrow", "Buyer's opportunity");
+  const title = textOf(content, "title", "Sold Below Last Purchase");
+  const description = textOf(
+    content,
+    "description",
+    "Properties that recently sold below their previous purchase price — potential value opportunities",
+  );
+  const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
+  const locked = Boolean(!user || feed?.soldLocked);
+
+  return (
+    <RailPageShell eyebrow={eyebrow} title={title} description={description}>
+      {isPending && !feed ? (
+        <PropertyGridSkeleton count={HOME_RAIL_LIMIT} />
+      ) : feed === null ? (
+        <ErrorState
+          title="Could not load sold-below listings"
+          description="Please try again in a moment."
+          onRetry={() => void refetch()}
+        />
+      ) : locked && displayRows.length === 0 ? (
+        <SoldLockedEmptyState onUnlocked={() => void refetch()} />
+      ) : displayRows.length === 0 ? (
+        <EmptyState
+          title="No sold-below listings available"
+          description="We don't have recent homes that sold below their previous purchase right now."
+          action={{ label: "Back to home", href: "/" }}
+        />
+      ) : (
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {displayRows.map((row) => (
             <li key={row.listingKey}>
-              <ProfitableInvestmentCard
-                row={row}
-                locked={locked || row.soldLocked}
-              />
+              <SoldBelowCard row={row} locked={locked || row.soldLocked} />
             </li>
           ))}
         </ul>

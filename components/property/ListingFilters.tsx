@@ -100,7 +100,14 @@ const PANEL_FIELDS = [
   { draft: "ownership", url: "common_interest" },
   { draft: "keywords", url: "keywords" },
   { draft: "soldWithinDays", url: "sold_within_days" },
-  { draft: "openHouse", url: "has_open_house" },
+  { draft: "event", url: "has_open_house" },
+] as const;
+
+/** Events filter — open house / livestream (sale & rent only). */
+const EVENT_OPTIONS = [
+  { value: "", label: "Any" },
+  { value: "openHouse", label: "Open houses only" },
+  { value: "livestream", label: "Livestreams only" },
 ] as const;
 
 type PanelKey = (typeof PANEL_FIELDS)[number]["draft"];
@@ -113,7 +120,7 @@ type Draft = DetailDraft & {
   priceMax: string;
   beds: string;
   baths: string;
-  homeType: string;
+  homeTypes: string[];
   sort: string;
   status: string;
 };
@@ -135,6 +142,7 @@ const ALL_KEYS = [
   "beds_min",
   "baths_min",
   "status",
+  "has_livestream",
   ...PANEL_FIELDS.map((field) => field.url),
 ] as const;
 type FilterKey = (typeof ALL_KEYS)[number];
@@ -157,7 +165,7 @@ const EMPTY_DETAILS: DetailDraft = {
   ownership: "",
   keywords: "",
   soldWithinDays: "",
-  openHouse: "",
+  event: "",
 };
 
 function emptyDraft(transaction: ListingTransaction = "sale"): Draft {
@@ -168,7 +176,7 @@ function emptyDraft(transaction: ListingTransaction = "sale"): Draft {
     priceMax: "",
     beds: "",
     baths: "",
-    homeType: "",
+    homeTypes: [],
     sort: "newest",
     status: transaction === "sold" ? "Sold" : "Active",
   };
@@ -186,28 +194,38 @@ function postalDraft(raw: string | null): string {
   return parsePostalList(raw ?? "").codes.map(formatPostal).join(", ");
 }
 
-function resolveHomeTypeFromParams(params: URLSearchParams): string {
-  if (params.get("type") === "Rental") return "";
-  const homeTypeRaw = paramGet(params, "home_type");
-  const homeTypeUi = homeTypeRaw
-    ? SEARCH_PROPERTY_TYPES.find(
-        (type) =>
-          type.toLowerCase() === homeTypeRaw.toLowerCase() ||
-          ({
-            Detached: "detached",
-            "Semi-Detached": "semi",
-            Townhome: "townhouse",
-            Condo: "condo",
-          }[type] === homeTypeRaw.toLowerCase()),
-      ) ?? homeTypeRaw
-    : "";
-  return paramGet(params, "type") || homeTypeUi || "";
+const UI_TO_HOME_TYPE: Record<string, string> = {
+  Detached: "detached",
+  "Semi-Detached": "semi",
+  Townhome: "townhouse",
+  Condo: "condo",
+};
+
+function resolveHomeTypesFromParams(params: URLSearchParams): string[] {
+  if (params.get("type") === "Rental") return [];
+  const fromHomeType = params
+    .getAll("home_type")
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim().toLowerCase())
+    .filter((value) => value === "detached" || value === "semi" || value === "townhouse" || value === "condo");
+  if (fromHomeType.length > 0) return Array.from(new Set(fromHomeType));
+  const legacyType = paramGet(params, "type");
+  if (!legacyType) return [];
+  const mapped = UI_TO_HOME_TYPE[legacyType];
+  return mapped ? [mapped] : [];
 }
 
 function draftFromParams(params: URLSearchParams): Draft {
+  const livestream = paramGet(params, "has_livestream", "livestream");
   const openHouse = paramGet(params, "has_open_house", "openHouse");
   const transaction = parseTransactionParam(params);
   const hasSemantic = Boolean(paramGet(params, "semantic", "ai"));
+  const event =
+    livestream === "1" || livestream === "true"
+      ? "livestream"
+      : openHouse === "1" || openHouse === "true"
+        ? "openHouse"
+        : "";
   return {
     city: paramGet(params, "city"),
     postal: postalDraft(paramGet(params, "postal_code", "postal")),
@@ -226,13 +244,13 @@ function draftFromParams(params: URLSearchParams): Draft {
     ownership: paramGet(params, "common_interest", "ownership"),
     keywords: paramGet(params, "keywords"),
     soldWithinDays: paramGet(params, "sold_within_days", "soldWithinDays"),
-    openHouse: openHouse === "1" || openHouse === "true" ? "1" : "",
+    event,
     transaction,
     priceMin: paramGet(params, "price_min", "priceMin"),
     priceMax: paramGet(params, "price_max", "priceMax"),
     beds: paramGet(params, "bedrooms", "beds_min", "beds"),
     baths: paramGet(params, "bathrooms", "baths_min", "baths"),
-    homeType: resolveHomeTypeFromParams(params),
+    homeTypes: resolveHomeTypesFromParams(params),
     sort: params.get("sort") ?? (hasSemantic ? RELEVANCE_SORT.value : "newest"),
     status:
       transaction === "sold"
@@ -255,7 +273,7 @@ function sameDraft(a: Draft, b: Draft) {
     a.priceMax === b.priceMax &&
     a.beds === b.beds &&
     a.baths === b.baths &&
-    a.homeType === b.homeType &&
+    a.homeTypes.join(",") === b.homeTypes.join(",") &&
     a.sort === b.sort &&
     a.status === b.status &&
     PANEL_FIELDS.every((field) => a[field.draft] === b[field.draft])
@@ -305,11 +323,17 @@ export function ListingFilters({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [sheetOpen, params]);
 
-  const update = (changes: Record<string, string | null>) => {
+  const update = (changes: Record<string, string | string[] | null>) => {
     const staged = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(changes)) {
-      if (value === null || value === "") staged.delete(key);
-      else staged.set(key, value);
+      if (value === null || value === "") {
+        staged.delete(key);
+      } else if (Array.isArray(value)) {
+        staged.delete(key);
+        for (const item of value) staged.append(key, item);
+      } else {
+        staged.set(key, value);
+      }
     }
     staged.delete("page");
     const next = canonicalizeListingParams(staged);
@@ -401,7 +425,7 @@ export function ListingFilters({
         priceMin: keepMin ? current.priceMin : "",
         priceMax: keepMax ? current.priceMax : "",
         status: next === "sold" ? "Sold" : "Active",
-        openHouse: next === "sold" ? "" : current.openHouse,
+        event: next === "sold" ? "" : current.event,
         soldWithinDays: next === "sold" ? current.soldWithinDays : "",
         listedSince: next === "sold" ? "" : current.listedSince,
       };
@@ -456,8 +480,8 @@ export function ListingFilters({
       beds_min: draft.beds || null,
       bathrooms: draft.baths || null,
       baths_min: draft.baths || null,
-      type: draft.homeType || null,
-      home_type: null,
+      type: null,
+      home_type: draft.homeTypes.length ? draft.homeTypes : null,
       sort: draft.sort || null,
       city: nextCity,
       postal_code: postal.codes.join(",") || null,
@@ -481,7 +505,10 @@ export function ListingFilters({
           .filter(Boolean)
           .join(",") || null,
       sold_within_days: draft.transaction === "sold" ? draft.soldWithinDays || null : null,
-      has_open_house: draft.transaction === "sold" ? null : draft.openHouse || null,
+      has_open_house:
+        draft.transaction === "sold" || draft.event !== "openHouse" ? null : "1",
+      has_livestream:
+        draft.transaction === "sold" || draft.event !== "livestream" ? null : "1",
     });
     setSheetOpen(false);
     setPanelTab("filters");
@@ -493,7 +520,7 @@ export function ListingFilters({
   const draftRent = draft.transaction === "rent";
   /** Tablet / desktop → centered dialog; phones → side sheet. */
   const useDialog = useMediaQuery("(min-width: 768px)");
-  const activeType = resolveHomeTypeFromParams(params) || null;
+  const activeHomeTypes = resolveHomeTypesFromParams(params);
   const appliedAge = matchPropertyAgePreset(
     Number(params.get("year_built_min")) || null,
     Number(params.get("year_built_max")) || null,
@@ -507,6 +534,8 @@ export function ListingFilters({
     if (key === "transaction_type" && params.get("transaction_type") === "sale") return false;
     // Age presets may set both bounds — keep a single pill (prefer min).
     if (key === "year_built_max" && appliedAge && params.get("year_built_min")) return false;
+    // Livestream wins — don't double-count an open-house flag beside it.
+    if (key === "has_open_house" && params.get("has_livestream")) return false;
     if (key === "status") {
       const status = (params.get("status") ?? "").toLowerCase();
       if (transaction === "sold" && status === "sold") return false;
@@ -526,6 +555,8 @@ export function ListingFilters({
     "baths_min",
     "search",
     "sort",
+    "has_open_house",
+    "has_livestream",
   ]);
   const sheetFilterCount = appliedKeys.filter((key) => !barKeys.has(key)).length;
   /** Phones hide the chip rail — badge counts every active filter except free-text search. */
@@ -556,12 +587,16 @@ export function ListingFilters({
     const keepMax = isPriceAllowed(schema, next, currentMax);
     update({
       transaction_type: next === "sale" ? null : next,
-      type: legacyRent ? null : activeType,
-      home_type: null,
+      type: null,
+      home_type: legacyRent ? null : (activeHomeTypes.length ? activeHomeTypes : null),
       price_min: keepMin ? priceMin || null : null,
       price_max: keepMax ? priceMax || null : null,
       status: next === "sold" ? "Sold" : null,
-      has_open_house: next === "sold" ? null : paramGet(params, "has_open_house") || null,
+      has_open_house:
+        next === "sold" || paramGet(params, "has_livestream")
+          ? null
+          : paramGet(params, "has_open_house") || null,
+      has_livestream: next === "sold" ? null : paramGet(params, "has_livestream") || null,
       sold_within_days: next === "sold" ? paramGet(params, "sold_within_days") || null : null,
       listed_since: next === "sold" ? null : paramGet(params, "listed_since") || null,
     });
@@ -711,19 +746,23 @@ export function ListingFilters({
             <h3 className="text-small font-semibold text-ink">Home type</h3>
             <div className="flex flex-wrap gap-2">
               <ChipToggle
-                active={!draft.homeType}
-                onClick={() => setDraft((d) => ({ ...d, homeType: "" }))}
+                active={draft.homeTypes.length === 0}
+                onClick={() => setDraft((d) => ({ ...d, homeTypes: [] }))}
               >
                 All
               </ChipToggle>
               {SEARCH_PROPERTY_TYPES.map((type) => (
+                // Luxury is excluded by SEARCH_PROPERTY_TYPES.
+                // Map UI labels to backend home_type values.
                 <ChipToggle
                   key={type}
-                  active={draft.homeType === type}
+                  active={draft.homeTypes.includes(UI_TO_HOME_TYPE[type])}
                   onClick={() =>
                     setDraft((d) => ({
                       ...d,
-                      homeType: d.homeType === type ? "" : type,
+                      homeTypes: d.homeTypes.includes(UI_TO_HOME_TYPE[type])
+                        ? d.homeTypes.filter((value) => value !== UI_TO_HOME_TYPE[type])
+                        : [...d.homeTypes, UI_TO_HOME_TYPE[type]],
                     }))
                   }
                 >
@@ -764,6 +803,14 @@ export function ListingFilters({
   const bathsActive = Boolean(baths);
   const defaultSort = hasSemantic ? RELEVANCE_SORT.value : "newest";
   const sortActive = sortValue !== defaultSort;
+  const eventsValue = paramGet(params, "has_livestream")
+    ? "livestream"
+    : paramGet(params, "has_open_house")
+      ? "openHouse"
+      : "";
+  const eventsLabel =
+    EVENT_OPTIONS.find((option) => option.value === eventsValue)?.label ?? "Events";
+  const eventsActive = Boolean(eventsValue);
 
   return (
     <div className="space-y-3">
@@ -907,6 +954,35 @@ export function ListingFilters({
               )}
             </FilterChipMenu>
 
+            {transaction !== "sold" ? (
+              <FilterChipMenu
+                id="bar-events"
+                label="Events"
+                display={eventsLabel}
+                active={eventsActive}
+              >
+                {(close) => (
+                  <FilterMenuPanel title="Events">
+                    {EVENT_OPTIONS.map((option) => (
+                      <FilterChipOption
+                        key={option.value || "any"}
+                        selected={eventsValue === option.value}
+                        onClick={() => {
+                          update({
+                            has_open_house: option.value === "openHouse" ? "1" : null,
+                            has_livestream: option.value === "livestream" ? "1" : null,
+                          });
+                          close();
+                        }}
+                      >
+                        {option.label}
+                      </FilterChipOption>
+                    ))}
+                  </FilterMenuPanel>
+                )}
+              </FilterChipMenu>
+            ) : null}
+
             <FilterChipMenu
               id="bar-sort"
               label="Sort listings"
@@ -972,7 +1048,11 @@ export function ListingFilters({
             />
           ))}
           {appliedKeys
-            .filter((key) => key !== "postal_code" && !barKeys.has(key))
+            .filter((key) => {
+              if (key === "postal_code" || barKeys.has(key)) return false;
+              if (key === "stories_max" && params.get("stories_min")) return false;
+              return true;
+            })
             .map((key) => (
               <FilterPill
                 key={key}
@@ -985,6 +1065,8 @@ export function ListingFilters({
                         ? { semantic: null, sort: null }
                         : key === "type" || key === "home_type"
                           ? { type: null, home_type: null }
+                          : key === "stories_min" && params.get("stories_max")
+                            ? { stories_min: null, stories_max: null }
                           : key === "year_built_min" && appliedAge
                             ? { year_built_min: null, year_built_max: null }
                             : key === "year_built_max" && appliedAge
@@ -1177,8 +1259,9 @@ function FilterFields({
   // Schema still gates extras: fees, listed-since, building, ownership, keywords.
   const show = (field: Parameters<typeof isSheetFieldVisible>[2]) =>
     isSheetFieldVisible(schema, transaction, field);
-  const isRent = transaction === "rent";
   const isSold = transaction === "sold";
+  const floorsMinNum = draft.floors ? Number(draft.floors) : null;
+  const floorsMaxNum = draft.floorsMax ? Number(draft.floorsMax) : null;
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -1244,14 +1327,47 @@ function FilterFields({
           suffix="+"
           onChange={(garages) => setDraft((d) => ({ ...d, garages }))}
         />
-        <ChipField
-          label="Floors"
-          value={draft.floors}
-          options={FLOOR_OPTIONS}
-          suffix="+"
-          onChange={(floors) => setDraft((d) => ({ ...d, floors }))}
-        />
       </div>
+
+      {show("storeys") ? (
+        <fieldset>
+          <legend className="text-small font-medium text-ink">Floors</legend>
+          <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ChipField
+              label="Min"
+              value={draft.floors}
+              options={FLOOR_OPTIONS}
+              isDisabled={(option) => floorsMaxNum !== null && option > floorsMaxNum}
+              onChange={(floors) =>
+                setDraft((d) => {
+                  const nextMin = floors ? Number(floors) : null;
+                  const currentMax = d.floorsMax ? Number(d.floorsMax) : null;
+                  if (nextMin !== null && currentMax !== null && nextMin > currentMax) {
+                    return { ...d, floors, floorsMax: floors };
+                  }
+                  return { ...d, floors };
+                })
+              }
+            />
+            <ChipField
+              label="Max"
+              value={draft.floorsMax}
+              options={FLOOR_OPTIONS}
+              isDisabled={(option) => floorsMinNum !== null && option < floorsMinNum}
+              onChange={(floorsMax) =>
+                setDraft((d) => {
+                  const nextMax = floorsMax ? Number(floorsMax) : null;
+                  const currentMin = d.floors ? Number(d.floors) : null;
+                  if (nextMax !== null && currentMin !== null && nextMax < currentMin) {
+                    return { ...d, floors: floorsMax, floorsMax };
+                  }
+                  return { ...d, floorsMax };
+                })
+              }
+            />
+          </div>
+        </fieldset>
+      ) : null}
 
       <div className="space-y-1.5">
         <span className="block text-small font-medium text-ink">Basement</span>
@@ -1288,41 +1404,6 @@ function FilterFields({
           }))
         }
       />
-
-      {!isSold ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Listing status</span>
-          <div className="flex flex-wrap gap-2">
-            {STATUS_TABS.filter((tab) => tab.group !== "sold").map((tab) => (
-              <ChipToggle
-                key={tab.param}
-                active={
-                  tab.group === "active"
-                    ? !draft.status || draft.status.toLowerCase() === "active"
-                    : draft.status.toLowerCase() === tab.param.toLowerCase()
-                }
-                onClick={() =>
-                  setDraft((d) => ({
-                    ...d,
-                    status: tab.param,
-                  }))
-                }
-              >
-                {statusLabel(tab.param, isRent)}
-              </ChipToggle>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {show("storeys") ? (
-        <ChipField
-          label="Most floors"
-          value={draft.floorsMax}
-          options={FLOOR_OPTIONS}
-          onChange={(floorsMax) => setDraft((d) => ({ ...d, floorsMax }))}
-        />
-      ) : null}
 
       {show("maintenance") ? (
         <fieldset>
@@ -1458,30 +1539,22 @@ function FilterFields({
       ) : null}
 
       {!isSold ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Open house</span>
-          <div className="flex flex-wrap gap-2">
-            <ChipToggle
-              active={draft.openHouse === "1"}
-              onClick={() =>
-                setDraft((d) => ({ ...d, openHouse: d.openHouse === "1" ? "" : "1" }))
-              }
-            >
-              Has an upcoming open house
-            </ChipToggle>
-          </div>
-        </div>
+        <Field label="Events" htmlFor="sheet-events">
+          <Select
+            id="sheet-events"
+            value={draft.event}
+            onChange={(event) => setDraft((d) => ({ ...d, event: event.target.value }))}
+          >
+            {EVENT_OPTIONS.map((option) => (
+              <option key={option.value || "any"} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
     </div>
   );
-}
-
-function statusLabel(status: string, rent: boolean): string {
-  const tab = STATUS_TABS.find((t) => t.param.toLowerCase() === status.toLowerCase());
-  if (!tab) return status;
-  if (rent && tab.group === "active") return "For Lease";
-  if (rent && tab.group === "sold") return "Leased";
-  return tab.label;
 }
 
 /** Property age dropdown + optional “built in or before” — mutually exclusive. */
@@ -1552,12 +1625,14 @@ function ChipField({
   value,
   options,
   suffix = "",
+  isDisabled,
   onChange,
 }: {
   label: string;
   value: string;
   options: readonly number[];
   suffix?: string;
+  isDisabled?: (option: number) => boolean;
   onChange: (next: string) => void;
 }) {
   return (
@@ -1570,8 +1645,15 @@ function ChipField({
         {options.map((option) => (
           <ChipToggle
             key={option}
+            disabled={isDisabled?.(option)}
+            className={cn(
+              isDisabled?.(option) ? "cursor-not-allowed opacity-50 hover:border-line hover:text-ink-muted" : "",
+            )}
             active={value === String(option)}
-            onClick={() => onChange(value === String(option) ? "" : String(option))}
+            onClick={() => {
+              if (isDisabled?.(option)) return;
+              onChange(value === String(option) ? "" : String(option));
+            }}
           >
             {option}
             {suffix}
@@ -1617,8 +1699,10 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
       return `Sold in last ${value} days`;
     case "garages_min":
       return `${value}+ garage`;
-    case "stories_min":
-      return `${value}+ floors`;
+    case "stories_min": {
+      const max = params.get("stories_max");
+      return max ? `Floors: ${value}-${max}` : `At least ${value} floors`;
+    }
     case "basement": {
       const labels: Record<string, string> = {
         yes: "Has basement",
@@ -1645,8 +1729,10 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
       if (age) return `Age: ${age.label}`;
       return `Built ${value} or earlier`;
     }
-    case "stories_max":
-      return `Up to ${value} floors`;
+    case "stories_max": {
+      const min = params.get("stories_min");
+      return min ? `Floors: ${min}-${value}` : `Up to ${value} floors`;
+    }
     case "maintenance_fee_min":
       return `Fees from ${formatPrice(Number(value))}/mo`;
     case "maintenance_fee_max":
@@ -1672,7 +1758,9 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
     case "price_max":
       return `Max ${formatPrice(Number(value))}`;
     case "has_open_house":
-      return "Open house";
+      return "Open houses only";
+    case "has_livestream":
+      return "Livestreams only";
     case "poly": {
       const school = params.get("school")?.trim();
       if (!school) return "Drawn area";

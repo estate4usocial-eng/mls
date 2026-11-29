@@ -201,6 +201,10 @@ function deriveBadge(
   if (featured) return featured;
 
   if (isUpcomingOpenHouse(raw.next_open_house)) {
+    const livestreamUrl = raw.next_open_house?.livestream_url?.trim();
+    if (raw.has_livestream === true || livestreamUrl) {
+      return { label: "Livestream", tone: "livestream" };
+    }
     return { label: "Open House", tone: "openHouse" };
   }
 
@@ -403,8 +407,15 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     priceChangedAt: raw.price_change_timestamp ?? null,
     nextOpenHouse:
       raw.next_open_house?.start
-        ? { start: raw.next_open_house.start, end: raw.next_open_house.end ?? null }
+        ? {
+            start: raw.next_open_house.start,
+            end: raw.next_open_house.end ?? null,
+            livestreamUrl: raw.next_open_house.livestream_url?.trim() || null,
+          }
         : null,
+    hasLivestream:
+      raw.has_livestream === true ||
+      Boolean(raw.next_open_house?.livestream_url?.trim()),
   };
 }
 

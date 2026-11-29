@@ -149,7 +149,11 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
     // Repeatable: buildQuery() appends one key per entry, which DRF reads via
     // getlist(). Only sent when the caller passes real feed values.
     property_sub_type: query.propertySubTypes?.length ? query.propertySubTypes : undefined,
-    home_type: query.type ? HOME_TYPE_PARAM[query.type] : undefined,
+    home_type: query.homeTypes?.length
+      ? query.homeTypes
+      : query.type
+        ? HOME_TYPE_PARAM[query.type]
+        : undefined,
     // Matched against the listing description (public_remarks), OR'ed.
     keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
     year_built_max: query.yearBuiltMax,
@@ -166,7 +170,8 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
     polygon: query.polygon ? JSON.stringify(query.polygon) : undefined,
     // Backend normalises spaces/case; FSAs prefix-match, full codes are exact.
     postal_code: query.postalCodes?.length ? query.postalCodes.join(",") : undefined,
-    has_open_house: query.openHouse ? "1" : undefined,
+    has_open_house: query.livestream ? undefined : query.openHouse ? "1" : undefined,
+    has_livestream: query.livestream ? "1" : undefined,
     allow_fallback: "false",
   };
 }
@@ -333,6 +338,8 @@ export async function getPropertyFacets(
       property_sub_type?: Record<string, number>;
       price_buckets?: Array<{ min: number; max: number | null; count: number }>;
       open_house?: number;
+      livestream?: number;
+      livestreams?: number;
     }>(`${MLS}/properties/facets/`, {
       revalidate: 300,
       ...options,
@@ -356,7 +363,11 @@ export async function getPropertyFacets(
         property_sub_type: query.propertySubTypes?.length
           ? query.propertySubTypes
           : undefined,
-        home_type: query.type ? HOME_TYPE_PARAM[query.type] : undefined,
+        home_type: query.homeTypes?.length
+          ? query.homeTypes
+          : query.type
+            ? HOME_TYPE_PARAM[query.type]
+            : undefined,
         keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
         year_built_max: query.yearBuiltMax,
         stories_max: query.storiesMax,
@@ -366,7 +377,8 @@ export async function getPropertyFacets(
         structure_type: query.buildingType,
         common_interest: query.ownership,
         postal_code: query.postalCodes?.length ? query.postalCodes.join(",") : undefined,
-        has_open_house: query.openHouse ? "1" : undefined,
+        has_open_house: query.livestream ? undefined : query.openHouse ? "1" : undefined,
+        has_livestream: query.livestream ? "1" : undefined,
       },
     });
     return {
@@ -377,6 +389,12 @@ export async function getPropertyFacets(
       priceBuckets: data.price_buckets ?? [],
       // Older backends omit it; null hides the tab rather than showing "0".
       openHouse: typeof data.open_house === "number" ? data.open_house : null,
+      livestream:
+        typeof data.livestream === "number"
+          ? data.livestream
+          : typeof data.livestreams === "number"
+            ? data.livestreams
+            : null,
     };
   } catch {
     return null;

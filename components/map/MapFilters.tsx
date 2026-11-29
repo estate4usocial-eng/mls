@@ -45,7 +45,6 @@ import {
 } from "@/lib/search/listingFilterOptions";
 import { formatPrice } from "@/lib/utils/format";
 import { formatPostal, looksLikePostal, parsePostalList } from "@/lib/utils/postal";
-import { STATUS_TABS } from "@/lib/utils/status";
 
 /**
  * Map search filters — same panel UX as listings: Filters | AI Search pills,
@@ -86,7 +85,8 @@ interface Draft {
   yearBuiltMin: string;
   yearBuiltMax: string;
   status: string;
-  openHouse: boolean;
+  /** "" | openHouse | livestream — sale/rent only. */
+  event: string;
 }
 
 const str = (value: number | undefined) => (value ? String(value) : "");
@@ -117,7 +117,7 @@ function draftFromQuery(query: ListingQuery): Draft {
     yearBuiltMin: str(query.yearBuiltMin),
     yearBuiltMax: str(query.yearBuiltMax),
     status: query.status ?? "",
-    openHouse: Boolean(query.openHouse),
+    event: query.livestream ? "livestream" : query.openHouse ? "openHouse" : "",
   };
 }
 
@@ -141,7 +141,7 @@ function emptyDraft(transaction: ListingTransaction = "sale"): Draft {
     yearBuiltMin: "",
     yearBuiltMax: "",
     status: "",
-    openHouse: false,
+    event: "",
   };
 }
 
@@ -176,6 +176,7 @@ function countSheetFilters(query: ListingQuery): number {
     query.yearBuiltMax,
     query.status,
     query.openHouse,
+    query.livestream,
     query.polygon?.length,
   ].filter(Boolean).length;
 }
@@ -218,6 +219,7 @@ export function MapFilters({
     query.yearBuiltMax,
     query.status,
     query.openHouse,
+    query.livestream,
   ].join("|");
   const [lastQueryKey, setLastQueryKey] = useState(queryKey);
   if (queryKey !== lastQueryKey) {
@@ -284,7 +286,7 @@ export function MapFilters({
         priceMin: keepMin ? current.priceMin : "",
         priceMax: keepMax ? current.priceMax : "",
         status: next === "sold" ? "Sold" : "Active",
-        openHouse: next === "sold" ? false : current.openHouse,
+        event: next === "sold" ? "" : current.event,
       };
     });
   };
@@ -335,7 +337,10 @@ export function MapFilters({
         draft.transaction === "sold"
           ? "Sold"
           : draft.status || "Active",
-      openHouse: draft.transaction === "sold" ? undefined : draft.openHouse || undefined,
+      openHouse:
+        draft.transaction === "sold" || draft.event !== "openHouse" ? undefined : true,
+      livestream:
+        draft.transaction === "sold" || draft.event !== "livestream" ? undefined : true,
       soldWithinDays: draft.transaction === "sold" ? query.soldWithinDays : undefined,
     });
     setSheetOpen(false);
@@ -658,10 +663,7 @@ function FilterFields({
   postalError: string | null;
   clearPostalError: () => void;
 }) {
-  const isRent = transaction === "rent";
   const isSold = transaction === "sold";
-  const toggle = (key: "garages" | "floors" | "status", value: string) =>
-    setDraft((d) => ({ ...d, [key]: d[key] === value ? "" : value }));
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -753,43 +755,17 @@ function FilterFields({
       <MapYearBuiltFields draft={draft} setDraft={setDraft} />
 
       {!isSold ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Listing status</span>
-          <div className="flex flex-wrap gap-2">
-            {STATUS_TABS.filter((tab) => tab.group !== "sold").map((tab) => (
-              <ChipToggle
-                key={tab.param}
-                active={
-                  tab.group === "active"
-                    ? !draft.status || draft.status.toLowerCase() === "active"
-                    : draft.status.toLowerCase() === tab.param.toLowerCase()
-                }
-                onClick={() =>
-                  setDraft((d) => ({
-                    ...d,
-                    status: tab.param,
-                  }))
-                }
-              >
-                {statusLabel(tab.param, isRent)}
-              </ChipToggle>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {!isSold ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Open house</span>
-          <div className="flex flex-wrap gap-2">
-            <ChipToggle
-              active={draft.openHouse}
-              onClick={() => setDraft((d) => ({ ...d, openHouse: !d.openHouse }))}
-            >
-              Has an upcoming open house
-            </ChipToggle>
-          </div>
-        </div>
+        <Field label="Events" htmlFor="map-sheet-events">
+          <Select
+            id="map-sheet-events"
+            value={draft.event}
+            onChange={(event) => setDraft((d) => ({ ...d, event: event.target.value }))}
+          >
+            <option value="">Any</option>
+            <option value="openHouse">Open houses only</option>
+            <option value="livestream">Livestreams only</option>
+          </Select>
+        </Field>
       ) : null}
     </div>
   );
@@ -894,14 +870,6 @@ function ChipField({
       </div>
     </div>
   );
-}
-
-function statusLabel(status: string, rent: boolean): string {
-  const tab = STATUS_TABS.find((t) => t.param.toLowerCase() === status.toLowerCase());
-  if (!tab) return status;
-  if (rent && tab.group === "active") return "For Lease";
-  if (rent && tab.group === "sold") return "Leased";
-  return tab.label;
 }
 
 function FilterIcon() {

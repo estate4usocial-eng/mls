@@ -55,5 +55,7 @@ function listingQueryFromParams(params: URLSearchParams): ListingQuery {
   const query = cityFromSearch
     ? { ...parsed, city: cityFromSearch, search: undefined }
     : parsed;
-  return query.status || query.openHouse ? query : { ...query, status: "Active" };
+  return query.status || query.openHouse || query.livestream
+    ? query
+    : { ...query, status: "Active" };
 }

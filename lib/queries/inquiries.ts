@@ -22,6 +22,8 @@ export interface InquiryInput {
   newsletter_opt_in?: boolean;
   /** Preconstruction VIP waitlist (mls-v2 `PropertyInquiry.is_vip_list`). */
   is_vip_list?: boolean;
+  /** Optional structured metadata for reporting-friendly lead attribution. */
+  metadata_json?: Record<string, unknown>;
 }
 
 /** Showing request / listing enquiry. Write-only: no cache entry changes. */

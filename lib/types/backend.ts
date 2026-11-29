@@ -113,8 +113,14 @@ export interface BackendPropertySummary {
   /** G7 — previous list price, for the "Price Drop" badge. */
   previous_list_price?: string | null;
   price_change_timestamp?: string | null;
-  /** G6 — next scheduled open house, for the "Open House" badge. */
-  next_open_house?: { start?: string | null; end?: string | null } | null;
+  /** G6 — next scheduled open house, for the "Open House" / livestream badge. */
+  next_open_house?: {
+    start?: string | null;
+    end?: string | null;
+    livestream_url?: string | null;
+  } | null;
+  /** True when an upcoming open house has a non-empty livestream_url. */
+  has_livestream?: boolean | null;
 
   /*
    * Fields below are not declared in PropertySerializer.Meta.fields, but the

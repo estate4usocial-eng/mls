@@ -14,7 +14,6 @@ import { readClientVisitor } from "@/lib/personalize/clientVisitor";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
 import { formatPrice } from "@/lib/utils/format";
-import { buildListingHref } from "@/lib/utils/searchParams";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -46,7 +45,7 @@ export function SoldBelowLastPurchase({ content }: { content?: Record<string, un
   );
   const action = {
     label: textOf(content, "actionLabel", "View All Sold Data"),
-    href: textOf(content, "actionHref", buildListingHref({ status: "Sold" })),
+    href: textOf(content, "actionHref", "/sold-below-last-purchase"),
   };
 
   const refetch = () => {

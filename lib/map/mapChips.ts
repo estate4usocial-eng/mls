@@ -37,7 +37,8 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
       label: STATUS_TABS.find((tab) => tab.group === group)?.label ?? query.status,
     });
   }
-  if (query.openHouse) chips.push({ key: "openHouse", label: "Open house" });
+  if (query.livestream) chips.push({ key: "livestream", label: "Livestreams only" });
+  else if (query.openHouse) chips.push({ key: "openHouse", label: "Open houses only" });
   if (query.type) chips.push({ key: "type", label: query.type });
   if (query.priceMin && query.priceMax) {
     chips.push({
@@ -106,7 +107,9 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
     case "status":
       return { ...query, status: undefined };
     case "openHouse":
-      return { ...query, openHouse: undefined };
+      return { ...query, openHouse: undefined, livestream: undefined };
+    case "livestream":
+      return { ...query, livestream: undefined, openHouse: undefined };
     case "type":
       return { ...query, type: undefined };
     case "price":

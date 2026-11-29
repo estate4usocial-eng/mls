@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Banner, Card, InlineStack, Text } from "@shopify/polaris";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -117,6 +118,25 @@ export function StudioAlert({ children }: { children: ReactNode }) {
   );
 }
 
+/** Polaris-backed banner for consistent callouts across Studio surfaces. */
+export function StudioBanner({
+  tone = "info",
+  title,
+  children,
+}: {
+  tone?: "info" | "success" | "warning" | "critical";
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Banner tone={tone} title={title}>
+      <Text as="p" variant="bodyMd">
+        {children}
+      </Text>
+    </Banner>
+  );
+}
+
 export function StudioEmpty({
   title,
   children,
@@ -161,6 +181,35 @@ export function StudioPanel({
       ) : null}
       <div className={title || action ? "mt-3" : undefined}>{children}</div>
     </section>
+  );
+}
+
+/** Wrapper for section cards using Polaris spacing/typography defaults. */
+export function StudioCardSection({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <InlineStack align="space-between" blockAlign="start" gap="400">
+        <div>
+          <Text as="h2" variant="headingMd">
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text as="p" tone="subdued" variant="bodySm">
+              {subtitle}
+            </Text>
+          ) : null}
+        </div>
+      </InlineStack>
+      <div className="mt-3">{children}</div>
+    </Card>
   );
 }
 

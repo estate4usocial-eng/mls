@@ -47,6 +47,7 @@ export function Badge({
 const PROPERTY_BADGE_TONES: Record<PropertyBadge["tone"], BadgeTone> = {
   new: "dark",
   openHouse: "warm",
+  livestream: "navy",
   priceDrop: "navy",
   sold: "negative",
   featured: "gold",

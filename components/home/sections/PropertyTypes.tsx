@@ -59,8 +59,8 @@ const TILES: Array<{
   {
     icon: "luxury",
     label: "Luxury",
-    // For-sale ≥3500 sq ft — size filter only, not a home type.
-    href: "/listings?sqft_min=3500",
+    // For-sale detached, ≥3500 sq ft, 2+ garages.
+    href: "/listings?type=Detached&sqft_min=3500&garages_min=2",
     Icon: IconLuxury,
     uiType: "Luxury",
   },

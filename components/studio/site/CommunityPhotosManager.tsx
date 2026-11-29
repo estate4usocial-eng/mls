@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -92,6 +93,7 @@ export function CommunityPhotosManager({
   rows: Array<Record<string, unknown>>;
 }) {
   const keys = useUserKeys();
+  const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
   const list = useEditorialList("community-images", initialRows);
   const serverRows = list.data?.results ?? initialRows;
@@ -162,6 +164,7 @@ export function CommunityPhotosManager({
       const latest = await loadLatest();
       setItems(latest);
       setNotice(`Saved photo for ${row.cityLabel}.`);
+      feedback.toast(`Saved photo for ${row.cityLabel}.`);
     } catch (caught) {
       setError(errorMessage(caught, "Could not save that photo."));
     } finally {
@@ -180,7 +183,12 @@ export function CommunityPhotosManager({
       );
       return;
     }
-    if (!window.confirm(`Remove the curated photo for “${row.cityLabel}”? The site will fall back to the default image.`)) {
+    const accepted = await feedback.confirm({
+      title: "Remove curated photo?",
+      message: `Remove the curated photo for “${row.cityLabel}”? The site will fall back to the default image.`,
+      destructive: true,
+    });
+    if (!accepted) {
       return;
     }
     setBusyKey(row.cityKey);
@@ -193,6 +201,7 @@ export function CommunityPhotosManager({
       const latest = await loadLatest();
       setItems(latest);
       setNotice(`Removed curated photo for ${row.cityLabel}.`);
+      feedback.toast(`Removed curated photo for ${row.cityLabel}.`);
     } catch (caught) {
       setError(errorMessage(caught, "Could not remove that photo."));
     } finally {

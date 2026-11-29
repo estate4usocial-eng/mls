@@ -207,7 +207,16 @@ export function fromBackendParams(filters: SavedFilters): ListingQuery {
     })(),
     propertySubTypes: subTypes.length ? subTypes : undefined,
     postalCodes: postal.length ? postal : undefined,
-    openHouse: filters.has_open_house === "1" || filters.has_open_house === "true" || undefined,
+    openHouse:
+      filters.has_livestream === "1" || filters.has_livestream === "true"
+        ? undefined
+        : filters.has_open_house === "1" || filters.has_open_house === "true" || undefined,
+    livestream:
+      filters.has_livestream === "1" ||
+      filters.has_livestream === "true" ||
+      filters.livestream === "1" ||
+      filters.livestream === "true" ||
+      undefined,
     polygon: parsePolygonJson(filters.polygon),
     semantic: filters.semantic?.trim() || undefined,
     sort: sort === "relevance" && !filters.semantic ? "newest" : sort,
@@ -264,7 +273,8 @@ export function describeCriteria(query: ListingQuery): string[] {
     const group = backendStatusGroup(query.status);
     chips.push(STATUS_TABS.find((tab) => tab.group === group)?.label ?? query.status);
   }
-  if (query.openHouse) chips.push("Open house");
+  if (query.livestream) chips.push("Livestreams only");
+  else if (query.openHouse) chips.push("Open houses only");
   if (query.type) chips.push(query.type);
   if (query.priceMin && query.priceMax) {
     chips.push(`${formatPriceCompact(query.priceMin)} – ${formatPriceCompact(query.priceMax)}`);
@@ -317,7 +327,8 @@ export function defaultSearchName(query: ListingQuery): string {
   if (query.priceMax) name += ` under ${formatPriceCompact(query.priceMax)}`;
   else if (query.priceMin) name += ` from ${formatPriceCompact(query.priceMin)}`;
   if (query.bedsMin) name += `, ${query.bedsMin}+ beds`;
-  if (query.openHouse) name += " with open houses";
+  if (query.livestream) name += " with livestreams";
+  else if (query.openHouse) name += " with open houses";
   return name.slice(0, 120);
 }
 

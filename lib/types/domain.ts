@@ -42,7 +42,7 @@ export type ListingTransaction = "sale" | "rent" | "sold";
 
 export interface PropertyBadge {
   label: string;
-  tone: "new" | "openHouse" | "priceDrop" | "sold" | "featured" | "exclusive";
+  tone: "new" | "openHouse" | "livestream" | "priceDrop" | "sold" | "featured" | "exclusive";
 }
 
 export interface PropertySummary {
@@ -92,8 +92,14 @@ export interface PropertySummary {
   /** previous_list_price — drives the "Price Drop" badge (G7). */
   previousListPrice: number | null;
   priceChangedAt: string | null;
-  /** next_open_house — drives the "Open House" badge (G6). */
-  nextOpenHouse: { start: string; end: string | null } | null;
+  /** next_open_house — drives the "Open House" / livestream badge (G6). */
+  nextOpenHouse: {
+    start: string;
+    end: string | null;
+    livestreamUrl: string | null;
+  } | null;
+  /** True when an upcoming open house has a livestream URL. */
+  hasLivestream: boolean;
 }
 
 export interface PropertyRoom {
@@ -246,6 +252,11 @@ export interface ListingQuery {
    */
   transaction?: ListingTransaction;
   type?: string;
+  /**
+   * Backend home_type values for multi-select chip filtering:
+   * detached | semi | townhouse | condo.
+   */
+  homeTypes?: string[];
   priceMin?: number;
   priceMax?: number;
   bedsMin?: number;
@@ -305,6 +316,12 @@ export interface ListingQuery {
   /** Only listings with an upcoming open house (today onwards). */
   openHouse?: boolean;
   /**
+   * Only listings with an upcoming open house that has a livestream URL.
+   * Backend `has_livestream=1` (alias `livestream=1`). Wins over `openHouse`
+   * when both are sent.
+   */
+  livestream?: boolean;
+  /**
    * AI search's soft preferences ("near subway, big backyard"). URL `ai`.
    * Never filters: with the "relevance" sort the backend ranks the filtered
    * results by listing-description similarity to it.
@@ -349,6 +366,8 @@ export interface PropertyFacets {
   priceBuckets: Array<{ min: number; max: number | null; count: number }>;
   /** Listings with an upcoming open house; null when the backend omits it. */
   openHouse?: number | null;
+  /** Listings with an upcoming livestream open house; null when omitted. */
+  livestream?: number | null;
 }
 
 /** One city row from `catalog-stats/bulk/` (API_GAPS G4). */

@@ -21,6 +21,7 @@ import {
 } from "@/components/studio/site/editorialConfig";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
@@ -81,6 +82,7 @@ export function EditorialManager({
   justCreated?: boolean;
 }) {
   const keys = useUserKeys();
+  const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
   const list = useEditorialList(resource, rows);
   const serverRows = list.data?.results ?? rows;
@@ -167,6 +169,7 @@ export function EditorialManager({
       });
       setItems(latest);
       setNotice("Saved. The public site will show this on the next refresh.");
+      feedback.toast("Saved changes.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not save that."));
     } finally {
@@ -193,6 +196,7 @@ export function EditorialManager({
       setItems(latest);
       if (openId === item.saveId) setOpenId(null);
       setNotice("Removed from the public page.");
+      feedback.toast("Item removed.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not delete that."));
     } finally {
@@ -339,9 +343,15 @@ export function EditorialManager({
                                   variant="ghost"
                                   disabled={busy}
                                   onClick={() => {
-                                    if (window.confirm(`Remove “${heading}”? It will leave the public page.`)) {
-                                      void remove(item);
-                                    }
+                                    void feedback
+                                      .confirm({
+                                        title: "Remove this item?",
+                                        message: `Remove “${heading}”? It will leave the public page.`,
+                                        destructive: true,
+                                      })
+                                      .then((accepted) => {
+                                        if (accepted) void remove(item);
+                                      });
                                   }}
                                 >
                                   Remove
