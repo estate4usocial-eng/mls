@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   StudioAlert,
@@ -62,7 +62,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const busy = busyKey !== null;
 
-  function search(event: React.FormEvent) {
+  function search(event: FormEvent) {
     event.preventDefault();
     setSubmitted(query.trim());
   }
@@ -371,7 +371,7 @@ function IconAction({
   label: string;
   onClick: () => void;
   disabled?: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <button
