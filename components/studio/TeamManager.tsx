@@ -175,11 +175,11 @@ export function TeamManager({
           <tbody>
             {members.length === 0 ? (
               <tr>
-                <td colSpan={4} className={cn(studioTd, "py-8 text-center text-ink-muted")}>
-                  No team members yet.{" "}
-                  <StudioButton type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openInvite}>
-                    Add team member
-                  </StudioButton>
+                <td colSpan={4} className={cn(studioTd, "py-10")}>
+                  <div className="mx-auto flex max-w-sm flex-col items-center text-center">
+                    <p className="text-small font-medium text-[#202223]">No team members yet</p>
+                    <p className="mt-1 text-caption text-[#6d7175]">Use + Add team member above to invite someone.</p>
+                  </div>
                 </td>
               </tr>
             ) : (
