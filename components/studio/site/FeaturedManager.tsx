@@ -13,8 +13,9 @@ import {
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
-import { Button } from "@/components/ui/Button";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
+import { Button } from "@/components/ui/Button";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { useFeaturedListings, type FeaturedBody } from "@/lib/queries/siteStudio";
@@ -47,6 +48,7 @@ function listingMeta(listing: ListingPin) {
 }
 
 export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
+  const feedback = useStudioFeedback();
   const keys = useUserKeys();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -83,8 +85,11 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         fallback: "Could not update that listing.",
       });
       await refresh();
+      feedback.toast(featured ? "Added to homepage rail." : "Updated.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -95,6 +100,13 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
   }
 
   async function removeFromRail(listing: ListingPin) {
+    const accepted = await feedback.confirm({
+      title: "Remove from rail?",
+      message: `Remove “${listingLabel(listing)}” from the homepage featured rail?`,
+      destructive: true,
+    });
+    if (!accepted) return;
+
     setBusyKey(listing.listing_key);
     setError(null);
     try {
@@ -124,8 +136,11 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         ),
       );
       await refresh();
+      feedback.toast("Removed from homepage rail.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -155,8 +170,11 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         ),
       );
       await refresh();
+      feedback.toast("Rail order updated.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -170,8 +188,8 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
     <StudioPage
       title="Featured homes"
       description="Pinned MLS® listings lead the homepage rail. Position 1 shows first."
-      toolbar={
-        <form onSubmit={search} className="flex flex-wrap items-center gap-2">
+      filters={
+        <form onSubmit={search} className="flex w-full flex-wrap items-center gap-2">
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -182,6 +200,21 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
           <Button type="submit" variant="primary" size="sm" disabled={busy || searching}>
             {searching ? "Searching…" : "Search"}
           </Button>
+          {submitted ? (
+            <button
+              type="button"
+              className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7]"
+              onClick={() => {
+                setQuery("");
+                setSubmitted("");
+              }}
+            >
+              Clear search
+            </button>
+          ) : null}
+          <span className="ml-auto rounded-full bg-[#f1f8f5] px-2.5 py-1 text-caption font-medium text-[#008060]">
+            {pins.length} pinned
+          </span>
         </form>
       }
     >
@@ -191,17 +224,25 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         </StudioAlert>
       )}
 
-      <div className="space-y-4">
-        <StudioPanel title="Search results" description="Add an active MLS® listing to the homepage rail.">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <StudioPanel
+          title="Find a listing"
+          description="Search active MLS® inventory, then add it to the rail."
+        >
           {!submitted ? (
-            <p className="text-small text-ink-muted">Search above to find a listing.</p>
+            <div className="rounded-lg border border-dashed border-[#c9cccf] bg-[#fafbfb] px-4 py-8 text-center">
+              <p className="text-small font-medium text-[#202223]">Start with a search</p>
+              <p className="mt-1 text-caption text-[#6d7175]">
+                Use an address fragment, city, or full MLS® number.
+              </p>
+            </div>
           ) : results.length === 0 && !searching ? (
-            <p className="text-small text-ink-muted">
+            <StudioEmpty title="No matches">
               No active listings matched “{submitted}”. Try a shorter address or the MLS® number.
-            </p>
+            </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[36rem]")}>
+              <table className={cn(studioTable, "min-w-[28rem]")}>
                 <thead>
                   <tr>
                     <th scope="col" className={studioTh}>
@@ -232,7 +273,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
                               loading={isBusy}
                               onClick={() => void addToRail(listing)}
                             >
-                              {onRail ? "Already on rail" : "Add to rail"}
+                              {onRail ? "On rail" : "Add"}
                             </Button>
                           </div>
                         </td>
@@ -247,22 +288,15 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
 
         <StudioPanel
           title="Homepage rail"
-          description="Order on the public Featured section."
-          action={
-            pins.length > 0 ? (
-              <span className="rounded-control bg-surface-alt px-2.5 py-1 text-caption font-medium text-ink-muted">
-                {pins.length} pinned
-              </span>
-            ) : null
-          }
+          description="Drag order with up/down. Position 1 appears first on the site."
         >
           {pins.length === 0 ? (
             <StudioEmpty title="Nothing pinned yet">
-              Search above and choose Add to rail. Until then, the public homepage fills this section automatically.
+              Search on the left and choose Add. Until then, the homepage fills this section automatically.
             </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[40rem]")}>
+              <table className={cn(studioTable, "min-w-[28rem]")}>
                 <thead>
                   <tr>
                     <th scope="col" className={studioTh}>
@@ -281,7 +315,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
                     const isBusy = busyKey === listing.listing_key;
                     return (
                       <tr key={listing.listing_key} className={cn(isBusy && "opacity-70")}>
-                        <td className={cn(studioTd, "w-12 tabular-nums text-ink-muted")}>{index + 1}</td>
+                        <td className={cn(studioTd, "w-12 tabular-nums text-[#6d7175]")}>{index + 1}</td>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{listingLabel(listing)}</span>
                           <span className="studio-cell-meta">{listingMeta(listing)}</span>
@@ -345,7 +379,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-control border border-line text-ink-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-[#008060] hover:text-[#008060] disabled:opacity-40"
     >
       {children}
     </button>

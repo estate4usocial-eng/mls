@@ -247,6 +247,9 @@ export const studioTh =
 
 export const studioTd = "border-b border-[#f0f0f0] px-3 py-2.5 align-middle sm:px-4";
 
+/** Hoverable data row — use on `<tr>` in list tables. */
+export const studioTr = "transition-colors hover:bg-[#f6f6f7]/80";
+
 /** Horizontal bleed that matches the shell's main padding. */
 export const studioCanvasBleed = "-mx-3 px-3 sm:-mx-4 sm:px-4 lg:-mx-5 lg:px-5";
 

@@ -9,6 +9,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import {
   compareDate,

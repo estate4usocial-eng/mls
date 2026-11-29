@@ -1,9 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import {
+  StudioAlert,
+  StudioEmpty,
+  StudioFilterChip,
+  StudioPage,
+  StudioSegment,
+  segmentItem,
+  studioSearch,
+  studioTable,
+  studioTableWrap,
+  studioTd,
+  studioTh,
+} from "@/components/studio/chrome";
+import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -11,15 +25,14 @@ import { COMMUNITY_CITIES } from "@/lib/constants/cities";
 import { communities as sampleCommunities } from "@/lib/home/sampleData";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
+import { cn } from "@/lib/utils/cn";
 
 type PhotoRow = {
   cityKey: string;
   cityLabel: string;
   imageUrl: string;
-  /** Sample/default preview when no curated http(s) URL is saved yet. */
   fallbackUrl: string;
   credit: string;
-  /** True when this city already has a CommunityImage row in the API. */
   exists: boolean;
   dirty: boolean;
 };
@@ -50,7 +63,6 @@ function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
     return {
       cityKey,
       cityLabel: existing ? String(existing.city_label || city) : city,
-      // Only put http(s) URLs in the editable field — local sample paths are preview-only.
       imageUrl: saved || (isHttpUrl(sample) ? sample : ""),
       fallbackUrl: sample,
       credit: existing ? String(existing.credit || "") : "",
@@ -59,7 +71,6 @@ function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
     };
   });
 
-  // Keep any custom cities an admin added that aren't in the standard list.
   for (const [cityKey, existing] of byKey) {
     if (known.has(cityKey)) continue;
     rows.push({
@@ -102,6 +113,9 @@ export function CommunityPhotosManager({
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "saved" | "default" | "dirty">("all");
 
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
@@ -111,9 +125,26 @@ export function CommunityPhotosManager({
     });
   }
 
-  function patch(cityKey: string, patch: Partial<Pick<PhotoRow, "imageUrl" | "credit" | "cityLabel">>) {
+  const openRow = items.find((row) => row.cityKey === openKey) ?? null;
+
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return items.filter((row) => {
+      if (status === "saved" && !row.exists) return false;
+      if (status === "default" && row.exists) return false;
+      if (status === "dirty" && !row.dirty) return false;
+      if (!term) return true;
+      return (
+        row.cityLabel.toLowerCase().includes(term) ||
+        row.cityKey.includes(term) ||
+        row.credit.toLowerCase().includes(term)
+      );
+    });
+  }, [items, search, status]);
+
+  function patch(cityKey: string, next: Partial<Pick<PhotoRow, "imageUrl" | "credit" | "cityLabel">>) {
     setItems((current) =>
-      current.map((row) => (row.cityKey === cityKey ? { ...row, ...patch, dirty: true } : row)),
+      current.map((row) => (row.cityKey === cityKey ? { ...row, ...next, dirty: true } : row)),
     );
   }
 
@@ -140,7 +171,9 @@ export function CommunityPhotosManager({
   async function save(row: PhotoRow) {
     const imageUrl = row.imageUrl.trim();
     if (!isHttpUrl(imageUrl)) {
-      setError(`Paste an https image link or upload a photo for ${row.cityLabel} before saving.`);
+      const message = `Paste an https image link or upload a photo for ${row.cityLabel} before saving.`;
+      setError(message);
+      feedback.toast(message, { error: true });
       return;
     }
     setBusyKey(row.cityKey);
@@ -152,7 +185,6 @@ export function CommunityPhotosManager({
       credit: row.credit.trim(),
     };
     try {
-      // Upsert: PATCH creates the row when this city only had a frontend fallback.
       await fetchJson(`/api/studio/editorial/community-images/${encodeURIComponent(row.cityKey)}`, {
         method: "PATCH",
         body,
@@ -160,6 +192,7 @@ export function CommunityPhotosManager({
       });
       const latest = await loadLatest();
       setItems(latest);
+      setOpenKey(null);
       feedback.toast(`Saved photo for ${row.cityLabel}.`);
     } catch (caught) {
       const message = errorMessage(caught, "Could not save that photo.");
@@ -179,6 +212,7 @@ export function CommunityPhotosManager({
             : item,
         ),
       );
+      setOpenKey(null);
       return;
     }
     const accepted = await feedback.confirm({
@@ -186,9 +220,7 @@ export function CommunityPhotosManager({
       message: `Remove the curated photo for “${row.cityLabel}”? The site will fall back to the default image.`,
       destructive: true,
     });
-    if (!accepted) {
-      return;
-    }
+    if (!accepted) return;
     setBusyKey(row.cityKey);
     setError(null);
     try {
@@ -197,6 +229,7 @@ export function CommunityPhotosManager({
       });
       const latest = await loadLatest();
       setItems(latest);
+      setOpenKey(null);
       feedback.toast(`Removed curated photo for ${row.cityLabel}.`);
     } catch (caught) {
       const message = errorMessage(caught, "Could not remove that photo.");
@@ -238,6 +271,7 @@ export function CommunityPhotosManager({
         fallback: "Could not upload that image.",
       });
       patch(row.cityKey, { imageUrl: data.url });
+      feedback.toast("Photo uploaded. Save to apply.");
     } catch (caught) {
       setError(errorMessage(caught, "Could not upload that image."));
     } finally {
@@ -248,101 +282,205 @@ export function CommunityPhotosManager({
   return (
     <StudioPage
       title="Community photos"
-      description="Photos for community tiles on the homepage and /communities."
+      description="Photos for community tiles on the homepage and /communities. Quick-edit a city without leaving the list."
+      filters={
+        <>
+          <StudioSegment label="Photo status">
+            {(
+              [
+                ["all", "All"],
+                ["saved", "Saved"],
+                ["default", "Default"],
+                ["dirty", "Unsaved"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={segmentItem(status === value)}
+                aria-pressed={status === value}
+                onClick={() => setStatus(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </StudioSegment>
+          {status !== "all" ? (
+            <StudioFilterChip
+              label="Status"
+              value={status === "saved" ? "Saved" : status === "default" ? "Default" : "Unsaved"}
+              onClear={() => setStatus("all")}
+            />
+          ) : null}
+          {search.trim() ? (
+            <StudioFilterChip label="Search" value={search.trim()} onClear={() => setSearch("")} />
+          ) : null}
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search communities…"
+            aria-label="Search communities"
+            className={cn(studioSearch, "ml-auto")}
+          />
+        </>
+      }
     >
       {error ? <StudioAlert>{error}</StudioAlert> : null}
-      <div className="overflow-x-auto rounded-xl border border-[#e3e3e3] bg-white shadow-sm">
-        <table className="w-full min-w-[48rem] border-collapse text-left text-small">
-          <thead>
-            <tr>
-              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
-                Community
-              </th>
-              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
-                Photo
-              </th>
-              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
-                Details
-              </th>
-              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row) => {
-              const busy = busyKey === row.cityKey;
-              const uploading = uploadingKey === row.cityKey;
-              return (
-                <tr key={row.cityKey}>
-                  <td className="border-b border-line/70 px-3.5 py-3 align-top">
-                    <span className="studio-cell-title">{row.cityLabel}</span>
-                    <span className="studio-cell-meta">
-                      {row.cityKey}
-                      {" · "}
-                      {row.dirty ? "Unsaved" : row.exists ? "Saved" : "Default"}
-                    </span>
-                  </td>
-                  <td className="border-b border-line/70 px-3.5 py-3 align-top">
-                    <div className="h-16 w-24 overflow-hidden rounded-md bg-surface-alt">
-                      {row.imageUrl || row.fallbackUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- admin preview of arbitrary CMS / sample URLs
-                        <img
-                          src={row.imageUrl || row.fallbackUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="grid h-full place-items-center text-caption text-ink-muted">—</div>
-                      )}
-                    </div>
-                  </td>
-                  <td className="border-b border-line/70 px-3.5 py-3 align-top">
-                    <div className="space-y-2">
-                      <Input
-                        className="h-9 font-normal"
-                        value={row.imageUrl}
-                        placeholder="Photo URL"
-                        aria-label={`Photo link for ${row.cityLabel}`}
-                        onChange={(event) => patch(row.cityKey, { imageUrl: event.target.value })}
-                      />
-                      <Input
-                        className="h-9 font-normal"
-                        value={row.credit}
-                        placeholder="Photo credit"
-                        aria-label={`Photo credit for ${row.cityLabel}`}
-                        onChange={(event) => patch(row.cityKey, { credit: event.target.value })}
-                      />
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="block text-caption text-ink-muted"
-                        disabled={busy || uploading}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          event.target.value = "";
-                          if (file) void upload(row, file);
-                        }}
-                      />
-                      {uploading ? <p className="text-caption text-ink-muted">Uploading…</p> : null}
-                    </div>
-                  </td>
-                  <td className="border-b border-line/70 px-3.5 py-3 align-top">
-                    <div className="flex flex-col items-end gap-2">
-                      <Button type="button" variant="secondary" size="sm" disabled={busy || uploading} onClick={() => void save(row)}>
-                        Save
-                      </Button>
-                      <Button type="button" variant="ghost" size="sm" disabled={busy || uploading} onClick={() => void remove(row)}>
-                        {row.exists ? "Remove" : "Reset"}
-                      </Button>
-                    </div>
-                  </td>
+      {visible.length === 0 ? (
+        <StudioEmpty title="No communities match">Try another status filter or clear the search.</StudioEmpty>
+      ) : (
+        <>
+          <p className="text-caption text-[#6d7175]">
+            {visible.length.toLocaleString("en-CA")}{" "}
+            {visible.length === 1 ? "community" : "communities"}
+          </p>
+          <div className={studioTableWrap}>
+            <table className={cn(studioTable, "min-w-[40rem]")}>
+              <thead>
+                <tr>
+                  <th scope="col" className={studioTh}>
+                    Community
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    Photo
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    Status
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {visible.map((row) => (
+                  <tr key={row.cityKey}>
+                    <td className={studioTd}>
+                      <button type="button" className="min-w-0 text-left" onClick={() => setOpenKey(row.cityKey)}>
+                        <span className="studio-cell-title hover:text-[#008060]">{row.cityLabel}</span>
+                        <span className="studio-cell-meta">{row.cityKey}</span>
+                      </button>
+                    </td>
+                    <td className={studioTd}>
+                      <div className="h-12 w-18 overflow-hidden rounded-md bg-[#f6f6f7]">
+                        {row.imageUrl || row.fallbackUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={row.imageUrl || row.fallbackUrl}
+                            alt=""
+                            className="h-12 w-[4.5rem] object-cover"
+                          />
+                        ) : (
+                          <div className="grid h-12 w-[4.5rem] place-items-center text-caption text-[#8c9196]">—</div>
+                        )}
+                      </div>
+                    </td>
+                    <td className={studioTd}>
+                      <StudioMetaTag>
+                        {row.dirty ? "Unsaved" : row.exists ? "Saved" : "Default"}
+                      </StudioMetaTag>
+                    </td>
+                    <td className={studioTd}>
+                      <StudioRowMenu
+                        label={`Actions for ${row.cityLabel}`}
+                        actions={[
+                          {
+                            type: "button",
+                            label: "Quick edit",
+                            onClick: () => setOpenKey(row.cityKey),
+                          },
+                          {
+                            type: "button",
+                            label: row.exists ? "Remove" : "Reset",
+                            tone: "danger",
+                            onClick: () => void remove(row),
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      <StudioQuickEditDrawer
+        open={Boolean(openRow)}
+        onClose={() => setOpenKey(null)}
+        title={openRow ? `Edit ${openRow.cityLabel}` : "Edit photo"}
+        description="Upload or paste a photo URL, then save."
+        primaryLabel="Save"
+        primaryLoading={busyKey === openRow?.cityKey}
+        primaryDisabled={busyKey === openRow?.cityKey || uploadingKey === openRow?.cityKey}
+        onPrimary={() => {
+          if (openRow) void save(openRow);
+        }}
+        secondaryLabel={openRow?.exists ? "Remove" : "Reset"}
+        secondaryTone="danger"
+        secondaryDisabled={busyKey === openRow?.cityKey}
+        onSecondary={() => {
+          if (openRow) void remove(openRow);
+        }}
+      >
+        {openRow ? (
+          <div className="space-y-4">
+            <div className="overflow-hidden rounded-lg bg-[#f6f6f7]">
+              {openRow.imageUrl || openRow.fallbackUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={openRow.imageUrl || openRow.fallbackUrl}
+                  alt=""
+                  className="aspect-[16/10] w-full object-cover"
+                />
+              ) : (
+                <div className="grid aspect-[16/10] place-items-center text-caption text-[#8c9196]">No photo</div>
+              )}
+            </div>
+            <Input
+              className="h-9 font-normal"
+              value={openRow.imageUrl}
+              placeholder="Photo URL"
+              aria-label={`Photo link for ${openRow.cityLabel}`}
+              onChange={(event) => patch(openRow.cityKey, { imageUrl: event.target.value })}
+            />
+            <Input
+              className="h-9 font-normal"
+              value={openRow.credit}
+              placeholder="Photo credit"
+              aria-label={`Photo credit for ${openRow.cityLabel}`}
+              onChange={(event) => patch(openRow.cityKey, { credit: event.target.value })}
+            />
+            <div>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="block text-caption text-[#6d7175]"
+                disabled={busyKey === openRow.cityKey || uploadingKey === openRow.cityKey}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void upload(openRow, file);
+                }}
+              />
+              {uploadingKey === openRow.cityKey ? (
+                <p className="mt-1 text-caption text-[#6d7175]">Uploading…</p>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busyKey === openRow.cityKey || uploadingKey === openRow.cityKey}
+              onClick={() => void save(openRow)}
+            >
+              Save changes
+            </Button>
+          </div>
+        ) : null}
+      </StudioQuickEditDrawer>
     </StudioPage>
   );
 }

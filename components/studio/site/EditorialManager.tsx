@@ -6,7 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   StudioAlert,
   StudioEmpty,
+  StudioFilterChip,
   StudioPage,
+  StudioSegment,
+  segmentItem,
+  studioSearch,
   studioTable,
   studioTableWrap,
   studioTd,
@@ -19,11 +23,11 @@ import {
   FIELD_LABELS,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { LinkButton } from "@/components/ui/Button";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
 import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
@@ -95,6 +99,8 @@ export function EditorialManager({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState<"all" | "visible" | "hidden">("all");
 
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
@@ -243,10 +249,79 @@ export function EditorialManager({
     }
   }
 
+  const visibleItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return items.filter((item) => {
+      const row = item.data;
+      const hidden =
+        resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
+      if (visibility === "visible" && hidden) return false;
+      if (visibility === "hidden" && !hidden) return false;
+      if (!term) return true;
+      const haystack = [
+        editorialHeading(row),
+        summaryLine(resource, row),
+        String(row.category ?? ""),
+        String(row.label ?? ""),
+        String(row.source ?? ""),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [items, resource, search, visibility]);
+
   if (list.isPending && !list.data) return <EditorialListSkeleton />;
 
   return (
-    <StudioPage title={title} description={lede} toolbar={createAction}>
+    <StudioPage
+      title={title}
+      description={lede}
+      toolbar={createAction}
+      filters={
+        items.length > 0 ? (
+          <>
+            <StudioSegment label="Visibility">
+              {(
+                [
+                  ["all", "All"],
+                  ["visible", "Shown"],
+                  ["hidden", "Hidden"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={segmentItem(visibility === value)}
+                  aria-pressed={visibility === value}
+                  onClick={() => setVisibility(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </StudioSegment>
+            {visibility !== "all" ? (
+              <StudioFilterChip
+                label="Visibility"
+                value={visibility === "visible" ? "Shown" : "Hidden"}
+                onClear={() => setVisibility("all")}
+              />
+            ) : null}
+            {search.trim() ? (
+              <StudioFilterChip label="Search" value={search.trim()} onClear={() => setSearch("")} />
+            ) : null}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search items…"
+              aria-label={`Search ${title}`}
+              className={cn(studioSearch, "ml-auto")}
+            />
+          </>
+        ) : undefined
+      }
+    >
       {justCreated ? (
         <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert>
       ) : null}
@@ -264,74 +339,92 @@ export function EditorialManager({
         >
           Create the first item on its own page, then come back here to edit anytime.
         </StudioEmpty>
+      ) : visibleItems.length === 0 ? (
+        <StudioEmpty title="No items match">Try another visibility filter or clear the search.</StudioEmpty>
       ) : (
-        <div className={studioTableWrap}>
-          <table className={cn(studioTable, "min-w-[36rem]")}>
-            <thead>
-              <tr>
-                <th scope="col" className={studioTh}>
-                  Item
-                </th>
-                <th scope="col" className={studioTh}>
-                  Details
-                </th>
-                <th scope="col" className={studioTh}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => {
-                const row = item.data;
-                const heading = editorialHeading(row);
-                const dirty = dirtyIds.has(item.saveId);
-                return (
-                  <tr key={item.saveId || heading}>
-                    <td className={studioTd}>
-                      <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
-                        <span className="studio-cell-title hover:text-[#008060]">{heading}</span>
-                        {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
-                      </button>
-                    </td>
-                    <td className={cn(studioTd, "text-[#6d7175]")}>{summaryLine(resource, row)}</td>
-                    <td className={studioTd}>
-                      <StudioRowMenu
-                        label={`Actions for ${heading}`}
-                        actions={[
-                          {
-                            type: "button",
-                            label: "Quick edit",
-                            onClick: () => setOpenId(item.saveId),
-                          },
-                          ...(resource !== "news"
-                            ? [
-                                {
-                                  type: "button" as const,
-                                  label: "Remove",
-                                  tone: "danger" as const,
-                                  onClick: () => {
-                                    void feedback
-                                      .confirm({
-                                        title: "Remove this item?",
-                                        message: `Remove “${heading}”? It will leave the public page.`,
-                                        destructive: true,
-                                      })
-                                      .then((accepted) => {
-                                        if (accepted) void remove(item);
-                                      });
+        <>
+          <p className="text-caption text-[#6d7175]">
+            {visibleItems.length.toLocaleString("en-CA")}{" "}
+            {visibleItems.length === 1 ? "item" : "items"}
+          </p>
+          <div className={studioTableWrap}>
+            <table className={cn(studioTable, "min-w-[36rem]")}>
+              <thead>
+                <tr>
+                  <th scope="col" className={studioTh}>
+                    Item
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    Details
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    Visibility
+                  </th>
+                  <th scope="col" className={studioTh}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleItems.map((item) => {
+                  const row = item.data;
+                  const heading = editorialHeading(row);
+                  const dirty = dirtyIds.has(item.saveId);
+                  const hidden =
+                    resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
+                  return (
+                    <tr key={item.saveId || heading}>
+                      <td className={studioTd}>
+                        <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
+                          <span className="studio-cell-title hover:text-[#008060]">{heading}</span>
+                          {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
+                        </button>
+                      </td>
+                      <td className={cn(studioTd, "text-[#6d7175]")}>{summaryLine(resource, row)}</td>
+                      <td className={studioTd}>
+                        <StudioMetaTag className={hidden ? "border-[#fed3d1] text-[#d72c0d]" : undefined}>
+                          {hidden ? "Hidden" : "Shown"}
+                        </StudioMetaTag>
+                      </td>
+                      <td className={studioTd}>
+                        <StudioRowMenu
+                          label={`Actions for ${heading}`}
+                          actions={[
+                            {
+                              type: "button",
+                              label: "Quick edit",
+                              onClick: () => setOpenId(item.saveId),
+                            },
+                            ...(resource !== "news"
+                              ? [
+                                  {
+                                    type: "button" as const,
+                                    label: "Remove",
+                                    tone: "danger" as const,
+                                    onClick: () => {
+                                      void feedback
+                                        .confirm({
+                                          title: "Remove this item?",
+                                          message: `Remove “${heading}”? It will leave the public page.`,
+                                          destructive: true,
+                                        })
+                                        .then((accepted) => {
+                                          if (accepted) void remove(item);
+                                        });
+                                    },
                                   },
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {createHref && items.length > 0 ? (
         <p className="text-center text-caption text-[#6d7175]">

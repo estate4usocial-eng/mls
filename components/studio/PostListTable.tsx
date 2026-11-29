@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ListFilter } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   StudioEmpty,
   StudioFilterChip,
+  StudioSegment,
+  segmentItem,
   studioSearch,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { LinkButton } from "@/components/ui/Button";
@@ -22,6 +24,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatRelativeTime } from "@/lib/utils/format";
 
 type StatusFilter = "all" | "published" | "draft" | "scheduled";
+type SortKey = "updated" | "title" | "status";
 
 /** A published post dated in the future is scheduled, not yet live. */
 function isScheduled(post: StudioPost): boolean {
@@ -30,9 +33,17 @@ function isScheduled(post: StudioPost): boolean {
   return Number.isFinite(at) && at > Date.now();
 }
 
+function statusRank(post: StudioPost) {
+  if (isScheduled(post)) return 1;
+  if (post.status === "published") return 0;
+  return 2;
+}
+
 export function PostListTable({ posts }: { posts: StudioPost[] }) {
+  const feedback = useStudioFeedback();
   const deletePost = useDeletePost();
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [sort, setSort] = useState<SortKey>("updated");
   const [search, setSearch] = useState("");
   const [pendingDelete, setPendingDelete] = useState<StudioPost | null>(null);
   const busy = deletePost.isPending;
@@ -50,14 +61,30 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return posts.filter((post) => {
+    const filtered = posts.filter((post) => {
       if (filter === "published" && (post.status !== "published" || isScheduled(post))) return false;
       if (filter === "draft" && post.status !== "draft") return false;
       if (filter === "scheduled" && !isScheduled(post)) return false;
-      if (term && !post.title.toLowerCase().includes(term)) return false;
+      if (
+        term &&
+        !post.title.toLowerCase().includes(term) &&
+        !post.slug.toLowerCase().includes(term) &&
+        !(post.categoryName || "").toLowerCase().includes(term)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [posts, filter, search]);
+
+    return [...filtered].sort((a, b) => {
+      if (sort === "title") return (a.title || "").localeCompare(b.title || "", "en", { sensitivity: "base" });
+      if (sort === "status") {
+        const byStatus = statusRank(a) - statusRank(b);
+        return byStatus || (a.title || "").localeCompare(b.title || "", "en", { sensitivity: "base" });
+      }
+      return Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || "");
+    });
+  }, [posts, filter, search, sort]);
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -65,8 +92,11 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
     try {
       await deletePost.mutateAsync(pendingDelete.slug);
       setPendingDelete(null);
+      feedback.toast("Post deleted.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not delete the post.");
+      const message = caught instanceof Error ? caught.message : "Could not delete the post.";
+      setError(message);
+      feedback.toast(message, { error: true });
     }
   }
 
@@ -85,24 +115,46 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
     );
   }
 
+  const hasFilters = filter !== "all" || Boolean(search.trim()) || sort !== "updated";
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption font-medium text-ink">
-          <ListFilter className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
-          <span className="sr-only">Filter by status</span>
+        <StudioSegment label="Post status">
+          {(
+            [
+              ["all", `All ${counts.all}`],
+              ["published", `Published ${counts.published}`],
+              ["scheduled", `Scheduled ${counts.scheduled}`],
+              ["draft", `Draft ${counts.draft}`],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={segmentItem(filter === value)}
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </StudioSegment>
+
+        <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
+          <span className="text-[#6d7175]">Sort</span>
           <select
-            aria-label="Filter by status"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value as StatusFilter)}
-            className="max-w-[9rem] bg-transparent text-caption text-ink focus:outline-none"
+            aria-label="Sort posts"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortKey)}
+            className="bg-transparent focus:outline-none"
           >
-            <option value="all">Add Filter</option>
-            <option value="published">Published ({counts.published})</option>
-            <option value="scheduled">Scheduled ({counts.scheduled})</option>
-            <option value="draft">Draft ({counts.draft})</option>
+            <option value="updated">Recently updated</option>
+            <option value="title">Title A–Z</option>
+            <option value="status">Status</option>
           </select>
         </label>
+
         {filter !== "all" ? (
           <StudioFilterChip
             label="Status"
@@ -113,15 +165,33 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
         {search.trim() ? (
           <StudioFilterChip label="Search" value={search.trim()} onClear={() => setSearch("")} />
         ) : null}
+        {hasFilters ? (
+          <button
+            type="button"
+            className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
+            onClick={() => {
+              setFilter("all");
+              setSearch("");
+              setSort("updated");
+            }}
+          >
+            Clear all
+          </button>
+        ) : null}
+
         <input
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search titles…"
-          aria-label="Search posts by title"
-          className={cn(studioSearch, "ml-auto")}
+          placeholder="Search title, slug, or category…"
+          aria-label="Search posts"
+          className={cn(studioSearch, "ml-auto sm:w-64")}
         />
       </div>
+
+      <p className="text-caption text-[#6d7175]">
+        {visible.length.toLocaleString("en-CA")} {visible.length === 1 ? "post" : "posts"}
+      </p>
 
       {visible.length === 0 ? (
         <StudioEmpty title="No posts match">Try another status, or clear the search.</StudioEmpty>
@@ -150,11 +220,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
             <tbody>
               {visible.map((post) => {
                 const scheduled = isScheduled(post);
-                const statusTone = scheduled
-                  ? "gold"
-                  : post.status === "published"
-                    ? "positive"
-                    : "muted";
+                const statusTone = scheduled ? "gold" : post.status === "published" ? "positive" : "muted";
                 const statusLabel = scheduled ? "Scheduled" : post.status === "published" ? "Published" : "Draft";
                 const actions = [
                   {
@@ -188,7 +254,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                     <td className={studioTd}>
                       <Link
                         href={`/studio/${encodeURIComponent(post.slug)}`}
-                        className="studio-cell-title hover:text-navy"
+                        className="studio-cell-title hover:text-[#008060]"
                       >
                         {post.title || "(untitled)"}
                       </Link>
@@ -201,10 +267,10 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                       {post.categoryName ? (
                         <StudioMetaTag>{post.categoryName}</StudioMetaTag>
                       ) : (
-                        <span className="text-ink-subtle">—</span>
+                        <span className="text-[#8c9196]">—</span>
                       )}
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-ink-muted")}>
+                    <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
                       {formatRelativeTime(post.updatedAt)}
                     </td>
                     <td className={studioTd}>
@@ -233,8 +299,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
       >
         {pendingDelete && (
           <p>
-            <strong className="text-ink">{pendingDelete.title || "(untitled)"}</strong>{" "}
-            will be permanently deleted.
+            <strong className="text-ink">{pendingDelete.title || "(untitled)"}</strong> will be permanently deleted.
             {pendingDelete.status === "published" &&
               " It is currently live, so its page will stop working for anyone who has the link."}
           </p>

@@ -9,6 +9,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import {
   compareNumber,
@@ -177,7 +178,7 @@ export default async function StudioListingsPage({
               </thead>
               <tbody>
                 {listings.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} className={studioTr}>
                     <td className={studioTd}>
                       <div className="flex items-center gap-2.5">
                         <div className="h-8 w-11 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
