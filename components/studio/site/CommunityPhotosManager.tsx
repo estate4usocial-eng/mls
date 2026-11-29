@@ -100,7 +100,6 @@ export function CommunityPhotosManager({
   const [items, setItems] = useState(() => mergeRows(initialRows));
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
@@ -113,7 +112,6 @@ export function CommunityPhotosManager({
   }
 
   function patch(cityKey: string, patch: Partial<Pick<PhotoRow, "imageUrl" | "credit" | "cityLabel">>) {
-    setNotice(null);
     setItems((current) =>
       current.map((row) => (row.cityKey === cityKey ? { ...row, ...patch, dirty: true } : row)),
     );
@@ -147,7 +145,6 @@ export function CommunityPhotosManager({
     }
     setBusyKey(row.cityKey);
     setError(null);
-    setNotice(null);
     const body = {
       city_key: row.cityKey,
       city_label: row.cityLabel,
@@ -163,10 +160,11 @@ export function CommunityPhotosManager({
       });
       const latest = await loadLatest();
       setItems(latest);
-      setNotice(`Saved photo for ${row.cityLabel}.`);
       feedback.toast(`Saved photo for ${row.cityLabel}.`);
     } catch (caught) {
-      setError(errorMessage(caught, "Could not save that photo."));
+      const message = errorMessage(caught, "Could not save that photo.");
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -193,17 +191,17 @@ export function CommunityPhotosManager({
     }
     setBusyKey(row.cityKey);
     setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/studio/editorial/community-images/${encodeURIComponent(row.cityKey)}`, {
         method: "DELETE",
       });
       const latest = await loadLatest();
       setItems(latest);
-      setNotice(`Removed curated photo for ${row.cityLabel}.`);
       feedback.toast(`Removed curated photo for ${row.cityLabel}.`);
     } catch (caught) {
-      setError(errorMessage(caught, "Could not remove that photo."));
+      const message = errorMessage(caught, "Could not remove that photo.");
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -252,26 +250,21 @@ export function CommunityPhotosManager({
       title="Community photos"
       description="Photos for community tiles on the homepage and /communities."
     >
-      {error && <StudioAlert>{error}</StudioAlert>}
-      {notice && (
-        <p role="status" className="rounded-control border border-positive/40 bg-surface px-3.5 py-2.5 text-small text-ink">
-          {notice}
-        </p>
-      )}
-      <div className="overflow-x-auto border border-line bg-surface">
+      {error ? <StudioAlert>{error}</StudioAlert> : null}
+      <div className="overflow-x-auto rounded-xl border border-[#e3e3e3] bg-white shadow-sm">
         <table className="w-full min-w-[48rem] border-collapse text-left text-small">
           <thead>
             <tr>
-              <th scope="col" className="border-b border-line px-3.5 py-2.5 text-caption font-medium text-ink-muted">
+              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
                 Community
               </th>
-              <th scope="col" className="border-b border-line px-3.5 py-2.5 text-caption font-medium text-ink-muted">
+              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
                 Photo
               </th>
-              <th scope="col" className="border-b border-line px-3.5 py-2.5 text-caption font-medium text-ink-muted">
+              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
                 Details
               </th>
-              <th scope="col" className="border-b border-line px-3.5 py-2.5 text-caption font-medium text-ink-muted">
+              <th scope="col" className="border-b border-[#e3e3e3] bg-[#fafbfb] px-3.5 py-2.5 text-caption font-semibold text-[#6d7175]">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
@@ -183,6 +184,7 @@ export function buildListingPayload(form: FormState): StudioListingInput {
 export function ListingEditor({ listing }: { listing: StudioListing | null }) {
   const id = useId();
   const router = useRouter();
+  const feedback = useStudioFeedback();
   const save = useSaveListing();
   const remove = useDeleteListing();
   const upload = useUploadListingMedia();
@@ -227,12 +229,16 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
       });
       setSaved(result);
       setForm(initialState(result));
-      setNotice(statusOverride === "publish" || next.publishStatus === "publish" ? "Published." : "Saved.");
+      const message =
+        statusOverride === "publish" || next.publishStatus === "publish" ? "Published." : "Saved.";
+      setNotice(message);
+      feedback.toast(message);
       if (!saved) router.replace(`/studio/listings/${result.id}`);
     } catch (error) {
       if (error instanceof HttpError && Object.keys(error.fieldErrors).length) {
         setErrors(error.fieldErrors);
       }
+      feedback.toast(error instanceof Error ? error.message : "Could not save listing.", { error: true });
     }
   }
 

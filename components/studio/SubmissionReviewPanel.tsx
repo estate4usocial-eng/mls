@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import {
@@ -24,6 +25,7 @@ const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "r
 /** Decision buttons, the note to the submitter, and the pre-con project link. */
 export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmission }) {
   const id = useId();
+  const feedback = useStudioFeedback();
   const decide = useDecideSubmission(submission.id);
   const [note, setNote] = useState(submission.reviewNote);
   const [notify, setNotify] = useState(true);
@@ -39,12 +41,13 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     }
     try {
       const updated = await decide.mutateAsync({ status: decision, review_note: note.trim(), notify });
-      setResult(
+      const message =
         `Marked ${updated.statusLabel.toLowerCase()}.` +
-          (notify ? (updated.emailed ? ` ${submission.contactEmail} was emailed.` : " The email could not be sent.") : ""),
-      );
-    } catch {
-      // Rendered from decide.error.
+        (notify ? (updated.emailed ? ` ${submission.contactEmail} was emailed.` : " The email could not be sent.") : "");
+      setResult(message);
+      feedback.toast(message);
+    } catch (error) {
+      feedback.toast(error instanceof Error ? error.message : "Could not update decision.", { error: true });
     }
   }
 

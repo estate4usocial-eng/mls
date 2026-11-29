@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Button } from "@/components/ui/Button";
 import { SiteEditorSkeleton } from "@/components/studio/StudioSkeletons";
 import { PreviewFrame } from "@/components/studio/site/PreviewFrame";
@@ -38,6 +39,7 @@ export function DocumentEditor({
   ) => ReactNode;
 }) {
   const keys = useUserKeys();
+  const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
   const cacheKeys = keys ?? qk.me(-1);
   const documentQuery = useSiteDocument(siteKey);
@@ -56,6 +58,7 @@ export function DocumentEditor({
 
   function flash(message: string) {
     setNotice(message);
+    feedback.toast(message);
     window.setTimeout(() => setNotice((current) => (current === message ? null : current)), 4500);
   }
 
@@ -88,12 +91,17 @@ export function DocumentEditor({
       if (okMessage) flash(okMessage);
     } catch (caught) {
       if (caught instanceof HttpError && caught.status === 409) {
-        setError("Someone else saved a newer draft. Reload the page to see their changes.");
+        const message = "Someone else saved a newer draft. Reload the page to see their changes.";
+        setError(message);
+        feedback.toast(message, { error: true });
       } else if (caught instanceof HttpError) {
         setServerErrors(caught.fieldErrors);
         setError(caught.message);
+        feedback.toast(caught.message, { error: true });
       } else {
-        setError(caught instanceof Error ? caught.message : fallback);
+        const message = caught instanceof Error ? caught.message : fallback;
+        setError(message);
+        feedback.toast(message, { error: true });
       }
     } finally {
       setBusy(false);

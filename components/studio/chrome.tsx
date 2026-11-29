@@ -27,7 +27,7 @@ export function StudioPage({
   actions?: ReactNode;
   /** Primary CTAs on the title row (e.g. New post). */
   toolbar?: ReactNode;
-  /** Filter chips / search row under the title (Vercel-style). */
+  /** Filter chips / search row under the title. */
   filters?: ReactNode;
   /** Status line that stays with the title, above the page content. */
   note?: ReactNode;
@@ -37,28 +37,30 @@ export function StudioPage({
   const showDescription = Boolean(description) && !filters && !toolbar;
 
   return (
-    <div className={cn("space-y-3", className)}>
-      <header className="space-y-3 border-b border-line pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div className={cn("space-y-4", className)}>
+      <header className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-4 shadow-sm sm:px-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
             {kicker ? (
-              <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-ink-muted">{kicker}</p>
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-[#6d7175]">{kicker}</p>
             ) : null}
             <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", kicker && "mt-0.5")}>
-              <h1 className="text-h1 text-ink">{title}</h1>
+              <h1 className="text-[1.375rem] font-semibold tracking-tight text-[#202223]">{title}</h1>
               {meta}
             </div>
-            {showDescription ? <p className="mt-1 max-w-3xl text-small text-ink-muted">{description}</p> : null}
+            {showDescription ? (
+              <p className="mt-1 max-w-3xl text-small text-[#6d7175]">{description}</p>
+            ) : null}
           </div>
           {toolbar || actions ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2">{toolbar ?? actions}</div>
           ) : null}
         </div>
         {description && (filters || toolbar) ? (
-          <p className="text-caption text-ink-muted">{description}</p>
+          <p className="mt-2 text-caption text-[#6d7175]">{description}</p>
         ) : null}
-        {filters ? <StudioFilterBar>{filters}</StudioFilterBar> : null}
-        {note ? <div>{note}</div> : null}
+        {filters ? <div className="mt-3"><StudioFilterBar>{filters}</StudioFilterBar></div> : null}
+        {note ? <div className="mt-3">{note}</div> : null}
       </header>
       {children}
     </div>
@@ -84,14 +86,14 @@ export function StudioFilterChip({
   onClear?: () => void;
 }) {
   return (
-    <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-dashed border-line bg-surface px-2.5 text-caption text-ink">
-      <span className="shrink-0 text-ink-muted">{label}:</span>
+    <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223]">
+      <span className="shrink-0 text-[#6d7175]">{label}:</span>
       <span className="min-w-0 truncate font-medium">{value}</span>
       {onClear ? (
         <button
           type="button"
           onClick={onClear}
-          className="ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-ink-subtle hover:bg-surface-alt hover:text-ink"
+          className="ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[#8c9196] hover:bg-[#f6f6f7] hover:text-[#202223]"
           aria-label={`Clear ${label} filter`}
         >
           ×
@@ -103,7 +105,7 @@ export function StudioFilterChip({
 
 export function StudioBack({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-caption font-medium text-ink-muted hover:text-navy">
+    <Link href={href} className="inline-flex items-center gap-1.5 text-caption font-medium text-[#6d7175] hover:text-[#008060]">
       <span aria-hidden="true">←</span>
       {children}
     </Link>
@@ -112,7 +114,7 @@ export function StudioBack({ href, children }: { href: string; children: ReactNo
 
 export function StudioAlert({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-control border border-negative/25 bg-negative-soft px-3.5 py-2.5 text-small text-ink">
+    <p role="alert" className="rounded-lg border border-[#fed3d1] bg-[#fff4f4] px-3.5 py-2.5 text-small text-[#202223]">
       {children}
     </p>
   );
@@ -147,9 +149,9 @@ export function StudioEmpty({
   action?: ReactNode;
 }) {
   return (
-    <div className="border border-dashed border-line bg-surface px-6 py-10 text-center">
-      <h2 className="text-h3 text-ink">{title}</h2>
-      {children ? <p className="mx-auto mt-1.5 max-w-md text-small text-ink-muted">{children}</p> : null}
+    <div className="rounded-xl border border-dashed border-[#c9cccf] bg-white px-6 py-12 text-center shadow-sm">
+      <h2 className="text-[1.0625rem] font-semibold text-[#202223]">{title}</h2>
+      {children ? <p className="mx-auto mt-1.5 max-w-md text-small text-[#6d7175]">{children}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -169,12 +171,12 @@ export function StudioPanel({
   className?: string;
 }) {
   return (
-    <section className={cn("border border-line bg-surface p-4 sm:p-5", className)}>
+    <section className={cn("rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm sm:p-5", className)}>
       {title || action ? (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            {title ? <h2 className="text-h3 text-ink">{title}</h2> : null}
-            {description ? <p className="mt-1 text-small text-ink-muted">{description}</p> : null}
+            {title ? <h2 className="text-[0.9375rem] font-semibold text-[#202223]">{title}</h2> : null}
+            {description ? <p className="mt-1 text-small text-[#6d7175]">{description}</p> : null}
           </div>
           {action}
         </div>
@@ -215,7 +217,7 @@ export function StudioCardSection({
 
 export function StudioSegment({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-0.5 rounded-control border border-line bg-surface p-0.5">
+    <nav aria-label={label} className="flex flex-wrap gap-0.5 rounded-lg border border-[#c9cccf] bg-white p-0.5">
       {children}
     </nav>
   );
@@ -223,29 +225,30 @@ export function StudioSegment({ label, children }: { label: string; children: Re
 
 export function segmentItem(active: boolean) {
   return cn(
-    "rounded-[0.45rem] px-2.5 py-1.5 text-caption font-medium transition-colors",
-    active ? "bg-navy text-white" : "text-ink-muted hover:bg-surface-alt hover:text-ink",
+    "rounded-md px-2.5 py-1.5 text-caption font-medium transition-colors",
+    active ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
   );
 }
 
 /** Compact select used in page toolbars. */
 export const studioFilter =
-  "h-8 shrink-0 rounded-full border border-dashed border-line bg-surface px-2.5 text-caption text-ink focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10";
+  "h-8 shrink-0 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223] focus:border-[#008060] focus:outline-none focus:ring-2 focus:ring-[#008060]/20";
 
 export const studioSearch =
-  "h-8 w-full rounded-full border border-line bg-surface px-3 text-caption text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10 sm:w-52";
+  "h-8 w-full rounded-full border border-[#c9cccf] bg-white px-3 text-caption text-[#202223] placeholder:text-[#8c9196] focus:border-[#008060] focus:outline-none focus:ring-2 focus:ring-[#008060]/20 sm:w-52";
 
-export const studioTableWrap = "overflow-x-auto border-y border-line bg-surface -mx-3 sm:-mx-4 lg:-mx-5";
+export const studioTableWrap =
+  "overflow-x-auto rounded-xl border border-[#e3e3e3] bg-white shadow-sm";
 
 export const studioTable = "w-full border-collapse text-left text-small";
 
 export const studioTh =
-  "border-b border-line px-3 py-2 text-caption font-medium text-ink-muted sm:px-4";
+  "border-b border-[#e3e3e3] bg-[#fafbfb] px-3 py-2.5 text-caption font-semibold text-[#6d7175] sm:px-4";
 
-export const studioTd = "border-b border-line/60 px-3 py-2 align-middle sm:px-4";
+export const studioTd = "border-b border-[#f0f0f0] px-3 py-2.5 align-middle sm:px-4";
 
 /** Horizontal bleed that matches the shell's main padding. */
 export const studioCanvasBleed = "-mx-3 px-3 sm:-mx-4 sm:px-4 lg:-mx-5 lg:px-5";
 
 /** Pulls a bar flush with the scrolling canvas. */
-export const studioStickyTop = `sticky top-0 z-20 -mt-5 border-b border-line bg-surface-alt/95 backdrop-blur-md sm:-mt-6 lg:-mt-6 ${studioCanvasBleed}`;
+export const studioStickyTop = `sticky top-0 z-20 -mt-5 border-b border-[#e3e3e3] bg-white/95 backdrop-blur-md sm:-mt-6 lg:-mt-6 ${studioCanvasBleed}`;

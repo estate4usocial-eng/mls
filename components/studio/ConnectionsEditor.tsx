@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";
 import type { ConnectionDocument, ConnectionField } from "@/lib/api/integrations";
@@ -106,6 +107,7 @@ const LAYOUT: Record<string, { note: string; blocks: Block[] }> = {
 };
 
 export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) {
+  const feedback = useStudioFeedback();
   const [doc, setDoc] = useState(initial);
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(initial.fields.map((field) => [field.key, field.value])),
@@ -142,14 +144,20 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
       });
       const body = (await response.json()) as ConnectionDocument & { error?: string };
       if (!response.ok) {
-        setError(body.error || "Could not save.");
+        const fail = body.error || "Could not save.";
+        setError(fail);
+        feedback.toast(fail, { error: true });
         return;
       }
       setDoc(body);
       setDraft(Object.fromEntries(body.fields.map((field) => [field.key, field.value])));
-      setMessage(clear.length ? "Removed." : "Saved.");
+      const ok = clear.length ? "Removed." : "Saved.";
+      setMessage(ok);
+      feedback.toast(ok);
     } catch {
-      setError("Could not save. Check your connection and try again.");
+      const fail = "Could not save. Check your connection and try again.";
+      setError(fail);
+      feedback.toast(fail, { error: true });
     } finally {
       setSaving(false);
     }

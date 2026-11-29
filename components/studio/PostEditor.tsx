@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ConfirmDialog, PromptDialog } from "@/components/ui/Dialogs";
 import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
 import type { BlogCategory } from "@/lib/api/blog";
@@ -103,6 +104,7 @@ interface PostEditorProps {
 }
 
 export function PostEditor({ post, categories }: PostEditorProps) {
+  const feedback = useStudioFeedback();
   const router = useRouter();
   const isNew = post === null;
 
@@ -253,11 +255,11 @@ export function PostEditor({ post, categories }: PostEditorProps) {
     setConfirmPublish(false);
     if (saved) {
       setForm((prev) => ({ ...prev, status: "published" }));
-      setNotice(
-        isFuture
-          ? `Scheduled. It will appear on the blog at ${scheduledFor?.toLocaleString("en-CA")}.`
-          : "Published. It's live on the blog now.",
-      );
+      const message = isFuture
+        ? `Scheduled. It will appear on the blog at ${scheduledFor?.toLocaleString("en-CA")}.`
+        : "Published. It's live on the blog now.";
+      setNotice(message);
+      feedback.toast(message);
     }
   }
 
@@ -265,7 +267,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
     const saved = await persist({ status: "draft" });
     if (saved) {
       setForm((prev) => ({ ...prev, status: "draft" }));
-      setNotice("Moved back to draft. It's no longer visible on the blog.");
+      const message = "Moved back to draft. It's no longer visible on the blog.";
+      setNotice(message);
+      feedback.toast(message);
     }
   }
 

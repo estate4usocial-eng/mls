@@ -144,9 +144,16 @@ function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
       <rect width="28" height="28" rx="7" fill="currentColor" />
-      <path d="M7 20V12L14 7L21 12V20" stroke="#1b2e4b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M11 20V16H17V20" stroke="#1b2e4b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="14" cy="11.5" r="1.5" fill="#1b2e4b" />
+      <path
+        d="M7 20V12L14 7L21 12V20"
+        stroke="#fff"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <path d="M11 20V16H17V20" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <circle cx="14" cy="11.5" r="1.5" fill="#fff" />
     </svg>
   );
 }
@@ -163,26 +170,26 @@ export function StudioShell({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // Default to icon rail; "open" in localStorage expands labeled sidebar.
   const [rail, setRail] = useState(readSidebarCollapsed);
   const narrow = useSyncExternalStore(subscribeNarrow, getNarrowSnapshot, () => false);
   const [navQuery, setNavQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [pathSeen, setPathSeen] = useState(pathname);
+  const [activeHit, setActiveHit] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const createRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
 
-  // Close overlays when the route changes (derive during render).
   if (pathname !== pathSeen) {
     setPathSeen(pathname);
     setOpen(false);
     setNavOpen(false);
     setCreateOpen(false);
     setNavQuery("");
+    setActiveHit(0);
   }
 
-  // Lock the document: only the main pane scrolls, not the browser window.
   useEffect(() => {
     const html = document.documentElement;
     const { body } = document;
@@ -250,7 +257,6 @@ export function StudioShell({
     .filter((link) => matches(pathname, link.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const initial = (email.trim()[0] || "A").toUpperCase();
-
   const createLinks = CREATE_LINKS.filter((link) => isStaff || !link.staff);
 
   const term = navQuery.trim().toLowerCase();
@@ -266,38 +272,40 @@ export function StudioShell({
   function goTo(href: string) {
     setNavOpen(false);
     setNavQuery("");
+    setActiveHit(0);
     router.push(href);
   }
 
   return (
     <div className="studio-console fixed inset-0 z-10 flex overflow-hidden text-ink">
-      {open && (
+      {open ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-navy-deep/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
           aria-label="Close the menu"
           onClick={() => setOpen(false)}
         />
-      )}
+      ) : null}
+
       <aside
         inert={narrow && !open ? true : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[16.5rem] flex-col bg-navy-deep text-white transition-[width,transform] duration-200",
+          "fixed inset-y-0 left-0 z-50 flex w-[15.5rem] flex-col border-r border-[#e3e3e3] bg-[#f1f1f1] text-[#202223] transition-[width,transform] duration-200",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-          rail ? "lg:w-[4.5rem]" : "lg:w-[16.5rem]",
+          rail ? "lg:w-[4.25rem]" : "lg:w-[15.5rem]",
         )}
       >
         <div className={cn("flex h-14 items-center gap-2.5 px-3", rail && "lg:justify-center lg:px-0")}>
           <Link href="/studio" className="flex min-w-0 items-center gap-2.5" aria-label="Admin home">
-            <Mark className="h-8 w-8 shrink-0 text-gold" />
+            <Mark className="h-7 w-7 shrink-0 text-[#1a1a1a]" />
             <span className={cn("min-w-0", rail && "lg:sr-only")}>
-              <span className="block text-[0.9rem] font-semibold leading-none tracking-tight">HomeAtlas</span>
-              <span className="mt-1 block text-[0.6875rem] text-white/55">Admin</span>
+              <span className="block text-[0.875rem] font-semibold leading-none tracking-tight">HomeAtlas</span>
+              <span className="mt-1 block text-[0.6875rem] text-[#6d7175]">Admin</span>
             </span>
           </Link>
           <button
             type="button"
-            className="ml-auto grid h-8 w-8 place-items-center rounded-control text-white/80 hover:bg-white/10 hover:text-white lg:hidden"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-white hover:text-[#202223] lg:hidden"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           >
@@ -307,11 +315,16 @@ export function StudioShell({
 
         <nav aria-label="Admin console" className="studio-nav min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {groups.map((group) => (
-            <div key={group.id} className="pt-2.5">
-              <p className={cn("px-2.5 pb-1 text-[0.65rem] font-medium uppercase tracking-wide text-white/40", rail && "lg:sr-only")}>
+            <div key={group.id} className="pt-3">
+              <p
+                className={cn(
+                  "px-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#8c9196]",
+                  rail && "lg:sr-only",
+                )}
+              >
                 {group.label}
               </p>
-              {rail ? <div className="mx-2.5 mb-1 hidden h-px bg-white/10 lg:block" aria-hidden="true" /> : null}
+              {rail ? <div className="mx-2.5 mb-1 hidden h-px bg-[#d9d9d9] lg:block" aria-hidden="true" /> : null}
               <ul className="space-y-0.5">
                 {group.links.map((link) => {
                   const active = current?.href === link.href;
@@ -323,8 +336,8 @@ export function StudioShell({
                         aria-current={active ? "page" : undefined}
                         title={link.label}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-control px-2.5 py-2 text-small leading-snug text-white/70 transition-colors hover:bg-white/8 hover:text-white",
-                          active && "bg-white/12 font-medium text-white shadow-[inset_3px_0_0_0_var(--color-gold)]",
+                          "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] leading-snug text-[#4a4a4a] transition-colors hover:bg-white hover:text-[#202223]",
+                          active && "bg-white font-semibold text-[#202223] shadow-[inset_3px_0_0_0_#008060]",
                           rail && "lg:justify-center lg:px-0 lg:py-2.5",
                         )}
                       >
@@ -339,17 +352,16 @@ export function StudioShell({
           ))}
         </nav>
 
-        {/* User chip stays in the expanded sidebar; rail mode shows it in the top bar. */}
-        <div className={cn("border-t border-white/10 p-3", rail && "lg:hidden")}>
-          <div className="flex items-center gap-2.5 px-1 py-1">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-gold text-caption font-semibold text-navy-deep">
+        <div className={cn("border-t border-[#e3e3e3] p-3", rail && "lg:hidden")}>
+          <div className="flex items-center gap-2.5 rounded-md bg-white px-2 py-1.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#008060] text-caption font-semibold text-white">
               {initial}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-caption font-medium text-white" title={email}>
+              <span className="block truncate text-caption font-medium" title={email}>
                 {email}
               </span>
-              <span className="block text-[0.7rem] text-white/50">{isStaff ? "Staff" : "Writer"}</span>
+              <span className="block text-[0.7rem] text-[#6d7175]">{isStaff ? "Staff" : "Writer"}</span>
             </span>
           </div>
         </div>
@@ -358,13 +370,13 @@ export function StudioShell({
       <div
         className={cn(
           "flex h-full min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200",
-          rail ? "lg:pl-[4.5rem]" : "lg:pl-[16.5rem]",
+          rail ? "lg:pl-[4.25rem]" : "lg:pl-[15.5rem]",
         )}
       >
-        <header className="relative z-30 flex h-14 shrink-0 items-center gap-2.5 border-b border-line bg-surface px-3 sm:px-4">
+        <header className="relative z-30 flex h-14 shrink-0 items-center gap-2.5 border-b border-[#e3e3e3] bg-white px-3 sm:px-4">
           <button
             type="button"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink hover:border-navy hover:text-navy"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#c9cccf] text-[#202223] hover:bg-[#f6f6f7]"
             aria-expanded={narrow ? open : !rail}
             aria-label={narrow ? (open ? "Close menu" : "Open menu") : rail ? "Expand menu" : "Collapse menu"}
             onClick={toggleNav}
@@ -372,8 +384,8 @@ export function StudioShell({
             <PanelLeft className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="relative min-w-0 flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" aria-hidden />
+          <div className="relative min-w-0 max-w-lg flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8c9196]" aria-hidden />
             <input
               ref={searchRef}
               type="search"
@@ -381,45 +393,63 @@ export function StudioShell({
               onChange={(event) => {
                 setNavQuery(event.target.value);
                 setNavOpen(true);
+                setActiveHit(0);
               }}
               onFocus={() => setNavOpen(true)}
               onBlur={() => {
-                // Allow click on results before closing.
                 window.setTimeout(() => setNavOpen(false), 120);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && navHits[0]) {
+                if (event.key === "ArrowDown") {
                   event.preventDefault();
-                  goTo(navHits[0].href);
+                  setActiveHit((value) => Math.min(value + 1, Math.max(navHits.length - 1, 0)));
+                  return;
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setActiveHit((value) => Math.max(value - 1, 0));
+                  return;
+                }
+                if (event.key === "Enter" && navHits[activeHit]) {
+                  event.preventDefault();
+                  goTo(navHits[activeHit].href);
                 }
               }}
-              placeholder="Search console…"
+              placeholder="Search admin…"
               aria-label="Search admin console"
               aria-autocomplete="list"
               aria-controls="studio-nav-results"
-              className="h-9 w-full rounded-control border border-line bg-surface-alt/70 pl-9 pr-14 text-small text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-navy/10"
+              aria-activedescendant={navOpen && navHits[activeHit] ? `studio-nav-hit-${activeHit}` : undefined}
+              className="h-9 w-full rounded-md border border-[#c9cccf] bg-[#f6f6f7] pl-9 pr-14 text-small text-[#202223] placeholder:text-[#8c9196] focus:border-[#008060] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008060]/20"
             />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium text-ink-subtle sm:inline">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#c9cccf] bg-white px-1.5 py-0.5 text-[0.65rem] font-medium text-[#8c9196] sm:inline">
               ⌘K
             </kbd>
             {navOpen && navHits.length > 0 ? (
               <ul
                 id="studio-nav-results"
-                className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-40 max-h-72 overflow-y-auto rounded-control border border-line bg-surface py-1 shadow-pop"
+                ref={resultsRef}
+                role="listbox"
+                className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-40 max-h-72 overflow-y-auto rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
               >
-                {navHits.map((link) => {
+                {navHits.map((link, index) => {
                   const Icon = link.icon;
+                  const selected = index === activeHit;
                   return (
-                    <li key={link.href}>
+                    <li key={link.href} role="option" aria-selected={selected} id={`studio-nav-hit-${index}`}>
                       <button
                         type="button"
-                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-small hover:bg-navy-tint"
+                        className={cn(
+                          "flex w-full items-center gap-2.5 px-3 py-2 text-left text-small",
+                          selected ? "bg-[#f1f8f5]" : "hover:bg-[#f6f6f7]",
+                        )}
                         onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => setActiveHit(index)}
                         onClick={() => goTo(link.href)}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate font-medium text-ink">{link.label}</span>
-                        <span className="shrink-0 text-caption text-ink-subtle">{link.group}</span>
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#6d7175]" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate font-medium text-[#202223]">{link.label}</span>
+                        <span className="shrink-0 text-caption text-[#8c9196]">{link.group}</span>
                       </button>
                     </li>
                   );
@@ -432,7 +462,7 @@ export function StudioShell({
             <div className="relative" ref={createRef}>
               <button
                 type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-control bg-navy px-3 text-caption font-medium text-white hover:bg-navy-deep"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#008060] px-3 text-caption font-semibold text-white hover:bg-[#006e52]"
                 aria-expanded={createOpen}
                 aria-haspopup="menu"
                 onClick={() => setCreateOpen((value) => !value)}
@@ -444,14 +474,14 @@ export function StudioShell({
               {createOpen ? (
                 <ul
                   role="menu"
-                  className="absolute right-0 top-[calc(100%+0.35rem)] z-40 min-w-[12.5rem] rounded-control border border-line bg-surface py-1 shadow-pop"
+                  className="absolute right-0 top-[calc(100%+0.35rem)] z-40 min-w-[13rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
                 >
                   {createLinks.map((link) => (
                     <li key={link.href} role="none">
                       <Link
                         role="menuitem"
                         href={link.href}
-                        className="block px-3 py-2 text-small text-ink hover:bg-navy-tint"
+                        className="block px-3 py-2 text-small text-[#202223] hover:bg-[#f6f6f7]"
                         onClick={() => setCreateOpen(false)}
                       >
                         {link.label}
@@ -464,24 +494,25 @@ export function StudioShell({
 
             <Link
               href="/"
-              className="hidden h-9 items-center gap-1.5 rounded-control border border-line px-3 text-caption font-medium text-ink hover:border-navy hover:text-navy sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-md border border-[#c9cccf] px-3 text-caption font-medium text-[#202223] hover:bg-[#f6f6f7] sm:inline-flex"
             >
               View site
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
 
             <div
-              className="hidden items-center gap-2 rounded-control border border-line py-1 pl-1 pr-2.5 lg:flex"
+              className="hidden items-center gap-2 rounded-md border border-[#c9cccf] py-1 pl-1 pr-2.5 lg:flex"
               title={`${email} · ${isStaff ? "Staff" : "Writer"}`}
             >
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-navy text-[0.7rem] font-semibold text-white">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-[#008060] text-[0.7rem] font-semibold text-white">
                 {initial}
               </span>
-              <span className="max-w-[9rem] truncate text-caption font-medium text-ink">{email.split("@")[0] || "Account"}</span>
+              <span className="max-w-[9rem] truncate text-caption font-medium">{email.split("@")[0] || "Account"}</span>
             </div>
           </div>
         </header>
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+
+        <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#f6f6f7]">
           <div className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-4 sm:py-6 lg:px-5 lg:py-6">{children}</div>
         </main>
       </div>

@@ -11,7 +11,9 @@ export type StudioRowAction =
 
 export function StudioRowMenu({ actions, label = "Row actions" }: { actions: StudioRowAction[]; label?: string }) {
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -20,7 +22,10 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     window.addEventListener("mousedown", onPointer);
     window.addEventListener("keydown", onKey);
@@ -32,16 +37,34 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
 
   if (actions.length === 0) return null;
 
+  function move(delta: number) {
+    setActiveIndex((current) => {
+      const next = (current + delta + actions.length) % actions.length;
+      return next;
+    });
+  }
+
   return (
     <div className="relative flex justify-end" ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
-        className="grid h-7 w-7 place-items-center rounded-md text-ink-muted hover:bg-surface-alt hover:text-ink"
+        className="grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008060]"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => !value);
+          setActiveIndex(0);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex(0);
+          }
+        }}
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden />
       </button>
@@ -49,9 +72,25 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
         <ul
           id={menuId}
           role="menu"
-          className="absolute right-0 top-[calc(100%+0.25rem)] z-20 min-w-[9.5rem] rounded-control border border-line bg-surface py-1 shadow-pop"
+          aria-label={label}
+          className="absolute right-0 top-[calc(100%+0.25rem)] z-20 min-w-[10rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              move(1);
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              move(-1);
+            } else if (event.key === "Home") {
+              event.preventDefault();
+              setActiveIndex(0);
+            } else if (event.key === "End") {
+              event.preventDefault();
+              setActiveIndex(actions.length - 1);
+            }
+          }}
         >
-          {actions.map((action) => (
+          {actions.map((action, index) => (
             <li key={action.label} role="none">
               {action.type === "link" ? (
                 <Link
@@ -59,8 +98,13 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                   href={action.href}
                   target={action.external ? "_blank" : undefined}
                   rel={action.external ? "noreferrer" : undefined}
-                  className="block px-3 py-1.5 text-caption text-ink hover:bg-navy-tint"
+                  tabIndex={index === activeIndex ? 0 : -1}
+                  className={cn(
+                    "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-[#f1f8f5] focus:outline-none",
+                    index === activeIndex && "bg-[#f1f8f5]",
+                  )}
                   onClick={() => setOpen(false)}
+                  onMouseEnter={() => setActiveIndex(index)}
                 >
                   {action.label}
                 </Link>
@@ -68,14 +112,17 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                 <button
                   type="button"
                   role="menuitem"
+                  tabIndex={index === activeIndex ? 0 : -1}
                   className={cn(
-                    "block w-full px-3 py-1.5 text-left text-caption hover:bg-navy-tint",
-                    action.tone === "danger" ? "text-negative" : "text-ink",
+                    "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-[#f1f8f5] focus:outline-none",
+                    action.tone === "danger" ? "text-[#d72c0d]" : "text-[#202223]",
+                    index === activeIndex && "bg-[#f1f8f5]",
                   )}
                   onClick={() => {
                     setOpen(false);
                     action.onClick();
                   }}
+                  onMouseEnter={() => setActiveIndex(index)}
                 >
                   {action.label}
                 </button>

@@ -87,30 +87,32 @@ export function StudioPolarisProvider({ children }: { children: ReactNode }) {
   return (
     <AppProvider i18n={enTranslations}>
       <StudioFeedbackContext.Provider value={feedback}>
-        <Frame>
-          {children}
-          {toastProps ? <Toast {...toastProps} /> : null}
-          <Modal
-            open={Boolean(confirmState)}
-            title={confirmState?.title || "Please confirm"}
-            onClose={() => settleConfirm(false)}
-            primaryAction={{
-              content: confirmState?.destructive ? "Confirm remove" : "Confirm",
-              destructive: confirmState?.destructive,
-              onAction: () => settleConfirm(true),
-            }}
-            secondaryActions={[
-              {
-                content: "Cancel",
-                onAction: () => settleConfirm(false),
-              },
-            ]}
-          >
-            <Modal.Section>
-              <p>{confirmState?.message}</p>
-            </Modal.Section>
-          </Modal>
-        </Frame>
+        <div className="studio-polaris-root h-full min-h-0">
+          <Frame>
+            {children}
+            {toastProps ? <Toast {...toastProps} /> : null}
+            <Modal
+              open={Boolean(confirmState)}
+              title={confirmState?.title || "Please confirm"}
+              onClose={() => settleConfirm(false)}
+              primaryAction={{
+                content: confirmState?.destructive ? "Confirm remove" : "Confirm",
+                destructive: confirmState?.destructive,
+                onAction: () => settleConfirm(true),
+              }}
+              secondaryActions={[
+                {
+                  content: "Cancel",
+                  onAction: () => settleConfirm(false),
+                },
+              ]}
+            >
+              <Modal.Section>
+                <p>{confirmState?.message}</p>
+              </Modal.Section>
+            </Modal>
+          </Frame>
+        </div>
       </StudioFeedbackContext.Provider>
     </AppProvider>
   );

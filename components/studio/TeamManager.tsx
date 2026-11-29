@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import {
+  StudioAlert,
+  StudioBanner,
   studioFilter,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { LinkButton } from "@/components/ui/Button";
@@ -33,15 +36,13 @@ export function TeamManager({
   currentUserId: number;
   justAdded?: boolean;
 }) {
+  const feedback = useStudioFeedback();
   const updateRole = useUpdateStudioRole();
   const revokeAccess = useRevokeStudioAccess();
   const busy = updateRole.isPending || revokeAccess.isPending;
 
   const [members, setMembers] = useState(initialMembers);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(() =>
-    justAdded ? "Team member added. You can change their access below." : null,
-  );
   const [pendingRevoke, setPendingRevoke] = useState<TeamMember | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
 
@@ -55,13 +56,14 @@ export function TeamManager({
   async function changeRole(member: TeamMember, next: TeamRole) {
     if (teamRoleOf(member) === next) return;
     setError(null);
-    setNotice(null);
     try {
       const updated = await updateRole.mutateAsync({ memberId: member.id, role: next });
       upsertMember(updated);
-      setNotice(`${member.email} is now a ${ROLE_LABEL[next].toLowerCase()}.`);
+      feedback.toast(`${member.email} is now a ${ROLE_LABEL[next].toLowerCase()}.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update access.");
+      const message = caught instanceof Error ? caught.message : "Could not update access.";
+      setError(message);
+      feedback.toast(message, { error: true });
     }
   }
 
@@ -69,12 +71,11 @@ export function TeamManager({
     const member = pendingRevoke;
     if (!member) return;
     setRevokeError(null);
-    setNotice(null);
     try {
       await revokeAccess.mutateAsync(member.id);
       setMembers((current) => current.filter((row) => row.id !== member.id));
       setPendingRevoke(null);
-      setNotice(`${member.email} no longer has Studio access.`);
+      feedback.toast(`${member.email} no longer has Studio access.`);
     } catch (caught) {
       setRevokeError(caught instanceof Error ? caught.message : "Could not revoke access.");
     }
@@ -82,16 +83,12 @@ export function TeamManager({
 
   return (
     <div className="space-y-3">
-      {error && (
-        <p role="alert" className="rounded-control border border-negative/40 bg-surface px-3.5 py-2.5 text-small text-ink">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="rounded-control border border-positive/40 bg-surface px-3.5 py-2.5 text-small text-ink">
-          {notice}
-        </p>
-      )}
+      {justAdded ? (
+        <StudioBanner tone="success" title="Team member added">
+          You can change their access below.
+        </StudioBanner>
+      ) : null}
+      {error ? <StudioAlert>{error}</StudioAlert> : null}
 
       <div className={studioTableWrap}>
         <table className={cn(studioTable, "min-w-[40rem]")}>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
@@ -171,6 +172,7 @@ const isImage = (a: StudioPreconAttachment) =>
 export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const router = useRouter();
   const id = useId();
+  const feedback = useStudioFeedback();
   const save = useSavePrecon();
   const remove = useDeletePrecon();
   const upload = useUploadPreconAsset();
@@ -201,10 +203,13 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       const result = await save.mutateAsync({ id: saved?.id ?? null, payload: buildPreconPayload(next, original) });
       setSaved(result);
       setForm(initialState(result));
-      setNotice(result.status === "publish" ? "Saved. The public page updates within a few seconds." : "Saved.");
+      const message =
+        result.status === "publish" ? "Saved. The public page updates within a few seconds." : "Saved.";
+      setNotice(message);
+      feedback.toast(message);
       if (!saved) router.replace(`/studio/precon/${result.id}`);
-    } catch {
-      // Rendered from save.error.
+    } catch (error) {
+      feedback.toast(error instanceof Error ? error.message : "Could not save project.", { error: true });
     }
   }
 

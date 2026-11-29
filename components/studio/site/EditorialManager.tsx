@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   StudioAlert,
@@ -21,7 +21,9 @@ import {
 } from "@/components/studio/site/editorialConfig";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
+import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
@@ -91,13 +93,9 @@ export function EditorialManager({
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(() =>
-    justCreated ? "Created. Open the new row below if you want to refine it." : null,
-  );
   const [busy, setBusy] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
 
-  // Sync clean rows from the server; leave in-progress edits alone.
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
     setItems((current) => {
@@ -117,9 +115,11 @@ export function EditorialManager({
     );
   }, [createHref]);
 
+  const openItem = items.find((item) => item.saveId === openId) ?? null;
+  const openHeading = openItem ? editorialHeading(openItem.data) : "";
+
   function patchItem(saveId: string, field: string, value: unknown) {
     setDirtyIds((current) => new Set(current).add(saveId));
-    setNotice(null);
     setItems((current) =>
       current.map((item) =>
         item.saveId === saveId ? { ...item, data: { ...item.data, [field]: value } } : item,
@@ -154,7 +154,6 @@ export function EditorialManager({
     }
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       await fetchJson(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, {
         method: "PATCH",
@@ -168,10 +167,12 @@ export function EditorialManager({
         return next;
       });
       setItems(latest);
-      setNotice("Saved. The public site will show this on the next refresh.");
       feedback.toast("Saved changes.");
+      setOpenId(null);
     } catch (caught) {
-      setError(errorMessage(caught, "Could not save that."));
+      const message = errorMessage(caught, "Could not save that.");
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusy(false);
     }
@@ -184,7 +185,6 @@ export function EditorialManager({
     }
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, { method: "DELETE" });
       const latest = await loadLatest();
@@ -195,10 +195,11 @@ export function EditorialManager({
       });
       setItems(latest);
       if (openId === item.saveId) setOpenId(null);
-      setNotice("Removed from the public page.");
       feedback.toast("Item removed.");
     } catch (caught) {
-      setError(errorMessage(caught, "Could not delete that."));
+      const message = errorMessage(caught, "Could not delete that.");
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusy(false);
     }
@@ -246,12 +247,10 @@ export function EditorialManager({
 
   return (
     <StudioPage title={title} description={lede} toolbar={createAction}>
-      {error && <StudioAlert>{error}</StudioAlert>}
-      {notice && (
-        <p role="status" className="rounded-control border border-positive/40 bg-surface px-3.5 py-2.5 text-small text-ink">
-          {notice}
-        </p>
-      )}
+      {justCreated ? (
+        <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert>
+      ) : null}
+      {error ? <StudioAlert>{error}</StudioAlert> : null}
       {items.length === 0 ? (
         <StudioEmpty
           title="Nothing here yet"
@@ -286,63 +285,31 @@ export function EditorialManager({
                 const row = item.data;
                 const heading = editorialHeading(row);
                 const dirty = dirtyIds.has(item.saveId);
-                const open = openId === item.saveId;
                 return (
-                  <Fragment key={item.saveId || heading}>
-                    <tr>
-                      <td className={studioTd}>
-                        <button
-                          type="button"
-                          className="min-w-0 text-left"
-                          aria-expanded={open}
-                          onClick={() => setOpenId(open ? null : item.saveId)}
-                        >
-                          <span className="studio-cell-title hover:text-navy">{heading}</span>
-                          {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
-                        </button>
-                      </td>
-                      <td className={cn(studioTd, "text-ink-muted")}>{summaryLine(resource, row)}</td>
-                      <td className={studioTd}>
-                        <div className="flex justify-end">
-                          <Button
-                            type="button"
-                            variant={open ? "secondary" : "ghost"}
-                            size="sm"
-                            onClick={() => setOpenId(open ? null : item.saveId)}
-                          >
-                            {open ? "Close" : "Edit"}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                    {open ? (
-                      <tr>
-                        <td colSpan={3} className="border-b border-line/70 bg-surface-alt/40 px-3.5 py-4">
-                          <div className="space-y-4">
-                            <EditorialFields
-                              resource={resource}
-                              fields={fields}
-                              values={row}
-                              disabled={busy}
-                              uploading={uploadingId === item.saveId}
-                              onChange={(field, value) => patchItem(item.saveId, field, value)}
-                              onUpload={(field, file) => void uploadImage(item, field, file)}
-                            />
-                            <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={busy || uploadingId === item.saveId}
-                                onClick={() => void save(item)}
-                              >
-                                Save
-                              </Button>
-                              {resource !== "news" ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  disabled={busy}
-                                  onClick={() => {
+                  <tr key={item.saveId || heading}>
+                    <td className={studioTd}>
+                      <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
+                        <span className="studio-cell-title hover:text-[#008060]">{heading}</span>
+                        {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
+                      </button>
+                    </td>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>{summaryLine(resource, row)}</td>
+                    <td className={studioTd}>
+                      <StudioRowMenu
+                        label={`Actions for ${heading}`}
+                        actions={[
+                          {
+                            type: "button",
+                            label: "Quick edit",
+                            onClick: () => setOpenId(item.saveId),
+                          },
+                          ...(resource !== "news"
+                            ? [
+                                {
+                                  type: "button" as const,
+                                  label: "Remove",
+                                  tone: "danger" as const,
+                                  onClick: () => {
                                     void feedback
                                       .confirm({
                                         title: "Remove this item?",
@@ -352,17 +319,14 @@ export function EditorialManager({
                                       .then((accepted) => {
                                         if (accepted) void remove(item);
                                       });
-                                  }}
-                                >
-                                  Remove
-                                </Button>
-                              ) : null}
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
@@ -370,13 +334,56 @@ export function EditorialManager({
         </div>
       )}
       {createHref && items.length > 0 ? (
-        <p className="text-center text-caption text-ink-muted">
+        <p className="text-center text-caption text-[#6d7175]">
           Need another one?{" "}
-          <Link href={createHref} className="font-medium text-navy hover:underline">
+          <Link href={createHref} className="font-medium text-[#008060] hover:underline">
             Add new on a separate page
           </Link>
         </p>
       ) : null}
+
+      <StudioQuickEditDrawer
+        open={Boolean(openItem)}
+        onClose={() => setOpenId(null)}
+        title={openHeading || "Edit item"}
+        description="Changes apply after you save."
+        primaryLabel="Save"
+        primaryLoading={busy}
+        primaryDisabled={busy || uploadingId === openItem?.saveId}
+        onPrimary={() => {
+          if (openItem) void save(openItem);
+        }}
+        secondaryLabel={resource !== "news" ? "Remove" : undefined}
+        secondaryTone="danger"
+        secondaryDisabled={busy}
+        onSecondary={
+          openItem && resource !== "news"
+            ? () => {
+                void feedback
+                  .confirm({
+                    title: "Remove this item?",
+                    message: `Remove “${openHeading}”? It will leave the public page.`,
+                    destructive: true,
+                  })
+                  .then((accepted) => {
+                    if (accepted) void remove(openItem);
+                  });
+              }
+            : undefined
+        }
+      >
+        {openItem ? (
+          <EditorialFields
+            resource={resource}
+            fields={fields}
+            values={openItem.data}
+            disabled={busy}
+            uploading={uploadingId === openItem.saveId}
+            onChange={(field, value) => patchItem(openItem.saveId, field, value)}
+            onUpload={(field, file) => void uploadImage(openItem, field, file)}
+          />
+        ) : null}
+      </StudioQuickEditDrawer>
     </StudioPage>
   );
 }
