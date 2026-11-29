@@ -195,21 +195,27 @@
     display: none;
   }
 
-  /* Reference used a 4px scrollbar; 10px is comfortably grabbable. */
+  /* Slim scrollbars — thin track, quiet thumb, still easy to grab. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink-subtle) 70%, transparent) transparent;
+  }
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--color-line);
+    background: color-mix(in srgb, var(--color-ink-subtle) 55%, transparent);
     border-radius: 999px;
-    border: 3px solid var(--color-surface);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-ink-subtle);
+    background: var(--color-ink-muted);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 
   ::selection {
@@ -595,8 +601,8 @@
   --studio-surface: #ffffff;
   --studio-canvas: #f6f6f7;
   --studio-sidebar: #f1f1f1;
-  --studio-accent: #008060;
-  --studio-accent-soft: #f1f8f5;
+  --studio-accent: #1b2e4b;
+  --studio-accent-soft: #f0f4f9;
   --text-display: 1.375rem;
   --text-display--line-height: 1.25;
   --text-display--letter-spacing: -0.011em;
@@ -626,16 +632,51 @@
   color: var(--studio-ink);
 }
 
-.studio-console .studio-nav {
+.studio-console,
+.studio-console * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(0 0 0 / 0.2) transparent;
+  scrollbar-color: rgb(0 0 0 / 0.22) transparent;
+}
+
+.studio-console ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.studio-console ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-console ::-webkit-scrollbar-thumb {
+  background: rgb(0 0 0 / 0.18);
+  border-radius: 999px;
+}
+
+.studio-console ::-webkit-scrollbar-thumb:hover {
+  background: rgb(0 0 0 / 0.32);
+}
+
+.studio-console ::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .studio-console aside :focus-visible,
 .studio-console header :focus-visible,
 .studio-console main :focus-visible {
-  outline: 2px solid var(--studio-accent);
+  outline: 2px solid color-mix(in srgb, var(--studio-accent) 55%, transparent);
   outline-offset: 2px;
+}
+
+/* Replace leftover Polaris Shopify-green focus with Studio navy. */
+.studio-console,
+.studio-polaris-root {
+  --p-color-border-focus: #1b2e4b;
+  --p-color-focused: #1b2e4b;
+  --p-color-bg-fill-brand: #1b2e4b;
+  --p-color-bg-fill-brand-hover: #152338;
+  --p-color-bg-fill-brand-active: #152338;
+  --p-color-text-brand: #1b2e4b;
+  --p-color-border-brand: #1b2e4b;
 }
 
 .studio-console main table thead tr {
