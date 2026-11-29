@@ -76,7 +76,7 @@ export function PreconBulkUpload() {
             Upsert by wp_id · CSV or Excel
           </span>
         </span>
-        <span className="shrink-0 text-caption font-medium text-[#008060]">{open ? "Hide" : "Show"}</span>
+        <span className="shrink-0 text-caption font-medium text-navy">{open ? "Hide" : "Show"}</span>
       </button>
 
       {open ? (

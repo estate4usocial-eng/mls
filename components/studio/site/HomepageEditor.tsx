@@ -88,7 +88,7 @@ function HomepageForm({
                 <button
                   type="button"
                   onClick={() => setActive(item.id)}
-                  className={`min-w-0 flex-1 border-l-[3px] px-4 py-3 text-left ${selected ? "border-[#008060] bg-[#f1f8f5]" : "border-transparent hover:bg-[#f6f6f7]"}`}
+                  className={`min-w-0 flex-1 border-l-[3px] px-4 py-3 text-left ${selected ? "border-navy bg-navy-tint" : "border-transparent hover:bg-[#f6f6f7]"}`}
                 >
                   <span className="block text-small font-medium text-[#202223]">{info.label}</span>
                   <span className="mt-0.5 block text-caption text-[#6d7175]">
@@ -127,8 +127,8 @@ function HomepageForm({
           <p className="rounded-lg bg-[#fff5e8] px-3 py-2 text-small text-[#202223]">This section is hidden. Visitors will not see it after you publish.</p>
         )}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Preview scope">
-          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "text-[#6d7175] hover:bg-[#f6f6f7]" : "bg-[#008060] text-white"}`} aria-pressed={!fullPage} onClick={() => showPreview(false)}>Preview this section</button>
-          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7]"}`} aria-pressed={fullPage} onClick={() => showPreview(true)}>Preview the whole page</button>
+          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "text-[#6d7175] hover:bg-[#f6f6f7]" : "bg-navy text-white"}`} aria-pressed={!fullPage} onClick={() => showPreview(false)}>Preview this section</button>
+          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7]"}`} aria-pressed={fullPage} onClick={() => showPreview(true)}>Preview the whole page</button>
         </div>
         {section.id === "keywords" ? (
           <div className="rounded-control border border-navy/20 bg-navy-tint px-4 py-4">

@@ -222,7 +222,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                         <div className="min-w-0">
                           <Link
                             href={`/studio/assignments/${item.id}`}
-                            className="studio-cell-title hover:text-[#008060]"
+                            className="studio-cell-title hover:text-navy"
                           >
                             {item.title}
                           </Link>

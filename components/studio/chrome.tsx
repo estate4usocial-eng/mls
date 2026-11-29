@@ -86,14 +86,14 @@ export function StudioFilterChip({
   onClear?: () => void;
 }) {
   return (
-    <span className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223]">
+    <span className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223]">
       <span className="shrink-0 text-[#6d7175]">{label}:</span>
       <span className="min-w-0 truncate font-medium">{value}</span>
       {onClear ? (
         <button
           type="button"
           onClick={onClear}
-          className="ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[#8c9196] hover:bg-[#f6f6f7] hover:text-[#202223]"
+          className="ml-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md text-[#8c9196] hover:bg-[#f6f6f7] hover:text-[#202223]"
           aria-label={`Clear ${label} filter`}
         >
           ×
@@ -105,7 +105,7 @@ export function StudioFilterChip({
 
 export function StudioBack({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-caption font-medium text-[#6d7175] hover:text-[#008060]">
+    <Link href={href} className="inline-flex items-center gap-1.5 text-caption font-medium text-[#6d7175] hover:text-navy">
       <span aria-hidden="true">←</span>
       {children}
     </Link>
@@ -226,16 +226,21 @@ export function StudioSegment({ label, children }: { label: string; children: Re
 export function segmentItem(active: boolean) {
   return cn(
     "rounded-md px-2.5 py-1.5 text-caption font-medium transition-colors",
-    active ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+    active ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
   );
 }
 
 /** Compact select used in page toolbars. */
 export const studioFilter =
-  "h-8 shrink-0 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223] focus:border-[#008060] focus:outline-none focus:ring-2 focus:ring-[#008060]/20";
+  "h-9 shrink-0 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption text-[#202223] focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20";
 
+/** Boxy search field — use everywhere in Studio lists (not pills). */
 export const studioSearch =
-  "h-8 w-full rounded-full border border-[#c9cccf] bg-white px-3 text-caption text-[#202223] placeholder:text-[#8c9196] focus:border-[#008060] focus:outline-none focus:ring-2 focus:ring-[#008060]/20 sm:w-52";
+  "h-9 w-full rounded-md border border-[#c9cccf] bg-[#f6f6f7] px-3 text-small text-[#202223] placeholder:text-[#8c9196] focus:border-navy focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/20 sm:w-56";
+
+/** Primary search/submit control next to list search fields. */
+export const studioSearchButton =
+  "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep disabled:opacity-60";
 
 export const studioTableWrap =
   "overflow-x-auto rounded-xl border border-[#e3e3e3] bg-white shadow-sm";

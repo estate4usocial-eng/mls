@@ -269,7 +269,7 @@ function SocialsContactForm({
             type="button"
             className={cn(
               "rounded-md px-3 py-1.5 text-caption font-medium",
-              tab === "socials" ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+              tab === "socials" ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
             )}
             aria-pressed={tab === "socials"}
             onClick={() => setTab("socials")}
@@ -281,7 +281,7 @@ function SocialsContactForm({
             type="button"
             className={cn(
               "rounded-md px-3 py-1.5 text-caption font-medium",
-              tab === "office" ? "bg-[#008060] text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+              tab === "office" ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
             )}
             aria-pressed={tab === "office"}
             onClick={() => setTab("office")}
@@ -320,7 +320,7 @@ function SocialsContactForm({
                           href={row.value}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-caption font-medium text-[#008060] hover:underline"
+                          className="text-caption font-medium text-navy hover:underline"
                         >
                           Open ↗
                         </a>
@@ -347,7 +347,7 @@ function SocialsContactForm({
                 {socialRows.map((row) => (
                   <li key={row.key} className="flex items-center justify-between gap-2">
                     <span className="text-[#202223]">{row.label}</span>
-                    <span className={row.value.trim() ? "font-medium text-[#008060]" : "text-[#8c9196]"}>
+                    <span className={row.value.trim() ? "font-medium text-navy" : "text-[#8c9196]"}>
                       {row.value.trim() ? "Ready" : "Missing"}
                     </span>
                   </li>
@@ -475,7 +475,7 @@ function SocialsContactForm({
               <div className="mt-3 space-y-2">
                 <p className="text-[1.0625rem] font-semibold text-[#202223]">{view.name || "Name"}</p>
                 <p className="text-small text-[#6d7175]">{view.title || "Title"}</p>
-                <p className="text-small text-[#008060]">{view.email || "email@example.com"}</p>
+                <p className="text-small text-navy">{view.email || "email@example.com"}</p>
                 <div className="space-y-1 border-t border-[#e3e3e3] pt-3 text-small text-[#202223]">
                   {view.phones
                     .filter((phone) => phone.display.trim())
@@ -584,7 +584,7 @@ function SeoForm({
           />
           <button
             type="button"
-            className="text-caption font-medium text-[#008060] hover:underline"
+            className="text-caption font-medium text-navy hover:underline"
             onClick={openPreview}
           >
             Open full preview
@@ -644,7 +644,7 @@ function SeoMeter({
 }) {
   const pct = Math.min(100, Math.round((length / max) * 100));
   const color =
-    tone === "good" ? "bg-[#008060]" : tone === "warn" ? "bg-[#b98900]" : tone === "bad" ? "bg-[#d72c0d]" : "bg-[#c9cccf]";
+    tone === "good" ? "bg-navy" : tone === "warn" ? "bg-[#b98900]" : tone === "bad" ? "bg-[#d72c0d]" : "bg-[#c9cccf]";
   return (
     <div className="mt-1.5 space-y-1">
       <div className="h-1.5 overflow-hidden rounded-full bg-[#e3e3e3]">

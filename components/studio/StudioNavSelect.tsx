@@ -22,7 +22,7 @@ export function StudioNavSelect({
   const router = useRouter();
 
   return (
-    <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-caption font-medium text-ink">
+    <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
       <ListFilter className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
       <span className="sr-only">{label}</span>
       <select

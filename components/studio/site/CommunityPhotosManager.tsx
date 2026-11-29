@@ -368,7 +368,7 @@ export function CommunityPhotosManager({
                   <tr key={row.cityKey} className={studioTr}>
                     <td className={studioTd}>
                       <button type="button" className="min-w-0 text-left" onClick={() => setOpenKey(row.cityKey)}>
-                        <span className="studio-cell-title hover:text-[#008060]">{row.cityLabel}</span>
+                        <span className="studio-cell-title hover:text-navy">{row.cityLabel}</span>
                         <span className="studio-cell-meta">{row.cityKey}</span>
                       </button>
                     </td>

@@ -8,6 +8,7 @@ import {
   StudioPage,
   StudioPanel,
   studioSearch,
+  studioSearchButton,
   studioTable,
   studioTableWrap,
   studioTd,
@@ -192,9 +193,9 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
             aria-label="Search listings"
             className={cn(studioSearch, "sm:w-72")}
           />
-          <Button type="submit" variant="primary" size="sm" disabled={busy || searching}>
+          <button type="submit" className={studioSearchButton} disabled={busy || searching}>
             {searching ? "Searching…" : "Search"}
-          </Button>
+          </button>
         </form>
       }
     >

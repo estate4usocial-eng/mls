@@ -337,7 +337,7 @@ export function StudioShell({
                         title={link.label}
                         className={cn(
                           "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] leading-snug text-[#4a4a4a] transition-colors hover:bg-white hover:text-[#202223]",
-                          active && "bg-white font-semibold text-[#202223] shadow-[inset_3px_0_0_0_#008060]",
+                          active && "bg-white font-semibold text-[#202223] shadow-[inset_3px_0_0_0_var(--color-navy)]",
                           rail && "lg:justify-center lg:px-0 lg:py-2.5",
                         )}
                       >
@@ -354,7 +354,7 @@ export function StudioShell({
 
         <div className={cn("border-t border-[#e3e3e3] p-3", rail && "lg:hidden")}>
           <div className="flex items-center gap-2.5 rounded-md bg-white px-2 py-1.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#008060] text-caption font-semibold text-white">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-navy text-caption font-semibold text-white">
               {initial}
             </span>
             <span className="min-w-0">
@@ -420,7 +420,7 @@ export function StudioShell({
               aria-autocomplete="list"
               aria-controls="studio-nav-results"
               aria-activedescendant={navOpen && navHits[activeHit] ? `studio-nav-hit-${activeHit}` : undefined}
-              className="h-9 w-full rounded-md border border-[#c9cccf] bg-[#f6f6f7] pl-9 pr-14 text-small text-[#202223] placeholder:text-[#8c9196] focus:border-[#008060] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008060]/20"
+              className="h-9 w-full rounded-md border border-[#c9cccf] bg-[#f6f6f7] pl-9 pr-14 text-small text-[#202223] placeholder:text-[#8c9196] focus:border-navy focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/20"
             />
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#c9cccf] bg-white px-1.5 py-0.5 text-[0.65rem] font-medium text-[#8c9196] sm:inline">
               ⌘K
@@ -441,7 +441,7 @@ export function StudioShell({
                         type="button"
                         className={cn(
                           "flex w-full items-center gap-2.5 px-3 py-2 text-left text-small",
-                          selected ? "bg-[#f1f8f5]" : "hover:bg-[#f6f6f7]",
+                          selected ? "bg-navy-tint" : "hover:bg-[#f6f6f7]",
                         )}
                         onMouseDown={(event) => event.preventDefault()}
                         onMouseEnter={() => setActiveHit(index)}
@@ -462,7 +462,7 @@ export function StudioShell({
             <div className="relative" ref={createRef}>
               <button
                 type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#008060] px-3 text-caption font-semibold text-white hover:bg-[#006e52]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep"
                 aria-expanded={createOpen}
                 aria-haspopup="menu"
                 onClick={() => setCreateOpen((value) => !value)}
@@ -504,7 +504,7 @@ export function StudioShell({
               className="hidden items-center gap-2 rounded-md border border-[#c9cccf] py-1 pl-1 pr-2.5 lg:flex"
               title={`${email} · ${isStaff ? "Staff" : "Writer"}`}
             >
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-[#008060] text-[0.7rem] font-semibold text-white">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-navy text-[0.7rem] font-semibold text-white">
                 {initial}
               </span>
               <span className="max-w-[9rem] truncate text-caption font-medium">{email.split("@")[0] || "Account"}</span>

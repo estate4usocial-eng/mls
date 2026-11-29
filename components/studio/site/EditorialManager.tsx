@@ -460,7 +460,7 @@ export function EditorialManager({
                     <tr key={item.saveId || heading} className={studioTr}>
                       <td className={studioTd}>
                         <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
-                          <span className="studio-cell-title hover:text-[#008060]">{heading}</span>
+                          <span className="studio-cell-title hover:text-navy">{heading}</span>
                           {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
                         </button>
                       </td>

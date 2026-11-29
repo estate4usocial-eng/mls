@@ -187,7 +187,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                           <span className="h-8 w-11 shrink-0 rounded-md bg-[#f6f6f7]" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
-                          <Link href={`/studio/precon/${project.id}`} className="studio-cell-title hover:text-[#008060]">
+                          <Link href={`/studio/precon/${project.id}`} className="studio-cell-title hover:text-navy">
                             {project.title}
                           </Link>
                           <p className="studio-cell-meta">

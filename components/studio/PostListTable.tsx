@@ -142,7 +142,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
           ))}
         </StudioSegment>
 
-        <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
+        <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
           <span className="text-[#6d7175]">Sort</span>
           <select
             aria-label="Sort posts"
@@ -255,7 +255,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                     <td className={studioTd}>
                       <Link
                         href={`/studio/${encodeURIComponent(post.slug)}`}
-                        className="studio-cell-title hover:text-[#008060]"
+                        className="studio-cell-title hover:text-navy"
                       >
                         {post.title || "(untitled)"}
                       </Link>

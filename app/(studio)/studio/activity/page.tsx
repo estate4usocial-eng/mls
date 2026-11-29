@@ -98,7 +98,7 @@ export default async function StudioActivityPage({
           />
           <button
             type="submit"
-            className="h-8 rounded-full bg-[#008060] px-3 text-caption font-semibold text-white hover:bg-[#006e52]"
+            className="h-8 rounded-full bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep"
           >
             Apply
           </button>

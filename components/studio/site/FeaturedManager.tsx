@@ -8,6 +8,7 @@ import {
   StudioPage,
   StudioPanel,
   studioSearch,
+  studioSearchButton,
   studioTable,
   studioTableWrap,
   studioTd,
@@ -199,9 +200,9 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
             aria-label="Search listings"
             className={cn(studioSearch, "sm:w-72")}
           />
-          <Button type="submit" variant="primary" size="sm" disabled={busy || searching}>
+          <button type="submit" className={studioSearchButton} disabled={busy || searching}>
             {searching ? "Searching…" : "Search"}
-          </Button>
+          </button>
           {submitted ? (
             <button
               type="button"
@@ -214,7 +215,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
               Clear search
             </button>
           ) : null}
-          <span className="ml-auto rounded-full bg-[#f1f8f5] px-2.5 py-1 text-caption font-medium text-[#008060]">
+          <span className="ml-auto rounded-full bg-navy-tint px-2.5 py-1 text-caption font-medium text-navy">
             {pins.length} pinned
           </span>
         </form>
@@ -381,7 +382,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-[#008060] hover:text-[#008060] disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>

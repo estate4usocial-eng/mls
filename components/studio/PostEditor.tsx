@@ -772,7 +772,7 @@ function FaqPanel({
       <button
         type="button"
         onClick={() => onChange([...items, { question: "", answer: "" }])}
-        className="text-caption font-medium text-[#008060] hover:underline"
+        className="text-caption font-medium text-navy hover:underline"
       >
         + Add question
       </button>

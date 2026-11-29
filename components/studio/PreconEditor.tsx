@@ -279,7 +279,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               <Link
                 href={preconPath(saved.id, saved.slug || saved.title)}
                 target="_blank"
-                className="text-caption font-medium text-[#6d7175] hover:text-[#008060]"
+                className="text-caption font-medium text-[#6d7175] hover:text-navy"
               >
                 View on site ↗
               </Link>

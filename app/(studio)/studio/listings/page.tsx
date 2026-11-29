@@ -188,7 +188,7 @@ export default async function StudioListingsPage({
                           ) : null}
                         </div>
                         <div className="min-w-0">
-                          <Link href={`/studio/listings/${row.id}`} className="studio-cell-title hover:text-[#008060]">
+                          <Link href={`/studio/listings/${row.id}`} className="studio-cell-title hover:text-navy">
                             {row.title}
                           </Link>
                           <p className="studio-cell-meta">

@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { StudioFilterChip, studioFilter, studioSearch } from "@/components/studio/chrome";
+import { StudioFilterChip, studioFilter, studioSearch, studioSearchButton } from "@/components/studio/chrome";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
-import { cn } from "@/lib/utils/cn";
 
 export type StudioSortOption = { value: string; label: string };
 
@@ -130,12 +129,9 @@ export function StudioListControls({
             defaultValue={q}
             placeholder={qPlaceholder}
             aria-label={qAriaLabel}
-            className={cn(studioSearch, "sm:w-56")}
+            className={studioSearch}
           />
-          <button
-            type="submit"
-            className="h-8 shrink-0 rounded-full border border-[#c9cccf] bg-white px-3 text-caption font-medium text-[#202223] hover:bg-[#f6f6f7]"
-          >
+          <button type="submit" className={studioSearchButton}>
             Search
           </button>
         </form>

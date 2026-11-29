@@ -49,7 +49,7 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       <button
         ref={triggerRef}
         type="button"
-        className="grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008060]"
+        className="grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -100,8 +100,8 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                   rel={action.external ? "noreferrer" : undefined}
                   tabIndex={index === activeIndex ? 0 : -1}
                   className={cn(
-                    "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-[#f1f8f5] focus:outline-none",
-                    index === activeIndex && "bg-[#f1f8f5]",
+                    "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
+                    index === activeIndex && "bg-navy-tint",
                   )}
                   onClick={() => setOpen(false)}
                   onMouseEnter={() => setActiveIndex(index)}
@@ -114,9 +114,9 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                   role="menuitem"
                   tabIndex={index === activeIndex ? 0 : -1}
                   className={cn(
-                    "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-[#f1f8f5] focus:outline-none",
+                    "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
                     action.tone === "danger" ? "text-[#d72c0d]" : "text-[#202223]",
-                    index === activeIndex && "bg-[#f1f8f5]",
+                    index === activeIndex && "bg-navy-tint",
                   )}
                   onClick={() => {
                     setOpen(false);

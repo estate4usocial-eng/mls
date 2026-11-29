@@ -312,7 +312,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
               <Link
                 href={estateListingPath(saved.id)}
                 target="_blank"
-                className="text-caption font-medium text-[#6d7175] hover:text-[#008060]"
+                className="text-caption font-medium text-[#6d7175] hover:text-navy"
               >
                 View on site ↗
               </Link>
