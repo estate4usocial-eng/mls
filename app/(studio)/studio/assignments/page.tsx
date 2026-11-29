@@ -171,8 +171,8 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
       {error ? (
         <StudioAlert>{error}</StudioAlert>
       ) : items.length === 0 ? (
-        <StudioEmpty title={queue === "open" && !q ? "Nothing waiting" : "No submissions match"}>
-          {queue === "open" && !q ? "New listings will land in To review." : "Try another queue or clear the search."}
+        <StudioEmpty title={queue === "open" && !q ? "Nothing waiting" : "No matches"}>
+          {queue === "open" && !q ? "New listings will show up in To review." : "Clear filters or try another search."}
         </StudioEmpty>
       ) : (
         <>

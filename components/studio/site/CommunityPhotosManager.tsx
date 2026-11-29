@@ -338,7 +338,7 @@ export function CommunityPhotosManager({
     >
       {error ? <StudioAlert>{error}</StudioAlert> : null}
       {visible.length === 0 ? (
-        <StudioEmpty title="No communities match">Try another status filter or clear the search.</StudioEmpty>
+        <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
       ) : (
         <>
           <p className="text-caption text-[#6d7175]">

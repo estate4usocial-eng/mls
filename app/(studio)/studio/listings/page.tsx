@@ -136,16 +136,11 @@ export default async function StudioListingsPage({
         <StudioAlert>{error}</StudioAlert>
       ) : listings.length === 0 ? (
         <StudioEmpty
-          title={q || status ? "No listings match" : "No brokerage listings yet"}
-          action={
-            !q && !status ? (
-              <StudioLinkButton href="/studio/listings/new">Add your first listing</StudioLinkButton>
-            ) : undefined
-          }
+          title={q || status ? "No matches" : "No brokerage listings yet"}
         >
           {q || status
-            ? "Try another visibility filter or clear the search."
-            : "Create a listing with address, price, photos, and publish when it’s ready."}
+            ? "Clear filters or try another search."
+            : "Use + New listing above to add the first one."}
         </StudioEmpty>
       ) : (
         <>

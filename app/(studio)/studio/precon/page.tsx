@@ -126,17 +126,10 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
       {error ? (
         <StudioAlert>{error}</StudioAlert>
       ) : projects.length === 0 ? (
-        <StudioEmpty
-          title={q || status ? "No projects match" : "No projects yet"}
-          action={
-            !q && !status ? (
-              <StudioLinkButton href="/studio/precon/new">Add your first project</StudioLinkButton>
-            ) : undefined
-          }
-        >
+        <StudioEmpty title={q || status ? "No matches" : "No projects yet"}>
           {q || status
-            ? "Try another status or clear the search."
-            : "Create one manually, or expand Import from spreadsheet above."}
+            ? "Clear filters or try another search."
+            : "Use + New project above, or import a spreadsheet."}
         </StudioEmpty>
       ) : (
         <>

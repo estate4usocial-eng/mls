@@ -267,12 +267,7 @@ function KeywordsForm({
       </div>
 
       {pages.length === 0 ? (
-        <p className="border border-dashed border-line px-4 py-8 text-center text-small text-ink-muted">
-          No searches yet.{" "}
-          <StudioButton type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openCreate}>
-            Add search
-          </StudioButton>
-        </p>
+        <StudioEmpty title="No searches yet">Use + Add search above to create the first one.</StudioEmpty>
       ) : (
         <ul className="divide-y divide-line border border-line bg-surface">
           {visibleIndexes.map((index) => {

@@ -149,10 +149,12 @@ export function StudioEmpty({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-[#c9cccf] bg-white px-6 py-12 text-center shadow-sm">
-      <h2 className="text-[1.0625rem] font-semibold text-[#202223]">{title}</h2>
-      {children ? <p className="mx-auto mt-1.5 max-w-md text-small text-[#6d7175]">{children}</p> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-[#e3e3e3] bg-white px-6 py-10 text-center shadow-sm">
+      <h2 className="text-[1.0625rem] font-semibold tracking-tight text-[#202223]">{title}</h2>
+      {children ? (
+        <p className="mt-1.5 max-w-sm text-balance text-small leading-relaxed text-[#6d7175]">{children}</p>
+      ) : null}
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   );
 }

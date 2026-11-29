@@ -105,13 +105,8 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
 
   if (posts.length === 0) {
     return (
-      <StudioEmpty
-        title="No posts yet"
-        action={
-          <StudioLinkButton href="/studio/new">New post</StudioLinkButton>
-        }
-      >
-        Write your first article. It starts as a draft, so nothing goes live until you publish it.
+      <StudioEmpty title="No posts yet">
+        Use + New post above to write your first draft.
       </StudioEmpty>
     );
   }
@@ -193,7 +188,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
       </p>
 
       {visible.length === 0 ? (
-        <StudioEmpty title="No posts match">Try another status, or clear the search.</StudioEmpty>
+        <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
       ) : (
         <div className={studioTableWrap}>
           <table className={cn(studioTable, "min-w-[44rem]")}>

@@ -234,7 +234,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         >
           {pins.length === 0 ? (
             <StudioEmpty title="Nothing pinned yet">
-              Search below and choose Add. Until then, the homepage fills this section automatically.
+              Search below to add a listing. The homepage fills this rail automatically until then.
             </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>
@@ -311,7 +311,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
             </div>
           ) : results.length === 0 && !searching ? (
             <StudioEmpty title="No matches">
-              No active listings matched “{submitted}”. Try a shorter address or the MLS® number.
+              Nothing matched “{submitted}”. Try a shorter address or MLS® number.
             </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>

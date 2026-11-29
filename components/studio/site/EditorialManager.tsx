@@ -411,20 +411,11 @@ export function EditorialManager({
       {justCreated ? <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert> : null}
       {error ? <StudioAlert>{error}</StudioAlert> : null}
       {items.length === 0 ? (
-        <StudioEmpty
-          title="Nothing here yet"
-          action={
-            allowCreate ? (
-              <StudioButton type="button" size="sm" onClick={openCreate}>
-                Add new
-              </StudioButton>
-            ) : undefined
-          }
-        >
-          Create the first item here — it opens in a dialog so you can stay on this list.
+        <StudioEmpty title={`No ${title.toLowerCase()} yet`}>
+          {allowCreate ? "Use + Add new above to create the first one." : "Nothing to show right now."}
         </StudioEmpty>
       ) : visibleItems.length === 0 ? (
-        <StudioEmpty title="No items match">Try another visibility filter or clear the search.</StudioEmpty>
+        <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
       ) : (
         <>
           <p className="text-caption text-[#6d7175]">
