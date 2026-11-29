@@ -12,6 +12,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
@@ -250,7 +251,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                   },
                 ];
                 return (
-                  <tr key={post.id}>
+                  <tr key={post.id} className={studioTr}>
                     <td className={studioTd}>
                       <Link
                         href={`/studio/${encodeURIComponent(post.slug)}`}

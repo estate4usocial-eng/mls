@@ -12,6 +12,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
@@ -258,7 +259,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
                     const onRail = pinnedKeys.has(listing.listing_key) || listing.is_featured;
                     const isBusy = busyKey === listing.listing_key;
                     return (
-                      <tr key={listing.listing_key}>
+                      <tr key={listing.listing_key} className={studioTr}>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{listingLabel(listing)}</span>
                           <span className="studio-cell-meta">{listingMeta(listing)}</span>
@@ -314,7 +315,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
                   {pins.map((listing, index) => {
                     const isBusy = busyKey === listing.listing_key;
                     return (
-                      <tr key={listing.listing_key} className={cn(isBusy && "opacity-70")}>
+                      <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
                         <td className={cn(studioTd, "w-12 tabular-nums text-[#6d7175]")}>{index + 1}</td>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{listingLabel(listing)}</span>

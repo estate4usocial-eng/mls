@@ -15,6 +15,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { EditorialFields } from "@/components/studio/site/EditorialFields";
 import {
@@ -373,7 +374,7 @@ export function EditorialManager({
                   const hidden =
                     resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
                   return (
-                    <tr key={item.saveId || heading}>
+                    <tr key={item.saveId || heading} className={studioTr}>
                       <td className={studioTd}>
                         <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
                           <span className="studio-cell-title hover:text-[#008060]">{heading}</span>

@@ -130,8 +130,19 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
       {error ? (
         <StudioAlert>{error}</StudioAlert>
       ) : projects.length === 0 ? (
-        <StudioEmpty title={q || status ? "No projects match" : "No projects yet"}>
-          {q || status ? "Try another status or clear the search." : "Create one, or import a spreadsheet."}
+        <StudioEmpty
+          title={q || status ? "No projects match" : "No projects yet"}
+          action={
+            !q && !status ? (
+              <LinkButton href="/studio/precon/new" size="sm">
+                Add your first project
+              </LinkButton>
+            ) : undefined
+          }
+        >
+          {q || status
+            ? "Try another status or clear the search."
+            : "Create one manually, or expand Import from spreadsheet above."}
         </StudioEmpty>
       ) : (
         <>
@@ -161,7 +172,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
               </thead>
               <tbody>
                 {projects.map((project) => (
-                  <tr key={project.id}>
+                  <tr key={project.id} className={studioTr}>
                     <td className={studioTd}>
                       <div className="flex items-center gap-2.5">
                         {project.image ? (
@@ -211,6 +222,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                                   type: "link" as const,
                                   label: "View",
                                   href: preconPath(project.id, project.slug || project.title),
+                                  external: true,
                                 },
                               ]
                             : []),
@@ -222,11 +234,13 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
               </tbody>
             </table>
           </div>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            buildHref={(next) => listHref({ q, status, sort, page: next })}
-          />
+          {totalPages > 1 ? (
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              buildHref={(next) => listHref({ q, status, sort, page: next })}
+            />
+          ) : null}
         </>
       )}
     </StudioPage>

@@ -14,6 +14,7 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
@@ -355,7 +356,7 @@ export function CommunityPhotosManager({
               </thead>
               <tbody>
                 {visible.map((row) => (
-                  <tr key={row.cityKey}>
+                  <tr key={row.cityKey} className={studioTr}>
                     <td className={studioTd}>
                       <button type="button" className="min-w-0 text-left" onClick={() => setOpenKey(row.cityKey)}>
                         <span className="studio-cell-title hover:text-[#008060]">{row.cityLabel}</span>
