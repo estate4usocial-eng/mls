@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Button } from "@/components/ui/Button";
 import { SiteEditorSkeleton } from "@/components/studio/StudioSkeletons";
@@ -232,31 +233,39 @@ export function DocumentEditor({
         {children(draft, setDraft, errors, setPreviewExtra, () => setPreviewOpen(true))}
       </div>
       <PreviewFrame payload={previewOf(draft, previewExtra)} open={previewOpen} onClose={() => setPreviewOpen(false)} />
-      {revisions.length > 0 && (
-        <section className="border border-line bg-surface p-5 sm:p-6">
-          <h2 className="text-h3 text-ink">Bring back an older version</h2>
-          <p className="mt-1 text-small text-ink-muted">This copies that version into your draft. Visitors do not see it until you publish.</p>
-          <ul className="mt-4 divide-y divide-line">
+      {revisions.length > 0 ? (
+        <StudioFormSection
+          title="Bring back an older version"
+          description="This copies that version into your draft. Visitors do not see it until you publish."
+          defaultOpen={false}
+        >
+          <ul className="divide-y divide-[#e3e3e3]">
             {revisions.map((revision) => (
               <li key={revision.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-small">
-                <span className="text-ink">
+                <span className="text-[#202223]">
                   {new Date(revision.created_at).toLocaleString()}
-                  {revision.created_by ? <span className="text-ink-muted"> · {revision.created_by}</span> : null}
+                  {revision.created_by ? <span className="text-[#6d7175]"> · {revision.created_by}</span> : null}
                 </span>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={() => void send(`/api/studio/site/${siteKey}/restore`, { revision_id: revision.id, expected_updated_at: record.updated_at }, "Could not restore that version.")}
+                  onClick={() =>
+                    void send(
+                      `/api/studio/site/${siteKey}/restore`,
+                      { revision_id: revision.id, expected_updated_at: record.updated_at },
+                      "Could not restore that version.",
+                    )
+                  }
                 >
                   Use this version
                 </Button>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        </StudioFormSection>
+      ) : null}
     </div>
   );
 }
