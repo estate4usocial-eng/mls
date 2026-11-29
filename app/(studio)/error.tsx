@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { StudioPage } from "@/components/studio/chrome";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 
 export default function StudioError({
   error,
@@ -20,12 +20,12 @@ export default function StudioError({
       title="Something went wrong"
       description="The admin page failed to load. Try again, or refresh if this keeps happening."
     >
-      <div className="rounded-control border border-negative/25 bg-negative-soft p-4">
-        <p className="text-small text-ink">{error.message || "Unexpected studio error."}</p>
+      <div className="rounded-xl border border-[#fed3d1] bg-[#fff4f4] p-4">
+        <p className="text-small text-[#202223]">{error.message || "Unexpected studio error."}</p>
         <div className="mt-3">
-          <Button type="button" variant="secondary" onClick={reset}>
+          <StudioButton type="button" variant="secondary" onClick={reset}>
             Retry
-          </Button>
+          </StudioButton>
         </div>
       </div>
     </StudioPage>

@@ -339,9 +339,9 @@ function ListEditor({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-small font-semibold text-ink">{nounFor(path)} {index + 1}</p>
             <div className="flex gap-1">
-              <button type="button" className="rounded-control px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === 0} onClick={() => move(value, index, -1, onChange)}>Move up</button>
-              <button type="button" className="rounded-control px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === value.length - 1} onClick={() => move(value, index, 1, onChange)}>Move down</button>
-              <button type="button" className="rounded-control px-2.5 py-1.5 text-small text-negative hover:bg-surface" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === 0} onClick={() => move(value, index, -1, onChange)}>Move up</button>
+              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === value.length - 1} onClick={() => move(value, index, 1, onChange)}>Move down</button>
+              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-negative hover:bg-surface" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
             </div>
           </div>
           {typeof item === "string" ? (
@@ -376,7 +376,7 @@ function ListEditor({
       ))}
       <button
         type="button"
-        className="rounded-control border border-dashed border-line px-4 py-3 text-small font-medium text-navy hover:border-navy hover:bg-surface"
+        className="rounded-md border border-dashed border-line px-4 py-3 text-small font-medium text-navy hover:border-navy hover:bg-surface"
         onClick={() => onChange([...value, blankLike(value[0])])}
       >
         Add {nounFor(path).toLowerCase()}

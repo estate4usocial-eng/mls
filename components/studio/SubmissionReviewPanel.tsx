@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import {
   DECISION_LABELS,
@@ -91,7 +91,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
             </label>
             <div className="flex flex-col gap-2">
               {decisions.map((decision) => (
-                <Button
+                <StudioButton
                   key={decision}
                   variant={DECISION_VARIANT[decision]}
                   size="sm"
@@ -101,7 +101,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
                   disabled={decide.isPending}
                 >
                   {submission.status === "approved" && decision === "rejected" ? "Unpublish (reject)" : DECISION_LABELS[decision]}
-                </Button>
+                </StudioButton>
               ))}
             </div>
           </>
@@ -181,9 +181,9 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
       {submission.preconId ? (
         <div className="flex items-center justify-between gap-3 rounded-control bg-surface-alt px-3 py-2">
           <span className="min-w-0 truncate text-small font-medium text-ink">{submission.preconTitle ?? `Project #${submission.preconId}`}</span>
-          <Button size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
+          <StudioButton size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
             Unlink
-          </Button>
+          </StudioButton>
         </div>
       ) : (
         <p className="text-small text-gold-deep">Not linked yet.</p>
@@ -205,14 +205,14 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
                   {option.status !== "publish" ? ` · ${option.status}` : ""}
                 </p>
               </div>
-              <Button
+              <StudioButton
                 size="sm"
                 variant="secondary"
                 onClick={() => link.mutate(option.id)}
                 disabled={link.isPending || option.id === submission.preconId}
               >
                 {option.id === submission.preconId ? "Linked" : "Link"}
-              </Button>
+              </StudioButton>
             </li>
           ))}
         </ul>

@@ -287,7 +287,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
 
         <span
           className={cn(
-            "inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-caption font-medium",
+            "inline-flex items-center gap-2 rounded-md px-2.5 py-0.5 text-caption font-medium",
             dirty ? "bg-gold-soft text-ink" : "text-ink-muted",
           )}
           aria-live="polite"

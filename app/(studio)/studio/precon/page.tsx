@@ -20,7 +20,7 @@ import {
 import { PreconBulkUpload } from "@/components/studio/PreconBulkUpload";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
-import { LinkButton } from "@/components/ui/Button";
+import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { Pagination } from "@/components/ui/Pagination";
 import { salesStageLabel } from "@/lib/api/preconstruction";
 import { listStudioPrecon, PRECON_STATUSES, type StudioPreconSummary } from "@/lib/api/studioAdmin";
@@ -104,11 +104,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
     <StudioPage
       title="Pre-construction"
       description="Projects, photos, documents, and sales stage."
-      toolbar={
-        <LinkButton href="/studio/precon/new" size="sm">
-          + New project
-        </LinkButton>
-      }
+      toolbar={<StudioLinkButton href="/studio/precon/new">+ New project</StudioLinkButton>}
       filters={
         <StudioListControls
           pathname="/studio/precon"
@@ -134,9 +130,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
           title={q || status ? "No projects match" : "No projects yet"}
           action={
             !q && !status ? (
-              <LinkButton href="/studio/precon/new" size="sm">
-                Add your first project
-              </LinkButton>
+              <StudioLinkButton href="/studio/precon/new">Add your first project</StudioLinkButton>
             ) : undefined
           }
         >

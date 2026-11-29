@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import type { BulkUploadResult } from "@/lib/api/studioAdmin";
 import { useBulkUploadPrecon } from "@/lib/queries/studioAdmin";
 import { cn } from "@/lib/utils/cn";
@@ -95,7 +95,7 @@ export function PreconBulkUpload() {
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               className="max-w-full text-caption text-[#6d7175] file:mr-3 file:rounded-md file:border file:border-[#c9cccf] file:bg-white file:px-3 file:py-1.5 file:text-caption file:font-medium file:text-[#202223] hover:file:bg-[#f6f6f7]"
             />
-            <Button
+            <StudioButton
               type="button"
               size="sm"
               variant="primary"
@@ -104,11 +104,11 @@ export function PreconBulkUpload() {
               loading={upload.isPending}
             >
               Import
-            </Button>
+            </StudioButton>
             {file ? (
               <button
                 type="button"
-                className="text-caption font-medium text-[#6d7175] hover:text-[#202223]"
+                className="inline-flex h-9 items-center rounded-md px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
                 onClick={() => {
                   setFile(null);
                   if (input.current) input.current.value = "";

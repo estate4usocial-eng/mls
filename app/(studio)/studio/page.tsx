@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
 import { PostListTable } from "@/components/studio/PostListTable";
-import { LinkButton } from "@/components/ui/Button";
+import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
 import { requireStudioAccess } from "@/lib/auth/session";
 
@@ -28,11 +28,7 @@ export default async function StudioPostsPage() {
     <StudioPage
       title="Blog posts"
       description="Drafts stay private until you publish."
-      toolbar={
-        <LinkButton href="/studio/new" size="sm">
-          + New post
-        </LinkButton>
-      }
+      toolbar={<StudioLinkButton href="/studio/new">+ New post</StudioLinkButton>}
     >
       {error ? <StudioAlert>{error}</StudioAlert> : <PostListTable posts={posts} />}
     </StudioPage>

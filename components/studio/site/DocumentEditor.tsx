@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { SiteEditorSkeleton } from "@/components/studio/StudioSkeletons";
 import { PreviewFrame } from "@/components/studio/site/PreviewFrame";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -219,15 +219,15 @@ export function DocumentEditor({
                 {busyLabel}
               </span>
             ) : null}
-            <Button type="button" variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={previewOpen} disabled={busy} onClick={() => setPreviewOpen(true)}>
+            <StudioButton type="button" variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={previewOpen} disabled={busy} onClick={() => setPreviewOpen(true)}>
               Open preview
-            </Button>
-            <Button type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()}>
+            </StudioButton>
+            <StudioButton type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()}>
               {busyLabel === "Saving draft…" ? "Saving…" : "Save draft"}
-            </Button>
-            <Button type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
+            </StudioButton>
+            <StudioButton type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
               {busyLabel === "Publishing…" ? "Publishing…" : "Publish to the site"}
-            </Button>
+            </StudioButton>
           </>
         }
         note={
@@ -240,7 +240,7 @@ export function DocumentEditor({
             {status}
             {invalid ? " Fix the notes in red before you publish." : ""}
           </p>
-          <Button
+          <StudioButton
             type="button"
             variant="ghost"
             size="sm"
@@ -248,7 +248,7 @@ export function DocumentEditor({
             onClick={() => void discardDraft()}
           >
             Discard draft
-          </Button>
+          </StudioButton>
         </div>
         }
       />
@@ -277,7 +277,7 @@ export function DocumentEditor({
                   {new Date(revision.created_at).toLocaleString()}
                   {revision.created_by ? <span className="text-[#6d7175]"> · {revision.created_by}</span> : null}
                 </span>
-                <Button
+                <StudioButton
                   type="button"
                   variant="secondary"
                   size="sm"
@@ -285,7 +285,7 @@ export function DocumentEditor({
                   onClick={() => void restoreRevision(revision.id)}
                 >
                   Use this version
-                </Button>
+                </StudioButton>
               </li>
             ))}
           </ul>

@@ -5,11 +5,15 @@ import {
   StudioAlert,
   StudioPage,
   StudioPanel,
-  studioFilter,
+  studioClearLink,
+  studioSearch,
+  studioSearchButton,
+  studioSelectShell,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -79,8 +83,8 @@ export default async function StudioActivityPage({
           : `Views, searches, and leads from the last ${windowLabel}.`
       }
       filters={
-        <form method="get" className="flex flex-wrap items-center gap-2" action="/studio/activity">
-          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
+        <form method="get" className="flex w-full flex-wrap items-center gap-2" action="/studio/activity">
+          <label className={studioSelectShell}>
             <span className="text-[#6d7175]">Window</span>
             <select name="days" defaultValue={String(days)} aria-label="Window" className="bg-transparent focus:outline-none">
               <option value="7">7 days</option>
@@ -93,20 +97,14 @@ export default async function StudioActivityPage({
             defaultValue={userQuery}
             placeholder="Email, username, or id"
             aria-label="User email, username, or id"
-            className={cn(studioFilter, "w-56 rounded-full")}
+            className={cn(studioSearch, "sm:w-56")}
             autoComplete="off"
           />
-          <button
-            type="submit"
-            className="h-8 rounded-full bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep"
-          >
+          <button type="submit" className={studioSearchButton}>
             Apply
           </button>
           {userQuery ? (
-            <Link
-              href={`/studio/activity?days=${days}`}
-              className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
-            >
+            <Link href={`/studio/activity?days=${days}`} className={studioClearLink}>
               Clear user
             </Link>
           ) : null}
@@ -143,7 +141,7 @@ export default async function StudioActivityPage({
                     </thead>
                     <tbody>
                       {report.topListings.map((row) => (
-                        <tr key={row.listingKey}>
+                        <tr key={row.listingKey} className={studioTr}>
                           <td className={studioTd}>
                             {row.listingKey ? (
                               <Link
@@ -185,7 +183,7 @@ export default async function StudioActivityPage({
                     </thead>
                     <tbody>
                       {report.topProjects.map((row) => (
-                        <tr key={row.id}>
+                        <tr key={row.id} className={studioTr}>
                           <td className={studioTd}>
                             {row.id ? (
                               <Link
@@ -232,7 +230,7 @@ export default async function StudioActivityPage({
                   </thead>
                   <tbody>
                     {report.searches.topQueries.map((row) => (
-                      <tr key={row.query}>
+                      <tr key={row.query} className={studioTr}>
                         <td className={cn(studioTd, "text-ink")}>{row.query}</td>
                         <td className={cn(studioTd, "text-right tabular-nums text-ink-muted")}>{row.count}</td>
                       </tr>
@@ -274,7 +272,7 @@ export default async function StudioActivityPage({
                   </thead>
                   <tbody>
                     {report.timeline.map((row, index) => (
-                      <tr key={`${row.at}-${row.kind}-${index}`}>
+                      <tr key={`${row.at}-${row.kind}-${index}`} className={studioTr}>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{KIND_LABELS[row.kind] ?? row.kind}</span>
                           {row.intent ? (

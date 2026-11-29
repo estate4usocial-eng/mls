@@ -7,6 +7,8 @@ import {
   StudioEmpty,
   StudioPage,
   StudioPanel,
+  studioBadge,
+  studioClearLink,
   studioSearch,
   studioSearchButton,
   studioTable,
@@ -15,9 +17,9 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
-import { Button } from "@/components/ui/Button";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { useFeaturedListings, type FeaturedBody } from "@/lib/queries/siteStudio";
@@ -206,7 +208,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
           {submitted ? (
             <button
               type="button"
-              className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7]"
+              className={studioClearLink}
               onClick={() => {
                 setQuery("");
                 setSubmitted("");
@@ -215,9 +217,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
               Clear search
             </button>
           ) : null}
-          <span className="ml-auto rounded-full bg-navy-tint px-2.5 py-1 text-caption font-medium text-navy">
-            {pins.length} pinned
-          </span>
+          <span className={cn(studioBadge, "ml-auto")}>{pins.length} pinned</span>
         </form>
       }
     >
@@ -227,16 +227,86 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
         </StudioAlert>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
+        <StudioPanel
+          title="Homepage rail"
+          description="Reorder with up/down. Position 1 appears first on the site."
+        >
+          {pins.length === 0 ? (
+            <StudioEmpty title="Nothing pinned yet">
+              Search below and choose Add. Until then, the homepage fills this section automatically.
+            </StudioEmpty>
+          ) : (
+            <div className={studioTableWrap}>
+              <table className={cn(studioTable, "min-w-[36rem]")}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={cn(studioTh, "w-12")}>
+                      #
+                    </th>
+                    <th scope="col" className={studioTh}>
+                      Listing
+                    </th>
+                    <th scope="col" className={studioTh}>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pins.map((listing, index) => {
+                    const isBusy = busyKey === listing.listing_key;
+                    return (
+                      <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
+                        <td className={cn(studioTd, "tabular-nums text-[#6d7175]")}>{index + 1}</td>
+                        <td className={studioTd}>
+                          <span className="studio-cell-title">{listingLabel(listing)}</span>
+                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
+                        </td>
+                        <td className={studioTd}>
+                          <div className="flex justify-end gap-1">
+                            <IconAction
+                              label={`Move ${listingLabel(listing)} up`}
+                              onClick={() => void move(index, -1)}
+                              disabled={busy || index === 0}
+                            >
+                              ↑
+                            </IconAction>
+                            <IconAction
+                              label={`Move ${listingLabel(listing)} down`}
+                              onClick={() => void move(index, 1)}
+                              disabled={busy || index === pins.length - 1}
+                            >
+                              ↓
+                            </IconAction>
+                            <StudioButton
+                              type="button"
+                              variant="ghost"
+                              disabled={busy}
+                              loading={isBusy}
+                              onClick={() => void removeFromRail(listing)}
+                            >
+                              Remove
+                            </StudioButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </StudioPanel>
+
         <StudioPanel
           title="Find a listing"
           description="Search active MLS® inventory, then add it to the rail."
         >
           {!submitted ? (
-            <div className="rounded-lg border border-dashed border-[#c9cccf] bg-[#fafbfb] px-4 py-8 text-center">
+            <div className="rounded-md border border-dashed border-[#c9cccf] bg-[#fafbfb] px-4 py-8 text-center">
               <p className="text-small font-medium text-[#202223]">Start with a search</p>
               <p className="mt-1 text-caption text-[#6d7175]">
-                Use an address fragment, city, or full MLS® number.
+                Use an address fragment, city, or full MLS® number above.
               </p>
             </div>
           ) : results.length === 0 && !searching ? (
@@ -245,7 +315,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
             </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[28rem]")}>
+              <table className={cn(studioTable, "min-w-[36rem]")}>
                 <thead>
                   <tr>
                     <th scope="col" className={studioTh}>
@@ -268,87 +338,15 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
                         </td>
                         <td className={studioTd}>
                           <div className="flex justify-end">
-                            <Button
+                            <StudioButton
                               type="button"
                               variant={onRail ? "secondary" : "primary"}
-                              size="sm"
                               disabled={busy || onRail}
                               loading={isBusy}
                               onClick={() => void addToRail(listing)}
                             >
                               {onRail ? "On rail" : "Add"}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </StudioPanel>
-
-        <StudioPanel
-          title="Homepage rail"
-          description="Drag order with up/down. Position 1 appears first on the site."
-        >
-          {pins.length === 0 ? (
-            <StudioEmpty title="Nothing pinned yet">
-              Search on the left and choose Add. Until then, the homepage fills this section automatically.
-            </StudioEmpty>
-          ) : (
-            <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[28rem]")}>
-                <thead>
-                  <tr>
-                    <th scope="col" className={studioTh}>
-                      #
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      Listing
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pins.map((listing, index) => {
-                    const isBusy = busyKey === listing.listing_key;
-                    return (
-                      <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
-                        <td className={cn(studioTd, "w-12 tabular-nums text-[#6d7175]")}>{index + 1}</td>
-                        <td className={studioTd}>
-                          <span className="studio-cell-title">{listingLabel(listing)}</span>
-                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
-                        </td>
-                        <td className={studioTd}>
-                          <div className="flex justify-end gap-1">
-                            <IconAction
-                              label={`Move ${listingLabel(listing)} up`}
-                              onClick={() => void move(index, -1)}
-                              disabled={busy || index === 0}
-                            >
-                              ↑
-                            </IconAction>
-                            <IconAction
-                              label={`Move ${listingLabel(listing)} down`}
-                              onClick={() => void move(index, 1)}
-                              disabled={busy || index === pins.length - 1}
-                            >
-                              ↓
-                            </IconAction>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={busy}
-                              loading={isBusy}
-                              onClick={() => void removeFromRail(listing)}
-                            >
-                              Remove
-                            </Button>
+                            </StudioButton>
                           </div>
                         </td>
                       </tr>

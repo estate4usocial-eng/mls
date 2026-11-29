@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Button, type ButtonVariant } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { Modal } from "@/components/ui/Modal";
 
 /**
@@ -34,7 +34,7 @@ export function ConfirmDialog({
   children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  tone?: Extract<ButtonVariant, "primary" | "danger">;
+  tone?: "primary" | "danger";
   /** While true the dialog can't be dismissed and the confirm button spins. */
   busy?: boolean;
   error?: string | null;
@@ -51,10 +51,10 @@ export function ConfirmDialog({
       size="sm"
       footer={
         <div className="flex justify-end gap-3">
-          <Button variant="secondary" size="sm" onClick={close} disabled={busy}>
+          <StudioButton variant="secondary" size="sm" onClick={close} disabled={busy}>
             {cancelLabel}
-          </Button>
-          <Button
+          </StudioButton>
+          <StudioButton
             variant={tone}
             size="sm"
             onClick={onConfirm}
@@ -63,7 +63,7 @@ export function ConfirmDialog({
             data-autofocus={tone === "danger" ? undefined : true}
           >
             {confirmLabel}
-          </Button>
+          </StudioButton>
         </div>
       }
     >
@@ -130,7 +130,7 @@ export function FormDialog({
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {secondaryLabel && onSecondary ? (
-            <Button
+            <StudioButton
               type="button"
               variant={secondaryTone === "danger" ? "danger" : "ghost"}
               size="sm"
@@ -139,13 +139,13 @@ export function FormDialog({
               className="mr-auto"
             >
               {secondaryLabel}
-            </Button>
+            </StudioButton>
           ) : null}
-          <Button type="button" variant="secondary" size="sm" onClick={close} disabled={busy}>
+          <StudioButton type="button" variant="secondary" size="sm" onClick={close} disabled={busy}>
             {cancelLabel}
-          </Button>
+          </StudioButton>
           {onPrimary ? (
-            <Button
+            <StudioButton
               type="button"
               variant="primary"
               size="sm"
@@ -155,7 +155,7 @@ export function FormDialog({
               data-autofocus
             >
               {primaryLabel}
-            </Button>
+            </StudioButton>
           ) : null}
         </div>
       }
@@ -294,12 +294,12 @@ function PromptForm({
         )}
       </div>
       <div className="flex justify-end gap-3">
-        <Button variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
+        <StudioButton variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
           Cancel
-        </Button>
-        <Button type="submit" size="sm" loading={busy} disabled={!allowEmpty && !value.trim()}>
+        </StudioButton>
+        <StudioButton type="submit" size="sm" loading={busy} disabled={!allowEmpty && !value.trim()}>
           {submitLabel}
-        </Button>
+        </StudioButton>
       </div>
     </form>
   );

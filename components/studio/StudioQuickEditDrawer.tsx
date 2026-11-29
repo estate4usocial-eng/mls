@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { SideSheet } from "@/components/ui/SideSheet";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 
 /**
  * @deprecated Prefer `FormDialog` from `@/components/ui/Dialogs` for Studio
@@ -46,7 +46,7 @@ export function StudioQuickEditDrawer({
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {secondaryLabel && onSecondary ? (
-            <Button
+            <StudioButton
               type="button"
               variant={secondaryTone === "danger" ? "danger" : "ghost"}
               size="sm"
@@ -54,13 +54,13 @@ export function StudioQuickEditDrawer({
               onClick={onSecondary}
             >
               {secondaryLabel}
-            </Button>
+            </StudioButton>
           ) : null}
-          <Button type="button" variant="ghost" size="sm" disabled={primaryLoading} onClick={onClose}>
+          <StudioButton type="button" variant="ghost" size="sm" disabled={primaryLoading} onClick={onClose}>
             Cancel
-          </Button>
+          </StudioButton>
           {onPrimary ? (
-            <Button
+            <StudioButton
               type="button"
               variant="primary"
               size="sm"
@@ -69,7 +69,7 @@ export function StudioQuickEditDrawer({
               onClick={onPrimary}
             >
               {primaryLabel}
-            </Button>
+            </StudioButton>
           ) : null}
         </div>
       }

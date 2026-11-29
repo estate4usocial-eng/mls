@@ -11,7 +11,7 @@ import {
   requiredCreateFields,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 
 function errorMessage(caught: unknown, fallback: string): string {
@@ -106,9 +106,9 @@ export function EditorialCreateForm({ resource }: { resource: EditorialResource 
         title={config.createTitle}
         description={config.createLede}
         toolbar={
-          <Button type="button" variant="primary" size="sm" disabled={busy || uploading} onClick={() => void submit()}>
+          <StudioButton type="button" variant="primary" size="sm" disabled={busy || uploading} onClick={() => void submit()}>
             {busy ? "Creating…" : "Create"}
-          </Button>
+          </StudioButton>
         }
       >
         {error ? <StudioAlert>{error}</StudioAlert> : null}
@@ -123,12 +123,12 @@ export function EditorialCreateForm({ resource }: { resource: EditorialResource 
             onUpload={(field, file) => void uploadImage(field, file)}
           />
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-            <Button type="button" variant="primary" disabled={busy || uploading} onClick={() => void submit()}>
+            <StudioButton type="button" variant="primary" disabled={busy || uploading} onClick={() => void submit()}>
               {busy ? "Creating…" : "Create"}
-            </Button>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => router.push(config.listHref)}>
+            </StudioButton>
+            <StudioButton type="button" variant="ghost" disabled={busy} onClick={() => router.push(config.listHref)}>
               Cancel
-            </Button>
+            </StudioButton>
           </div>
         </div>
       </StudioPage>

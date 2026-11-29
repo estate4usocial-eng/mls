@@ -7,6 +7,7 @@ import {
   StudioFilterChip,
   StudioSegment,
   segmentItem,
+  studioClearLink,
   studioSearch,
   studioTable,
   studioTableWrap,
@@ -18,7 +19,7 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
-import { LinkButton } from "@/components/ui/Button";
+import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import type { StudioPost } from "@/lib/api/studio";
 import { useDeletePost } from "@/lib/queries/studio";
@@ -107,9 +108,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
       <StudioEmpty
         title="No posts yet"
         action={
-          <LinkButton href="/studio/new" size="sm">
-            New post
-          </LinkButton>
+          <StudioLinkButton href="/studio/new">New post</StudioLinkButton>
         }
       >
         Write your first article. It starts as a draft, so nothing goes live until you publish it.
@@ -167,7 +166,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
         {hasFilters ? (
           <button
             type="button"
-            className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
+            className={studioClearLink}
             onClick={() => {
               setFilter("all");
               setSearch("");

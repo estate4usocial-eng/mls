@@ -1,21 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   StudioAlert,
   StudioEmpty,
   StudioPage,
   StudioPanel,
+  studioBadge,
+  studioClearLink,
   studioSearch,
   studioSearchButton,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
-import { Button } from "@/components/ui/Button";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson } from "@/lib/queries/fetcher";
@@ -62,7 +65,7 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const busy = busyKey !== null;
 
-  function search(event: React.FormEvent) {
+  function search(event: FormEvent) {
     event.preventDefault();
     setSubmitted(query.trim());
   }
@@ -86,8 +89,11 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
         fallback: "Could not update that listing.",
       });
       await refresh();
+      feedback.toast(pinned ? "Added to high-return rail." : "Updated.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -169,8 +175,11 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
         ),
       );
       await refresh();
+      feedback.toast("Rail order updated.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }
@@ -183,9 +192,9 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
   return (
     <StudioPage
       title="High return homes"
-      description="Pinned MLS® listings lead the homepage High return rail. Position 1 shows first; empty slots fill from the yield feed."
-      toolbar={
-        <form onSubmit={search} className="flex flex-wrap items-center gap-2">
+      description="Pinned MLS® listings lead the homepage High return rail. Position 1 shows first."
+      filters={
+        <form onSubmit={search} className="flex w-full flex-wrap items-center gap-2">
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -196,6 +205,19 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
           <button type="submit" className={studioSearchButton} disabled={busy || searching}>
             {searching ? "Searching…" : "Search"}
           </button>
+          {submitted ? (
+            <button
+              type="button"
+              className={studioClearLink}
+              onClick={() => {
+                setQuery("");
+                setSubmitted("");
+              }}
+            >
+              Clear search
+            </button>
+          ) : null}
+          <span className={cn(studioBadge, "ml-auto")}>{pins.length} pinned</span>
         </form>
       }
     >
@@ -206,80 +228,20 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
       )}
 
       <div className="space-y-4">
-        <StudioPanel title="Search results" description="Add an active MLS® listing to the homepage rail.">
-          {!submitted ? (
-            <p className="text-small text-ink-muted">Search above to find a listing.</p>
-          ) : results.length === 0 && !searching ? (
-            <p className="text-small text-ink-muted">
-              No active listings matched “{submitted}”. Try a shorter address or the MLS® number.
-            </p>
+        <StudioPanel
+          title="Homepage rail"
+          description="Reorder with up/down. Position 1 appears first on the site."
+        >
+          {pins.length === 0 ? (
+            <StudioEmpty title="Nothing pinned yet">
+              Search below and choose Add. Until then, the homepage fills this section from the yield feed.
+            </StudioEmpty>
           ) : (
             <div className={studioTableWrap}>
               <table className={cn(studioTable, "min-w-[36rem]")}>
                 <thead>
                   <tr>
-                    <th scope="col" className={studioTh}>
-                      Listing
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((listing) => {
-                    const onRail = pinnedKeys.has(listing.listing_key) || listing.is_high_return;
-                    const isBusy = busyKey === listing.listing_key;
-                    return (
-                      <tr key={listing.listing_key}>
-                        <td className={studioTd}>
-                          <span className="studio-cell-title">{listingLabel(listing)}</span>
-                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
-                        </td>
-                        <td className={studioTd}>
-                          <div className="flex justify-end">
-                            <Button
-                              type="button"
-                              variant={onRail ? "secondary" : "primary"}
-                              size="sm"
-                              disabled={busy || onRail}
-                              loading={isBusy}
-                              onClick={() => void addToRail(listing)}
-                            >
-                              {onRail ? "Already on rail" : "Add to rail"}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </StudioPanel>
-
-        <StudioPanel
-          title="Homepage rail"
-          description="Order on the public High return section."
-          action={
-            pins.length > 0 ? (
-              <span className="rounded-control bg-surface-alt px-2.5 py-1 text-caption font-medium text-ink-muted">
-                {pins.length} pinned
-              </span>
-            ) : null
-          }
-        >
-          {pins.length === 0 ? (
-            <StudioEmpty title="Nothing pinned yet">
-              Search above and choose Add to rail. Until then, the public homepage fills this section from the yield feed.
-            </StudioEmpty>
-          ) : (
-            <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[40rem]")}>
-                <thead>
-                  <tr>
-                    <th scope="col" className={studioTh}>
+                    <th scope="col" className={cn(studioTh, "w-12")}>
                       #
                     </th>
                     <th scope="col" className={studioTh}>
@@ -294,8 +256,8 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
                   {pins.map((listing, index) => {
                     const isBusy = busyKey === listing.listing_key;
                     return (
-                      <tr key={listing.listing_key} className={cn(isBusy && "opacity-70")}>
-                        <td className={cn(studioTd, "w-12 tabular-nums text-ink-muted")}>{index + 1}</td>
+                      <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
+                        <td className={cn(studioTd, "tabular-nums text-[#6d7175]")}>{index + 1}</td>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{listingLabel(listing)}</span>
                           <span className="studio-cell-meta">{listingMeta(listing)}</span>
@@ -316,16 +278,75 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
                             >
                               ↓
                             </IconAction>
-                            <Button
+                            <StudioButton
                               type="button"
                               variant="ghost"
-                              size="sm"
                               disabled={busy}
                               loading={isBusy}
                               onClick={() => void removeFromRail(listing)}
                             >
                               Remove
-                            </Button>
+                            </StudioButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </StudioPanel>
+
+        <StudioPanel
+          title="Find a listing"
+          description="Search active MLS® inventory, then add it to the rail."
+        >
+          {!submitted ? (
+            <div className="rounded-md border border-dashed border-[#c9cccf] bg-[#fafbfb] px-4 py-8 text-center">
+              <p className="text-small font-medium text-[#202223]">Start with a search</p>
+              <p className="mt-1 text-caption text-[#6d7175]">
+                Use an address fragment, city, or full MLS® number above.
+              </p>
+            </div>
+          ) : results.length === 0 && !searching ? (
+            <StudioEmpty title="No matches">
+              No active listings matched “{submitted}”. Try a shorter address or the MLS® number.
+            </StudioEmpty>
+          ) : (
+            <div className={studioTableWrap}>
+              <table className={cn(studioTable, "min-w-[36rem]")}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={studioTh}>
+                      Listing
+                    </th>
+                    <th scope="col" className={studioTh}>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {results.map((listing) => {
+                    const onRail = pinnedKeys.has(listing.listing_key) || listing.is_high_return;
+                    const isBusy = busyKey === listing.listing_key;
+                    return (
+                      <tr key={listing.listing_key} className={studioTr}>
+                        <td className={studioTd}>
+                          <span className="studio-cell-title">{listingLabel(listing)}</span>
+                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
+                        </td>
+                        <td className={studioTd}>
+                          <div className="flex justify-end">
+                            <StudioButton
+                              type="button"
+                              variant={onRail ? "secondary" : "primary"}
+                              disabled={busy || onRail}
+                              loading={isBusy}
+                              onClick={() => void addToRail(listing)}
+                            >
+                              {onRail ? "On rail" : "Add"}
+                            </StudioButton>
                           </div>
                         </td>
                       </tr>
@@ -350,7 +371,7 @@ function IconAction({
   label: string;
   onClick: () => void;
   disabled?: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -359,7 +380,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-control border border-line text-ink-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>

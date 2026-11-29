@@ -139,7 +139,7 @@ export function StudioAvatar({ name }: { name: string }) {
   const initial = (name.trim()[0] || "?").toUpperCase();
   return (
     <span
-      className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-navy-tint text-[0.65rem] font-semibold text-navy"
+      className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-navy-tint text-[0.65rem] font-semibold text-navy"
       title={name}
       aria-hidden="true"
     >
@@ -152,7 +152,7 @@ export function StudioMetaTag({ children, className }: { children: ReactNode; cl
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-caption text-ink-muted",
+        "inline-flex items-center gap-1 rounded-md border border-[#c9cccf] bg-white px-2 py-0.5 text-caption text-[#6d7175]",
         className,
       )}
     >

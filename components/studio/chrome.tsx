@@ -249,6 +249,14 @@ export const studioSearch =
 export const studioSearchButton =
   "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep disabled:opacity-60";
 
+/** Ghost text/action used for Clear filters — boxy, never a pill. */
+export const studioClearLink =
+  "inline-flex h-9 items-center rounded-md px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]";
+
+/** Compact count / status badge. */
+export const studioBadge =
+  "inline-flex h-9 items-center rounded-md bg-navy-tint px-2.5 text-caption font-medium text-navy";
+
 export const studioTableWrap =
   "overflow-x-auto rounded-xl border border-[#e3e3e3] bg-white shadow-sm";
 

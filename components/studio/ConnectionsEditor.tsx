@@ -246,7 +246,7 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
           <button
             type="submit"
             disabled={saving}
-            className="h-9 rounded-control bg-navy px-3.5 text-small font-medium text-white disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center rounded-md bg-navy px-3.5 text-caption font-semibold text-white hover:bg-navy-deep disabled:opacity-60"
           >
             {saving ? "Saving…" : "Save"}
           </button>

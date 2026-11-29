@@ -105,7 +105,7 @@ export default async function PreviewPage({ params }: PageProps<"/studio/[slug]/
               {post.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full border border-line bg-surface-alt px-3 py-1 text-caption text-ink-muted"
+                  className="rounded-md border border-[#c9cccf] bg-[#f6f6f7] px-2.5 py-1 text-caption text-[#6d7175]"
                 >
                   {tag}
                 </li>

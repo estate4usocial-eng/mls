@@ -11,6 +11,7 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
+import { StudioLinkButton } from "@/components/studio/StudioButton";
 import {
   compareNumber,
   compareText,
@@ -18,7 +19,6 @@ import {
 } from "@/components/studio/StudioListControls";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
-import { LinkButton } from "@/components/ui/Button";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   LISTING_PUBLISH_STATUSES,
@@ -112,11 +112,7 @@ export default async function StudioListingsPage({
     <StudioPage
       title="Brokerage listings"
       description="Exclusive inventory outside the MLS® feed."
-      toolbar={
-        <LinkButton href="/studio/listings/new" size="sm">
-          + New listing
-        </LinkButton>
-      }
+      toolbar={<StudioLinkButton href="/studio/listings/new">+ New listing</StudioLinkButton>}
       filters={
         <StudioListControls
           pathname="/studio/listings"
@@ -143,9 +139,7 @@ export default async function StudioListingsPage({
           title={q || status ? "No listings match" : "No brokerage listings yet"}
           action={
             !q && !status ? (
-              <LinkButton href="/studio/listings/new" size="sm">
-                Add your first listing
-              </LinkButton>
+              <StudioLinkButton href="/studio/listings/new">Add your first listing</StudioLinkButton>
             ) : undefined
           }
         >
@@ -156,7 +150,7 @@ export default async function StudioListingsPage({
       ) : (
         <>
           <div className={studioTableWrap}>
-            <table className={cn(studioTable, "min-w-[720px]")}>
+            <table className={cn(studioTable, "min-w-[40rem]")}>
               <thead>
                 <tr>
                   <th scope="col" className={studioTh}>
@@ -164,9 +158,6 @@ export default async function StudioListingsPage({
                   </th>
                   <th scope="col" className={studioTh}>
                     Price
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Status
                   </th>
                   <th scope="col" className={studioTh}>
                     Visibility
@@ -180,8 +171,8 @@ export default async function StudioListingsPage({
                 {listings.map((row) => (
                   <tr key={row.id} className={studioTr}>
                     <td className={studioTd}>
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-11 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={row.image} alt="" className="h-full w-full object-cover" />
@@ -194,14 +185,14 @@ export default async function StudioListingsPage({
                           <p className="studio-cell-meta">
                             {[row.address, row.city].filter(Boolean).join(", ") || row.listingKey}
                             {row.propertyType ? ` · ${row.propertyType}` : ""}
+                            {row.standardStatus ? ` · ${row.standardStatus}` : ""}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap")}>
+                    <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-[#202223]")}>
                       {row.listPrice !== null ? formatPrice(row.listPrice) : "—"}
                     </td>
-                    <td className={cn(studioTd, "text-[#6d7175]")}>{row.standardStatus || "—"}</td>
                     <td className={studioTd}>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <ListingStatusPill status={row.publishStatus} />
@@ -209,15 +200,27 @@ export default async function StudioListingsPage({
                       </div>
                     </td>
                     <td className={studioTd}>
-                      <StudioRowMenu
-                        label={`Actions for ${row.title}`}
-                        actions={[
-                          { type: "link", label: "Edit", href: `/studio/listings/${row.id}` },
-                          ...(row.publishStatus === "publish"
-                            ? [{ type: "link" as const, label: "View", href: estateListingPath(row.id), external: true }]
-                            : []),
-                        ]}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <StudioLinkButton href={`/studio/listings/${row.id}`} variant="secondary">
+                          Edit
+                        </StudioLinkButton>
+                        <StudioRowMenu
+                          label={`Actions for ${row.title}`}
+                          actions={[
+                            { type: "link", label: "Edit", href: `/studio/listings/${row.id}` },
+                            ...(row.publishStatus === "publish"
+                              ? [
+                                  {
+                                    type: "link" as const,
+                                    label: "View on site",
+                                    href: estateListingPath(row.id),
+                                    external: true,
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}

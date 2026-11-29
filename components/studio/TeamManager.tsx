@@ -14,7 +14,7 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { teamRoleOf, type TeamMember, type TeamRole } from "@/lib/api/studio";
 import {
   useGrantStudioAccess,
@@ -142,9 +142,9 @@ export function TeamManager({
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button type="button" variant="primary" size="sm" onClick={openInvite}>
+        <StudioButton type="button" variant="primary" size="sm" onClick={openInvite}>
           + Add team member
-        </Button>
+        </StudioButton>
       </div>
 
       {justAdded ? (
@@ -177,9 +177,9 @@ export function TeamManager({
               <tr>
                 <td colSpan={4} className={cn(studioTd, "py-8 text-center text-ink-muted")}>
                   No team members yet.{" "}
-                  <Button type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openInvite}>
+                  <StudioButton type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openInvite}>
                     Add team member
-                  </Button>
+                  </StudioButton>
                 </td>
               </tr>
             ) : (

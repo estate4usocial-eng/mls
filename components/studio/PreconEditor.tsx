@@ -8,7 +8,7 @@ import { StudioBack } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -286,21 +286,21 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               </Link>
             )}
             {saved && (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
+              <StudioButton variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
                 Delete
-              </Button>
+              </StudioButton>
             )}
-            <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
+            <StudioButton type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
               Save
-            </Button>
+            </StudioButton>
             {form.status !== "publish" && (
-              <Button
+              <StudioButton
                 size="sm"
                 onClick={() => setConfirmPublish(true)}
                 disabled={save.isPending || !form.title.trim()}
               >
                 Save and publish
-              </Button>
+              </StudioButton>
             )}
           </div>
         </div>
@@ -471,9 +471,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                   e.target.value = "";
                 }}
               />
-              <Button size="sm" variant="secondary" onClick={() => photoInput.current?.click()} loading={upload.isPending}>
+              <StudioButton size="sm" variant="secondary" onClick={() => photoInput.current?.click()} loading={upload.isPending}>
                 Upload photos
-              </Button>
+              </StudioButton>
               {errors.attachments && <p className="text-caption text-negative">{errors.attachments}</p>}
             </div>
           </StudioFormSection>
@@ -530,9 +530,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               </div>
             ))}
             {errors.meta && <p className="text-caption text-negative">{errors.meta}</p>}
-            <Button size="sm" variant="ghost" onClick={() => set("extra", [...form.extra, { key: "", value: "" }])}>
+            <StudioButton size="sm" variant="ghost" onClick={() => set("extra", [...form.extra, { key: "", value: "" }])}>
               + Add detail
-            </Button>
+            </StudioButton>
           </StudioFormSection>
         </div>
 
@@ -650,7 +650,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-control border border-line text-ink-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>
@@ -688,9 +688,9 @@ function DocumentField({
             e.target.value = "";
           }}
         />
-        <Button size="sm" variant="secondary" className="h-11" onClick={() => input.current?.click()} disabled={uploading}>
+        <StudioButton size="sm" variant="secondary" className="h-11" onClick={() => input.current?.click()} disabled={uploading}>
           Upload
-        </Button>
+        </StudioButton>
         {value && (
           <a href={value} target="_blank" rel="noreferrer" className="self-center text-caption text-ink-muted hover:text-navy">
             Open

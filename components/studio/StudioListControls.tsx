@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { StudioFilterChip, studioFilter, studioSearch, studioSearchButton } from "@/components/studio/chrome";
+import {
+  StudioFilterChip,
+  studioClearLink,
+  studioFilter,
+  studioSearch,
+  studioSearchButton,
+} from "@/components/studio/chrome";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
 
 export type StudioSortOption = { value: string; label: string };
@@ -111,10 +117,7 @@ export function StudioListControls({
         ) : null}
 
         {hasActive ? (
-          <Link
-            href={clearHref}
-            className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
-          >
+          <Link href={clearHref} className={studioClearLink}>
             Clear all
           </Link>
         ) : null}

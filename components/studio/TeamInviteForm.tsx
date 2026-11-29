@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { StudioAlert, StudioBack, StudioPage } from "@/components/studio/chrome";
 import { StudioSelect } from "@/components/studio/StudioSelect";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { useGrantStudioAccess } from "@/lib/queries/studio";
 import type { TeamRole } from "@/lib/api/studio";
 
@@ -63,12 +63,12 @@ export function TeamInviteForm() {
             </StudioSelect>
           </label>
           <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-            <Button type="submit" variant="primary" disabled={grantAccess.isPending || !email.trim()}>
+            <StudioButton type="submit" variant="primary" disabled={grantAccess.isPending || !email.trim()}>
               {grantAccess.isPending ? "Working…" : "Add to team"}
-            </Button>
-            <Button type="button" variant="ghost" disabled={grantAccess.isPending} onClick={() => router.push("/studio/team")}>
+            </StudioButton>
+            <StudioButton type="button" variant="ghost" disabled={grantAccess.isPending} onClick={() => router.push("/studio/team")}>
               Cancel
-            </Button>
+            </StudioButton>
           </div>
         </form>
       </StudioPage>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TreeForm } from "@/components/studio/site/TreeForm";
-import { LinkButton } from "@/components/ui/Button";
+import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { Switch } from "@/components/ui/Switch";
 import { SECTION_META, type HomepageDocument, type SectionId } from "@/lib/site/types";
 import { validateHomepage } from "@/lib/site/validate";
@@ -138,9 +138,9 @@ function HomepageForm({
               page under Listings — not in these heading fields.
             </p>
             <div className="mt-3">
-              <LinkButton href="/studio/keywords" variant="primary" size="sm">
+              <StudioLinkButton href="/studio/keywords" variant="primary" size="sm">
                 Open Keyword searches editor
-              </LinkButton>
+              </StudioLinkButton>
             </div>
           </div>
         ) : null}

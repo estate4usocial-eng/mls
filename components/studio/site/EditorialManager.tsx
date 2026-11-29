@@ -25,7 +25,7 @@ import {
   requiredCreateFields,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
@@ -359,9 +359,9 @@ export function EditorialManager({
       description={lede}
       toolbar={
         allowCreate ? (
-          <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+          <StudioButton type="button" variant="primary" size="sm" onClick={openCreate}>
             + Add new
-          </Button>
+          </StudioButton>
         ) : undefined
       }
       filters={
@@ -375,7 +375,7 @@ export function EditorialManager({
                   ["hidden", "Hidden"],
                 ] as const
               ).map(([value, label]) => (
-                <button
+                <StudioButton
                   key={value}
                   type="button"
                   className={segmentItem(visibility === value)}
@@ -383,7 +383,7 @@ export function EditorialManager({
                   onClick={() => setVisibility(value)}
                 >
                   {label}
-                </button>
+                </StudioButton>
               ))}
             </StudioSegment>
             {visibility !== "all" ? (
@@ -415,9 +415,9 @@ export function EditorialManager({
           title="Nothing here yet"
           action={
             allowCreate ? (
-              <Button type="button" size="sm" onClick={openCreate}>
+              <StudioButton type="button" size="sm" onClick={openCreate}>
                 Add new
-              </Button>
+              </StudioButton>
             ) : undefined
           }
         >
@@ -459,10 +459,10 @@ export function EditorialManager({
                   return (
                     <tr key={item.saveId || heading} className={studioTr}>
                       <td className={studioTd}>
-                        <button type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
+                        <StudioButton type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
                           <span className="studio-cell-title hover:text-navy">{heading}</span>
                           {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
-                        </button>
+                        </StudioButton>
                       </td>
                       <td className={cn(studioTd, "text-[#6d7175]")}>{summaryLine(resource, row)}</td>
                       <td className={studioTd}>

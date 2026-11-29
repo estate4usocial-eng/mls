@@ -6,7 +6,7 @@ import { TextControl } from "@/components/studio/site/fields";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { ChipToggle } from "@/components/ui/Field";
 import {
   CURATED_GROUPS,
@@ -261,17 +261,17 @@ function KeywordsForm({
         <p className="mr-auto text-caption text-ink-muted">
           {pages.length} search{pages.length === 1 ? "" : "es"}. Disabled rows stay in the draft.
         </p>
-        <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+        <StudioButton type="button" variant="primary" size="sm" onClick={openCreate}>
           + Add search
-        </Button>
+        </StudioButton>
       </div>
 
       {pages.length === 0 ? (
         <p className="border border-dashed border-line px-4 py-8 text-center text-small text-ink-muted">
           No searches yet.{" "}
-          <Button type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openCreate}>
+          <StudioButton type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openCreate}>
             Add search
-          </Button>
+          </StudioButton>
         </p>
       ) : (
         <ul className="divide-y divide-line border border-line bg-surface">
@@ -295,7 +295,7 @@ function KeywordsForm({
                 <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 text-left"
+                      className="min-w-0 flex-1 rounded-md px-1 py-1 text-left hover:bg-[#f6f6f7]"
                       onClick={() => setOpenIndex(open ? null : index)}
                     >
                       <span className="studio-cell-title">{page.label || "Untitled search"}</span>
@@ -307,10 +307,10 @@ function KeywordsForm({
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1">
-                      <Button type="button" variant="ghost" size="sm" disabled={index === 0} onClick={() => move(index, -1)}>
+                      <StudioButton type="button" variant="ghost" size="sm" disabled={index === 0} onClick={() => move(index, -1)}>
                         Up
-                      </Button>
-                      <Button
+                      </StudioButton>
+                      <StudioButton
                         type="button"
                         variant="ghost"
                         size="sm"
@@ -318,18 +318,18 @@ function KeywordsForm({
                         onClick={() => move(index, 1)}
                       >
                         Down
-                      </Button>
-                      <Button
+                      </StudioButton>
+                      <StudioButton
                         type="button"
                         variant={open ? "secondary" : "ghost"}
                         size="sm"
                         onClick={() => setOpenIndex(open ? null : index)}
                       >
                         {open ? "Close" : "Edit"}
-                      </Button>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => removePage(index)}>
+                      </StudioButton>
+                      <StudioButton type="button" variant="ghost" size="sm" onClick={() => removePage(index)}>
                         Remove
-                      </Button>
+                      </StudioButton>
                     </div>
                   </div>
 

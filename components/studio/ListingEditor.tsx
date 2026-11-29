@@ -8,7 +8,7 @@ import { StudioBack } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
-import { Button } from "@/components/ui/Button";
+import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -319,21 +319,21 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
               </Link>
             )}
             {saved && (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
+              <StudioButton variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
                 Delete
-              </Button>
+              </StudioButton>
             )}
-            <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
+            <StudioButton type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
               Save
-            </Button>
+            </StudioButton>
             {form.publishStatus !== "publish" && (
-              <Button
+              <StudioButton
                 size="sm"
                 onClick={() => setConfirmPublish(true)}
                 disabled={save.isPending || !form.title.trim()}
               >
                 Save and publish
-              </Button>
+              </StudioButton>
             )}
           </div>
         </div>
@@ -615,9 +615,9 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                   e.target.value = "";
                 }}
               />
-              <Button size="sm" variant="secondary" onClick={() => photoInput.current?.click()} loading={upload.isPending}>
+              <StudioButton size="sm" variant="secondary" onClick={() => photoInput.current?.click()} loading={upload.isPending}>
                 Upload photos
-              </Button>
+              </StudioButton>
               {uploadError && <p className="text-caption text-negative">{uploadError}</p>}
             </div>
           </StudioFormSection>
@@ -763,7 +763,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-control border border-line text-ink-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>
