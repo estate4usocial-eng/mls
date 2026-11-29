@@ -19,7 +19,6 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
-import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import type { StudioPost } from "@/lib/api/studio";
 import { useDeletePost } from "@/lib/queries/studio";

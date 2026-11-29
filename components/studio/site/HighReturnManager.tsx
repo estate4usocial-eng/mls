@@ -303,12 +303,9 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
           description="Search active MLS® inventory, then add it to the rail."
         >
           {!submitted ? (
-            <div className="rounded-md border border-dashed border-[#c9cccf] bg-[#fafbfb] px-4 py-8 text-center">
-              <p className="text-small font-medium text-[#202223]">Start with a search</p>
-              <p className="mt-1 text-caption text-[#6d7175]">
-                Use an address fragment, city, or full MLS® number above.
-              </p>
-            </div>
+            <StudioEmpty title="Search to add">
+              Enter an address, city, or MLS® number above.
+            </StudioEmpty>
           ) : results.length === 0 && !searching ? (
             <StudioEmpty title="No matches">
               Nothing matched “{submitted}”. Try a shorter address or MLS® number.

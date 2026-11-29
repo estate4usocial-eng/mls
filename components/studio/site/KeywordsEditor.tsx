@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { StudioEmpty } from "@/components/studio/chrome";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";

@@ -27,11 +27,11 @@ export default async function NewsPage() {
   return (
     <StudioPage
       title="News"
-      description="Homepage Daily News pulls free GTA / Ontario real-estate headlines automatically (Google News RSS + CBC Toronto). There is no create form — publish blog posts under Blog if you need original content."
+      description="Live GTA / Ontario headlines for the homepage Daily News strip."
     >
       {articles.length === 0 ? (
-        <StudioEmpty title="No live headlines right now">
-          Check the homepage again in a few minutes, or open{" "}
+        <StudioEmpty title="No headlines right now">
+          Try again in a few minutes, or open{" "}
           <a href={GTA_NEWS_MORE_HREF} target="_blank" rel="noreferrer" className="text-navy underline">
             Google News — GTA real estate
           </a>
