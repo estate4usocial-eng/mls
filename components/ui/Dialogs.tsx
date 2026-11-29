@@ -77,6 +77,102 @@ export function ConfirmDialog({
   );
 }
 
+/**
+ * Centered form dialog for short create/edit flows in Studio.
+ * Prefer this over side drawers for admin create and quick-edit.
+ */
+export function FormDialog({
+  open,
+  onClose,
+  onPrimary,
+  title,
+  description,
+  children,
+  primaryLabel = "Save",
+  cancelLabel = "Cancel",
+  secondaryLabel,
+  onSecondary,
+  secondaryTone = "ghost",
+  size = "md",
+  busy = false,
+  primaryDisabled = false,
+  secondaryDisabled = false,
+  error,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPrimary?: () => void;
+  title: string;
+  description?: string;
+  children: ReactNode;
+  primaryLabel?: string;
+  cancelLabel?: string;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
+  secondaryTone?: "ghost" | "danger";
+  size?: "sm" | "md" | "lg";
+  busy?: boolean;
+  primaryDisabled?: boolean;
+  secondaryDisabled?: boolean;
+  error?: string | null;
+}) {
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title={title}
+      description={description}
+      size={size}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {secondaryLabel && onSecondary ? (
+            <Button
+              type="button"
+              variant={secondaryTone === "danger" ? "danger" : "ghost"}
+              size="sm"
+              disabled={secondaryDisabled || busy}
+              onClick={onSecondary}
+              className="mr-auto"
+            >
+              {secondaryLabel}
+            </Button>
+          ) : null}
+          <Button type="button" variant="secondary" size="sm" onClick={close} disabled={busy}>
+            {cancelLabel}
+          </Button>
+          {onPrimary ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={busy}
+              disabled={primaryDisabled}
+              onClick={onPrimary}
+              data-autofocus
+            >
+              {primaryLabel}
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      <div className="space-y-4">{children}</div>
+      {error ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-control border border-negative/30 bg-negative-soft/40 px-3 py-2 text-caption text-ink"
+        >
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
 export function PromptDialog({
   open,
   onClose,

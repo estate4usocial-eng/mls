@@ -6,8 +6,11 @@ import { requireStudioAccess } from "@/lib/auth/session";
 export const metadata: Metadata = { title: "Keyword searches" };
 export const dynamic = "force-dynamic";
 
-export default async function StudioKeywordsPage() {
+type PageProps = { searchParams: Promise<{ create?: string }> };
+
+export default async function StudioKeywordsPage({ searchParams }: PageProps) {
   const session = await requireStudioAccess();
   if (!session?.user.isStaff) notFound();
-  return <KeywordsEditor />;
+  const params = await searchParams;
+  return <KeywordsEditor openCreateOnMount={params.create === "1"} />;
 }

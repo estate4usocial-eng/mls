@@ -105,6 +105,7 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
       title: "Remove from rail?",
       message: `Remove “${listingLabel(listing)}” from the homepage featured rail?`,
       destructive: true,
+      confirmLabel: "Remove",
     });
     if (!accepted) return;
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { StudioBack } from "@/components/studio/chrome";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
+import { Button } from "@/components/ui/Button";
 import { ChipToggle } from "@/components/ui/Field";
 import {
   CURATED_GROUPS,
@@ -63,32 +64,24 @@ function positiveOrUndefined(value: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-export function KeywordsEditor({ mode = "list" }: { mode?: "list" | "create" }) {
-  const creating = mode === "create";
+export function KeywordsEditor({ openCreateOnMount = false }: { openCreateOnMount?: boolean }) {
   return (
-    <div className="space-y-4">
-      {creating ? <StudioBack href="/studio/keywords">Back to keyword searches</StudioBack> : null}
-      <DocumentEditor
-        siteKey="curated"
-        title={creating ? "New keyword search" : "Keyword searches"}
-        lede={
-          creating
-            ? "Name the search, choose pinned MLS® listings or filters, then Save draft and Publish. The public page is /homes/your-slug."
-            : "Each row is a homepage keyword chip and a /homes/… page. Pick pinned MLS® numbers or a filter search, then publish."
-        }
-        validate={validateCurated}
-        previewOf={(draft) => ({ kind: "curated", document: draft })}
-      >
-        {(draft, update, errors) => (
-          <KeywordsForm
-            document={draft as CuratedDocument}
-            errors={errors}
-            onChange={(next) => update(next)}
-            mode={mode}
-          />
-        )}
-      </DocumentEditor>
-    </div>
+    <DocumentEditor
+      siteKey="curated"
+      title="Keyword searches"
+      lede="Each row is a homepage keyword chip and a /homes/… page. Add a search in a dialog, then expand the row for filters or MLS® pins."
+      validate={validateCurated}
+      previewOf={(draft) => ({ kind: "curated", document: draft })}
+    >
+      {(draft, update, errors) => (
+        <KeywordsForm
+          document={draft as CuratedDocument}
+          errors={errors}
+          onChange={(next) => update(next)}
+          openCreateOnMount={openCreateOnMount}
+        />
+      )}
+    </DocumentEditor>
   );
 }
 
@@ -96,16 +89,15 @@ function KeywordsForm({
   document,
   errors,
   onChange,
-  mode = "list",
+  openCreateOnMount = false,
 }: {
   document: CuratedDocument;
   errors: FieldErrors;
   onChange: (next: CuratedDocument) => void;
-  mode?: "list" | "create";
+  openCreateOnMount?: boolean;
 }) {
+  const feedback = useStudioFeedback();
   const pages = Array.isArray(document.pages) ? document.pages : [];
-  const creating = mode === "create";
-  const seeded = useRef(false);
   /** Stable list keys — never derive from slug or the row remounts on first keystroke. */
   const rowIds = useRef<string[]>([]);
   /** Indexes where the admin typed the slug manually; stop auto-syncing from the label. */
@@ -113,6 +105,22 @@ function KeywordsForm({
   /** Raw MLS textarea text while typing — do not rewrite from normalize on each key. */
   const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
   const [openIndex, setOpenIndex] = useState<number | null>(pages.length ? 0 : null);
+  const [pendingRemove, setPendingRemove] = useState<number | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createLabel, setCreateLabel] = useState("");
+  const [createSlug, setCreateSlug] = useState("");
+  const [createGroup, setCreateGroup] = useState<CuratedGroup>("Deals");
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createDirty, setCreateDirty] = useState(false);
+  const [discardCreate, setDiscardCreate] = useState(false);
+  const openedFromQuery = useRef(false);
+
+  useEffect(() => {
+    if (openCreateOnMount && !openedFromQuery.current) {
+      openedFromQuery.current = true;
+      setCreateOpen(true);
+    }
+  }, [openCreateOnMount]);
 
   function ensureRowIds(count: number) {
     while (rowIds.current.length < count) {
@@ -121,19 +129,60 @@ function KeywordsForm({
   }
   ensureRowIds(pages.length);
 
-  useEffect(() => {
-    if (!creating || seeded.current) return;
-    seeded.current = true;
-    const next = [...pages, emptyPage()];
-    rowIds.current.push(`kw-new-${Math.random().toString(36).slice(2, 9)}`);
-    onChange({ ...document, pages: next });
-    setOpenIndex(next.length - 1);
-    // Seed once when the create page mounts with the loaded draft.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot seed
-  }, [creating]);
-
   function setPages(next: CuratedPage[]) {
     onChange({ ...document, pages: next });
+  }
+
+  function openCreate() {
+    setCreateLabel("");
+    setCreateSlug("");
+    setCreateGroup("Deals");
+    setCreateError(null);
+    setCreateDirty(false);
+    setCreateOpen(true);
+  }
+
+  function requestCloseCreate() {
+    if (createDirty && (createLabel.trim() || createSlug.trim())) {
+      setDiscardCreate(true);
+      return;
+    }
+    setCreateOpen(false);
+    setCreateError(null);
+  }
+
+  function submitCreate() {
+    const label = createLabel.trim();
+    if (!label) {
+      setCreateError("Add a label visitors will see on the chip.");
+      return;
+    }
+    const slug = (createSlug.trim() || slugify(label)).slice(0, 80);
+    if (!slug) {
+      setCreateError("Add a URL slug.");
+      return;
+    }
+    if (pages.some((page) => page.slug === slug)) {
+      setCreateError("That slug is already used. Choose another.");
+      return;
+    }
+    const page: CuratedPage = {
+      ...emptyPage(),
+      label,
+      slug,
+      h1: label,
+      group: createGroup,
+      enabled: true,
+    };
+    const next = [...pages, page];
+    rowIds.current.push(`kw-new-${Math.random().toString(36).slice(2, 9)}`);
+    slugLocked.current.add(next.length - 1);
+    setPages(next);
+    setOpenIndex(next.length - 1);
+    setCreateOpen(false);
+    setCreateDirty(false);
+    setCreateError(null);
+    feedback.toast("Search added to the draft. Expand the row to set filters, then save and publish.");
   }
 
   function patch(index: number, pagePatch: Partial<CuratedPage>) {
@@ -151,6 +200,15 @@ function KeywordsForm({
   }
 
   function removePage(index: number) {
+    const page = pages[index];
+    if (page && (page.slug || page.label || page.enabled)) {
+      setPendingRemove(index);
+      return;
+    }
+    applyRemove(index);
+  }
+
+  function applyRemove(index: number) {
     const next = pages.filter((_, i) => i !== index);
     rowIds.current = rowIds.current.filter((_, i) => i !== index);
     const locked = new Set<number>();
@@ -160,12 +218,14 @@ function KeywordsForm({
     });
     slugLocked.current = locked;
     setPages(next);
+    setPendingRemove(null);
     setOpenIndex((current) => {
       if (current === null) return null;
       if (current === index) return next.length ? Math.min(index, next.length - 1) : null;
       if (current > index) return current - 1;
       return current;
     });
+    feedback.toast("Keyword removed from the draft. Publish to apply on the site.");
   }
 
   function move(index: number, delta: number) {
@@ -191,43 +251,33 @@ function KeywordsForm({
     setOpenIndex(target);
   }
 
-  const visibleIndexes = creating
-    ? pages.length
-      ? [pages.length - 1]
-      : []
-    : pages.map((_, index) => index);
+  const visibleIndexes = pages.map((_, index) => index);
 
   return (
     <div className="space-y-4">
       {errors.pages ? <p className="text-small text-red-700">{errors.pages}</p> : null}
-      {!creating ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <p className="mr-auto text-caption text-ink-muted">
-            {pages.length} search{pages.length === 1 ? "" : "es"}. Disabled rows stay in the draft.
-          </p>
-          <LinkButton href="/studio/keywords/new" variant="primary" size="sm">
-            + Add search
-          </LinkButton>
-        </div>
-      ) : (
-        <p className="text-small text-ink-muted">
-          This page only creates a new search. Save draft when you are done, then publish from the keyword list when it should go live.
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <p className="mr-auto text-caption text-ink-muted">
+          {pages.length} search{pages.length === 1 ? "" : "es"}. Disabled rows stay in the draft.
         </p>
-      )}
+        <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+          + Add search
+        </Button>
+      </div>
 
       {pages.length === 0 ? (
         <p className="border border-dashed border-line px-4 py-8 text-center text-small text-ink-muted">
           No searches yet.{" "}
-          <LinkButton href="/studio/keywords/new" variant="secondary" size="sm" className="ml-1 align-middle">
+          <Button type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openCreate}>
             Add search
-          </LinkButton>
+          </Button>
         </p>
       ) : (
         <ul className="divide-y divide-line border border-line bg-surface">
           {visibleIndexes.map((index) => {
             const page = pages[index];
             if (!page) return null;
-            const open = creating || openIndex === index;
+            const open = openIndex === index;
             const keywordsText = (page.query.keywords ?? []).join(", ");
             const rowId = rowIds.current[index] ?? `page-${index}`;
             const listingKeysText =
@@ -241,8 +291,7 @@ function KeywordsForm({
                 key={rowId}
                 className={cn(page.enabled === false && "opacity-70")}
               >
-                {!creating ? (
-                  <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5">
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left"
@@ -282,10 +331,9 @@ function KeywordsForm({
                       </Button>
                     </div>
                   </div>
-                ) : null}
 
                 {open ? (
-                  <div className={cn("grid gap-4 p-4 sm:grid-cols-2", !creating && "border-t border-line bg-surface-alt/40")}>
+                  <div className={cn("grid gap-4 border-t border-line bg-surface-alt/40 p-4 sm:grid-cols-2")}>
                     <TextControl
                       label="Chip label"
                       value={page.label}
@@ -787,6 +835,108 @@ function KeywordsForm({
           })}
         </ul>
       )}
+
+      <FormDialog
+        open={createOpen}
+        onClose={requestCloseCreate}
+        title="New keyword search"
+        description="Name the chip and URL. After you add it, expand the row to set filters or MLS® pins, then save draft and publish."
+        primaryLabel="Add search"
+        onPrimary={submitCreate}
+        error={createError}
+        size="md"
+      >
+        <label className="block text-small font-medium text-ink">
+          Chip label
+          <input
+            value={createLabel}
+            onChange={(event) => {
+              const label = event.target.value;
+              setCreateLabel(label);
+              setCreateDirty(true);
+              setCreateError(null);
+              if (!createSlug || createSlug === slugify(createLabel)) {
+                setCreateSlug(slugify(label));
+              }
+            }}
+            maxLength={60}
+            placeholder="e.g. Condos under $700k"
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+            data-autofocus
+          />
+        </label>
+        <label className="block text-small font-medium text-ink">
+          URL slug
+          <input
+            value={createSlug}
+            onChange={(event) => {
+              setCreateSlug(slugify(event.target.value));
+              setCreateDirty(true);
+              setCreateError(null);
+            }}
+            maxLength={80}
+            placeholder="condos-under-700k"
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+          />
+          <span className="mt-1 block text-caption text-ink-muted">
+            Public URL: /homes/{createSlug || "…"}
+          </span>
+        </label>
+        <label className="block text-small font-medium text-ink">
+          Group
+          <select
+            value={createGroup}
+            onChange={(event) => {
+              setCreateGroup(event.target.value as CuratedGroup);
+              setCreateDirty(true);
+            }}
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+          >
+            {CURATED_GROUPS.map((group) => (
+              <option key={group} value={group}>
+                {group}
+              </option>
+            ))}
+          </select>
+        </label>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={discardCreate}
+        onClose={() => setDiscardCreate(false)}
+        onConfirm={() => {
+          setDiscardCreate(false);
+          setCreateOpen(false);
+          setCreateDirty(false);
+          setCreateError(null);
+        }}
+        title="Discard new search?"
+        confirmLabel="Discard"
+        tone="danger"
+      >
+        <p>The label and slug you typed will not be added.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onClose={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (pendingRemove !== null) applyRemove(pendingRemove);
+        }}
+        title="Remove this keyword search?"
+        confirmLabel="Remove"
+        tone="danger"
+      >
+        {pendingRemove !== null && pages[pendingRemove] ? (
+          <p>
+            <strong className="text-ink">{pages[pendingRemove].label || pages[pendingRemove].slug || "This search"}</strong>
+            {pages[pendingRemove].slug
+              ? ` (/homes/${pages[pendingRemove].slug}) will leave the draft.`
+              : " will leave the draft."}{" "}
+            Publish afterward so the public chip and page go away.
+          </p>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

@@ -163,6 +163,19 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
     }
   }
 
+  async function clearField(field: ConnectionField) {
+    const copy = FIELD_COPY[field.key];
+    const label = copy?.label || field.key;
+    const accepted = await feedback.confirm({
+      title: "Remove saved value?",
+      message: `Clear the saved value for “${label}”? The console override will be removed until you save a new one.`,
+      destructive: true,
+      confirmLabel: "Remove value",
+    });
+    if (!accepted) return;
+    await persist({}, [field.key]);
+  }
+
   return (
     <form
       className="overflow-hidden border border-line bg-surface"
@@ -221,7 +234,7 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
                   value={draft[field.key] ?? ""}
                   disabled={saving}
                   onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
-                  onClear={() => void persist({}, [field.key])}
+                  onClear={() => void clearField(field)}
                 />
               ))}
             </div>

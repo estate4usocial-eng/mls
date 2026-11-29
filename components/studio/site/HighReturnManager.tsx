@@ -13,6 +13,7 @@ import {
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
+import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { Button } from "@/components/ui/Button";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -47,6 +48,7 @@ function listingMeta(listing: ListingPin) {
 }
 
 export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
+  const feedback = useStudioFeedback();
   const keys = useUserKeys();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -95,6 +97,14 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
   }
 
   async function removeFromRail(listing: ListingPin) {
+    const accepted = await feedback.confirm({
+      title: "Remove from high-return rail?",
+      message: `Remove “${listingLabel(listing)}” from the high-return rail?`,
+      destructive: true,
+      confirmLabel: "Remove",
+    });
+    if (!accepted) return;
+
     setBusyKey(listing.listing_key);
     setError(null);
     try {
@@ -124,8 +134,11 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
         ),
       );
       await refresh();
+      feedback.toast("Removed from high-return rail.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that listing.");
+      const message = caught instanceof Error ? caught.message : "Could not update that listing.";
+      setError(message);
+      feedback.toast(message, { error: true });
     } finally {
       setBusyKey(null);
     }

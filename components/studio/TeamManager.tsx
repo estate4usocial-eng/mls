@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   StudioAlert,
   StudioBanner,
@@ -9,13 +9,15 @@ import {
   studioTableWrap,
   studioTd,
   studioTh,
+  studioTr,
 } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
-import { ConfirmDialog } from "@/components/ui/Dialogs";
-import { LinkButton } from "@/components/ui/Button";
+import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
+import { Button } from "@/components/ui/Button";
 import { teamRoleOf, type TeamMember, type TeamRole } from "@/lib/api/studio";
 import {
+  useGrantStudioAccess,
   useRevokeStudioAccess,
   useUpdateStudioRole,
 } from "@/lib/queries/studio";
@@ -31,20 +33,33 @@ export function TeamManager({
   members: initialMembers,
   currentUserId,
   justAdded = false,
+  openInviteOnMount = false,
 }: {
   members: TeamMember[];
   currentUserId: number;
   justAdded?: boolean;
+  openInviteOnMount?: boolean;
 }) {
   const feedback = useStudioFeedback();
   const updateRole = useUpdateStudioRole();
   const revokeAccess = useRevokeStudioAccess();
-  const busy = updateRole.isPending || revokeAccess.isPending;
+  const grantAccess = useGrantStudioAccess();
+  const busy = updateRole.isPending || revokeAccess.isPending || grantAccess.isPending;
 
   const [members, setMembers] = useState(initialMembers);
   const [error, setError] = useState<string | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<TeamMember | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<TeamRole>("author");
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteDirty, setInviteDirty] = useState(false);
+  const [discardInvite, setDiscardInvite] = useState(false);
+
+  useEffect(() => {
+    if (openInviteOnMount) setInviteOpen(true);
+  }, [openInviteOnMount]);
 
   function upsertMember(member: TeamMember) {
     setMembers((current) => {
@@ -53,8 +68,33 @@ export function TeamManager({
     });
   }
 
+  function openInvite() {
+    setInviteOpen(true);
+    setInviteEmail("");
+    setInviteRole("author");
+    setInviteError(null);
+    setInviteDirty(false);
+  }
+
+  function requestCloseInvite() {
+    if (inviteDirty && inviteEmail.trim()) {
+      setDiscardInvite(true);
+      return;
+    }
+    setInviteOpen(false);
+    setInviteError(null);
+  }
+
   async function changeRole(member: TeamMember, next: TeamRole) {
     if (teamRoleOf(member) === next) return;
+    if (next === "admin") {
+      const accepted = await feedback.confirm({
+        title: "Make this person an administrator?",
+        message: `${member.email} will get full Studio access, including listings, site settings, and team management.`,
+        confirmLabel: "Make administrator",
+      });
+      if (!accepted) return;
+    }
     setError(null);
     try {
       const updated = await updateRole.mutateAsync({ memberId: member.id, role: next });
@@ -81,8 +121,32 @@ export function TeamManager({
     }
   }
 
+  async function invite() {
+    const trimmed = inviteEmail.trim();
+    if (!trimmed) {
+      setInviteError("Enter an email address.");
+      return;
+    }
+    setInviteError(null);
+    try {
+      const member = await grantAccess.mutateAsync({ email: trimmed, role: inviteRole });
+      upsertMember(member);
+      setInviteOpen(false);
+      setInviteDirty(false);
+      feedback.toast(`${trimmed} added to the team.`);
+    } catch (caught) {
+      setInviteError(caught instanceof Error ? caught.message : "Could not grant access.");
+    }
+  }
+
   return (
     <div className="space-y-3">
+      <div className="flex justify-end">
+        <Button type="button" variant="primary" size="sm" onClick={openInvite}>
+          + Add team member
+        </Button>
+      </div>
+
       {justAdded ? (
         <StudioBanner tone="success" title="Team member added">
           You can change their access below.
@@ -113,9 +177,9 @@ export function TeamManager({
               <tr>
                 <td colSpan={4} className={cn(studioTd, "py-8 text-center text-ink-muted")}>
                   No team members yet.{" "}
-                  <LinkButton href="/studio/team/new" variant="secondary" size="sm" className="ml-1 align-middle">
+                  <Button type="button" variant="secondary" size="sm" className="ml-1 align-middle" onClick={openInvite}>
                     Add team member
-                  </LinkButton>
+                  </Button>
                 </td>
               </tr>
             ) : (
@@ -123,7 +187,7 @@ export function TeamManager({
                 const self = member.id === currentUserId;
                 const currentRole = teamRoleOf(member);
                 return (
-                  <tr key={member.id}>
+                  <tr key={member.id} className={studioTr}>
                     <td className={studioTd}>
                       <div className="flex items-center gap-2.5">
                         <StudioAvatar name={member.name || member.email} />
@@ -182,6 +246,67 @@ export function TeamManager({
           </tbody>
         </table>
       </div>
+
+      <FormDialog
+        open={inviteOpen}
+        onClose={requestCloseInvite}
+        title="Add team member"
+        description="They need an account on the site first. Ask them to sign up, then enter the same email here."
+        primaryLabel="Add to team"
+        busy={grantAccess.isPending}
+        primaryDisabled={grantAccess.isPending || !inviteEmail.trim()}
+        onPrimary={() => void invite()}
+        error={inviteError}
+        size="sm"
+      >
+        <label htmlFor="team-invite-email" className="block text-small font-medium text-ink">
+          Email
+          <input
+            id="team-invite-email"
+            type="email"
+            value={inviteEmail}
+            onChange={(event) => {
+              setInviteEmail(event.target.value);
+              setInviteDirty(true);
+              setInviteError(null);
+            }}
+            placeholder="name@example.com"
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+            data-autofocus
+          />
+        </label>
+        <label htmlFor="team-invite-role" className="block text-small font-medium text-ink">
+          Access level
+          <select
+            id="team-invite-role"
+            value={inviteRole}
+            onChange={(event) => {
+              setInviteRole(event.target.value as TeamRole);
+              setInviteDirty(true);
+            }}
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
+          >
+            <option value="author">Writer — blog only</option>
+            <option value="admin">Administrator — full Studio</option>
+          </select>
+        </label>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={discardInvite}
+        onClose={() => setDiscardInvite(false)}
+        onConfirm={() => {
+          setDiscardInvite(false);
+          setInviteOpen(false);
+          setInviteDirty(false);
+          setInviteError(null);
+        }}
+        title="Discard invite?"
+        confirmLabel="Discard"
+        tone="danger"
+      >
+        <p>The email you typed will not be saved.</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={pendingRevoke !== null}

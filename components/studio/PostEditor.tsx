@@ -127,6 +127,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   // Collapses the settings sidebar so the writing area takes the full width.
   const [showSidebar, setShowSidebar] = useState(true);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const { mutateAsync: createCategory, isPending: creatingCategory } = useCreateCategory();
@@ -328,7 +329,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
           {isLive || (form.status === "published" && isFuture) ? (
             <button
               type="button"
-              onClick={() => void handleUnpublish()}
+              onClick={() => setConfirmUnpublish(true)}
               disabled={saving}
               className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink disabled:opacity-60"
             >
@@ -653,6 +654,23 @@ export function PostEditor({ post, categories }: PostEditorProps) {
             and visible to anyone.
           </p>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmUnpublish}
+        onClose={() => setConfirmUnpublish(false)}
+        onConfirm={() => {
+          void handleUnpublish().then(() => setConfirmUnpublish(false));
+        }}
+        title="Unpublish this post?"
+        confirmLabel="Move to draft"
+        tone="danger"
+        busy={saving}
+      >
+        <p>
+          <strong className="text-ink">{form.title || "This post"}</strong> will leave the public blog.
+          Anyone with the link will no longer see it.
+        </p>
       </ConfirmDialog>
 
       <PromptDialog

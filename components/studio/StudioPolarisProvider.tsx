@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  AppProvider,
-  Frame,
-  Modal,
-  Toast,
-  type ToastProps,
-} from "@shopify/polaris";
+import { AppProvider, Frame, Toast, type ToastProps } from "@shopify/polaris";
 import enTranslations from "@shopify/polaris/locales/en.json";
 import {
   createContext,
@@ -17,11 +11,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ConfirmDialog } from "@/components/ui/Dialogs";
 
 type ConfirmState = {
   title: string;
   message: string;
   destructive: boolean;
+  confirmLabel?: string;
   resolve: (accepted: boolean) => void;
 };
 
@@ -31,11 +27,16 @@ type StudioFeedbackContextValue = {
     title: string;
     message: string;
     destructive?: boolean;
+    confirmLabel?: string;
   }) => Promise<boolean>;
 };
 
 const StudioFeedbackContext = createContext<StudioFeedbackContextValue | null>(null);
 
+/**
+ * Studio feedback: Polaris toast + ConfirmDialog (not Polaris Modal) for
+ * destructive/live-impact confirms so every Studio overlay shares one chrome.
+ */
 export function StudioPolarisProvider({ children }: { children: ReactNode }) {
   const [toastProps, setToastProps] = useState<ToastProps | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -56,13 +57,15 @@ export function StudioPolarisProvider({ children }: { children: ReactNode }) {
       title,
       message,
       destructive = false,
+      confirmLabel,
     }: {
       title: string;
       message: string;
       destructive?: boolean;
+      confirmLabel?: string;
     }) =>
       new Promise<boolean>((resolve) => {
-        const next = { title, message, destructive, resolve };
+        const next = { title, message, destructive, confirmLabel, resolve };
         confirmRef.current = next;
         setConfirmState(next);
       }),
@@ -91,26 +94,19 @@ export function StudioPolarisProvider({ children }: { children: ReactNode }) {
           <Frame>
             {children}
             {toastProps ? <Toast {...toastProps} /> : null}
-            <Modal
+            <ConfirmDialog
               open={Boolean(confirmState)}
-              title={confirmState?.title || "Please confirm"}
               onClose={() => settleConfirm(false)}
-              primaryAction={{
-                content: confirmState?.destructive ? "Confirm remove" : "Confirm",
-                destructive: confirmState?.destructive,
-                onAction: () => settleConfirm(true),
-              }}
-              secondaryActions={[
-                {
-                  content: "Cancel",
-                  onAction: () => settleConfirm(false),
-                },
-              ]}
+              onConfirm={() => settleConfirm(true)}
+              title={confirmState?.title || "Please confirm"}
+              confirmLabel={
+                confirmState?.confirmLabel ||
+                (confirmState?.destructive ? "Confirm remove" : "Confirm")
+              }
+              tone={confirmState?.destructive ? "danger" : "primary"}
             >
-              <Modal.Section>
-                <p>{confirmState?.message}</p>
-              </Modal.Section>
-            </Modal>
+              {confirmState?.message}
+            </ConfirmDialog>
           </Frame>
         </div>
       </StudioFeedbackContext.Provider>

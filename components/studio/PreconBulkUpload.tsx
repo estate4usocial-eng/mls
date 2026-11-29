@@ -24,6 +24,12 @@ export function PreconBulkUpload() {
 
   async function submit() {
     if (!file) return;
+    const accepted = await feedback.confirm({
+      title: "Import this spreadsheet?",
+      message: `“${file.name}” will create or update projects by wp_id. Existing matching projects are overwritten.`,
+      confirmLabel: "Import now",
+    });
+    if (!accepted) return;
     setResult(null);
     try {
       const next = await upload.mutateAsync(file);

@@ -8,7 +8,7 @@ import { requireStudioAccess } from "@/lib/auth/session";
 export const metadata: Metadata = { title: "Incentives" };
 export const dynamic = "force-dynamic";
 
-type PageProps = { searchParams: Promise<{ created?: string }> };
+type PageProps = { searchParams: Promise<{ created?: string; create?: string }> };
 
 export default async function IncentivesPage({ searchParams }: PageProps) {
   const session = await requireStudioAccess();
@@ -26,7 +26,8 @@ export default async function IncentivesPage({ searchParams }: PageProps) {
       rows={body.results}
       idKey={config.idKey}
       fields={config.fields}
-      createHref="/studio/incentives/new"
+      allowCreate
+      openCreateOnMount={params.create === "1"}
       justCreated={params.created === "1"}
     />
   );

@@ -142,6 +142,12 @@ export function DocumentEditor({
 
   async function publish() {
     if (!record) return;
+    const accepted = await feedback.confirm({
+      title: "Publish to the site?",
+      message: "Visitors will see this version immediately. You can bring back an older revision later if needed.",
+      confirmLabel: "Publish now",
+    });
+    if (!accepted) return;
     const current = unsaved ? await save({ quiet: true }) : record;
     if (!current) return;
     await send(
@@ -149,6 +155,38 @@ export function DocumentEditor({
       { expected_updated_at: current.updated_at },
       "Could not publish.",
       "Published. Visitors now see this version.",
+    );
+  }
+
+  async function discardDraft() {
+    if (!record) return;
+    const accepted = await feedback.confirm({
+      title: "Discard draft?",
+      message: "Unsaved and draft changes will be thrown away. Visitors keep seeing the last published version.",
+      destructive: true,
+      confirmLabel: "Discard draft",
+    });
+    if (!accepted) return;
+    await send(
+      `/api/studio/site/${siteKey}/discard`,
+      { expected_updated_at: record.updated_at },
+      "Could not discard the draft.",
+      "Draft discarded.",
+    );
+  }
+
+  async function restoreRevision(revisionId: number) {
+    if (!record) return;
+    const accepted = await feedback.confirm({
+      title: "Use this version?",
+      message: "This copies that revision into your draft. Visitors will not see it until you publish.",
+      confirmLabel: "Use this version",
+    });
+    if (!accepted) return;
+    await send(
+      `/api/studio/site/${siteKey}/restore`,
+      { revision_id: revisionId, expected_updated_at: record.updated_at },
+      "Could not restore that version.",
     );
   }
 
@@ -207,14 +245,7 @@ export function DocumentEditor({
             variant="ghost"
             size="sm"
             disabled={busy || (!unsaved && !record.dirty)}
-            onClick={() =>
-              void send(
-                `/api/studio/site/${siteKey}/discard`,
-                { expected_updated_at: record.updated_at },
-                "Could not discard the draft.",
-                "Draft discarded.",
-              )
-            }
+            onClick={() => void discardDraft()}
           >
             Discard draft
           </Button>
@@ -251,13 +282,7 @@ export function DocumentEditor({
                   variant="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={() =>
-                    void send(
-                      `/api/studio/site/${siteKey}/restore`,
-                      { revision_id: revision.id, expected_updated_at: record.updated_at },
-                      "Could not restore that version.",
-                    )
-                  }
+                  onClick={() => void restoreRevision(revision.id)}
                 >
                   Use this version
                 </Button>

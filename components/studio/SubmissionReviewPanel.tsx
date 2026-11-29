@@ -39,6 +39,20 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
       setNoteError("Tell the submitter what to change or why it was declined.");
       return;
     }
+
+    if (decision === "rejected") {
+      const unpublishing = submission.status === "approved";
+      const accepted = await feedback.confirm({
+        title: unpublishing ? "Unpublish this submission?" : "Reject this submission?",
+        message: unpublishing
+          ? `“${submission.title || "This listing"}” will leave the public site. ${notify ? "The submitter will be emailed." : "The submitter will not be emailed."}`
+          : `Reject “${submission.title || "this submission"}”? ${notify ? "The submitter will be emailed." : "The submitter will not be emailed."}`,
+        destructive: true,
+        confirmLabel: unpublishing ? "Unpublish" : "Reject",
+      });
+      if (!accepted) return;
+    }
+
     try {
       const updated = await decide.mutateAsync({ status: decision, review_note: note.trim(), notify });
       const message =
@@ -107,6 +121,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
 
 function PreconLink({ submission }: { submission: ReviewSubmission }) {
   const id = useId();
+  const feedback = useStudioFeedback();
   const link = useLinkSubmissionPrecon(submission.id);
   const [query, setQuery] = useState(submission.projectName);
   const [options, setOptions] = useState<StudioPreconSummary[]>([]);
@@ -139,6 +154,22 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
 
   const visible = query.trim().length >= 2 ? options : [];
 
+  async function unlink() {
+    const label = submission.preconTitle ?? `Project #${submission.preconId}`;
+    const accepted = await feedback.confirm({
+      title: "Unlink this project?",
+      message: `Remove the link to “${label}”? This assignment will no longer appear on that project page.`,
+      destructive: true,
+      confirmLabel: "Unlink",
+    });
+    if (!accepted) return;
+    link.mutate(null, {
+      onSuccess: () => feedback.toast("Project unlinked."),
+      onError: (error) =>
+        feedback.toast(error instanceof Error ? error.message : "Could not unlink.", { error: true }),
+    });
+  }
+
   return (
     <section className="space-y-3 border border-line bg-surface p-5">
       <div>
@@ -150,7 +181,7 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
       {submission.preconId ? (
         <div className="flex items-center justify-between gap-3 rounded-control bg-surface-alt px-3 py-2">
           <span className="min-w-0 truncate text-small font-medium text-ink">{submission.preconTitle ?? `Project #${submission.preconId}`}</span>
-          <Button size="sm" variant="ghost" onClick={() => link.mutate(null)} loading={link.isPending}>
+          <Button size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
             Unlink
           </Button>
         </div>

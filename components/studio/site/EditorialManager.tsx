@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   StudioAlert,
@@ -20,13 +19,15 @@ import {
 import { EditorialFields } from "@/components/studio/site/EditorialFields";
 import {
   buildSaveBody,
+  EDITORIAL_RESOURCES,
   editorialHeading,
   FIELD_LABELS,
+  requiredCreateFields,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { LinkButton } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
-import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -75,7 +76,8 @@ export function EditorialManager({
   rows,
   idKey,
   fields,
-  createHref,
+  allowCreate = false,
+  openCreateOnMount = false,
   justCreated = false,
 }: {
   resource: EditorialResource | string;
@@ -84,7 +86,9 @@ export function EditorialManager({
   rows: Array<Record<string, unknown>>;
   idKey: string;
   fields: string[];
-  createHref?: string;
+  allowCreate?: boolean;
+  /** Open the create dialog once when landing from /new redirect. */
+  openCreateOnMount?: boolean;
   /** True when redirected here after a successful create. */
   justCreated?: boolean;
 }) {
@@ -93,15 +97,35 @@ export function EditorialManager({
   const queryClient = useQueryClient();
   const list = useEditorialList(resource, rows);
   const serverRows = list.data?.results ?? rows;
+  const config =
+    resource === "incentives" || resource === "partners" || resource === "news"
+      ? EDITORIAL_RESOURCES[resource]
+      : null;
   const [items, setItems] = useState(() => toRows(rows, idKey));
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createValues, setCreateValues] = useState<Record<string, unknown>>(() =>
+    config ? { ...config.createDefaults } : {},
+  );
+  const [createDirty, setCreateDirty] = useState(false);
+  const [discardClose, setDiscardClose] = useState<"edit" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [visibility, setVisibility] = useState<"all" | "visible" | "hidden">("all");
+
+  useEffect(() => {
+    if (openCreateOnMount && allowCreate && config) {
+      setCreating(true);
+      setCreateValues({ ...config.createDefaults });
+      setCreateDirty(false);
+      setDialogError(null);
+    }
+  }, [openCreateOnMount, allowCreate, config]);
 
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
@@ -113,17 +137,36 @@ export function EditorialManager({
     });
   }
 
-  const createAction = useMemo(() => {
-    if (!createHref) return null;
-    return (
-      <LinkButton href={createHref} variant="primary" size="sm">
-        + Add new
-      </LinkButton>
-    );
-  }, [createHref]);
-
   const openItem = items.find((item) => item.saveId === openId) ?? null;
   const openHeading = openItem ? editorialHeading(openItem.data) : "";
+  const editDirty = openId ? dirtyIds.has(openId) : false;
+
+  function openCreate() {
+    if (!config) return;
+    setCreating(true);
+    setCreateValues({ ...config.createDefaults });
+    setCreateDirty(false);
+    setDialogError(null);
+    setError(null);
+  }
+
+  function requestCloseEdit() {
+    if (editDirty) {
+      setDiscardClose("edit");
+      return;
+    }
+    setOpenId(null);
+    setDialogError(null);
+  }
+
+  function requestCloseCreate() {
+    if (createDirty) {
+      setDiscardClose("create");
+      return;
+    }
+    setCreating(false);
+    setDialogError(null);
+  }
 
   function patchItem(saveId: string, field: string, value: unknown) {
     setDirtyIds((current) => new Set(current).add(saveId));
@@ -156,10 +199,11 @@ export function EditorialManager({
 
   async function save(item: EditorialRow) {
     if (!item.saveId) {
-      setError("This row has no id yet. Refresh the page and try again.");
+      setDialogError("This row has no id yet. Refresh the page and try again.");
       return;
     }
     setBusy(true);
+    setDialogError(null);
     setError(null);
     try {
       await fetchJson(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, {
@@ -178,7 +222,37 @@ export function EditorialManager({
       setOpenId(null);
     } catch (caught) {
       const message = errorMessage(caught, "Could not save that.");
-      setError(message);
+      setDialogError(message);
+      feedback.toast(message, { error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create() {
+    if (!config || resource === "news") return;
+    for (const field of requiredCreateFields(resource as EditorialResource)) {
+      if (!String(createValues[field] ?? "").trim()) {
+        setDialogError(`${FIELD_LABELS[field] || field} is required.`);
+        return;
+      }
+    }
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await fetchJson(`/api/studio/editorial/${resource}`, {
+        method: "POST",
+        body: buildSaveBody(createValues, fields),
+        fallback: "Could not create that.",
+      });
+      const latest = await loadLatest();
+      setItems(latest);
+      setCreating(false);
+      setCreateDirty(false);
+      feedback.toast("Created.");
+    } catch (caught) {
+      const message = errorMessage(caught, "Could not create that.");
+      setDialogError(message);
       feedback.toast(message, { error: true });
     } finally {
       setBusy(false);
@@ -192,6 +266,7 @@ export function EditorialManager({
     }
     setBusy(true);
     setError(null);
+    setDialogError(null);
     try {
       await fetch(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, { method: "DELETE" });
       const latest = await loadLatest();
@@ -212,22 +287,22 @@ export function EditorialManager({
     }
   }
 
-  async function uploadImage(item: EditorialRow, field: string, file: File) {
-    setUploadingId(item.saveId);
-    setError(null);
+  async function uploadImage(target: "edit" | "create", field: string, file: File, saveId?: string) {
+    setUploadingId(target === "edit" ? saveId || "edit" : "create");
+    setDialogError(null);
     if (file.size > 8 * 1024 * 1024) {
-      setError("Images must be 8 MB or smaller.");
+      setDialogError("Images must be 8 MB or smaller.");
       setUploadingId(null);
       return;
     }
     const bitmap = await createImageBitmap(file).catch(() => null);
     if (!bitmap) {
-      setError("Upload a JPEG, PNG, or WebP image.");
+      setDialogError("Upload a JPEG, PNG, or WebP image.");
       setUploadingId(null);
       return;
     }
     if (bitmap.width < 800 || bitmap.height < 450) {
-      setError("Use an image at least 800×450 pixels so it stays sharp on the site.");
+      setDialogError("Use an image at least 800×450 pixels so it stays sharp on the site.");
       bitmap.close();
       setUploadingId(null);
       return;
@@ -242,9 +317,13 @@ export function EditorialManager({
         body,
         fallback: "Could not upload that image.",
       });
-      patchItem(item.saveId, field, data.url);
+      if (target === "edit" && saveId) patchItem(saveId, field, data.url);
+      else {
+        setCreateDirty(true);
+        setCreateValues((current) => ({ ...current, [field]: data.url }));
+      }
     } catch (caught) {
-      setError(errorMessage(caught, "Could not upload that image."));
+      setDialogError(errorMessage(caught, "Could not upload that image."));
     } finally {
       setUploadingId(null);
     }
@@ -278,7 +357,13 @@ export function EditorialManager({
     <StudioPage
       title={title}
       description={lede}
-      toolbar={createAction}
+      toolbar={
+        allowCreate ? (
+          <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+            + Add new
+          </Button>
+        ) : undefined
+      }
       filters={
         items.length > 0 ? (
           <>
@@ -323,22 +408,20 @@ export function EditorialManager({
         ) : undefined
       }
     >
-      {justCreated ? (
-        <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert>
-      ) : null}
+      {justCreated ? <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert> : null}
       {error ? <StudioAlert>{error}</StudioAlert> : null}
       {items.length === 0 ? (
         <StudioEmpty
           title="Nothing here yet"
           action={
-            createHref ? (
-              <LinkButton href={createHref} size="sm">
+            allowCreate ? (
+              <Button type="button" size="sm" onClick={openCreate}>
                 Add new
-              </LinkButton>
+              </Button>
             ) : undefined
           }
         >
-          Create the first item on its own page, then come back here to edit anytime.
+          Create the first item here — it opens in a dialog so you can stay on this list.
         </StudioEmpty>
       ) : visibleItems.length === 0 ? (
         <StudioEmpty title="No items match">Try another visibility filter or clear the search.</StudioEmpty>
@@ -393,7 +476,7 @@ export function EditorialManager({
                           actions={[
                             {
                               type: "button",
-                              label: "Quick edit",
+                              label: "Edit",
                               onClick: () => setOpenId(item.saveId),
                             },
                             ...(resource !== "news"
@@ -408,6 +491,7 @@ export function EditorialManager({
                                           title: "Remove this item?",
                                           message: `Remove “${heading}”? It will leave the public page.`,
                                           destructive: true,
+                                          confirmLabel: "Remove",
                                         })
                                         .then((accepted) => {
                                           if (accepted) void remove(item);
@@ -427,22 +511,14 @@ export function EditorialManager({
           </div>
         </>
       )}
-      {createHref && items.length > 0 ? (
-        <p className="text-center text-caption text-[#6d7175]">
-          Need another one?{" "}
-          <Link href={createHref} className="font-medium text-[#008060] hover:underline">
-            Add new on a separate page
-          </Link>
-        </p>
-      ) : null}
 
-      <StudioQuickEditDrawer
+      <FormDialog
         open={Boolean(openItem)}
-        onClose={() => setOpenId(null)}
+        onClose={requestCloseEdit}
         title={openHeading || "Edit item"}
         description="Changes apply after you save."
         primaryLabel="Save"
-        primaryLoading={busy}
+        busy={busy}
         primaryDisabled={busy || uploadingId === openItem?.saveId}
         onPrimary={() => {
           if (openItem) void save(openItem);
@@ -458,6 +534,7 @@ export function EditorialManager({
                     title: "Remove this item?",
                     message: `Remove “${openHeading}”? It will leave the public page.`,
                     destructive: true,
+                    confirmLabel: "Remove",
                   })
                   .then((accepted) => {
                     if (accepted) void remove(openItem);
@@ -465,6 +542,8 @@ export function EditorialManager({
               }
             : undefined
         }
+        error={dialogError}
+        size="lg"
       >
         {openItem ? (
           <EditorialFields
@@ -474,10 +553,67 @@ export function EditorialManager({
             disabled={busy}
             uploading={uploadingId === openItem.saveId}
             onChange={(field, value) => patchItem(openItem.saveId, field, value)}
-            onUpload={(field, file) => void uploadImage(openItem, field, file)}
+            onUpload={(field, file) => void uploadImage("edit", field, file, openItem.saveId)}
           />
         ) : null}
-      </StudioQuickEditDrawer>
+      </FormDialog>
+
+      {allowCreate && config ? (
+        <FormDialog
+          open={creating}
+          onClose={requestCloseCreate}
+          title={config.createTitle}
+          description={config.createLede}
+          primaryLabel="Create"
+          busy={busy}
+          primaryDisabled={busy || uploadingId === "create"}
+          onPrimary={() => void create()}
+          error={dialogError}
+          size="lg"
+        >
+          <EditorialFields
+            resource={resource}
+            fields={fields}
+            values={createValues}
+            disabled={busy}
+            uploading={uploadingId === "create"}
+            onChange={(field, value) => {
+              setCreateDirty(true);
+              setCreateValues((current) => ({ ...current, [field]: value }));
+            }}
+            onUpload={(field, file) => void uploadImage("create", field, file)}
+          />
+        </FormDialog>
+      ) : null}
+
+      <ConfirmDialog
+        open={discardClose !== null}
+        onClose={() => setDiscardClose(null)}
+        onConfirm={() => {
+          if (discardClose === "edit") {
+            setOpenId(null);
+            if (openId) {
+              setDirtyIds((current) => {
+                const next = new Set(current);
+                next.delete(openId);
+                return next;
+              });
+              // Reload that row from last server snapshot when discarding.
+              setItems(toRows(serverRows, idKey));
+            }
+          } else if (discardClose === "create") {
+            setCreating(false);
+            setCreateDirty(false);
+          }
+          setDialogError(null);
+          setDiscardClose(null);
+        }}
+        title="Discard changes?"
+        confirmLabel="Discard"
+        tone="danger"
+      >
+        <p>Your unsaved edits will be lost.</p>
+      </ConfirmDialog>
     </StudioPage>
   );
 }

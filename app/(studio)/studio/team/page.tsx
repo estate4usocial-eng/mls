@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
 import { TeamManager } from "@/components/studio/TeamManager";
-import { LinkButton } from "@/components/ui/Button";
 import { listTeam, type TeamMember } from "@/lib/api/studio";
 import { requireStudioAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Team" };
 export const dynamic = "force-dynamic";
 
-type PageProps = { searchParams: Promise<{ added?: string }> };
+type PageProps = { searchParams: Promise<{ added?: string; invite?: string }> };
 
 export default async function StudioTeamPage({ searchParams }: PageProps) {
   const session = await requireStudioAccess();
@@ -27,15 +26,7 @@ export default async function StudioTeamPage({ searchParams }: PageProps) {
   }
 
   return (
-    <StudioPage
-      title="Team"
-      description="Writers manage blog posts. Administrators manage the full console."
-      toolbar={
-        <LinkButton href="/studio/team/new" size="sm">
-          + Add team member
-        </LinkButton>
-      }
-    >
+    <StudioPage title="Team" description="Writers manage blog posts. Administrators manage the full console.">
       {error ? (
         <StudioAlert>{error}</StudioAlert>
       ) : (
@@ -43,6 +34,7 @@ export default async function StudioTeamPage({ searchParams }: PageProps) {
           members={members}
           currentUserId={session.user.id}
           justAdded={params.added === "1"}
+          openInviteOnMount={params.invite === "1"}
         />
       )}
     </StudioPage>

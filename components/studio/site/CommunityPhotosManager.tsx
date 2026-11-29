@@ -16,10 +16,9 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
-import { StudioQuickEditDrawer } from "@/components/studio/StudioQuickEditDrawer";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
-import { Button } from "@/components/ui/Button";
+import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Input } from "@/components/ui/Field";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
@@ -115,6 +114,7 @@ export function CommunityPhotosManager({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [discardClose, setDiscardClose] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "saved" | "default" | "dirty">("all");
 
@@ -127,6 +127,15 @@ export function CommunityPhotosManager({
   }
 
   const openRow = items.find((row) => row.cityKey === openKey) ?? null;
+
+  function requestClose() {
+    if (openRow?.dirty) {
+      setDiscardClose(true);
+      return;
+    }
+    setOpenKey(null);
+    setError(null);
+  }
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -408,13 +417,13 @@ export function CommunityPhotosManager({
         </>
       )}
 
-      <StudioQuickEditDrawer
+      <FormDialog
         open={Boolean(openRow)}
-        onClose={() => setOpenKey(null)}
+        onClose={requestClose}
         title={openRow ? `Edit ${openRow.cityLabel}` : "Edit photo"}
         description="Upload or paste a photo URL, then save."
         primaryLabel="Save"
-        primaryLoading={busyKey === openRow?.cityKey}
+        busy={busyKey === openRow?.cityKey}
         primaryDisabled={busyKey === openRow?.cityKey || uploadingKey === openRow?.cityKey}
         onPrimary={() => {
           if (openRow) void save(openRow);
@@ -425,9 +434,11 @@ export function CommunityPhotosManager({
         onSecondary={() => {
           if (openRow) void remove(openRow);
         }}
+        error={error}
+        size="md"
       >
         {openRow ? (
-          <div className="space-y-4">
+          <>
             <div className="overflow-hidden rounded-lg bg-[#f6f6f7]">
               {openRow.imageUrl || openRow.fallbackUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -470,18 +481,43 @@ export function CommunityPhotosManager({
                 <p className="mt-1 text-caption text-[#6d7175]">Uploading…</p>
               ) : null}
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={busyKey === openRow.cityKey || uploadingKey === openRow.cityKey}
-              onClick={() => void save(openRow)}
-            >
-              Save changes
-            </Button>
-          </div>
+          </>
         ) : null}
-      </StudioQuickEditDrawer>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={discardClose}
+        onClose={() => setDiscardClose(false)}
+        onConfirm={() => {
+          if (openKey) {
+            setItems((current) =>
+              current.map((row) =>
+                row.cityKey === openKey
+                  ? {
+                      ...row,
+                      dirty: false,
+                      imageUrl: row.exists
+                        ? row.imageUrl
+                        : isHttpUrl(row.fallbackUrl)
+                          ? row.fallbackUrl
+                          : "",
+                    }
+                  : row,
+              ),
+            );
+          }
+          // Reload from server merge to drop dirty edits cleanly.
+          setItems(mergeRows(serverRows));
+          setOpenKey(null);
+          setDiscardClose(false);
+          setError(null);
+        }}
+        title="Discard changes?"
+        confirmLabel="Discard"
+        tone="danger"
+      >
+        <p>Unsaved photo or credit edits for this community will be lost.</p>
+      </ConfirmDialog>
     </StudioPage>
   );
 }

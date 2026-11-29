@@ -1,13 +1,6 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { KeywordsEditor } from "@/components/studio/site/KeywordsEditor";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "New keyword search" };
-export const dynamic = "force-dynamic";
-
-export default async function NewKeywordSearchPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
-  return <KeywordsEditor mode="create" />;
+/** Create now opens as a dialog on the keyword list. */
+export default function NewKeywordSearchRedirect() {
+  redirect("/studio/keywords?create=1");
 }

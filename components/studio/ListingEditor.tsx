@@ -197,6 +197,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const dirty = useMemo(
@@ -325,7 +326,11 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
               Save
             </Button>
             {form.publishStatus !== "publish" && (
-              <Button size="sm" onClick={() => void submit("publish")} disabled={save.isPending || !form.title.trim()}>
+              <Button
+                size="sm"
+                onClick={() => setConfirmPublish(true)}
+                disabled={save.isPending || !form.title.trim()}
+              >
                 Save and publish
               </Button>
             )}
@@ -680,6 +685,23 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
           )}
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmPublish}
+        onClose={() => setConfirmPublish(false)}
+        onConfirm={() => {
+          setConfirmPublish(false);
+          void submit("publish");
+        }}
+        title="Publish this listing?"
+        confirmLabel="Save and publish"
+        busy={save.isPending}
+      >
+        <p>
+          <strong className="text-ink">{form.title || "This listing"}</strong> will appear on the public site
+          for anyone to find.
+        </p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmDelete}

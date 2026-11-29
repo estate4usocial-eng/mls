@@ -5,8 +5,8 @@ import { SideSheet } from "@/components/ui/SideSheet";
 import { Button } from "@/components/ui/Button";
 
 /**
- * Right-side quick-edit drawer for high-frequency Studio edits.
- * Keeps list context visible while editing a single row.
+ * @deprecated Prefer `FormDialog` from `@/components/ui/Dialogs` for Studio
+ * create/edit. Kept only if a legacy caller still imports it.
  */
 export function StudioQuickEditDrawer({
   open,
