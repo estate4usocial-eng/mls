@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
+import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
@@ -259,38 +260,43 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         void submit();
       }}
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-        <div className="min-w-0">
-          <StudioBack href="/studio/precon">All projects</StudioBack>
-          <p className="mt-3 text-caption font-medium text-ink-muted">Listings</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <h1 className="truncate text-h1 text-ink">{saved ? saved.title : "New project"}</h1>
-            {saved && <PreconStatusPill status={saved.status} />}
+      <div className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-4 shadow-sm sm:px-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <StudioBack href="/studio/precon">All projects</StudioBack>
+            <p className="mt-3 text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Pre-construction</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+              <h1 className="truncate text-h1 text-[#202223]">{saved ? saved.title : "New project"}</h1>
+              {saved && <PreconStatusPill status={saved.status} />}
+            </div>
+            <p className="mt-1.5 max-w-2xl text-small text-[#6d7175]">
+              Open each section as needed. Advanced fields stay collapsed until you need them.
+            </p>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isLive && saved && (
-            <Link
-              href={preconPath(saved.id, saved.slug || saved.title)}
-              target="_blank"
-              className="text-caption font-medium text-ink-muted hover:text-navy"
-            >
-              View on site ↗
-            </Link>
-          )}
-          {saved && (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
-              Delete
+          <div className="flex flex-wrap items-center gap-2">
+            {isLive && saved && (
+              <Link
+                href={preconPath(saved.id, saved.slug || saved.title)}
+                target="_blank"
+                className="text-caption font-medium text-[#6d7175] hover:text-[#008060]"
+              >
+                View on site ↗
+              </Link>
+            )}
+            {saved && (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
+            )}
+            <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
+              Save
             </Button>
-          )}
-          <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
-            Save
-          </Button>
-          {form.status !== "publish" && (
-            <Button size="sm" onClick={() => void submit("publish")} disabled={save.isPending || !form.title.trim()}>
-              Save and publish
-            </Button>
-          )}
+            {form.status !== "publish" && (
+              <Button size="sm" onClick={() => void submit("publish")} disabled={save.isPending || !form.title.trim()}>
+                Save and publish
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -305,7 +311,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <Panel title="Basics">
+          <StudioFormSection title="Basics" description="Name, URL, and project story.">
             <Field label="Project name" htmlFor={fid("title")} required error={errors.title}>
               <Input id={fid("title")} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={500} required />
             </Field>
@@ -319,9 +325,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               <p className="text-small font-medium text-ink">Description</p>
               <RichTextEditor value={form.body} onChange={(html) => set("body", html)} onUploadError={setUploadError} />
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Location">
+          <StudioFormSection title="Location" description="Address and map pin.">
             <Field label="Address" htmlFor={fid("address")} error={errors.address}>
               <Input id={fid("address")} value={form.address} onChange={(e) => set("address", e.target.value)} />
             </Field>
@@ -342,9 +348,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 <Input id={fid("lng")} inputMode="decimal" value={form.numbers.longitude} onChange={(e) => setNumber("longitude", e.target.value)} />
               </Field>
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Homes and pricing">
+          <StudioFormSection title="Homes and pricing" description="Unit mix and asking price.">
             <div className="grid gap-4 sm:grid-cols-3">
               {NUMBER_FIELDS.map((field) => (
                 <Field key={field.key} label={field.label} htmlFor={fid(field.key)} error={errors[field.key]}>
@@ -395,9 +401,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 </Field>
               );
             })}
-          </Panel>
+          </StudioFormSection>
 
-          <Panel
+          <StudioFormSection
             title="Photos and files"
             description="The first photo is the cover image on cards and the project page. Use the arrows to reorder."
           >
@@ -464,11 +470,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               </Button>
               {errors.attachments && <p className="text-caption text-negative">{errors.attachments}</p>}
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel
+          <StudioFormSection
             title="Gated documents"
             description="Released only to signed-in visitors with a verified phone. Paste a link or upload a PDF."
+            defaultOpen={false}
           >
             {PRECON_DOCUMENT_FIELDS.map((field) => (
               <DocumentField
@@ -481,11 +488,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 uploading={upload.isPending}
               />
             ))}
-          </Panel>
+          </StudioFormSection>
 
-          <Panel
+          <StudioFormSection
             title="Other details"
             description="Extra fields from imports (deposit plans, floor plan collections, etc.). Keys use lowercase and underscores."
+            defaultOpen={false}
           >
             {form.extra.map((row, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
@@ -519,11 +527,11 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             <Button size="sm" variant="ghost" onClick={() => set("extra", [...form.extra, { key: "", value: "" }])}>
               + Add detail
             </Button>
-          </Panel>
+          </StudioFormSection>
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-0 lg:h-fit">
-          <Panel title="Publishing">
+          <StudioFormSection title="Publishing">
             <Field label="Status" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
               <Select id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
                 {PRECON_STATUSES.map((option) => (
@@ -546,9 +554,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             <Field label="Developer" htmlFor={fid("developer")} error={errors.developer_name}>
               <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} maxLength={255} />
             </Field>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Homepage">
+          <StudioFormSection title="Homepage" defaultOpen={false}>
             <div className="flex items-center justify-between gap-3">
               <span id={fid("featured-label")} className="text-small text-ink">
                 Feature on the homepage
@@ -560,7 +568,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 <Input id={fid("order")} inputMode="numeric" value={form.numbers.featured_order} onChange={(e) => setNumber("featured_order", e.target.value)} />
               </Field>
             )}
-          </Panel>
+          </StudioFormSection>
 
           {saved && (
             <p className="text-caption text-ink-subtle">
@@ -598,18 +606,6 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </p>
       </ConfirmDialog>
     </form>
-  );
-}
-
-function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return (
-    <section className="space-y-4 border border-line bg-surface p-5">
-      <div>
-        <h2 className="text-h3 text-ink">{title}</h2>
-        {description && <p className="mt-1 text-caption text-ink-muted">{description}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 

@@ -4,16 +4,19 @@ import { notFound } from "next/navigation";
 import {
   StudioAlert,
   StudioEmpty,
-  StudioFilterChip,
   StudioPage,
-  studioSearch,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
+import {
+  compareDate,
+  compareNumber,
+  compareText,
+  StudioListControls,
+} from "@/components/studio/StudioListControls";
 import { PreconBulkUpload } from "@/components/studio/PreconBulkUpload";
-import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { LinkButton } from "@/components/ui/Button";
@@ -29,18 +32,50 @@ export const metadata: Metadata = { title: "Pre-con projects" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 25;
+const SORT_OPTIONS = [
+  { value: "title", label: "Title A–Z" },
+  { value: "-title", label: "Title Z–A" },
+  { value: "price", label: "Price: low to high" },
+  { value: "-price", label: "Price: high to low" },
+  { value: "-published", label: "Recently published" },
+  { value: "status", label: "Status" },
+] as const;
+
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-function listHref(next: { q?: string; status?: string; page?: number }) {
+function listHref(next: { q?: string; status?: string; sort?: string; page?: number }) {
   const query = new URLSearchParams();
   if (next.q) query.set("q", next.q);
   if (next.status) query.set("status", next.status);
+  if (next.sort && next.sort !== "title") query.set("sort", next.sort);
   if (next.page && next.page > 1) query.set("page", String(next.page));
   const qs = query.toString();
   return qs ? `/studio/precon?${qs}` : "/studio/precon";
 }
 
-/** Staff list of every pre-con project, any status (scope #2d). */
+function sortProjects(items: StudioPreconSummary[], sort: string) {
+  const next = [...items];
+  next.sort((a, b) => {
+    switch (sort) {
+      case "-title":
+        return compareText(b.title, a.title);
+      case "price":
+        return compareNumber(a.price, b.price);
+      case "-price":
+        return compareNumber(b.price, a.price);
+      case "-published":
+        return compareDate(b.publishedAt, a.publishedAt);
+      case "status":
+        return compareText(a.status, b.status) || compareText(a.title, b.title);
+      case "title":
+      default:
+        return compareText(a.title, b.title);
+    }
+  });
+  return next;
+}
+
+/** Staff list of every pre-con project, any status. */
 export default async function StudioPreconPage({ searchParams }: PageProps<"/studio/precon">) {
   const session = await requireStudioAccess();
   if (!session || !session.user.isStaff) notFound();
@@ -48,6 +83,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
   const params = await searchParams;
   const q = first(params.q)?.trim().slice(0, 120) ?? "";
   const status = PRECON_STATUSES.find((s) => s.value === first(params.status))?.value ?? "";
+  const sort = SORT_OPTIONS.find((option) => option.value === first(params.sort))?.value ?? "title";
   const page = Math.max(1, Number(first(params.page)) || 1);
   const statusLabel = PRECON_STATUSES.find((s) => s.value === status)?.label;
 
@@ -56,7 +92,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
   let error: string | null = null;
   try {
     const result = await listStudioPrecon(session.token, { q, status, page, pageSize: PAGE_SIZE });
-    projects = result.items;
+    projects = sortProjects(result.items, sort);
     count = result.count;
   } catch {
     error = "We couldn't load the projects. Refresh to try again.";
@@ -73,43 +109,19 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
         </LinkButton>
       }
       filters={
-        <>
-          <StudioNavSelect
-            label="Add Filter"
-            name="status"
-            value={status}
-            pathname="/studio/precon"
-            keep={{ q: q || undefined }}
-            options={PRECON_STATUSES.map((option) => ({ value: option.value, label: option.label }))}
-          />
-          {status && statusLabel ? (
-            <Link href={listHref({ q })}>
-              <StudioFilterChip label="Status" value={statusLabel} />
-            </Link>
-          ) : null}
-          {q ? (
-            <Link href={listHref({ status })}>
-              <StudioFilterChip label="Search" value={q} />
-            </Link>
-          ) : null}
-          <form action="/studio/precon" className="ml-auto flex items-center gap-2">
-            {status ? <input type="hidden" name="status" value={status} /> : null}
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Name, address, developer, or ID"
-              aria-label="Search projects"
-              className={studioSearch}
-            />
-            <button
-              type="submit"
-              className="h-8 rounded-full border border-line bg-surface px-3 text-caption font-medium text-ink hover:border-navy"
-            >
-              Search
-            </button>
-          </form>
-        </>
+        <StudioListControls
+          pathname="/studio/precon"
+          q={q}
+          qPlaceholder="Name, address, developer, or ID"
+          qAriaLabel="Search projects"
+          status={status}
+          statusLabel={statusLabel}
+          statusOptions={PRECON_STATUSES.map((option) => ({ value: option.value, label: option.label }))}
+          sort={sort}
+          sortOptions={[...SORT_OPTIONS]}
+          resultCount={error ? undefined : count}
+          resultLabel="projects"
+        />
       }
     >
       <PreconBulkUpload />
@@ -122,9 +134,6 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
         </StudioEmpty>
       ) : (
         <>
-          <p className="text-caption text-ink-muted">
-            {count.toLocaleString("en-CA")} {count === 1 ? "project" : "projects"}
-          </p>
           <div className={studioTableWrap}>
             <table className={cn(studioTable, "min-w-[52rem]")}>
               <thead>
@@ -163,10 +172,10 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                             loading="lazy"
                           />
                         ) : (
-                          <span className="h-8 w-11 shrink-0 rounded-md bg-surface-alt" aria-hidden="true" />
+                          <span className="h-8 w-11 shrink-0 rounded-md bg-[#f6f6f7]" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
-                          <Link href={`/studio/precon/${project.id}`} className="studio-cell-title hover:text-navy">
+                          <Link href={`/studio/precon/${project.id}`} className="studio-cell-title hover:text-[#008060]">
                             {project.title}
                           </Link>
                           <p className="studio-cell-meta">
@@ -183,13 +192,11 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                         {project.isFeatured ? <StudioMetaTag>Featured</StudioMetaTag> : null}
                       </div>
                     </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>
-                      {salesStageLabel(project.salesStage) ?? "—"}
-                    </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>{salesStageLabel(project.salesStage) ?? "—"}</td>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>
                       {project.price ? formatPrice(project.price) : "—"}
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-ink-muted")}>
+                    <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
                       {formatRelativeTime(project.publishedAt)}
                     </td>
                     <td className={studioTd}>
@@ -214,7 +221,11 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
               </tbody>
             </table>
           </div>
-          <Pagination page={page} totalPages={totalPages} buildHref={(next) => listHref({ q, status, page: next })} />
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            buildHref={(next) => listHref({ q, status, sort, page: next })}
+          />
         </>
       )}
     </StudioPage>

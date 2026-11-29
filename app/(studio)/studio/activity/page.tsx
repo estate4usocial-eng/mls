@@ -78,31 +78,34 @@ export default async function StudioActivityPage({
           ? `Views, searches, and leads from the last ${windowLabel} for ${filterLabel}.`
           : `Views, searches, and leads from the last ${windowLabel}.`
       }
-      toolbar={
+      filters={
         <form method="get" className="flex flex-wrap items-center gap-2" action="/studio/activity">
-          <select name="days" defaultValue={String(days)} aria-label="Window" className={studioFilter}>
-            <option value="7">7 days</option>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-          </select>
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-[#c9cccf] bg-white px-2.5 text-caption font-medium text-[#202223]">
+            <span className="text-[#6d7175]">Window</span>
+            <select name="days" defaultValue={String(days)} aria-label="Window" className="bg-transparent focus:outline-none">
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </label>
           <input
             name="user"
             defaultValue={userQuery}
             placeholder="Email, username, or id"
             aria-label="User email, username, or id"
-            className={cn(studioFilter, "w-56")}
+            className={cn(studioFilter, "w-56 rounded-full")}
             autoComplete="off"
           />
           <button
             type="submit"
-            className="h-9 rounded-control bg-navy px-3.5 text-caption font-medium text-white hover:bg-navy-deep"
+            className="h-8 rounded-full bg-[#008060] px-3 text-caption font-semibold text-white hover:bg-[#006e52]"
           >
-            Update
+            Apply
           </button>
           {userQuery ? (
             <Link
               href={`/studio/activity?days=${days}`}
-              className="h-9 rounded-control border border-line px-3.5 text-caption font-medium text-ink-muted hover:border-navy hover:text-ink"
+              className="inline-flex h-8 items-center rounded-full px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
             >
               Clear user
             </Link>
@@ -114,7 +117,7 @@ export default async function StudioActivityPage({
         <StudioAlert>{error || "We couldn't load activity. Refresh to try again."}</StudioAlert>
       ) : (
         <>
-          <section className="grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Inquiries" value={report.leads.inquiries} />
             <Stat label="Assignment submissions" value={report.leads.assignmentSubmissions} />
             <Stat label="Newsletter sign-ups" value={report.leads.newsletter} />
@@ -343,9 +346,9 @@ function TimelineSubject({ row }: { row: ActivityTimelineItem }) {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="bg-surface px-4 py-3.5">
-      <p className="text-caption text-ink-muted">{label}</p>
-      <p className="mt-1 text-h2 tabular-nums text-ink">{value.toLocaleString("en-CA")}</p>
+    <div className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-3.5 shadow-sm">
+      <p className="text-caption text-[#6d7175]">{label}</p>
+      <p className="mt-1 text-h2 tabular-nums text-[#202223]">{value.toLocaleString("en-CA")}</p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
+import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { Button } from "@/components/ui/Button";
@@ -292,52 +293,45 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
         void submit();
       }}
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-        <div className="min-w-0">
-          <StudioBack href="/studio/listings">All brokerage listings</StudioBack>
-          <p className="mt-3 text-caption font-medium text-ink-muted">Listings</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <h1 className="truncate text-h1 text-ink">{saved ? saved.title : "New brokerage listing"}</h1>
-            {saved && <ListingStatusPill status={saved.publishStatus} />}
+      <div className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-4 shadow-sm sm:px-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <StudioBack href="/studio/listings">All brokerage listings</StudioBack>
+            <p className="mt-3 text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Listings</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-3">
+              <h1 className="truncate text-h1 text-[#202223]">{saved ? saved.title : "New brokerage listing"}</h1>
+              {saved && <ListingStatusPill status={saved.publishStatus} />}
+            </div>
+            <p className="mt-1.5 max-w-2xl text-small text-[#6d7175]">
+              Homes your team adds here — not from the MLS® feed. Open each section as needed, then save or publish.
+            </p>
           </div>
-          <p className="mt-1.5 max-w-2xl text-small text-ink-muted">
-            Homes your team adds here — not from the MLS® feed. Fill in the details buyers need, add photos, then publish.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isLive && saved && (
-            <Link
-              href={estateListingPath(saved.id)}
-              target="_blank"
-              className="text-caption font-medium text-ink-muted hover:text-navy"
-            >
-              View on site ↗
-            </Link>
-          )}
-          {saved && (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
-              Delete
+          <div className="flex flex-wrap items-center gap-2">
+            {isLive && saved && (
+              <Link
+                href={estateListingPath(saved.id)}
+                target="_blank"
+                className="text-caption font-medium text-[#6d7175] hover:text-[#008060]"
+              >
+                View on site ↗
+              </Link>
+            )}
+            {saved && (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
+            )}
+            <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
+              Save
             </Button>
-          )}
-          <Button type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
-            Save
-          </Button>
-          {form.publishStatus !== "publish" && (
-            <Button size="sm" onClick={() => void submit("publish")} disabled={save.isPending || !form.title.trim()}>
-              Save and publish
-            </Button>
-          )}
+            {form.publishStatus !== "publish" && (
+              <Button size="sm" onClick={() => void submit("publish")} disabled={save.isPending || !form.title.trim()}>
+                Save and publish
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-
-      <ol className="flex flex-wrap gap-2 text-caption text-ink-muted">
-        {["Basics & location", "Price & home details", "Photos & publish"].map((step, index) => (
-          <li key={step} className="inline-flex items-center gap-2 rounded-control bg-surface-alt px-3 py-1.5">
-            <span className="font-semibold text-navy">{index + 1}</span>
-            {step}
-          </li>
-        ))}
-      </ol>
 
       <div aria-live="polite">
         {save.error && (
@@ -350,7 +344,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <Panel title="Basics" description="What buyers see first — the name, ID, and story of the home.">
+          <StudioFormSection title="Basics" description="What buyers see first — the name, ID, and story of the home.">
             <Field label="Listing title" htmlFor={fid("title")} required error={errors.title || errors.property_title}>
               <Input
                 id={fid("title")}
@@ -388,9 +382,9 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
               <p className="text-caption text-ink-muted">Tell the story of the home — rooms, finishes, neighbourhood.</p>
               <RichTextEditor value={form.description} onChange={(html) => set("description", html)} onUploadError={setUploadError} />
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Location" description="Street address and map pin.">
+          <StudioFormSection title="Location" description="Street address and map pin.">
             <Field label="Street address" htmlFor={fid("address")} error={errors.unparsed_address}>
               <Input
                 id={fid("address")}
@@ -431,9 +425,9 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 />
               </Field>
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Pricing" description="Asking price and how it should read on the card.">
+          <StudioFormSection title="Pricing" description="Asking price and how it should read on the card.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="List price ($)" htmlFor={fid("price")} error={errors.list_price}>
                 <Input
@@ -480,9 +474,13 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 />
               </Field>
             )}
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Home details" description="Beds, baths, size, and the facts that belong on the listing card.">
+          <StudioFormSection
+            title="Home details"
+            description="Beds, baths, size, and the facts that belong on the listing card."
+            defaultOpen={false}
+          >
             <Field label="Property type" htmlFor={fid("type")}>
               <Select id={fid("type")} value={form.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
                 <option value="">Select type</option>
@@ -556,9 +554,9 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
             <Field label="Tags" htmlFor={fid("tags")} hint="Comma-separated labels, e.g. Waterfront, Luxury.">
               <Input id={fid("tags")} value={form.customTags} onChange={(e) => set("customTags", e.target.value)} />
             </Field>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel
+          <StudioFormSection
             title="Photos"
             description="The first photo is the cover on cards and the listing page. Use the arrows to reorder."
           >
@@ -616,11 +614,11 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
               </Button>
               {uploadError && <p className="text-caption text-negative">{uploadError}</p>}
             </div>
-          </Panel>
+          </StudioFormSection>
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-0 lg:h-fit">
-          <Panel title="Publishing">
+          <StudioFormSection title="Publishing">
             <Field label="Visibility" htmlFor={fid("publish")} hint="Only Published listings appear on the public site.">
               <Select
                 id={fid("publish")}
@@ -662,17 +660,17 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 aria-label="Featured listing"
               />
             </div>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Checklist">
-            <ul className="space-y-2 text-small text-ink-muted">
+          <StudioFormSection title="Checklist" defaultOpen>
+            <ul className="space-y-2 text-small text-[#6d7175]">
               <Check ok={Boolean(form.title.trim())}>Title</Check>
               <Check ok={Boolean(form.address.trim() || form.city.trim())}>Address or city</Check>
               <Check ok={Boolean(form.numbers.listPrice.trim()) || form.enablePricePlaceholder}>Price or placeholder</Check>
               <Check ok={form.images.length > 0}>At least one photo</Check>
               <Check ok={Boolean(form.description.replace(/<[^>]+>/g, "").trim())}>Description</Check>
             </ul>
-          </Panel>
+          </StudioFormSection>
 
           {saved && (
             <p className="text-caption text-ink-subtle">
@@ -703,18 +701,6 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
         </p>
       </ConfirmDialog>
     </form>
-  );
-}
-
-function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return (
-    <section className="space-y-4 border border-line bg-surface p-5">
-      <div>
-        <h2 className="text-h3 text-ink">{title}</h2>
-        {description && <p className="mt-1 text-caption text-ink-muted">{description}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 

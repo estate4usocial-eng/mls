@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
+import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ConfirmDialog, PromptDialog } from "@/components/ui/Dialogs";
 import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
@@ -123,7 +124,6 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [showSeo, setShowSeo] = useState(false);
   // Collapses the settings sidebar so the writing area takes the full width.
   const [showSidebar, setShowSidebar] = useState(true);
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -421,7 +421,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
             !showSidebar && "lg:hidden",
           )}
         >
-          <Panel title="Publishing">
+          <StudioFormSection title="Publishing" description="Status, schedule, and URL.">
             <Field label="Status">
               <p className="text-small text-ink">
                 {isLive ? "Published — live now" : form.status === "published" && isFuture ? "Scheduled" : "Draft — not visible publicly"}
@@ -456,9 +456,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
                 className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
               />
             </Field>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Featured image">
+          <StudioFormSection title="Featured image" description="Used on cards and social shares.">
             <p className="text-caption text-ink-muted">
               Used on blog cards, Open Graph / social shares, and at the top of the article. Alt text on the public page uses the post title.
             </p>
@@ -511,9 +511,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
                 event.target.value = "";
               }}
             />
-          </Panel>
+          </StudioFormSection>
 
-          <Panel title="Organise">
+          <StudioFormSection title="Organise" description="Category, tags, and optional video." defaultOpen={false}>
             <Field label="Category">
               <div className="flex gap-2">
                 <select
@@ -559,21 +559,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
                 className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
               />
             </Field>
-          </Panel>
+          </StudioFormSection>
 
-          <Panel
-            title="SEO"
-            action={
-              <button
-                type="button"
-                onClick={() => setShowSeo((prev) => !prev)}
-                className="text-caption text-navy hover:underline"
-              >
-                {showSeo ? "Hide" : "Edit"}
-              </button>
-            }
-          >
-            {/* A live preview of the Google result, so the counts mean something. */}
+          <StudioFormSection title="SEO" description="Search preview and meta fields." defaultOpen={false}>
             <div className="rounded-control border border-line bg-surface-alt p-3">
               <p className="truncate text-small text-navy">
                 {form.seoTitle || form.title || "Post title"}
@@ -586,60 +574,56 @@ export function PostEditor({ post, categories }: PostEditorProps) {
               </p>
             </div>
 
-            {showSeo && (
-              <div className="mt-3 space-y-3">
-                <Field label="SEO title" hint="Around 60 characters works best.">
-                  <input
-                    value={form.seoTitle}
-                    onChange={(event) => set("seoTitle", event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-                  />
-                  <Counter value={form.seoTitle.length} max={60} />
-                </Field>
+            <Field label="SEO title" hint="Around 60 characters works best.">
+              <input
+                value={form.seoTitle}
+                onChange={(event) => set("seoTitle", event.target.value)}
+                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+              />
+              <Counter value={form.seoTitle.length} max={60} />
+            </Field>
 
-                <Field label="Meta description" hint="Around 155 characters works best.">
-                  <textarea
-                    value={form.seoDescription}
-                    onChange={(event) => set("seoDescription", event.target.value)}
-                    rows={3}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-                  />
-                  <Counter value={form.seoDescription.length} max={155} />
-                </Field>
+            <Field label="Meta description" hint="Around 155 characters works best.">
+              <textarea
+                value={form.seoDescription}
+                onChange={(event) => set("seoDescription", event.target.value)}
+                rows={3}
+                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+              />
+              <Counter value={form.seoDescription.length} max={155} />
+            </Field>
 
-                <Field label="Focus keyword">
-                  <input
-                    value={form.focusKeyword}
-                    onChange={(event) => set("focusKeyword", event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-                  />
-                </Field>
+            <Field label="Focus keyword">
+              <input
+                value={form.focusKeyword}
+                onChange={(event) => set("focusKeyword", event.target.value)}
+                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+              />
+            </Field>
 
-                <Field label="Canonical URL" hint="Only if this was published elsewhere first.">
-                  <input
-                    value={form.seoCanonicalUrl}
-                    onChange={(event) => set("seoCanonicalUrl", event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-                  />
-                </Field>
+            <Field label="Canonical URL" hint="Only if this was published elsewhere first.">
+              <input
+                value={form.seoCanonicalUrl}
+                onChange={(event) => set("seoCanonicalUrl", event.target.value)}
+                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+              />
+            </Field>
 
-                <label className="flex items-start gap-2 text-small text-ink">
-                  <input
-                    type="checkbox"
-                    checked={form.seoNoindex}
-                    onChange={(event) => set("seoNoindex", event.target.checked)}
-                    className="mt-1"
-                  />
-                  <span>
-                    Hide from search engines
-                    <span className="block text-caption text-ink-muted">
-                      The post stays readable at its URL.
-                    </span>
-                  </span>
-                </label>
-              </div>
-            )}
-          </Panel>
+            <label className="flex items-start gap-2 text-small text-ink">
+              <input
+                type="checkbox"
+                checked={form.seoNoindex}
+                onChange={(event) => set("seoNoindex", event.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                Hide from search engines
+                <span className="block text-caption text-ink-muted">
+                  The post stays readable at its URL.
+                </span>
+              </span>
+            </label>
+          </StudioFormSection>
 
           <FaqPanel
             items={form.faqItems}
@@ -691,26 +675,6 @@ export function PostEditor({ post, categories }: PostEditorProps) {
 /* Small building blocks                                                      */
 /* -------------------------------------------------------------------------- */
 
-function Panel({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border border-line bg-surface p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-small font-semibold text-ink">{title}</h2>
-        {action}
-      </div>
-      <div className="space-y-3">{children}</div>
-    </section>
-  );
-}
-
 function Field({
   label,
   hint,
@@ -750,22 +714,9 @@ function FaqPanel({
   onChange: (items: FaqItem[]) => void;
 }) {
   return (
-    <Panel
-      title="FAQ"
-      action={
-        <button
-          type="button"
-          onClick={() => onChange([...items, { question: "", answer: "" }])}
-          className="text-caption text-navy hover:underline"
-        >
-          Add
-        </button>
-      }
-    >
+    <StudioFormSection title="FAQ" description="Optional Q&A shown with the article." defaultOpen={false}>
       {items.length === 0 ? (
-        <p className="text-caption text-ink-muted">
-          Optional question-and-answer pairs shown with the article.
-        </p>
+        <p className="text-caption text-ink-muted">No FAQ items yet.</p>
       ) : (
         items.map((item, index) => (
           <div key={index} className="space-y-2 rounded-control border border-line p-3">
@@ -800,6 +751,13 @@ function FaqPanel({
           </div>
         ))
       )}
-    </Panel>
+      <button
+        type="button"
+        onClick={() => onChange([...items, { question: "", answer: "" }])}
+        className="text-caption font-medium text-[#008060] hover:underline"
+      >
+        + Add question
+      </button>
+    </StudioFormSection>
   );
 }

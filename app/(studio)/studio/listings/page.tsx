@@ -4,15 +4,17 @@ import { notFound } from "next/navigation";
 import {
   StudioAlert,
   StudioEmpty,
-  StudioFilterChip,
   StudioPage,
-  studioSearch,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
-import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
+import {
+  compareNumber,
+  compareText,
+  StudioListControls,
+} from "@/components/studio/StudioListControls";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { LinkButton } from "@/components/ui/Button";
@@ -31,15 +33,44 @@ export const metadata: Metadata = { title: "Brokerage listings" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 25;
+const SORT_OPTIONS = [
+  { value: "title", label: "Title A–Z" },
+  { value: "-title", label: "Title Z–A" },
+  { value: "price", label: "Price: low to high" },
+  { value: "-price", label: "Price: high to low" },
+  { value: "status", label: "Visibility" },
+] as const;
+
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-function listHref(next: { q?: string; status?: string; page?: number }) {
+function listHref(next: { q?: string; status?: string; sort?: string; page?: number }) {
   const query = new URLSearchParams();
   if (next.q) query.set("q", next.q);
   if (next.status) query.set("status", next.status);
+  if (next.sort && next.sort !== "title") query.set("sort", next.sort);
   if (next.page && next.page > 1) query.set("page", String(next.page));
   const qs = query.toString();
   return qs ? `/studio/listings?${qs}` : "/studio/listings";
+}
+
+function sortListings(items: StudioListingSummary[], sort: string) {
+  const next = [...items];
+  next.sort((a, b) => {
+    switch (sort) {
+      case "-title":
+        return compareText(b.title, a.title);
+      case "price":
+        return compareNumber(a.listPrice, b.listPrice);
+      case "-price":
+        return compareNumber(b.listPrice, a.listPrice);
+      case "status":
+        return compareText(a.publishStatus, b.publishStatus) || compareText(a.title, b.title);
+      case "title":
+      default:
+        return compareText(a.title, b.title);
+    }
+  });
+  return next;
 }
 
 /** Staff list of brokerage-managed homes (not MLS® feed). */
@@ -54,6 +85,8 @@ export default async function StudioListingsPage({
   const params = await searchParams;
   const q = first(params.q)?.trim().slice(0, 120) ?? "";
   const status = LISTING_PUBLISH_STATUSES.find((s) => s.value === first(params.status))?.value ?? "";
+  const sort =
+    SORT_OPTIONS.find((option) => option.value === first(params.sort))?.value ?? "title";
   const page = Math.max(1, Number(first(params.page)) || 1);
   const statusLabel = LISTING_PUBLISH_STATUSES.find((s) => s.value === status)?.label;
 
@@ -67,7 +100,7 @@ export default async function StudioListingsPage({
       page,
       pageSize: PAGE_SIZE,
     });
-    listings = result.items;
+    listings = sortListings(result.items, sort);
     count = result.count;
   } catch {
     error = "We couldn't load the listings. Refresh to try again.";
@@ -84,46 +117,22 @@ export default async function StudioListingsPage({
         </LinkButton>
       }
       filters={
-        <>
-          <StudioNavSelect
-            label="Add Filter"
-            name="status"
-            value={status}
-            pathname="/studio/listings"
-            keep={{ q: q || undefined }}
-            options={LISTING_PUBLISH_STATUSES.map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-          />
-          {status && statusLabel ? (
-            <Link href={listHref({ q })}>
-              <StudioFilterChip label="Status" value={statusLabel} />
-            </Link>
-          ) : null}
-          {q ? (
-            <Link href={listHref({ status })}>
-              <StudioFilterChip label="Search" value={q} />
-            </Link>
-          ) : null}
-          <form action="/studio/listings" className="ml-auto flex items-center gap-2">
-            {status ? <input type="hidden" name="status" value={status} /> : null}
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Address, title, city, or key"
-              aria-label="Search listings"
-              className={studioSearch}
-            />
-            <button
-              type="submit"
-              className="h-8 rounded-full border border-line bg-surface px-3 text-caption font-medium text-ink hover:border-navy"
-            >
-              Search
-            </button>
-          </form>
-        </>
+        <StudioListControls
+          pathname="/studio/listings"
+          q={q}
+          qPlaceholder="Address, title, city, or key"
+          qAriaLabel="Search listings"
+          status={status}
+          statusLabel={statusLabel}
+          statusOptions={LISTING_PUBLISH_STATUSES.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          sort={sort}
+          sortOptions={[...SORT_OPTIONS]}
+          resultCount={error ? undefined : count}
+          resultLabel="listings"
+        />
       }
     >
       {error ? (
@@ -171,14 +180,14 @@ export default async function StudioListingsPage({
                   <tr key={row.id}>
                     <td className={studioTd}>
                       <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-11 shrink-0 overflow-hidden rounded-md bg-surface-alt">
+                        <div className="h-8 w-11 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={row.image} alt="" className="h-full w-full object-cover" />
                           ) : null}
                         </div>
                         <div className="min-w-0">
-                          <Link href={`/studio/listings/${row.id}`} className="studio-cell-title hover:text-navy">
+                          <Link href={`/studio/listings/${row.id}`} className="studio-cell-title hover:text-[#008060]">
                             {row.title}
                           </Link>
                           <p className="studio-cell-meta">
@@ -188,10 +197,10 @@ export default async function StudioListingsPage({
                         </div>
                       </div>
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-ink")}>
+                    <td className={cn(studioTd, "whitespace-nowrap")}>
                       {row.listPrice !== null ? formatPrice(row.listPrice) : "—"}
                     </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>{row.standardStatus || "—"}</td>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>{row.standardStatus || "—"}</td>
                     <td className={studioTd}>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <ListingStatusPill status={row.publishStatus} />
@@ -218,7 +227,7 @@ export default async function StudioListingsPage({
             <Pagination
               page={page}
               totalPages={totalPages}
-              buildHref={(nextPage) => listHref({ q, status, page: nextPage })}
+              buildHref={(nextPage) => listHref({ q, status, sort, page: nextPage })}
             />
           ) : null}
         </>

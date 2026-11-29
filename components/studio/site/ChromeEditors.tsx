@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
 import { TreeForm } from "@/components/studio/site/TreeForm";
@@ -304,10 +305,8 @@ export function SeoEditor() {
 
 function EditorCard({ title, lede, children }: { title: string; lede: string; children: ReactNode }) {
   return (
-    <section className="border border-line bg-surface p-5 sm:p-6">
-      <h2 className="text-h3 text-ink">{title}</h2>
-      <p className="mb-5 mt-1 text-small text-ink-muted">{lede}</p>
+    <StudioFormSection title={title} description={lede}>
       {children}
-    </section>
+    </StudioFormSection>
   );
 }

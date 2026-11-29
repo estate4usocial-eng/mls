@@ -8,12 +8,17 @@ import {
   StudioPage,
   StudioSegment,
   segmentItem,
-  studioSearch,
   studioTable,
   studioTableWrap,
   studioTd,
   studioTh,
 } from "@/components/studio/chrome";
+import {
+  compareDate,
+  compareNumber,
+  compareText,
+  StudioListControls,
+} from "@/components/studio/StudioListControls";
 import { SubmissionStatusPill } from "@/components/studio/StudioPills";
 import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { Pagination } from "@/components/ui/Pagination";
@@ -36,22 +41,52 @@ const PURPOSES = [
   { value: "assignment", label: "Assignments" },
   { value: "", label: "All listings" },
 ] as const;
+const SORT_OPTIONS = [
+  { value: "-submitted", label: "Newest submitted" },
+  { value: "submitted", label: "Oldest submitted" },
+  { value: "title", label: "Title A–Z" },
+  { value: "-price", label: "Price: high to low" },
+  { value: "price", label: "Price: low to high" },
+] as const;
+
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-function queueHref(next: { queue: ReviewQueue; purpose: string; q?: string; page?: number }) {
+function queueHref(next: {
+  queue: ReviewQueue;
+  purpose: string;
+  q?: string;
+  sort?: string;
+  page?: number;
+}) {
   const query = new URLSearchParams();
   if (next.queue !== "open") query.set("queue", next.queue);
-  // Assignments is the default view; "all" must be explicit to survive.
   query.set("purpose", next.purpose || "all");
   if (next.q) query.set("q", next.q);
+  if (next.sort && next.sort !== "-submitted") query.set("sort", next.sort);
   if (next.page && next.page > 1) query.set("page", String(next.page));
   return `/studio/assignments?${query}`;
 }
 
-/**
- * Review queue for owner/agent submissions (scope #2d). Assignments are the
- * default, but sale/rent submissions share the same workflow and can be shown.
- */
+function sortItems(items: ReviewSubmissionSummary[], sort: string) {
+  const next = [...items];
+  next.sort((a, b) => {
+    switch (sort) {
+      case "submitted":
+        return compareDate(a.submittedAt, b.submittedAt);
+      case "title":
+        return compareText(a.title, b.title);
+      case "price":
+        return compareNumber(a.askingPrice, b.askingPrice);
+      case "-price":
+        return compareNumber(b.askingPrice, a.askingPrice);
+      case "-submitted":
+      default:
+        return compareDate(b.submittedAt, a.submittedAt);
+    }
+  });
+  return next;
+}
+
 export default async function StudioAssignmentsPage({ searchParams }: PageProps<"/studio/assignments">) {
   const session = await requireStudioAccess();
   if (!session || !session.user.isStaff) notFound();
@@ -61,6 +96,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
   const rawPurpose = first(params.purpose);
   const purpose = rawPurpose === "all" ? "" : "assignment";
   const q = first(params.q)?.trim().slice(0, 120) ?? "";
+  const sort = SORT_OPTIONS.find((option) => option.value === first(params.sort))?.value ?? "-submitted";
   const page = Math.max(1, Number(first(params.page)) || 1);
 
   let items: ReviewSubmissionSummary[] = [];
@@ -69,7 +105,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
   let error: string | null = null;
   try {
     const result = await listReviewQueue(session.token, { queue, purpose, q, page });
-    items = result.items;
+    items = sortItems(result.items, sort);
     counts = result.counts;
     count = result.count;
   } catch {
@@ -85,58 +121,51 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
       title="Review queue"
       description="Approve, reject, or request changes. Submitters are emailed each decision."
       filters={
-        <>
-          <StudioSegment label="Review queues">
-            {REVIEW_QUEUES.map((entry) => (
-              <Link
-                key={entry.key}
-                href={queueHref({ queue: entry.key, purpose, q })}
-                aria-current={queue === entry.key ? "page" : undefined}
-                className={segmentItem(queue === entry.key)}
-              >
-                {entry.label}
-                {counts ? ` ${counts[entry.key]}` : ""}
-              </Link>
-            ))}
-          </StudioSegment>
-          <StudioSegment label="Listing type">
-            {PURPOSES.map((option) => (
-              <Link
-                key={option.label}
-                href={queueHref({ queue, purpose: option.value, q })}
-                aria-current={purpose === option.value ? "page" : undefined}
-                className={segmentItem(purpose === option.value)}
-              >
-                {option.label}
-              </Link>
-            ))}
-          </StudioSegment>
-          {queue !== "open" ? <StudioFilterChip label="Queue" value={queueLabel} /> : null}
-          {purpose !== "assignment" ? <StudioFilterChip label="Type" value={purposeLabel} /> : null}
-          {q ? (
-            <Link href={queueHref({ queue, purpose })}>
-              <StudioFilterChip label="Search" value={q} />
-            </Link>
-          ) : null}
-          <form action="/studio/assignments" className="ml-auto flex items-center gap-2">
-            {queue !== "open" && <input type="hidden" name="queue" value={queue} />}
-            <input type="hidden" name="purpose" value={purpose || "all"} />
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Address, project, name, or email"
-              aria-label="Search submissions"
-              className={studioSearch}
-            />
-            <button
-              type="submit"
-              className="h-8 rounded-full border border-line bg-surface px-3 text-caption font-medium text-ink hover:border-navy"
-            >
-              Search
-            </button>
-          </form>
-        </>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <StudioSegment label="Review queues">
+              {REVIEW_QUEUES.map((entry) => (
+                <Link
+                  key={entry.key}
+                  href={queueHref({ queue: entry.key, purpose, q, sort })}
+                  aria-current={queue === entry.key ? "page" : undefined}
+                  className={segmentItem(queue === entry.key)}
+                >
+                  {entry.label}
+                  {counts ? ` ${counts[entry.key]}` : ""}
+                </Link>
+              ))}
+            </StudioSegment>
+            <StudioSegment label="Listing type">
+              {PURPOSES.map((option) => (
+                <Link
+                  key={option.label}
+                  href={queueHref({ queue, purpose: option.value, q, sort })}
+                  aria-current={purpose === option.value ? "page" : undefined}
+                  className={segmentItem(purpose === option.value)}
+                >
+                  {option.label}
+                </Link>
+              ))}
+            </StudioSegment>
+            {queue !== "open" ? <StudioFilterChip label="Queue" value={queueLabel} /> : null}
+            {purpose !== "assignment" ? <StudioFilterChip label="Type" value={purposeLabel} /> : null}
+          </div>
+          <StudioListControls
+            pathname="/studio/assignments"
+            q={q}
+            qPlaceholder="Address, project, name, or email"
+            qAriaLabel="Search submissions"
+            sort={sort}
+            sortOptions={[...SORT_OPTIONS]}
+            keep={{
+              queue: queue !== "open" ? queue : undefined,
+              purpose: purpose || "all",
+            }}
+            resultCount={error ? undefined : count}
+            resultLabel="submissions"
+          />
+        </div>
       }
     >
       {error ? (
@@ -188,10 +217,13 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                             loading="lazy"
                           />
                         ) : (
-                          <span className="h-8 w-11 shrink-0 rounded-md bg-surface-alt" aria-hidden="true" />
+                          <span className="h-8 w-11 shrink-0 rounded-md bg-[#f6f6f7]" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
-                          <Link href={`/studio/assignments/${item.id}`} className="studio-cell-title hover:text-navy">
+                          <Link
+                            href={`/studio/assignments/${item.id}`}
+                            className="studio-cell-title hover:text-[#008060]"
+                          >
                             {item.title}
                           </Link>
                           <p className="studio-cell-meta">
@@ -203,23 +235,23 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                     <td className={studioTd}>
                       <SubmissionStatusPill status={item.status} label={item.statusLabel} />
                     </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>
                       {item.askingPrice ? formatPrice(item.askingPrice) : "—"}
                     </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>
                       <span className="studio-cell-title">{item.contactName || "—"}</span>
                       <span className="studio-cell-meta">{item.submitterTypeLabel}</span>
                     </td>
-                    <td className={cn(studioTd, "text-ink-muted")}>
+                    <td className={cn(studioTd, "text-[#6d7175]")}>
                       {item.purpose !== "assignment" ? (
                         "—"
                       ) : item.preconTitle ? (
                         item.preconTitle
                       ) : (
-                        <span className="text-gold-deep">Not linked</span>
+                        <span className="text-[#b98900]">Not linked</span>
                       )}
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-ink-muted")}>
+                    <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
                       {formatRelativeTime(item.submittedAt)}
                     </td>
                     <td className={studioTd}>
@@ -233,7 +265,11 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
               </tbody>
             </table>
           </div>
-          <Pagination page={page} totalPages={totalPages} buildHref={(next) => queueHref({ queue, purpose, q, page: next })} />
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            buildHref={(next) => queueHref({ queue, purpose, q, sort, page: next })}
+          />
         </>
       )}
     </StudioPage>
