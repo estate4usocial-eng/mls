@@ -18,7 +18,10 @@ import {
   EstimatesPanel,
   PrefetchPropertyEstimates,
 } from "@/components/property/EstimatesPanel";
-import { CommunityPanel } from "@/components/property/CommunityPanel";
+import {
+  CommunityPanel,
+  PrefetchPropertyCommunity,
+} from "@/components/property/CommunityPanel";
 import { ClimateRisk } from "@/components/property/ClimateRisk";
 import { ClimateRiskPanel } from "@/components/property/ClimateRiskPanel";
 import { ComparablesSection } from "@/components/property/ComparablesSection";
@@ -188,6 +191,13 @@ export default async function PropertyPage({
       />
       {/* Records the view for popularity counts and "Recently Viewed". */}
       <PrefetchPropertyEstimates property={property} />
+      <PrefetchPropertyCommunity
+        city={property.community}
+        neighbourhood={property.neighbourhood}
+        postalCode={property.postalCode}
+        latitude={property.latitude}
+        longitude={property.longitude}
+      />
       <ViewTracker
         listingKey={property.id}
         snapshot={{
