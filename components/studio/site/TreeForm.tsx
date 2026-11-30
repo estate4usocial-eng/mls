@@ -337,8 +337,13 @@ function ListEditor({
       {value.map((item, index) => (
         <div key={index} className="rounded-surface border border-line bg-surface-alt p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-small font-semibold text-ink">{nounFor(path)} {index + 1}</p>
-            <div className="flex gap-1">
+            <div className="min-w-0">
+              <p className="truncate text-small font-semibold text-ink">{itemHeading(item, path, index)}</p>
+              {itemPreview(item) ? (
+                <p className="mt-0.5 truncate text-caption text-ink-muted">{itemPreview(item)}</p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 gap-1">
               <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === 0} onClick={() => move(value, index, -1, onChange)}>Move up</button>
               <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === value.length - 1} onClick={() => move(value, index, 1, onChange)}>Move down</button>
               <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-negative hover:bg-surface" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
@@ -388,6 +393,37 @@ function ListEditor({
 function nounFor(path: string) {
   const key = path.split(".").pop() || "";
   return LIST_NOUN[key] || "Item";
+}
+
+/** Prefer the live copy so editors can tell cards apart without opening each one. */
+function itemHeading(item: unknown, path: string, index: number): string {
+  const fallback = `${nounFor(path)} ${index + 1}`;
+  if (typeof item === "string") {
+    const trimmed = item.trim();
+    return trimmed || fallback;
+  }
+  if (!item || typeof item !== "object") return fallback;
+  const row = item as Record<string, unknown>;
+  for (const key of ["text", "title", "label", "name", "heading"]) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return fallback;
+}
+
+/** Secondary line under the heading — link target or CTA label when heading used text. */
+function itemPreview(item: unknown): string | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const text = typeof row.text === "string" ? row.text.trim() : "";
+  const label = typeof row.label === "string" ? row.label.trim() : "";
+  const href = typeof row.href === "string" ? row.href.trim() : "";
+  const bits: string[] = [];
+  // Heading already shows text when present; surface the CTA / link under it.
+  if (text && label) bits.push(label);
+  else if (!text && label) bits.push(label);
+  if (href) bits.push(href);
+  return bits.length ? bits.join(" · ") : null;
 }
 
 function move(items: unknown[], index: number, direction: -1 | 1, onChange: (next: unknown[]) => void) {
