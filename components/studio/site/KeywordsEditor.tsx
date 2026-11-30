@@ -9,6 +9,7 @@ import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { ChipToggle } from "@/components/ui/Field";
 import {
   CURATED_GROUPS,
   CURATED_LISTING_KEYS_MAX,
