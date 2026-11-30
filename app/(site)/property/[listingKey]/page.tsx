@@ -14,7 +14,10 @@ import { SoldPropertyLeadPrice } from "@/components/sold/SoldPropertyLeadPrice";
 import { SoldSessionRefresh } from "@/components/sold/SoldSessionRefresh";
 import { ListingShareActions, ListingWhatsAppCard } from "@/components/property/ListingShareActions";
 import { KeyFacts } from "@/components/property/KeyFacts";
-import { EstimatesPanel } from "@/components/property/EstimatesPanel";
+import {
+  EstimatesPanel,
+  PrefetchPropertyEstimates,
+} from "@/components/property/EstimatesPanel";
 import { CommunityPanel } from "@/components/property/CommunityPanel";
 import { ClimateRisk } from "@/components/property/ClimateRisk";
 import { ClimateRiskPanel } from "@/components/property/ClimateRiskPanel";
@@ -184,6 +187,7 @@ export default async function PropertyPage({
         active={property.status === "sold" || property.soldLocked}
       />
       {/* Records the view for popularity counts and "Recently Viewed". */}
+      <PrefetchPropertyEstimates property={property} />
       <ViewTracker
         listingKey={property.id}
         snapshot={{
