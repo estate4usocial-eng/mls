@@ -11,8 +11,7 @@ export const metadata: Metadata = {
 /**
  * The map reads its filters (and any drawn `poly` area) from the URL with
  * useSearchParams, which needs a Suspense boundary so the rest of the route can
- * still be prerendered. The fallback is null because MapSearchClient already
- * shows its own loading state while Leaflet loads.
+ * still be prerendered. Fallback matches MapSearchClient's Leaflet-chunk shell.
  */
 export default function MapSearchPage() {
   return (

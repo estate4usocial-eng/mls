@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Spinner } from "@/components/ui/Button";
+import { MapSearchSkeleton } from "@/components/map/MapSearchSkeleton";
 
 /**
  * Client wrapper for the map.
@@ -13,12 +13,7 @@ const MapSearch = dynamic(
   () => import("@/components/map/MapSearch").then((mod) => mod.MapSearch),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full min-h-0 items-center justify-center gap-3 bg-surface-alt">
-        <Spinner className="text-navy" />
-        <span className="text-small text-ink-muted">Loading map…</span>
-      </div>
-    ),
+    loading: () => <MapSearchSkeleton label="Loading map" />,
   },
 );
 

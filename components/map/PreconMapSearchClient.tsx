@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Spinner } from "@/components/ui/Button";
+import { MapSearchSkeleton } from "@/components/map/MapSearchSkeleton";
 import { getPreconProjects, type PreconProject } from "@/lib/api/preconstruction";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 
@@ -10,12 +10,7 @@ const PreconMapSearch = dynamic(
   () => import("@/components/map/PreconMapSearch").then((mod) => mod.PreconMapSearch),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full min-h-0 items-center justify-center gap-3 bg-surface-alt">
-        <Spinner className="text-navy" />
-        <span className="text-small text-ink-muted">Loading map…</span>
-      </div>
-    ),
+    loading: () => <MapSearchSkeleton label="Loading map" />,
   },
 );
 
@@ -45,12 +40,7 @@ export function PreconMapSearchClient() {
 
   const items = data?.items ?? [];
   if (isPending && items.length === 0) {
-    return (
-      <div className="flex h-full min-h-0 items-center justify-center gap-3 bg-surface-alt">
-        <Spinner className="text-navy" />
-        <span className="text-small text-ink-muted">Loading projects…</span>
-      </div>
-    );
+    return <MapSearchSkeleton label="Loading projects" />;
   }
 
   return <PreconMapSearch projects={items} />;
