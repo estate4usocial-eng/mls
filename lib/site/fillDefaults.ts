@@ -1,5 +1,6 @@
 import { defaultCuratedDocument, type CuratedDocument } from "@/lib/seo/curatedPages";
 import defaults from "@/lib/site/defaults.json";
+import { withUnifiedListingsLink } from "@/lib/site/navLinks";
 import type { ChromeDocument, HomepageDocument, SeoDocument, SiteKey } from "@/lib/site/types";
 
 /**
@@ -50,7 +51,22 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
 }
 
 export function fillChromeDefaults(draft: unknown): ChromeDocument {
-  return fillMissing(draft, defaults.chrome) as ChromeDocument;
+  const filled = fillMissing(draft, defaults.chrome) as ChromeDocument;
+  const links = Array.isArray(filled.nav?.links) ? filled.nav.links : [];
+  return {
+    ...filled,
+    nav: {
+      ...filled.nav,
+      // Older publishes still store Buy + Rent; fold them into Listings so
+      // Studio and the public header show the same menu.
+      links: withUnifiedListingsLink(
+        links.map((link) => ({
+          label: typeof link?.label === "string" ? link.label : "",
+          href: typeof link?.href === "string" ? link.href : "",
+        })),
+      ),
+    },
+  };
 }
 
 export function fillSeoDefaults(draft: unknown): SeoDocument {

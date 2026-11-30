@@ -10,6 +10,7 @@ import { Menu, MenuItem } from "@/components/ui/Menu";
 import { WatchedMenu } from "@/components/layout/WatchedMenu";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useWatched } from "@/components/providers/WatchedProvider";
+import { withUnifiedListingsLink } from "@/lib/site/navLinks";
 
 interface NavLinkItem {
   label: string;
@@ -31,24 +32,6 @@ const NAV_LINKS: NavLinkItem[] = [
   { label: "Communities", href: "/communities" },
   { label: "Blog", href: "/blog" },
 ];
-
-const LISTINGS_LINK = { label: "Listings", href: "/listings" };
-
-/** True for buy/rent/sale nav items that should collapse into Listings. */
-function isListingsBrowseLink(link: { label: string; href: string }) {
-  const path = link.href.split("?")[0];
-  if (path !== "/listings") return false;
-  const label = link.label.trim().toLowerCase();
-  return (
-    label === "buy" ||
-    label === "rent" ||
-    label === "for sale" ||
-    label === "for rent" ||
-    label === "sale" ||
-    label === "listings" ||
-    label === "homes"
-  );
-}
 
 const CONTACT_HREF = "/contact";
 
@@ -144,29 +127,6 @@ function NavLinkList({
 
 const BLOG_LINK = { label: "Blog", href: "/blog" };
 const MAP_SEARCH_LINK = { label: "Map Search", href: "/map-search" };
-
-/**
- * Collapse Buy / Rent / For Sale CMS entries into one Listings link so the
- * nav matches the filter-bar model (sale vs rent is chosen on the page).
- */
-function withUnifiedListingsLink(links: Array<{ label: string; href: string }>) {
-  const ahead: Array<{ label: string; href: string }> = [];
-  const behind: Array<{ label: string; href: string }> = [];
-  let seenBrowse = false;
-  for (const link of links) {
-    if (isListingsBrowseLink(link)) {
-      seenBrowse = true;
-      continue;
-    }
-    if (seenBrowse) behind.push(link);
-    else ahead.push(link);
-  }
-  if (!seenBrowse && !links.some((link) => link.href.split("?")[0] === "/listings")) {
-    return [LISTINGS_LINK, ...links];
-  }
-  if (!seenBrowse) return links;
-  return [...ahead, LISTINGS_LINK, ...behind];
-}
 
 function withBlogLink(links: Array<{ label: string; href: string }>) {
   const hasBlog = links.some(
