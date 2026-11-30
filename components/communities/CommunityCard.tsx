@@ -47,7 +47,7 @@ export function CommunityCard({
   const soldPrice = stats?.avgSoldPrice90d ?? stats?.medianSoldPrice90d ?? null;
   const soldPriceLabel = stats?.avgSoldPrice90d != null ? "Avg. sold price" : "Median sold price";
   const listingsHref = buildListingHref({ city });
-  const soldHref = buildListingHref({ city, status: "Sold" });
+  const soldHref = buildListingHref({ city, status: "Sold", transaction: "sold" });
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover">
