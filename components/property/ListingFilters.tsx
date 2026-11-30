@@ -201,6 +201,13 @@ const UI_TO_HOME_TYPE: Record<string, string> = {
   Condo: "condo",
 };
 
+const HOME_TYPE_TO_UI: Record<string, string> = {
+  detached: "Detached",
+  semi: "Semi-Detached",
+  townhouse: "Townhome",
+  condo: "Condo",
+};
+
 function resolveHomeTypesFromParams(params: URLSearchParams): string[] {
   if (params.get("type") === "Rental") return [];
   const fromHomeType = params
@@ -1047,9 +1054,29 @@ export function ListingFilters({
               onRemove={() => removePostal(code)}
             />
           ))}
+          {activeHomeTypes.map((homeType) => (
+            <FilterPill
+              key={`home-${homeType}`}
+              label={HOME_TYPE_TO_UI[homeType] ?? homeType}
+              onRemove={() => {
+                const next = activeHomeTypes.filter((value) => value !== homeType);
+                update({
+                  type: null,
+                  home_type: next.length ? next : null,
+                });
+              }}
+            />
+          ))}
           {appliedKeys
             .filter((key) => {
-              if (key === "postal_code" || barKeys.has(key)) return false;
+              if (
+                key === "postal_code" ||
+                key === "home_type" ||
+                key === "type" ||
+                barKeys.has(key)
+              ) {
+                return false;
+              }
               if (key === "stories_max" && params.get("stories_min")) return false;
               return true;
             })
@@ -1063,10 +1090,8 @@ export function ListingFilters({
                       ? { poly: null, school: null, schoolKm: null }
                       : key === "semantic"
                         ? { semantic: null, sort: null }
-                        : key === "type" || key === "home_type"
-                          ? { type: null, home_type: null }
-                          : key === "stories_min" && params.get("stories_max")
-                            ? { stories_min: null, stories_max: null }
+                        : key === "stories_min" && params.get("stories_max")
+                          ? { stories_min: null, stories_max: null }
                           : key === "year_built_min" && appliedAge
                             ? { year_built_min: null, year_built_max: null }
                             : key === "year_built_max" && appliedAge
@@ -1687,8 +1712,16 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
           : value === "sale"
             ? "For sale"
             : value;
-    case "home_type":
-      return value;
+    case "home_type": {
+      const types = params
+        .getAll("home_type")
+        .flatMap((entry) => entry.split(","))
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean);
+      const unique = Array.from(new Set(types));
+      if (!unique.length) return value;
+      return unique.map((entry) => HOME_TYPE_TO_UI[entry] ?? entry).join(", ");
+    }
     case "bedrooms":
     case "beds_min":
       return `${value}+ beds`;
