@@ -110,6 +110,16 @@ export function ComparablesSection({
       price={property.price}
       annualTax={property.taxAnnualAmount}
       lockSoldComps={lockSoldComps || property.soldLocked || property.status === "sold"}
+      subject={{
+        address: property.address,
+        beds: property.beds,
+        baths: property.baths,
+        garageSpaces: property.garageSpaces,
+        sqft: property.sqft,
+        latitude: property.latitude,
+        longitude: property.longitude,
+        community: property.community,
+      }}
     />
   );
 }

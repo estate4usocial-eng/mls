@@ -100,6 +100,10 @@ export interface PropertySummary {
   } | null;
   /** True when an upcoming open house has a livestream URL. */
   hasLivestream: boolean;
+  /** Garage / covered parking count when the list payload carries it. */
+  garageSpaces?: number | null;
+  /** Listing office / brokerage when present on the row. */
+  listingBrokerage?: string | null;
 }
 
 export interface PropertyRoom {

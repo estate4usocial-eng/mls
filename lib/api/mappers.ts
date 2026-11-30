@@ -416,6 +416,14 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     hasLivestream:
       raw.has_livestream === true ||
       Boolean(raw.next_open_house?.livestream_url?.trim()),
+    garageSpaces:
+      toNumber(raw.garage_spaces) ??
+      toNumber(raw.garages) ??
+      (typeof raw.parking_total === "number" ? raw.parking_total : null),
+    listingBrokerage:
+      (typeof raw.listing_brokerage === "string" && raw.listing_brokerage.trim()) ||
+      (typeof raw.list_office_name === "string" && raw.list_office_name.trim()) ||
+      null,
   };
 }
 

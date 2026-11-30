@@ -147,6 +147,12 @@ export interface BackendPropertySummary {
   original_entry_timestamp?: string | null;
   modification_timestamp?: string | null;
   status_change_timestamp?: string | null;
+  /** Optional on list/comparables payloads when the serializer includes them. */
+  parking_total?: number | null;
+  garages?: number | null;
+  garage_spaces?: number | null;
+  listing_brokerage?: string | null;
+  list_office_name?: string | null;
 }
 
 /**
