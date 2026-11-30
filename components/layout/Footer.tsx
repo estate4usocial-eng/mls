@@ -13,8 +13,8 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
   {
     heading: "Explore",
     links: [
-      { label: "Buy a home", href: "/listings?status=Active" },
-      { label: "Rentals", href: "/listings?tx=rent" },
+      { label: "Buy a home", href: "/listings" },
+      { label: "Rentals", href: "/listings?transaction_type=rent" },
       { label: "Preconstruction", href: "/preconstruction" },
       { label: "Assignments", href: "/assignments" },
       { label: "Map search", href: "/map-search" },

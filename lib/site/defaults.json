@@ -77,13 +77,13 @@
               "icon": "buy",
               "label": "Buy",
               "description": "Browse MLS\u00ae listings",
-              "href": "/listings?status=Active"
+              "href": "/listings"
             },
             {
               "icon": "rent",
               "label": "Rent",
               "description": "Find rental homes",
-              "href": "/listings?tx=rent"
+              "href": "/listings?transaction_type=rent"
             },
             {
               "icon": "precon",
@@ -598,7 +598,7 @@
             },
             {
               "label": "Rentals",
-              "href": "/listings?tx=rent"
+              "href": "/listings?transaction_type=rent"
             },
             {
               "label": "Preconstruction",

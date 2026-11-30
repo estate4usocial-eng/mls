@@ -33,8 +33,8 @@ export default async function HtmlSitemapPage() {
   ]);
 
   const search: LinkItem[] = [
-    { label: "Homes for sale", href: "/listings?status=Active" },
-    { label: "Homes for rent", href: "/listings?tx=rent" },
+    { label: "Homes for sale", href: "/listings" },
+    { label: "Homes for rent", href: "/listings?transaction_type=rent" },
     { label: "Map search", href: "/map-search" },
     { label: "Recently sold homes", href: "/recently-sold" },
     { label: "Pre-construction projects", href: "/preconstruction" },
