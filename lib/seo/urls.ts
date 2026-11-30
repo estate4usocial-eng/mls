@@ -33,6 +33,30 @@ export function propertyPath(listingKey: string): string {
   return `/property/${encodeURIComponent(listingKey)}`;
 }
 
+/**
+ * Href for a row from `market/recent-sales/`.
+ *
+ * That endpoint returns MLS® numbers as `listing_key`, but
+ * `GET /properties/{listing_key}/` expects a PropertyKey from the catalogue —
+ * those recent-sales ids 404 on `/property/[listingKey]`. Link to a sold
+ * listings search scoped by area / street instead.
+ */
+export function recentSalePath(sale: { address?: string | null; city?: string | null }): string {
+  const params = new URLSearchParams({ transaction_type: "sold" });
+  const city = sale.city?.trim();
+  if (city) params.set("city", city);
+  const street = sale.address?.split(",")[0]?.trim();
+  if (street) {
+    // Drop the civic number so street-level sold matches still resolve.
+    const loosened = street.replace(/^\d+[A-Za-z]?\s+/, "").trim();
+    params.set("search", loosened || street);
+  }
+  if (![...params.keys()].some((key) => key !== "transaction_type")) {
+    return "/recently-sold";
+  }
+  return `/listings?${params}`;
+}
+
 /** Brokerage-managed estate listing (not an MLS® feed property). */
 export function estateListingPath(id: number | string): string {
   return `/estate-listing/${id}`;

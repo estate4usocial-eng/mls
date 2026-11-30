@@ -7,7 +7,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import type { RecentSale } from "@/lib/api/market";
 import { useRecentSales } from "@/lib/queries/market";
-import { propertyPath } from "@/lib/seo/urls";
+import { recentSalePath } from "@/lib/seo/urls";
 import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
 
 /**
@@ -77,10 +77,10 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
           </thead>
           <tbody className="divide-y divide-line bg-surface">
             {data.results.map((sale) => (
-              <tr key={sale.listingKey} className="hover:bg-surface-alt/60">
+              <tr key={sale.listingKey || `${sale.address}-${sale.closeDate}`} className="hover:bg-surface-alt/60">
                 <td className="px-4 py-3 text-ink">
-                  {sale.listingKey ? (
-                    <Link href={propertyPath(sale.listingKey)} className="font-medium hover:text-navy hover:underline">
+                  {sale.address || sale.city ? (
+                    <Link href={recentSalePath(sale)} className="font-medium hover:text-navy hover:underline">
                       {shortAddress(sale)}
                     </Link>
                   ) : (
@@ -116,10 +116,10 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
             </>
           );
           return (
-            <li key={sale.listingKey}>
-              {sale.listingKey ? (
+            <li key={sale.listingKey || `${sale.address}-${sale.closeDate}`}>
+              {sale.address || sale.city ? (
                 <Link
-                  href={propertyPath(sale.listingKey)}
+                  href={recentSalePath(sale)}
                   className="block rounded-surface border border-line bg-surface p-4 transition-shadow hover:shadow-card-hover"
                 >
                   {card}

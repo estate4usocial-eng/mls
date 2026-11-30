@@ -18,16 +18,12 @@ import {
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { useRecentSales } from "@/lib/queries/market";
 import { formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
-import { propertyPath } from "@/lib/seo/urls";
+import { recentSalePath } from "@/lib/seo/urls";
 import { cn } from "@/lib/utils/cn";
 
-/** Prefer the listing detail page; fall back to a sold search so cards stay clickable. */
+/** Recent-sales keys 404 on `/property/[key]`; use sold search instead. */
 function soldCardHref(sale: RecentSale): string {
-  if (sale.listingKey) return propertyPath(sale.listingKey);
-  const params = new URLSearchParams({ status: "Sold" });
-  if (sale.address) params.set("search", sale.address);
-  else if (sale.city) params.set("city", sale.city);
-  return `/listings?${params}`;
+  return recentSalePath(sale);
 }
 
 function minBedsOrBaths(raw: string): number | undefined {

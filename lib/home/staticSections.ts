@@ -29,7 +29,7 @@ export const marketDeals: MarketDeal[] = [
     badge: "Urgent",
     badgeTone: "gold",
     count: "24 listings",
-    href: "/homes/distress-sale",
+    href: "/homes/below-market-deals",
   },
   {
     title: "Detached Under $1M in GTA",
