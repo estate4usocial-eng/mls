@@ -22,10 +22,8 @@ import {
   BUILDING_OPTIONS,
   FLOOR_OPTIONS,
   GARAGE_OPTIONS,
-  KEYWORD_OPTIONS,
   OWNERSHIP_OPTIONS,
   PROPERTY_AGE_OPTIONS,
-  matchKeywordOption,
   matchPropertyAgePreset,
   propertyAgeToYears,
   type PropertyAgeId,
@@ -64,19 +62,6 @@ function resolveHomeTypes(query: Partial<ListingQuery>): string[] {
   if (query.homeTypes?.length) return query.homeTypes;
   if (query.type && UI_TO_HOME_TYPE[query.type]) return [UI_TO_HOME_TYPE[query.type]];
   return [];
-}
-
-function keywordsJoined(query: Partial<ListingQuery>): string {
-  return (query.keywords ?? []).join(",");
-}
-
-function keywordSelectValue(query: Partial<ListingQuery>): string {
-  const joined = keywordsJoined(query);
-  if (!joined) return "";
-  if (KEYWORD_OPTIONS.some((option) => option.value === joined)) return joined;
-  const matched = matchKeywordOption(joined);
-  if (matched) return matched.value;
-  return "__custom__";
 }
 
 function ChipField({
@@ -149,7 +134,6 @@ export function KeywordsListingFilters({
   const floorsMaxNum = query.storiesMax ?? null;
   const age = matchPropertyAgePreset(query.yearBuiltMin, query.yearBuiltMax);
   const eventValue = query.livestream ? "livestream" : query.openHouse ? "openHouse" : "";
-  const kwSelect = keywordSelectValue(query);
 
   function setTransaction(next: ListingTransaction) {
     if (next === transaction) return;
@@ -553,52 +537,6 @@ export function KeywordsListingFilters({
               {errors[`${errorPrefix}.ownership`] ? (
                 <span className="mt-1 block text-red-700">
                   {errors[`${errorPrefix}.ownership`]}
-                </span>
-              ) : null}
-            </label>
-          ) : null}
-
-          {show("keywords") ? (
-            <label className="block text-caption text-ink-muted sm:col-span-2">
-              Keywords
-              <StudioSelect
-                className="mt-1"
-                value={kwSelect}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (next === "__custom__") return;
-                  if (!next) {
-                    onChange({ keywords: undefined });
-                    return;
-                  }
-                  const keywords = next
-                    .split(",")
-                    .map((part) => part.trim())
-                    .filter(Boolean);
-                  onChange({ keywords: keywords.length ? keywords : undefined });
-                }}
-              >
-                <option value="">Any</option>
-                {KEYWORD_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-                {kwSelect === "__custom__" ? (
-                  <option value="__custom__">
-                    Custom: {(query.keywords ?? []).slice(0, 2).join(", ")}
-                    {(query.keywords?.length ?? 0) > 2
-                      ? ` +${(query.keywords?.length ?? 0) - 2}`
-                      : ""}
-                  </option>
-                ) : null}
-              </StudioSelect>
-              <span className="mt-1 block text-caption text-ink-muted">
-                Matches the listing description. Pick a preset, or clear for any.
-              </span>
-              {errors[`${errorPrefix}.keywords`] ? (
-                <span className="mt-1 block text-red-700">
-                  {errors[`${errorPrefix}.keywords`]}
                 </span>
               ) : null}
             </label>
