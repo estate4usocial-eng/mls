@@ -17,10 +17,14 @@ import { MyListingsPanel } from "@/components/watched/MyListingsPanel";
 import { NotesPanel } from "@/components/watched/NotesPanel";
 import { PropertiesPanel } from "@/components/watched/PropertiesPanel";
 import { SavedSearchPanel } from "@/components/watched/SavedSearchPanel";
-import { WATCHED_TAB_LABELS, isStatusGroup, splitAreas } from "@/components/watched/model";
+import {
+  WATCHED_TAB_LABELS,
+  isStatusGroup,
+  splitAreas,
+  type WatchedPropertyFilter,
+} from "@/components/watched/model";
 import type { WatchedTabDef } from "@/components/watched/types";
 import { useWatchedOverview } from "@/lib/queries/watched";
-import type { StatusGroup } from "@/lib/utils/status";
 
 /**
  * Watched page — the full-size counterpart of the navbar Watched menu, with
@@ -114,13 +118,13 @@ export function WatchedList() {
 
   const active = TABS.find((tab) => tab.id === params.get("tab")) ?? TABS[0];
   const rawStatus = params.get("status");
-  const status: StatusGroup = isStatusGroup(rawStatus) ? rawStatus : "active";
+  const status: WatchedPropertyFilter = isStatusGroup(rawStatus) ? rawStatus : "active";
 
   // replace, not push: flipping tabs should not fill the back button.
   // history.replaceState rather than router.replace: every panel's data is
   // client-side (TanStack), so a server round trip only delayed the tab
   // switch. Next keeps useSearchParams in sync with native history calls.
-  function navigate(next: { tab?: string; status?: StatusGroup }) {
+  function navigate(next: { tab?: string; status?: WatchedPropertyFilter }) {
     const query = new URLSearchParams(params.toString());
     if (next.tab) {
       query.set("tab", next.tab);

@@ -13,6 +13,7 @@ import {
 } from "@/components/watched/PreviewRows";
 import {
   STATUS_TAB_ITEMS,
+  WATCHED_PROPERTY_FILTER_LABELS,
   WATCHED_TAB_LABELS,
   areaHref,
   excerpt,
@@ -22,13 +23,13 @@ import {
   snapshotPrice,
   splitAreas,
   watchedHref,
+  type WatchedPropertyFilter,
   type WatchedTabId,
 } from "@/components/watched/model";
 import { useNotesList } from "@/lib/queries/notes";
 import { usePropertiesByIds } from "@/lib/queries/properties";
 import { useWatchedOverview } from "@/lib/queries/watched";
 import { EMPTY, formatDate, formatPrice } from "@/lib/utils/format";
-import { STATUS_GROUP_LABELS, type StatusGroup } from "@/lib/utils/status";
 import type { WatchedEntry } from "@/lib/api/watched";
 
 /**
@@ -55,7 +56,7 @@ const PREVIEW = 5;
 export function WatchedMenuPanel({ close }: { close: () => void }) {
   const { user, openAuth } = useAuth();
   const [tab, setTab] = useState<MenuTab>("properties");
-  const [status, setStatus] = useState<StatusGroup>("active");
+  const [status, setStatus] = useState<WatchedPropertyFilter>("active");
   const idBase = useId();
 
   const signIn = () => {
@@ -136,8 +137,8 @@ function PropertiesPreview({
   onStatus,
   close,
 }: {
-  status: StatusGroup;
-  onStatus: (next: StatusGroup) => void;
+  status: WatchedPropertyFilter;
+  onStatus: (next: WatchedPropertyFilter) => void;
   close: () => void;
 }) {
   const { favorites } = useWatched();
@@ -161,7 +162,7 @@ function PropertiesPreview({
         <PreviewSkeleton />
       ) : inGroup.length === 0 ? (
         <PreviewEmpty
-          message={`No ${STATUS_GROUP_LABELS[status].toLowerCase()} properties saved yet`}
+          message={`No ${WATCHED_PROPERTY_FILTER_LABELS[status].toLowerCase()} properties saved yet`}
           action={{ label: "Browse Listings", href: "/listings", onClick: close }}
         />
       ) : (

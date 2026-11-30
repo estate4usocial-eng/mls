@@ -6,14 +6,19 @@ import { EmptyState, ErrorState, PropertyGridSkeleton } from "@/components/ui/St
 import { Tabs } from "@/components/ui/Tabs";
 import { useWatched } from "@/components/providers/WatchedProvider";
 import { ClearAllButton, PanelToolbar } from "@/components/watched/ClearAllButton";
-import { STATUS_GROUPS, STATUS_TAB_ITEMS, propertyGroup } from "@/components/watched/model";
+import {
+  STATUS_GROUPS,
+  STATUS_TAB_ITEMS,
+  WATCHED_PROPERTY_FILTER_LABELS,
+  propertyGroup,
+  type WatchedPropertyFilter,
+} from "@/components/watched/model";
 import type { WatchedPanelProps } from "@/components/watched/types";
 import { usePropertiesByIds } from "@/lib/queries/properties";
 import { pluralize } from "@/lib/utils/format";
-import { STATUS_GROUP_LABELS, type StatusGroup } from "@/lib/utils/status";
 
 /**
- * Saved homes, split For Sale / Sold / De-listed by LIVE status — the stored
+ * Saved homes, split For Sale / Sold / For Rent by LIVE status — the stored
  * snapshot predates any sale, so each home is hydrated through the compare
  * endpoint. Works signed out, from WatchedProvider's local favourites.
  */
@@ -52,8 +57,14 @@ export function PropertiesPanel({
   }
   if (!query.data) return <PropertyGridSkeleton count={3} />;
 
-  const counts = Object.fromEntries(STATUS_GROUPS.map((group) => [group, 0])) as Record<StatusGroup, number>;
-  for (const property of query.data) counts[propertyGroup(property)] += 1;
+  const counts = Object.fromEntries(STATUS_GROUPS.map((group) => [group, 0])) as Record<
+    WatchedPropertyFilter,
+    number
+  >;
+  for (const property of query.data) {
+    const group = propertyGroup(property);
+    if (group) counts[group] += 1;
+  }
   const visible = query.data.filter((property) => propertyGroup(property) === status);
 
   return (
@@ -90,7 +101,7 @@ export function PropertiesPanel({
 
       {visible.length === 0 ? (
         <EmptyState
-          title={`No ${STATUS_GROUP_LABELS[status].toLowerCase()} homes saved`}
+          title={`No ${WATCHED_PROPERTY_FILTER_LABELS[status].toLowerCase()} homes saved`}
           description="Saved homes move between these tabs as their status changes."
         />
       ) : (

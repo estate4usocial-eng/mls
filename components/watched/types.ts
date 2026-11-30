@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { WatchedOverview } from "@/lib/api/watched";
-import type { StatusGroup } from "@/lib/utils/status";
+import type { WatchedPropertyFilter } from "@/components/watched/model";
 
 /** What every /watched tab panel receives from <WatchedList>. */
 export interface WatchedPanelProps {
@@ -10,8 +10,8 @@ export interface WatchedPanelProps {
   signedIn: boolean;
   onSignIn: () => void;
   /** Properties sub-filter, synced to `?status=`. */
-  status: StatusGroup;
-  onStatusChange: (next: StatusGroup) => void;
+  status: WatchedPropertyFilter;
+  onStatusChange: (next: WatchedPropertyFilter) => void;
 }
 
 /**

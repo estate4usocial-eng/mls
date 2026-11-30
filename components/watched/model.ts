@@ -1,6 +1,5 @@
 import type { FollowedArea, WatchedEntry } from "@/lib/api/watched";
 import type { PropertySummary } from "@/lib/types/domain";
-import { STATUS_GROUP_LABELS, type StatusGroup } from "@/lib/utils/status";
 
 /**
  * Shared vocabulary for the navbar Watched menu and the /watched page, so a
@@ -30,35 +29,42 @@ export const WATCHED_TAB_LABELS: Record<WatchedTabId, string> = {
   listings: "My listings",
 };
 
-export const STATUS_GROUPS: StatusGroup[] = ["active", "sold", "delisted"];
+/** Properties sub-pills on Watched: For Sale / Sold / For Rent. */
+export type WatchedPropertyFilter = "active" | "sold" | "rent";
+
+export const WATCHED_PROPERTY_FILTER_LABELS: Record<WatchedPropertyFilter, string> = {
+  active: "For Sale",
+  sold: "Sold",
+  rent: "For Rent",
+};
+
+export const STATUS_GROUPS: WatchedPropertyFilter[] = ["active", "sold", "rent"];
 
 export const STATUS_TAB_ITEMS = STATUS_GROUPS.map((id) => ({
   id,
-  label: STATUS_GROUP_LABELS[id],
+  label: WATCHED_PROPERTY_FILTER_LABELS[id],
 }));
 
-export function isStatusGroup(value: string | null | undefined): value is StatusGroup {
-  return value === "active" || value === "sold" || value === "delisted";
+export function isStatusGroup(value: string | null | undefined): value is WatchedPropertyFilter {
+  return value === "active" || value === "sold" || value === "rent";
 }
 
-export function watchedHref(tab: WatchedTabId, status?: StatusGroup): string {
+export function watchedHref(tab: WatchedTabId, status?: WatchedPropertyFilter): string {
   const params = new URLSearchParams({ tab });
   if (tab === "properties" && status) params.set("status", status);
   return `/watched?${params.toString()}`;
 }
 
 /**
- * Status group for a hydrated listing.
+ * Which Watched Properties pill a hydrated listing belongs under.
  *
- * `PropertySummary.status` is already normalized (lib/api/mappers.ts), so
- * `statusGroup()` — which expects the raw feed word — would file "other" under
- * For Sale. Anything neither active nor closed is off the market, which is
- * what the reference's De-listed filter means.
+ * Active sale → For Sale; active lease → For Rent; closed sale/lease → Sold.
+ * Off-market / other rows are omitted from every pill (null).
  */
-export function propertyGroup(property: PropertySummary): StatusGroup {
-  if (property.status === "active") return "active";
+export function propertyGroup(property: PropertySummary): WatchedPropertyFilter | null {
   if (property.status === "sold" || property.status === "leased") return "sold";
-  return "delisted";
+  if (property.status === "active") return property.isLease ? "rent" : "active";
+  return null;
 }
 
 /**
