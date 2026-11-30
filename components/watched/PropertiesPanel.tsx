@@ -18,7 +18,7 @@ import { usePropertiesByIds } from "@/lib/queries/properties";
 import { pluralize } from "@/lib/utils/format";
 
 /**
- * Saved homes, split For Sale / Sold / For Rent by LIVE status — the stored
+ * Saved homes, split For Sale / For Rent by LIVE status — the stored
  * snapshot predates any sale, so each home is hydrated through the compare
  * endpoint. Works signed out, from WatchedProvider's local favourites.
  */

@@ -29,16 +29,15 @@ export const WATCHED_TAB_LABELS: Record<WatchedTabId, string> = {
   listings: "My listings",
 };
 
-/** Properties sub-pills on Watched: For Sale / Sold / For Rent. */
-export type WatchedPropertyFilter = "active" | "sold" | "rent";
+/** Properties sub-pills on Watched: For Sale / For Rent. */
+export type WatchedPropertyFilter = "active" | "rent";
 
 export const WATCHED_PROPERTY_FILTER_LABELS: Record<WatchedPropertyFilter, string> = {
   active: "For Sale",
-  sold: "Sold",
   rent: "For Rent",
 };
 
-export const STATUS_GROUPS: WatchedPropertyFilter[] = ["active", "sold", "rent"];
+export const STATUS_GROUPS: WatchedPropertyFilter[] = ["active", "rent"];
 
 export const STATUS_TAB_ITEMS = STATUS_GROUPS.map((id) => ({
   id,
@@ -46,7 +45,7 @@ export const STATUS_TAB_ITEMS = STATUS_GROUPS.map((id) => ({
 }));
 
 export function isStatusGroup(value: string | null | undefined): value is WatchedPropertyFilter {
-  return value === "active" || value === "sold" || value === "rent";
+  return value === "active" || value === "rent";
 }
 
 export function watchedHref(tab: WatchedTabId, status?: WatchedPropertyFilter): string {
@@ -58,12 +57,12 @@ export function watchedHref(tab: WatchedTabId, status?: WatchedPropertyFilter): 
 /**
  * Which Watched Properties pill a hydrated listing belongs under.
  *
- * Active sale → For Sale; active lease → For Rent; closed sale/lease → Sold.
- * Off-market / other rows are omitted from every pill (null).
+ * Lease / rented rows → For Rent; other active rows → For Sale.
+ * Closed sales and off-market non-rentals are omitted (null).
  */
 export function propertyGroup(property: PropertySummary): WatchedPropertyFilter | null {
-  if (property.status === "sold" || property.status === "leased") return "sold";
-  if (property.status === "active") return property.isLease ? "rent" : "active";
+  if (property.isLease || property.status === "leased") return "rent";
+  if (property.status === "active") return "active";
   return null;
 }
 

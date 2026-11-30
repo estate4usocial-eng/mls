@@ -41,7 +41,16 @@ describe("mapPropertySummary rent", () => {
 
   it("prefers lease_amount when both are set", () => {
     const summary = mapPropertySummary(row({ lease_amount: "2800.00", total_actual_rent: "1500.00" }));
+    expect(summary.isLease).toBe(true);
     expect(summary.price).toBe(2800);
+  });
+
+  it("treats rentals with both list_price and total_actual_rent as leases", () => {
+    const summary = mapPropertySummary(
+      row({ list_price: "3100.00", total_actual_rent: "3250.00", standard_status: "Active" }),
+    );
+    expect(summary.isLease).toBe(true);
+    expect(summary.price).toBe(3250);
   });
 
   it("keeps a sale listing as a sale", () => {

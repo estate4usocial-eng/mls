@@ -358,10 +358,11 @@ export function deriveUnitNumber(
 export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary {
   const status = normalizeStatus(raw.standard_status);
   const listPrice = toNumber(raw.list_price);
-  // Monthly rent. DDF puts it in total_actual_rent for most rentals (1,172 of
-  // 1,215) and in lease_amount for the rest; list_price is null for both.
+  // Monthly rent. DDF / TRREB often fill total_actual_rent (or lease_amount)
+  // AND still set list_price to the asking rent — treat any positive rent
+  // field as a lease so For Rent / Watched grouping stays correct.
   const leaseAmount = toNumber(raw.lease_amount) ?? toNumber(raw.total_actual_rent);
-  const isLease = (!listPrice || listPrice <= 0) && Boolean(leaseAmount && leaseAmount > 0);
+  const isLease = Boolean(leaseAmount && leaseAmount > 0);
   const { label, uiType } = resolvePropertyType(raw.property_sub_type, raw.structure_type, raw.property_attached_yn);
   const { municipality, community } = parseCityAndCommunity(
     raw.city,
