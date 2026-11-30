@@ -38,6 +38,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type HighReturnSort = "yield_desc" | "price_asc" | "price_desc";
 type FeaturedSort = "featured" | "price_asc" | "price_desc" | "newest";
 type ProfitableSort = "gain_desc" | "gain_asc" | "close_desc" | "close_asc";
+type SoldBelowSort = "loss_desc" | "pct_desc" | "price_desc" | "price_asc" | "newest";
 
 function RailPageShell({
   eyebrow,
@@ -383,22 +384,27 @@ function compactLoss(amount: number): string {
   return `$${Math.round(abs / 1000)}K`;
 }
 
+function soldBelowPct(row: SoldBelowRow): number {
+  if (row.previousClosePrice <= 0) return 0;
+  return (row.lossAmount / row.previousClosePrice) * 100;
+}
+
 function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
-  const pct =
-    !locked && row.previousClosePrice > 0
-      ? ((row.lossAmount / row.previousClosePrice) * 100).toFixed(1)
-      : null;
+  const pct = !locked && row.previousClosePrice > 0 ? soldBelowPct(row).toFixed(1) : null;
   const href = `/property/${encodeURIComponent(row.listingKey)}`;
-  const bottomLine = locked
-    ? "Sign in to view sold data"
-    : `Sold ${compactLoss(row.lossAmount)} below previous purchase`;
+  const facts = [
+    row.city || null,
+    row.bedrooms != null ? `${row.bedrooms} bed` : null,
+    row.bathrooms != null ? `${row.bathrooms} bath` : null,
+    row.propertySubType || null,
+  ].filter(Boolean);
 
   return (
     <Link
       href={href}
-      className="group overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
-      <div className="relative h-[180px] overflow-hidden bg-surface-alt">
+      <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
           alt={row.address}
@@ -412,32 +418,42 @@ function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) 
         {locked ? (
           <SoldLockedOverlay dense />
         ) : (
-          <Badge tone="navy" className="absolute left-3 top-3 font-bold">
-            {pct}% below last purchase
+          <Badge tone="navy" className="absolute left-3 top-3 shadow-sm">
+            {pct}% below
           </Badge>
         )}
       </div>
-      <div className="p-4">
-        <div className="mb-1 flex items-start justify-between gap-2">
-          <div>
-            <p className="text-h3 text-ink">{locked ? "Sold" : formatPrice(row.closePrice)}</p>
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-h3 tabular-nums text-ink">
+              {locked ? "Sold" : formatPrice(row.closePrice)}
+            </p>
             {!locked ? (
-              <p className="text-caption text-ink-muted line-through">
-                Prev: {formatPrice(row.previousClosePrice)}
+              <p className="mt-0.5 text-caption text-ink-muted">
+                Prev{" "}
+                <span className="line-through tabular-nums">
+                  {formatPrice(row.previousClosePrice)}
+                </span>
               </p>
             ) : null}
           </div>
           {!locked ? (
-            <Badge tone="warm" className="shrink-0 px-2 py-0.5 font-bold">
-              Saved {formatPrice(row.lossAmount)}
-            </Badge>
+            <span className="shrink-0 rounded-md bg-gold-soft px-2.5 py-1 text-caption font-semibold text-ink">
+              Saved {compactLoss(row.lossAmount)}
+            </span>
           ) : null}
         </div>
-        <p className="truncate text-small font-medium text-ink">{row.address}</p>
-        <p className="mt-0.5 text-caption text-ink-muted">
-          {row.city ? `${row.city} · ` : ""}
-          {bottomLine}
-        </p>
+        <div className="min-w-0">
+          <p className="truncate text-small font-semibold text-ink">{row.address}</p>
+          <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+            {locked
+              ? "Sign in to view sold data"
+              : facts.length > 0
+                ? facts.join(" · ")
+                : `Sold ${compactLoss(row.lossAmount)} below previous purchase`}
+          </p>
+        </div>
       </div>
     </Link>
   );
@@ -467,6 +483,27 @@ export function SoldBelowLastPurchaseBrowse({ content }: { content?: Record<stri
   );
   const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
   const locked = Boolean(!user || feed?.soldLocked);
+  const [sort, setSort] = useState<SoldBelowSort>("loss_desc");
+  const sortedRows = useMemo(() => {
+    const list = [...displayRows];
+    switch (sort) {
+      case "pct_desc":
+        return list.sort((a, b) => soldBelowPct(b) - soldBelowPct(a));
+      case "price_desc":
+        return list.sort((a, b) => b.closePrice - a.closePrice);
+      case "price_asc":
+        return list.sort((a, b) => a.closePrice - b.closePrice);
+      case "newest":
+        return list.sort((a, b) => {
+          const aAt = a.closeDate ? Date.parse(a.closeDate) : 0;
+          const bAt = b.closeDate ? Date.parse(b.closeDate) : 0;
+          return bAt - aAt;
+        });
+      case "loss_desc":
+      default:
+        return list.sort((a, b) => b.lossAmount - a.lossAmount);
+    }
+  }, [displayRows, sort]);
 
   return (
     <RailPageShell eyebrow={eyebrow} title={title} description={description}>
@@ -487,13 +524,38 @@ export function SoldBelowLastPurchaseBrowse({ content }: { content?: Record<stri
           action={{ label: "Back to home", href: "/" }}
         />
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {displayRows.map((row) => (
-            <li key={row.listingKey}>
-              <SoldBelowCard row={row} locked={locked || row.soldLocked} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-caption text-ink-muted">
+              {sortedRows.length.toLocaleString("en-CA")}{" "}
+              {sortedRows.length === 1 ? "home" : "homes"}
+            </p>
+            <div className="flex items-center gap-2">
+              <label htmlFor="sold-below-sort" className="text-small text-ink-muted">
+                Sort by
+              </label>
+              <select
+                id="sold-below-sort"
+                className="rounded-lg border border-line bg-surface px-3 py-2 text-small text-ink outline-none transition focus:border-navy"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SoldBelowSort)}
+              >
+                <option value="loss_desc">Biggest discount ($)</option>
+                <option value="pct_desc">Biggest discount (%)</option>
+                <option value="price_desc">Sold price (high to low)</option>
+                <option value="price_asc">Sold price (low to high)</option>
+                <option value="newest">Most recent</option>
+              </select>
+            </div>
+          </div>
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {sortedRows.map((row) => (
+              <li key={row.listingKey} className="h-full">
+                <SoldBelowCard row={row} locked={locked || row.soldLocked} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </RailPageShell>
   );

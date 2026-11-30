@@ -74,7 +74,7 @@ export function SoldBelowLastPurchase({ content }: { content?: Record<string, un
           action={action}
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {displayRows.map((row) => (
             <SoldCard key={row.listingKey} row={row} locked={locked || row.soldLocked} />
           ))}
@@ -99,16 +99,19 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
       ? ((row.lossAmount / row.previousClosePrice) * 100).toFixed(1)
       : null;
   const href = `/property/${encodeURIComponent(row.listingKey)}`;
-  const bottomLine = locked
-    ? "Sign in to view sold data"
-    : `Sold ${compactLoss(row.lossAmount)} below previous purchase`;
+  const facts = [
+    row.city || null,
+    row.bedrooms != null ? `${row.bedrooms} bed` : null,
+    row.bathrooms != null ? `${row.bathrooms} bath` : null,
+    row.propertySubType || null,
+  ].filter(Boolean);
 
   return (
     <Link
       href={href}
-      className="group overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
-      <div className="relative h-[180px] overflow-hidden bg-surface-alt">
+      <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
           alt={row.address}
@@ -122,32 +125,42 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
         {locked ? (
           <SoldLockedOverlay dense />
         ) : (
-          <Badge tone="navy" className="absolute left-3 top-3 font-bold">
-            {pct}% below last purchase
+          <Badge tone="navy" className="absolute left-3 top-3 shadow-sm">
+            {pct}% below
           </Badge>
         )}
       </div>
-      <div className="p-4">
-        <div className="mb-1 flex items-start justify-between gap-2">
-          <div>
-            <p className="text-h3 text-ink">{locked ? "Sold" : formatPrice(row.closePrice)}</p>
-            {!locked && (
-              <p className="text-caption text-ink-muted line-through">
-                Prev: {formatPrice(row.previousClosePrice)}
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-h3 tabular-nums text-ink">
+              {locked ? "Sold" : formatPrice(row.closePrice)}
+            </p>
+            {!locked ? (
+              <p className="mt-0.5 text-caption text-ink-muted">
+                Prev{" "}
+                <span className="line-through tabular-nums">
+                  {formatPrice(row.previousClosePrice)}
+                </span>
               </p>
-            )}
+            ) : null}
           </div>
-          {!locked && (
-            <Badge tone="warm" className="shrink-0 px-2 py-0.5 font-bold">
-              Saved {formatPrice(row.lossAmount)}
-            </Badge>
-          )}
+          {!locked ? (
+            <span className="shrink-0 rounded-md bg-gold-soft px-2.5 py-1 text-caption font-semibold text-ink">
+              Saved {compactLoss(row.lossAmount)}
+            </span>
+          ) : null}
         </div>
-        <p className="truncate text-small font-medium text-ink">{row.address}</p>
-        <p className="mt-0.5 text-caption text-ink-muted">
-          {row.city ? `${row.city} · ` : ""}
-          {bottomLine}
-        </p>
+        <div className="min-w-0">
+          <p className="truncate text-small font-semibold text-ink">{row.address}</p>
+          <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+            {locked
+              ? "Sign in to view sold data"
+              : facts.length > 0
+                ? facts.join(" · ")
+                : `Sold ${compactLoss(row.lossAmount)} below previous purchase`}
+          </p>
+        </div>
       </div>
     </Link>
   );

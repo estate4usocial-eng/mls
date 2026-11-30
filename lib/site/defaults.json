@@ -594,7 +594,7 @@
           "links": [
             {
               "label": "Buy a home",
-              "href": "/listings?status=Active"
+              "href": "/listings"
             },
             {
               "label": "Rentals",
