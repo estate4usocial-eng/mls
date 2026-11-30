@@ -4,39 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { StudioEmpty } from "@/components/studio/chrome";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
+import { KeywordsListingFilters } from "@/components/studio/site/KeywordsListingFilters";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { StudioButton } from "@/components/studio/StudioButton";
-import { ChipToggle } from "@/components/ui/Field";
 import {
   CURATED_GROUPS,
   CURATED_LISTING_KEYS_MAX,
   curatedPath,
-  formatCuratedPostal,
   normalizeListingKeys,
   type CuratedDocument,
   type CuratedGroup,
   type CuratedPage,
 } from "@/lib/seo/curatedPages";
-import {
-  BASEMENT_OPTIONS,
-  BATH_OPTIONS,
-  BED_OPTIONS,
-  BUILDING_OPTIONS,
-  FLOOR_OPTIONS,
-  GARAGE_OPTIONS,
-  OWNERSHIP_OPTIONS,
-  PROPERTY_AGE_OPTIONS,
-  matchPropertyAgePreset,
-  propertyAgeToYears,
-  type PropertyAgeId,
-} from "@/lib/search/listingFilterOptions";
-import { SEARCH_PROPERTY_TYPES, type ListingQuery } from "@/lib/types/domain";
+import type { ListingQuery } from "@/lib/types/domain";
 import { validateCurated, type FieldErrors } from "@/lib/site/validate";
 import { cn } from "@/lib/utils/cn";
-import { parsePostalList } from "@/lib/utils/postal";
-import { STATUS_TABS } from "@/lib/utils/status";
 
 function emptyPage(): CuratedPage {
   return {
@@ -45,7 +29,7 @@ function emptyPage(): CuratedPage {
     h1: "",
     description: "",
     group: "Deals",
-    query: { status: "Active" },
+    query: { status: "Active", transaction: "sale" },
     listingKeys: undefined,
     enabled: true,
   };
@@ -57,13 +41,6 @@ function slugify(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
-}
-
-function positiveOrUndefined(value: string): number | undefined {
-  const digits = value.replace(/\D/g, "");
-  if (!digits) return undefined;
-  const n = Number(digits);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
 export function KeywordsEditor({ openCreateOnMount = false }: { openCreateOnMount?: boolean }) {
@@ -275,14 +252,12 @@ function KeywordsForm({
             const page = pages[index];
             if (!page) return null;
             const open = openIndex === index;
-            const keywordsText = (page.query.keywords ?? []).join(", ");
             const rowId = rowIds.current[index] ?? `page-${index}`;
             const listingKeysText =
               pinDrafts[rowId] ?? (page.listingKeys ?? []).join("\n");
             const pinCount = normalizeListingKeys(listingKeysText).length;
             // Empty array still means "pin mode" while the admin is typing MLS numbers.
             const pinMode = page.listingKeys !== undefined;
-            const isRent = page.query.transaction === "rent";
             return (
               <li
                 key={rowId}
@@ -458,354 +433,14 @@ function KeywordsForm({
                         )}
                       </div>
                     ) : (
-                      <>
-                    <label className="block text-caption text-ink-muted">
-                      Transaction
-                      <StudioSelect
-                        className="mt-1"
-                        value={page.query.transaction ?? ""}
-                        onChange={(event) =>
-                          patchQuery(index, {
-                            transaction: (event.target.value || undefined) as ListingQuery["transaction"],
-                          })
-                        }
-                      >
-                        <option value="">Sale (default)</option>
-                        <option value="sale">Sale</option>
-                        <option value="rent">Rent</option>
-                      </StudioSelect>
-                    </label>
-                    <label className="block text-caption text-ink-muted">
-                      Property type
-                      <StudioSelect
-                        className="mt-1"
-                        value={page.query.type ?? ""}
-                        onChange={(event) =>
-                          patchQuery(index, { type: event.target.value || undefined })
-                        }
-                      >
-                        <option value="">Any</option>
-                        {SEARCH_PROPERTY_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </StudioSelect>
-                    </label>
-
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <span className="block text-caption text-ink-muted">Listing status</span>
-                      <div className="flex flex-wrap gap-2">
-                        <ChipToggle
-                          active={!page.query.status}
-                          onClick={() => patchQuery(index, { status: undefined })}
-                        >
-                          All
-                        </ChipToggle>
-                        {STATUS_TABS.map((tab) => (
-                          <ChipToggle
-                            key={tab.param}
-                            active={(page.query.status ?? "").toLowerCase() === tab.param.toLowerCase()}
-                            onClick={() =>
-                              patchQuery(index, {
-                                status:
-                                  (page.query.status ?? "").toLowerCase() === tab.param.toLowerCase()
-                                    ? undefined
-                                    : tab.param,
-                              })
-                            }
-                          >
-                            {isRent && tab.group === "active"
-                              ? "For Lease"
-                              : isRent && tab.group === "sold"
-                                ? "Leased"
-                                : tab.label}
-                          </ChipToggle>
-                        ))}
+                      <div className="sm:col-span-2">
+                        <KeywordsListingFilters
+                          query={page.query}
+                          errors={errors}
+                          errorPrefix={`pages.${index}.query`}
+                          onChange={(patch) => patchQuery(index, patch)}
+                        />
                       </div>
-                    </div>
-
-                    <TextControl
-                      label={isRent ? "Min rent / month" : "Min price"}
-                      value={page.query.priceMin != null ? String(page.query.priceMin) : ""}
-                      max={12}
-                      error={errors[`pages.${index}.query.priceMin`]}
-                      onChange={(value) => patchQuery(index, { priceMin: positiveOrUndefined(value) })}
-                    />
-                    <TextControl
-                      label={isRent ? "Max rent / month" : "Max price"}
-                      value={page.query.priceMax != null ? String(page.query.priceMax) : ""}
-                      max={12}
-                      error={errors[`pages.${index}.query.priceMax`]}
-                      onChange={(value) => patchQuery(index, { priceMax: positiveOrUndefined(value) })}
-                    />
-                    <TextControl
-                      label="City"
-                      value={page.query.city ?? ""}
-                      max={80}
-                      error={errors[`pages.${index}.query.city`]}
-                      onChange={(city) => patchQuery(index, { city: city.trim() || undefined })}
-                    />
-                    <TextControl
-                      label="Postal code"
-                      value={formatCuratedPostal(page.query.postalCodes)}
-                      max={120}
-                      hint="L7A or L7A 3K9 — separate several with commas"
-                      error={errors[`pages.${index}.query.postalCodes`]}
-                      onChange={(value) => {
-                        const { codes } = parsePostalList(value);
-                        patchQuery(index, { postalCodes: codes.length ? codes : undefined });
-                      }}
-                    />
-
-                    <ChipField
-                      label="Bedrooms"
-                      value={page.query.bedsMin != null ? String(page.query.bedsMin) : ""}
-                      options={BED_OPTIONS}
-                      suffix="+"
-                      onChange={(beds) =>
-                        patchQuery(index, { bedsMin: beds ? Number(beds) : undefined })
-                      }
-                    />
-                    <ChipField
-                      label="Bathrooms"
-                      value={page.query.bathsMin != null ? String(page.query.bathsMin) : ""}
-                      options={BATH_OPTIONS}
-                      suffix="+"
-                      onChange={(baths) =>
-                        patchQuery(index, { bathsMin: baths ? Number(baths) : undefined })
-                      }
-                    />
-
-                    <TextControl
-                      label="Min sq ft"
-                      value={page.query.sqftMin != null ? String(page.query.sqftMin) : ""}
-                      max={8}
-                      error={errors[`pages.${index}.query.sqftMin`]}
-                      onChange={(value) => patchQuery(index, { sqftMin: positiveOrUndefined(value) })}
-                    />
-                    <TextControl
-                      label="Max sq ft"
-                      value={page.query.sqftMax != null ? String(page.query.sqftMax) : ""}
-                      max={8}
-                      error={errors[`pages.${index}.query.sqftMax`]}
-                      onChange={(value) => patchQuery(index, { sqftMax: positiveOrUndefined(value) })}
-                    />
-
-                    <ChipField
-                      label="Garages"
-                      value={page.query.garagesMin != null ? String(page.query.garagesMin) : ""}
-                      options={GARAGE_OPTIONS}
-                      suffix="+"
-                      onChange={(garages) =>
-                        patchQuery(index, { garagesMin: garages ? Number(garages) : undefined })
-                      }
-                    />
-                    <ChipField
-                      label="Floors (min)"
-                      value={page.query.storiesMin != null ? String(page.query.storiesMin) : ""}
-                      options={FLOOR_OPTIONS}
-                      suffix="+"
-                      onChange={(floors) =>
-                        patchQuery(index, { storiesMin: floors ? Number(floors) : undefined })
-                      }
-                    />
-
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <span className="block text-caption text-ink-muted">Basement</span>
-                      <div className="flex flex-wrap gap-2">
-                        {BASEMENT_OPTIONS.map((option) => (
-                          <ChipToggle
-                            key={option.value || "any"}
-                            active={(page.query.basement ?? "") === option.value}
-                            onClick={() =>
-                              patchQuery(index, {
-                                basement: option.value
-                                  ? (option.value as NonNullable<ListingQuery["basement"]>)
-                                  : undefined,
-                              })
-                            }
-                          >
-                            {option.label}
-                          </ChipToggle>
-                        ))}
-                      </div>
-                      {errors[`pages.${index}.query.basement`] ? (
-                        <span className="block text-red-700">{errors[`pages.${index}.query.basement`]}</span>
-                      ) : null}
-                    </div>
-
-                    <label className="block space-y-1.5">
-                      <span className="block text-caption text-ink-muted">Property age</span>
-                      <StudioSelect
-                        value={
-                          matchPropertyAgePreset(page.query.yearBuiltMin, page.query.yearBuiltMax)
-                            ?.id ?? ""
-                        }
-                        onChange={(event) => {
-                          const years = propertyAgeToYears(
-                            event.target.value as PropertyAgeId | "",
-                          );
-                          patchQuery(index, {
-                            yearBuiltMin: years.min,
-                            yearBuiltMax: years.max,
-                          });
-                        }}
-                      >
-                        <option value="">Any</option>
-                        {PROPERTY_AGE_OPTIONS.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </StudioSelect>
-                    </label>
-
-                    <TextControl
-                      label="Built in or before"
-                      value={
-                        matchPropertyAgePreset(page.query.yearBuiltMin, page.query.yearBuiltMax)
-                          ? ""
-                          : page.query.yearBuiltMax != null
-                            ? String(page.query.yearBuiltMax)
-                            : ""
-                      }
-                      max={4}
-                      hint={
-                        matchPropertyAgePreset(page.query.yearBuiltMin, page.query.yearBuiltMax)
-                          ? "Clear property age to set a specific year."
-                          : "Few listings publish a year built."
-                      }
-                      error={errors[`pages.${index}.query.yearBuiltMax`]}
-                      onChange={(value) =>
-                        patchQuery(index, {
-                          yearBuiltMin: undefined,
-                          yearBuiltMax: positiveOrUndefined(value),
-                        })
-                      }
-                    />
-
-                    <ChipField
-                      label="Most floors"
-                      value={page.query.storiesMax != null ? String(page.query.storiesMax) : ""}
-                      options={FLOOR_OPTIONS}
-                      onChange={(floorsMax) =>
-                        patchQuery(index, { storiesMax: floorsMax ? Number(floorsMax) : undefined })
-                      }
-                    />
-                    <label className="block text-caption text-ink-muted">
-                      Listed since
-                      <input
-                        type="date"
-                        className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
-                        value={page.query.listedSince ?? ""}
-                        onChange={(event) =>
-                          patchQuery(index, {
-                            listedSince: event.target.value || undefined,
-                          })
-                        }
-                      />
-                      {errors[`pages.${index}.query.listedSince`] ? (
-                        <span className="mt-1 block text-red-700">
-                          {errors[`pages.${index}.query.listedSince`]}
-                        </span>
-                      ) : null}
-                    </label>
-
-                    <TextControl
-                      label="Min maintenance fee / month"
-                      value={page.query.feeMin != null ? String(page.query.feeMin) : ""}
-                      max={8}
-                      error={errors[`pages.${index}.query.feeMin`]}
-                      onChange={(value) => patchQuery(index, { feeMin: positiveOrUndefined(value) })}
-                    />
-                    <TextControl
-                      label="Max maintenance fee / month"
-                      value={page.query.feeMax != null ? String(page.query.feeMax) : ""}
-                      max={8}
-                      error={errors[`pages.${index}.query.feeMax`]}
-                      onChange={(value) => patchQuery(index, { feeMax: positiveOrUndefined(value) })}
-                    />
-
-                    <label className="block text-caption text-ink-muted">
-                      Building type
-                      <StudioSelect
-                        className="mt-1"
-                        value={page.query.buildingType ?? ""}
-                        onChange={(event) =>
-                          patchQuery(index, { buildingType: event.target.value || undefined })
-                        }
-                      >
-                        <option value="">Any</option>
-                        {BUILDING_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </StudioSelect>
-                      {errors[`pages.${index}.query.buildingType`] ? (
-                        <span className="mt-1 block text-red-700">
-                          {errors[`pages.${index}.query.buildingType`]}
-                        </span>
-                      ) : null}
-                    </label>
-                    <label className="block text-caption text-ink-muted">
-                      Ownership / title
-                      <StudioSelect
-                        className="mt-1"
-                        value={page.query.ownership ?? ""}
-                        onChange={(event) =>
-                          patchQuery(index, { ownership: event.target.value || undefined })
-                        }
-                      >
-                        <option value="">Any</option>
-                        {OWNERSHIP_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </StudioSelect>
-                      {errors[`pages.${index}.query.ownership`] ? (
-                        <span className="mt-1 block text-red-700">
-                          {errors[`pages.${index}.query.ownership`]}
-                        </span>
-                      ) : null}
-                    </label>
-
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <span className="block text-caption text-ink-muted">Open house</span>
-                      <div className="flex flex-wrap gap-2">
-                        <ChipToggle
-                          active={page.query.openHouse === true}
-                          onClick={() =>
-                            patchQuery(index, {
-                              openHouse: page.query.openHouse ? undefined : true,
-                            })
-                          }
-                        >
-                          Has an upcoming open house
-                        </ChipToggle>
-                      </div>
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <TextControl
-                        label="Description keywords"
-                        value={keywordsText}
-                        max={600}
-                        multiline
-                        hint="Comma-separated phrases matched in listing remarks (OR). Leave blank for filter-only searches."
-                        error={errors[`pages.${index}.query.keywords`]}
-                        onChange={(value) => {
-                          const keywords = value
-                            .split(",")
-                            .map((part) => part.trim())
-                            .filter(Boolean);
-                          patchQuery(index, { keywords: keywords.length ? keywords : undefined });
-                        }}
-                      />
-                    </div>
-                      </>
                     )}
 
                     <label className="flex items-center gap-2 text-small text-ink sm:col-span-2">
@@ -937,37 +572,3 @@ function KeywordsForm({
   );
 }
 
-function ChipField({
-  label,
-  value,
-  options,
-  suffix = "",
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly number[];
-  suffix?: string;
-  onChange: (next: string) => void;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <span className="block text-caption text-ink-muted">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        <ChipToggle active={!value} onClick={() => onChange("")}>
-          Any
-        </ChipToggle>
-        {options.map((option) => (
-          <ChipToggle
-            key={option}
-            active={value === String(option)}
-            onClick={() => onChange(value === String(option) ? "" : String(option))}
-          >
-            {option}
-            {suffix}
-          </ChipToggle>
-        ))}
-      </div>
-    </div>
-  );
-}

@@ -144,6 +144,20 @@ describe("curated pages", () => {
             keywords: ["waterfront"],
           },
         },
+        {
+          slug: "sold-condos",
+          label: "Sold Condos",
+          h1: "Sold Condos",
+          description: "Recently sold condos.",
+          group: "Deals",
+          query: {
+            status: "Sold",
+            transaction: "sold",
+            homeTypes: ["condo"],
+            soldWithinDays: 90,
+            livestream: true,
+          },
+        },
       ],
     });
     expect(doc.pages[0]?.query).toMatchObject({
@@ -160,5 +174,13 @@ describe("curated pages", () => {
       postalCodes: ["L7A", "L6P2K1"],
       keywords: ["waterfront"],
     });
+    expect(doc.pages[1]?.query).toMatchObject({
+      status: "Sold",
+      transaction: "sold",
+      homeTypes: ["condo"],
+      soldWithinDays: 90,
+      livestream: true,
+    });
+    expect(doc.pages[1]?.query.openHouse).toBeUndefined();
   });
 });

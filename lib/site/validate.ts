@@ -561,6 +561,7 @@ export function validateCurated(document: unknown): FieldErrors {
       "storiesMax",
       "feeMin",
       "feeMax",
+      "soldWithinDays",
     ] as const) {
       const value = query[key];
       if (value == null || value === "") continue;

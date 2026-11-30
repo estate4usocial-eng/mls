@@ -299,8 +299,27 @@ function positiveInt(value: unknown): number | undefined {
 export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<ListingQuery> {
   const query: Partial<ListingQuery> = {};
   if (typeof queryRaw.status === "string" && queryRaw.status.trim()) query.status = queryRaw.status.trim();
-  if (queryRaw.transaction === "sale" || queryRaw.transaction === "rent") query.transaction = queryRaw.transaction;
+  if (
+    queryRaw.transaction === "sale" ||
+    queryRaw.transaction === "rent" ||
+    queryRaw.transaction === "sold"
+  ) {
+    query.transaction = queryRaw.transaction;
+  }
   if (typeof queryRaw.type === "string" && queryRaw.type.trim()) query.type = queryRaw.type.trim();
+  if (Array.isArray(queryRaw.homeTypes)) {
+    const homeTypes = queryRaw.homeTypes
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean);
+    if (homeTypes.length) query.homeTypes = Array.from(new Set(homeTypes));
+  } else if (typeof queryRaw.homeTypes === "string" && queryRaw.homeTypes.trim()) {
+    const homeTypes = queryRaw.homeTypes
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean);
+    if (homeTypes.length) query.homeTypes = Array.from(new Set(homeTypes));
+  }
   if (typeof queryRaw.city === "string" && queryRaw.city.trim()) query.city = queryRaw.city.trim();
   if (typeof queryRaw.search === "string" && queryRaw.search.trim()) query.search = queryRaw.search.trim();
   if (typeof queryRaw.buildingType === "string" && queryRaw.buildingType.trim()) {
@@ -329,6 +348,7 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   const storiesMax = positiveInt(queryRaw.storiesMax);
   const feeMin = positiveInt(queryRaw.feeMin);
   const feeMax = positiveInt(queryRaw.feeMax);
+  const soldWithinDays = positiveInt(queryRaw.soldWithinDays);
   if (priceMin) query.priceMin = priceMin;
   if (priceMax) query.priceMax = priceMax;
   if (bedsMin) query.bedsMin = bedsMin;
@@ -342,7 +362,12 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (storiesMax) query.storiesMax = storiesMax;
   if (feeMin) query.feeMin = feeMin;
   if (feeMax) query.feeMax = feeMax;
-  if (queryRaw.openHouse === true) query.openHouse = true;
+  if (soldWithinDays) query.soldWithinDays = soldWithinDays;
+  if (queryRaw.livestream === true) {
+    query.livestream = true;
+  } else if (queryRaw.openHouse === true) {
+    query.openHouse = true;
+  }
 
   if (Array.isArray(queryRaw.keywords)) {
     const keywords = queryRaw.keywords
