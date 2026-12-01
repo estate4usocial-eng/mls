@@ -4,10 +4,10 @@ import { SellPageClient } from "@/components/sell/SellPageClient";
 export const metadata: Metadata = {
   title: "Sell your home",
   description:
-    "Ready to sell? Get a free home estimate, list a home or rental, or submit a preconstruction assignment with HomeAtlas.",
+    "Get a free home evaluation, request a Realtor market analysis, enquire about selling an assignment, list an assignment free, or list a home or rental with HomeAtlas.",
 };
 
-/** Seller destination — choose value, list a home, or list an assignment. */
+/** Seller landing — five clear paths plus Why HomeAtlas promotion. */
 export default function SellPage() {
   return <SellPageClient />;
 }
