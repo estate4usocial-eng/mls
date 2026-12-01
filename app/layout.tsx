@@ -9,6 +9,7 @@ import { PublicConnectionsProvider } from "@/components/providers/PublicConnecti
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { WatchedProvider } from "@/components/providers/WatchedProvider";
 import { JsonLd, SITE_URL, absoluteUrl } from "@/components/seo/JsonLd";
+import { AppToaster } from "@/components/ui/AppToaster";
 import { getCurrentUser } from "@/lib/auth/session";
 import { WhatsappProvider } from "@/components/providers/WhatsappProvider";
 import { getPublicConnections } from "@/lib/api/integrations";
@@ -115,6 +116,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                     <NavigationProgress />
                   </Suspense>
                   {children}
+                  <AppToaster />
                   <CookieConsent
                     gaMeasurementId={connections.gaMeasurementId}
                     metaPixelId={connections.metaPixelId}

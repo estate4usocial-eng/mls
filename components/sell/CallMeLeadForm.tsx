@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { cn } from "@/lib/utils/cn";
+import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
+import { toast, toastFormErrors } from "@/lib/ui/toast";
 
 type CallMeIntent = "sell_valuation" | "sell_assignment";
 
@@ -48,16 +50,26 @@ export function CallMeLeadForm({
   const [email, setEmail] = useState(user?.email ?? "");
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-    if (!name.trim() || !email.trim() || !phone.trim()) {
-      setError("Name, email, and phone are required.");
+    const nextErrors: Record<string, string> = {};
+    const nameError = validateName(name);
+    const emailError = validateEmail(email);
+    const phoneError = validatePhone(phone);
+    if (nameError) nextErrors.name = nameError;
+    if (emailError) nextErrors.email = emailError;
+    if (phoneError) nextErrors.phone = phoneError;
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toastFormErrors(nextErrors);
       return;
     }
+    setErrors({});
+
     try {
       const names = splitName(name);
       await submitInquiry.mutateAsync({
@@ -75,9 +87,12 @@ export function CallMeLeadForm({
           ...metadata,
         },
       });
+      toast.success("Request sent.", "A HomeAtlas advisor will follow up within one business day.");
       setDone(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not send your request.");
+      toast.error(
+        caught instanceof Error ? caught.message : "Could not send your request.",
+      );
     }
   }
 
@@ -104,43 +119,52 @@ export function CallMeLeadForm({
         <p className="mt-1.5 max-w-lg text-small text-ink-muted">{blurb}</p>
       </div>
 
-      {error && (
-        <p role="alert" className="rounded-control bg-negative-soft px-4 py-3 text-small text-negative">
-          {error}
-        </p>
-      )}
-
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Full name" htmlFor="callme-name" required>
+        <Field label="Full name" htmlFor="callme-name" required error={errors.name}>
           <Input
             id="callme-name"
             name="name"
             autoComplete="name"
             value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
+            onChange={(event) => {
+              setName(event.target.value);
+              if (errors.name) setErrors((current) => ({ ...current, name: "" }));
+            }}
+            aria-invalid={errors.name ? true : undefined}
           />
         </Field>
-        <Field label="Phone" htmlFor="callme-phone" required>
+        <Field label="Phone" htmlFor="callme-phone" required error={errors.phone}>
           <Input
             id="callme-phone"
             name="phone"
             type="tel"
             autoComplete="tel"
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            required
+            onChange={(event) => {
+              setPhone(event.target.value);
+              if (errors.phone) setErrors((current) => ({ ...current, phone: "" }));
+            }}
+            aria-invalid={errors.phone ? true : undefined}
           />
         </Field>
-        <Field label="Email" htmlFor="callme-email" required className="sm:col-span-2">
+        <Field
+          label="Email"
+          htmlFor="callme-email"
+          required
+          error={errors.email}
+          className="sm:col-span-2"
+        >
           <Input
             id="callme-email"
             name="email"
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (errors.email) setErrors((current) => ({ ...current, email: "" }));
+            }}
+            aria-invalid={errors.email ? true : undefined}
           />
         </Field>
         <Field label="Anything we should know?" htmlFor="callme-note" className="sm:col-span-2">

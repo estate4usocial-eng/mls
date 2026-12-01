@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { ErrorState, Skeleton } from "@/components/ui/States";
-import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
+import { OptionCardGroup } from "@/components/ui/OptionCard";
+import { ListCard } from "@/components/sell/ListField";
 import { ListingWizardForm } from "@/components/sell/ListingWizardForm";
 import type { ListingFormPrefs } from "@/components/sell/form";
 import { PURPOSE_OPTIONS, purposeLabel } from "@/components/sell/purposeOptions";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/listingSubmissions";
 import { formatDate } from "@/lib/utils/format";
 import { useMySubmissions, useSubmission } from "@/lib/queries/submissions";
+import { toast } from "@/lib/ui/toast";
 
 /**
  * List-your-property entry point.
@@ -37,7 +38,6 @@ export function ListingWizard({
   const { user } = useAuth();
   const { gate, verified } = usePhoneGate();
   const [started, setStarted] = useState(false);
-  const [showCallMe, setShowCallMe] = useState(false);
   const [localPurpose, setLocalPurpose] = useState<SubmissionPurpose | null>(
     prefs?.purpose ?? null,
   );
@@ -49,37 +49,6 @@ export function ListingWizard({
   };
 
   if (!active) {
-    if (showCallMe) {
-      const assignment = effectivePrefs.purpose === "assignment";
-      return (
-        <CallMeLeadForm
-          intent={assignment ? "sell_assignment" : "sell_valuation"}
-          sourcePage="/sell/list"
-          headline="Prefer we call you?"
-          blurb="Share a few details and a HomeAtlas advisor will follow up within one business day."
-          submitLabel="Request a call"
-          messageLines={[
-            assignment
-              ? "[List page — assignment callback request]"
-              : "[List page — listing callback request]",
-            effectivePrefs.purpose ? `Purpose: ${effectivePrefs.purpose}` : null,
-            effectivePrefs.address_line_1
-              ? `Address: ${effectivePrefs.address_line_1}`
-              : null,
-          ].filter(Boolean) as string[]}
-          metadata={{
-            purpose: effectivePrefs.purpose ?? null,
-            property_context: {
-              address: effectivePrefs.address_line_1 || null,
-              city: effectivePrefs.city || null,
-              postal_code: effectivePrefs.postal_code || null,
-            },
-          }}
-          onCancel={() => setShowCallMe(false)}
-        />
-      );
-    }
-
     return (
       <IntroCard
         signedIn={Boolean(user)}
@@ -87,7 +56,6 @@ export function ListingWizard({
         purposeFromQuery={Boolean(prefs?.purpose)}
         onSelectPurpose={setLocalPurpose}
         onStart={() => gate(() => setStarted(true))}
-        onCallMe={() => setShowCallMe(true)}
       />
     );
   }
@@ -105,62 +73,53 @@ function IntroCard({
   purposeFromQuery,
   onSelectPurpose,
   onStart,
-  onCallMe,
 }: {
   signedIn: boolean;
   purpose: SubmissionPurpose | null;
   purposeFromQuery: boolean;
   onSelectPurpose: (value: SubmissionPurpose) => void;
   onStart: () => void;
-  onCallMe: () => void;
 }) {
   return (
-    <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-      <h2 className="text-h2 text-ink">What are you listing?</h2>
-      <p className="mt-2 max-w-xl text-small text-ink-muted">
-        Choose a type to continue. Our team reviews every submission before it publishes.
-        {signedIn
-          ? " We’ll confirm your phone number first so buyer inquiries reach a real person."
-          : " Sign in and confirm your phone number to get started."}
-      </p>
-
+    <ListCard
+      title="Get started"
+      description={
+        signedIn
+          ? "Choose a listing type. We’ll confirm your phone number first so buyer inquiries reach a real person."
+          : "Choose a listing type, then sign in and confirm your phone number to continue."
+      }
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-surface border-t border-line bg-surface-alt px-4 py-3 sm:px-5">
+          <Button
+            variant="primary"
+            size="sm"
+            className="min-w-36"
+            onClick={() => {
+              if (!purpose) {
+                toast.error("Choose a listing type to continue.");
+                return;
+              }
+              onStart();
+            }}
+          >
+            Get started
+          </Button>
+        </div>
+      }
+    >
       {purposeFromQuery && purpose && (
-        <p className="mt-4 inline-flex rounded-control bg-navy-tint px-3 py-1.5 text-caption font-medium text-navy">
+        <p className="text-caption text-ink-muted">
           Starting a {purposeLabel(purpose).toLowerCase()} listing
         </p>
       )}
-
-      <div className="mt-6">
-        <OptionCardGroup
-          name="list-intro-purpose"
-          label="Listing type"
-          options={PURPOSE_OPTIONS}
-          value={purpose}
-          onChange={onSelectPurpose}
-        />
-      </div>
-
-      <Button
-        variant="primary"
-        size="lg"
-        className="mt-6 w-full sm:w-auto sm:min-w-48"
-        onClick={onStart}
-        disabled={!purpose}
-      >
-        Get started
-      </Button>
-
-      <p className="mt-4 text-caption text-ink-muted">
-        Prefer not to fill the form?{" "}
-        <button
-          type="button"
-          onClick={onCallMe}
-          className="font-medium text-navy underline-offset-2 hover:underline"
-        >
-          Prefer we call you?
-        </button>
-      </p>
-    </div>
+      <OptionCardGroup
+        name="list-intro-purpose"
+        label="What are you listing?"
+        options={PURPOSE_OPTIONS}
+        value={purpose}
+        onChange={onSelectPurpose}
+      />
+    </ListCard>
   );
 }
 
@@ -229,23 +188,25 @@ function ResumeLatest({ prefs }: { prefs: ListingFormPrefs }) {
 
   if (latest && choice === "ask") {
     return (
-      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-        <h2 className="text-h2 text-ink">
-          {latest.status === "needs_changes" ? "A listing needs your changes" : "Continue your draft?"}
-        </h2>
-        <p className="mt-2 text-small text-ink-muted">
+      <ListCard
+        title={latest.status === "needs_changes" ? "Changes requested" : "Resume draft"}
+        description={`Last saved ${formatDate(latest.updated_at)}`}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2 rounded-b-surface border-t border-line bg-surface-alt px-4 py-3 sm:px-5">
+            <Button variant="secondary" size="sm" onClick={() => setChoice("new")}>
+              Start new
+            </Button>
+            <Button variant="primary" size="sm" className="min-w-36" onClick={() => setChoice("resume")}>
+              Continue draft
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-small text-ink">
           {latest.purpose_label} · {latest.address_line_1}
-          {latest.city ? `, ${latest.city}` : ""} · last saved {formatDate(latest.updated_at)}
+          {latest.city ? `, ${latest.city}` : ""}
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button variant="primary" className="min-w-40" onClick={() => setChoice("resume")}>
-            Continue your draft
-          </Button>
-          <Button variant="secondary" onClick={() => setChoice("new")}>
-            Start new
-          </Button>
-        </div>
-      </div>
+      </ListCard>
     );
   }
 

@@ -11,20 +11,25 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 const CONTROL_BASE =
-  "w-full rounded-control border bg-surface px-3.5 text-small text-ink " +
+  "w-full rounded-control border bg-surface text-small text-ink " +
   "placeholder:text-ink-subtle transition-colors " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-subtle";
 
 /**
- * Subtle focus: soft navy border + light ring — enough to show the active
- * field without a heavy outline. Invalid state keeps the same shape in red.
+ * Focus / invalid: border color only — no ring or glow.
  */
 const CONTROL_STATE =
   "border-line hover:border-ink-subtle " +
-  "focus:border-navy/35 focus:ring-2 focus:ring-navy/10 focus:outline-none " +
+  "focus:border-navy/50 focus:outline-none focus:ring-0 " +
   "aria-[invalid=true]:border-negative " +
-  "aria-[invalid=true]:focus:border-negative aria-[invalid=true]:focus:ring-negative/25";
+  "aria-[invalid=true]:focus:border-negative aria-[invalid=true]:focus:ring-0";
 
+/** Control height + horizontal padding. `sm` is for dense tabular forms. */
+export type ControlSize = "md" | "sm";
+
+function controlSizeClass(size: ControlSize = "md") {
+  return size === "sm" ? "h-9 px-3" : "h-11 px-3.5";
+}
 /**
  * Wraps a control with a real <label>, optional hint, and an error message that
  * is wired through aria-describedby / aria-invalid.
@@ -71,17 +76,18 @@ export function Field({
   );
 }
 
-export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<"input">>(
-  function Input({ className, ...props }, ref) {
-    return (
-      <input
-        ref={ref}
-        className={cn(CONTROL_BASE, CONTROL_STATE, "h-11", className)}
-        {...props}
-      />
-    );
-  },
-);
+export const Input = forwardRef<
+  HTMLInputElement,
+  Omit<ComponentPropsWithoutRef<"input">, "size"> & { size?: ControlSize }
+>(function Input({ className, size = "md", ...props }, ref) {
+  return (
+    <input
+      ref={ref}
+      className={cn(CONTROL_BASE, CONTROL_STATE, controlSizeClass(size), className)}
+      {...props}
+    />
+  );
+});
 
 /**
  * Numeric input that actually rejects non-numeric text.
@@ -102,14 +108,25 @@ export const Input = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<"inpu
  */
 export const NumericInput = forwardRef<
   HTMLInputElement,
-  Omit<ComponentPropsWithoutRef<"input">, "type" | "inputMode"> & {
+  Omit<ComponentPropsWithoutRef<"input">, "type" | "inputMode" | "size"> & {
     /** Decimal places allowed. 0 (default) restricts to whole numbers. */
     decimals?: number;
     /** Allow a leading minus sign. Off by default — most fields are quantities. */
     allowNegative?: boolean;
+    size?: ControlSize;
   }
 >(function NumericInput(
-  { className, decimals = 0, allowNegative = false, onChange, onBlur, min, max, ...props },
+  {
+    className,
+    size = "md",
+    decimals = 0,
+    allowNegative = false,
+    onChange,
+    onBlur,
+    min,
+    max,
+    ...props
+  },
   ref,
 ) {
   function sanitize(raw: string): string {
@@ -137,7 +154,7 @@ export const NumericInput = forwardRef<
       inputMode={decimals > 0 ? "decimal" : "numeric"}
       // Blocks the browser's own numeric-ish autofill suggestions.
       autoComplete={props.autoComplete ?? "off"}
-      className={cn(CONTROL_BASE, CONTROL_STATE, "h-11", className)}
+      className={cn(CONTROL_BASE, CONTROL_STATE, controlSizeClass(size), className)}
       onChange={(event) => {
         const clean = sanitize(event.target.value);
         if (clean !== event.target.value) {
@@ -177,14 +194,14 @@ export const NumericInput = forwardRef<
  */
 export const TelInput = forwardRef<
   HTMLInputElement,
-  Omit<ComponentPropsWithoutRef<"input">, "type">
->(function TelInput({ className, onChange, ...props }, ref) {
+  Omit<ComponentPropsWithoutRef<"input">, "type" | "size"> & { size?: ControlSize }
+>(function TelInput({ className, size = "md", onChange, ...props }, ref) {
   return (
     <input
       ref={ref}
       type="tel"
       inputMode="tel"
-      className={cn(CONTROL_BASE, CONTROL_STATE, "h-11", className)}
+      className={cn(CONTROL_BASE, CONTROL_STATE, controlSizeClass(size), className)}
       onChange={(event) => {
         const clean = event.target.value.replace(/[^0-9+()\-.\s]/g, "");
         if (clean !== event.target.value) event.target.value = clean;
@@ -197,12 +214,18 @@ export const TelInput = forwardRef<
 
 export const Textarea = forwardRef<
   HTMLTextAreaElement,
-  ComponentPropsWithoutRef<"textarea">
->(function Textarea({ className, ...props }, ref) {
+  ComponentPropsWithoutRef<"textarea"> & { size?: ControlSize }
+>(function Textarea({ className, size = "md", ...props }, ref) {
   return (
     <textarea
       ref={ref}
-      className={cn(CONTROL_BASE, CONTROL_STATE, "min-h-28 py-3 leading-relaxed", className)}
+      className={cn(
+        CONTROL_BASE,
+        CONTROL_STATE,
+        "px-3.5 leading-relaxed",
+        size === "sm" ? "min-h-20 py-2" : "min-h-28 py-3",
+        className,
+      )}
       {...props}
     />
   );
@@ -210,8 +233,8 @@ export const Textarea = forwardRef<
 
 export const Select = forwardRef<
   HTMLSelectElement,
-  ComponentPropsWithoutRef<"select">
->(function Select({ className, children, ...props }, ref) {
+  Omit<ComponentPropsWithoutRef<"select">, "size"> & { size?: ControlSize }
+>(function Select({ className, size = "md", children, ...props }, ref) {
   return (
     <div className="relative">
       <select
@@ -219,7 +242,8 @@ export const Select = forwardRef<
         className={cn(
           CONTROL_BASE,
           CONTROL_STATE,
-          "h-11 cursor-pointer appearance-none pr-9",
+          controlSizeClass(size),
+          "cursor-pointer appearance-none pr-9",
           className,
         )}
         {...props}
@@ -358,7 +382,7 @@ export function SearchInput({
         }
       }}
       className={cn(
-        "flex cursor-text items-center gap-2 rounded-control border border-line bg-surface transition-colors focus-within:border-navy/35 focus-within:ring-2 focus-within:ring-navy/10",
+        "flex cursor-text items-center gap-2 rounded-control border border-line bg-surface transition-colors focus-within:border-navy/50 focus-within:ring-0",
         size === "lg" ? "h-13 px-4" : "h-11 px-3.5",
         className,
       )}

@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import Image from "next/image";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { AvmReport } from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
-import { Stepper } from "@/components/ui/Stepper";
-import { Field, Input, NumericInput } from "@/components/ui/Field";
+import { Input, NumericInput } from "@/components/ui/Field";
 import { Badge, Eyebrow } from "@/components/ui/Badge";
 import { formatPrice, formatPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -25,36 +25,42 @@ import {
   useValuationEstimate,
   useValuationLookup,
 } from "@/lib/queries/valuation";
+import { toast, toastFormErrors } from "@/lib/ui/toast";
 
-type Step = "address" | "details" | "result";
+const HERO_IMAGE = "/images/home/modern-toronto-residence.png";
 
-const STEP_ORDER: Step[] = ["address", "details", "result"];
-const STEP_LABELS = ["Address", "Details", "Estimate"];
+function parseRequiredNumber(
+  raw: FormDataEntryValue | null,
+  label: string,
+  max: number,
+): { value: number | null; error?: string } {
+  const text = String(raw ?? "").trim();
+  if (!text) return { value: null, error: `Enter ${label}.` };
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed)) return { value: null, error: `Enter a valid ${label}.` };
+  if (parsed < 0) return { value: null, error: `${label} can't be negative.` };
+  if (parsed > max) return { value: null, error: `That ${label} looks too high.` };
+  return { value: parsed };
+}
 
 /**
- * Home evaluation flow: address → confirm details → estimate.
+ * Single-page home evaluation for /home-evaluation.
  *
- * Calls run through /api/valuation/* so the browser never needs the backend
- * origin. Every number shown comes from the backend's comparable-sales model;
- * when it reports `sparse` we say the estimate is low-confidence rather than
- * presenting it as firm.
+ * Address + attributes on one form; the estimate view replaces the form after submit.
+ * Calls run through /api/valuation/* so the browser never needs the backend origin.
  */
 export function ValuationWizard() {
-  const [step, setStep] = useState<Step>("address");
   const [subject, setSubject] = useState<ValuationSubject | null>(null);
   const [result, setResult] = useState<ValuationResult | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const lookup = useValuationLookup();
   const estimate = useValuationEstimate();
   const busy = lookup.isPending || estimate.isPending;
-  // The fixed copy is kept deliberately: backend messages here are technical.
-  const error = lookup.isError
-    ? "We couldn't find details for that address."
-    : estimate.isError
-      ? "We couldn't produce an estimate right now."
-      : null;
 
   function handleSelectAddress(suggestion: AddressSuggestion) {
     estimate.reset();
+    setResult(null);
+    setFieldErrors({});
     lookup.mutate(suggestion, {
       onSuccess: async (data) => {
         let next: ValuationSubject = {
@@ -84,22 +90,54 @@ export function ValuationWizard() {
           }
         }
         setSubject(next);
-        setStep("details");
+        setFieldErrors((current) => {
+          if (!current.address) return current;
+          const nextErrors = { ...current };
+          delete nextErrors.address;
+          return nextErrors;
+        });
+        toast.success("Address matched.", "Confirm the details below, then get your estimate.");
+      },
+      onError: () => {
+        setSubject(null);
+        toast.error("We couldn't find details for that address.");
       },
     });
   }
 
   function handleEstimate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!subject) return;
+
+    const nextErrors: Record<string, string> = {};
+    if (!subject) {
+      nextErrors.address = "Choose an address from the suggestions.";
+    }
 
     const data = new FormData(event.currentTarget);
-    const numberOrNull = (key: string) => {
-      const raw = String(data.get(key) ?? "").trim();
-      if (!raw) return null;
-      const parsed = Number(raw);
-      return Number.isFinite(parsed) ? parsed : null;
-    };
+    const beds = parseRequiredNumber(data.get("beds"), "bedrooms", 20);
+    const baths = parseRequiredNumber(data.get("baths"), "bathrooms", 20);
+    const livingArea = parseRequiredNumber(data.get("livingArea"), "interior area", 100_000);
+    const parking = parseRequiredNumber(data.get("parking"), "parking", 20);
+
+    if (beds.error) nextErrors.beds = beds.error;
+    if (baths.error) nextErrors.baths = baths.error;
+    if (livingArea.error) nextErrors.livingArea = livingArea.error;
+    if (parking.error) nextErrors.parking = parking.error;
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toastFormErrors(nextErrors);
+      if (nextErrors.address) document.getElementById("val-address")?.focus();
+      else if (nextErrors.beds) document.getElementById("val-beds")?.focus();
+      else if (nextErrors.baths) document.getElementById("val-baths")?.focus();
+      else if (nextErrors.livingArea) document.getElementById("val-area")?.focus();
+      else if (nextErrors.parking) document.getElementById("val-parking")?.focus();
+      return;
+    }
+    if (!subject || beds.value == null || baths.value == null || livingArea.value == null || parking.value == null) {
+      return;
+    }
+    setFieldErrors({});
 
     lookup.reset();
     estimate.mutate(
@@ -111,131 +149,232 @@ export function ValuationWizard() {
         postalCode: subject.postalCode,
         city: subject.city,
         propertySubType: subject.propertySubType,
-        bedroomsTotal: numberOrNull("beds"),
-        bathroomsTotal: numberOrNull("baths"),
-        livingArea: numberOrNull("livingArea"),
-        parkingTotal: numberOrNull("parking"),
+        bedroomsTotal: beds.value,
+        bathroomsTotal: baths.value,
+        livingArea: livingArea.value,
+        parkingTotal: parking.value,
       },
       {
         onSuccess: (estimated) => {
           setResult(estimated);
-          setStep("result");
+          toast.success("Estimate ready.");
+        },
+        onError: () => {
+          toast.error("We couldn't produce an estimate right now.");
         },
       },
     );
   }
 
-  const resultStep = step === "result";
+  function clearSubject() {
+    if (subject) setSubject(null);
+    if (fieldErrors.address) {
+      setFieldErrors((current) => {
+        const next = { ...current };
+        delete next.address;
+        return next;
+      });
+    }
+  }
+
+  if (result) {
+    return (
+      <section className="bg-surface-alt py-10 sm:py-14">
+        <div className="container-page">
+          <ResultCard
+            result={result}
+            subject={subject}
+            onRestart={() => {
+              setResult(null);
+              setSubject(null);
+              setFieldErrors({});
+            }}
+          />
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <div className={cn("mx-auto w-full", resultStep ? "max-w-none" : "max-w-2xl")}>
-      <Stepper
-        className={cn("mb-6", resultStep && "mx-auto max-w-2xl")}
-        steps={STEP_LABELS}
-        current={STEP_ORDER.indexOf(step)}
-      />
+    <>
+      <section className="border-b border-line bg-surface-alt">
+        <div className="container-page flex items-center justify-between gap-6 py-5 sm:py-6">
+          <div className="min-w-0 max-w-xl">
+            <Eyebrow>Home evaluation</Eyebrow>
+            <h1 className="mt-1.5 text-h1 text-ink">
+              What is your home worth <span className="text-navy">today?</span>
+            </h1>
+            <p className="mt-1.5 text-small text-ink-muted">
+              Instant estimate from comparable sales and local market data across the GTA.
+            </p>
+          </div>
 
-      {error && (
-        <p
-          role="alert"
-          className={cn(
-            "mb-4 rounded-control bg-negative-soft px-4 py-3 text-small text-negative",
-            resultStep && "mx-auto max-w-2xl",
-          )}
+          <div className="relative hidden h-24 w-40 shrink-0 overflow-hidden rounded-control border border-line sm:block lg:h-28 lg:w-48">
+            <Image
+              src={HERO_IMAGE}
+              alt="Modern Toronto residence"
+              fill
+              priority
+              sizes="192px"
+              className="object-cover object-center"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-surface pb-10 pt-5 sm:pb-12 sm:pt-6">
+        <div className="container-page">
+        <form
+          noValidate
+          onSubmit={handleEstimate}
+          className="rounded-surface border border-line bg-surface shadow-card"
         >
-          {error}
-        </p>
-      )}
-
-      {step === "address" && (
-        <AddressStep onSelect={handleSelectAddress} busy={busy} />
-      )}
-
-      {step === "details" && subject && (
-        <form onSubmit={handleEstimate} className="space-y-5 rounded-surface border border-line bg-surface p-6 shadow-card">
-          <div>
-            <h2 className="text-h2 text-ink">Confirm the details</h2>
-            <p className="mt-1 text-small text-ink-muted">{subject.address}</p>
+          <div className="rounded-t-surface border-b border-line bg-surface-alt px-4 py-3 sm:px-5">
+            <h2 className="text-small font-semibold text-ink">Property details</h2>
+            <p className="mt-0.5 text-caption text-ink-muted">
+              Select an address, confirm a few attributes, then get your estimate.
+            </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Bedrooms" htmlFor="val-beds">
-              <NumericInput
-                id="val-beds"
-                name="beds"
-                min={0}
-                max={20}
-                defaultValue={subject.bedroomsTotal ?? ""}
-              />
-            </Field>
-            <Field label="Bathrooms" htmlFor="val-baths">
-              <NumericInput
-                id="val-baths"
-                name="baths"
-                min={0}
-                max={20}
-                defaultValue={subject.bathroomsTotal ?? ""}
-              />
-            </Field>
-            <Field label="Interior area (sq ft)" htmlFor="val-area">
-              <NumericInput
-                id="val-area"
-                name="livingArea"
-                min={0}
-                max={100000}
-                defaultValue={subject.livingArea ?? ""}
-              />
-            </Field>
-            <Field label="Parking spaces" htmlFor="val-parking">
-              <NumericInput
-                id="val-parking"
-                name="parking"
-                min={0}
-                max={20}
-                defaultValue={subject.parkingTotal ?? ""}
-              />
-            </Field>
+          <div className="relative z-20 space-y-5 px-4 py-4 sm:px-5 sm:py-5">
+            <AddressStep
+              onSelect={handleSelectAddress}
+              onClear={clearSubject}
+              busy={busy}
+              selected={subject}
+              error={fieldErrors.address}
+            />
+
+            <div
+              className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4"
+              key={subject?.listingKey ?? "empty"}
+            >
+
+              <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds} icon={<BedIcon />}>
+                <NumericInput
+                  id="val-beds"
+                  name="beds"
+                  size="sm"
+                  min={0}
+                  max={20}
+                  required
+                  placeholder="Beds"
+                  defaultValue={subject?.bedroomsTotal ?? ""}
+                  disabled={!subject || busy}
+                  aria-invalid={fieldErrors.beds ? true : undefined}
+                  className="!pl-9"
+                />
+              </SpecField>
+
+              <SpecField label="Bathrooms" htmlFor="val-baths" required error={fieldErrors.baths} icon={<BathIcon />}>
+                <NumericInput
+                  id="val-baths"
+                  name="baths"
+                  size="sm"
+                  min={0}
+                  max={20}
+                  required
+                  placeholder="Baths"
+                  defaultValue={subject?.bathroomsTotal ?? ""}
+                  disabled={!subject || busy}
+                  aria-invalid={fieldErrors.baths ? true : undefined}
+                  className="!pl-9"
+                />
+              </SpecField>
+
+              <SpecField
+                label="Area (sq ft)"
+                htmlFor="val-area"
+                required
+                error={fieldErrors.livingArea}
+                icon={<AreaIcon />}
+              >
+                <NumericInput
+                  id="val-area"
+                  name="livingArea"
+                  size="sm"
+                  min={0}
+                  max={100000}
+                  required
+                  placeholder="Enter area"
+                  defaultValue={subject?.livingArea ?? ""}
+                  disabled={!subject || busy}
+                  aria-invalid={fieldErrors.livingArea ? true : undefined}
+                  className="!pl-9"
+                />
+              </SpecField>
+
+              <SpecField label="Parking" htmlFor="val-parking" required error={fieldErrors.parking} icon={<CarIcon />}>
+                <NumericInput
+                  id="val-parking"
+                  name="parking"
+                  size="sm"
+                  min={0}
+                  max={20}
+                  required
+                  placeholder="Spaces"
+                  defaultValue={subject?.parkingTotal ?? ""}
+                  disabled={!subject || busy}
+                  aria-invalid={fieldErrors.parking ? true : undefined}
+                  className="!pl-9"
+                />
+              </SpecField>
+            </div>
           </div>
 
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => setStep("address")}>
-              Back
-            </Button>
-            <Button type="submit" variant="primary" className="flex-1" loading={busy}>
+          <div className="relative z-0 flex flex-col gap-3 rounded-b-surface border-t border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <p className="flex items-center gap-2 text-caption text-ink-muted">
+              <ShieldIcon className="shrink-0 text-navy" />
+              Your information is secure and never shared with buyers.
+            </p>
+            <Button type="submit" variant="primary" size="sm" className="min-w-40" loading={busy}>
               Get my estimate
+              <ArrowIcon />
             </Button>
           </div>
         </form>
-      )}
-
-      {step === "result" && result && (
-        <ResultCard
-          result={result}
-          subject={subject}
-          onRestart={() => {
-            setStep("address");
-            setResult(null);
-            setSubject(null);
-          }}
-        />
-      )}
-    </div>
+        </div>
+      </section>
+    </>
   );
 }
 
 /** Address search with a debounced, keyboard-navigable suggestion list. */
 function AddressStep({
   onSelect,
+  onClear,
   busy,
+  selected,
+  error,
 }: {
   onSelect: (suggestion: AddressSuggestion) => void;
+  onClear: () => void;
   busy: boolean;
+  selected: ValuationSubject | null;
+  error?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const listId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedLabel = selected
+    ? [selected.address, selected.city, selected.postalCode].filter(Boolean).join(", ")
+    : null;
+
+  // Keep the input in sync after a successful lookup.
+  const [syncedKey, setSyncedKey] = useState<string | null>(null);
+  const subjectKey = selected
+    ? `${selected.listingKey ?? ""}:${selected.address}:${selected.city}`
+    : null;
+  if (subjectKey && subjectKey !== syncedKey && selectedLabel) {
+    setSyncedKey(subjectKey);
+    setQuery(selectedLabel);
+  }
+  if (!selected && syncedKey) {
+    setSyncedKey(null);
+  }
 
   const debouncedQuery = useDebouncedValue(query, 250);
   const autocomplete = useAddressAutocomplete(debouncedQuery);
@@ -251,7 +390,7 @@ function AddressStep({
   const [shownData, setShownData] = useState(autocomplete.data);
   if (autocomplete.data !== shownData) {
     setShownData(autocomplete.data);
-    if (autocomplete.data && !autocomplete.isPlaceholderData) {
+    if (autocomplete.data && !autocomplete.isPlaceholderData && !selected) {
       setOpen(true);
       setHighlight(-1);
     }
@@ -271,7 +410,22 @@ function AddressStep({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
+  function choose(suggestion: AddressSuggestion) {
+    setQuery(suggestion.label);
+    setOpen(false);
+    setHighlight(-1);
+    onSelect(suggestion);
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      // Never submit free text — only accept a highlighted suggestion.
+      event.preventDefault();
+      if (open && suggestions.length > 0 && highlight >= 0) {
+        choose(suggestions[highlight]);
+      }
+      return;
+    }
     if (!open || suggestions.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -279,49 +433,83 @@ function AddressStep({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setHighlight((h) => (h - 1 + suggestions.length) % suggestions.length);
-    } else if (event.key === "Enter" && highlight >= 0) {
-      event.preventDefault();
-      onSelect(suggestions[highlight]);
-      setOpen(false);
     } else if (event.key === "Escape") {
       setOpen(false);
     }
   }
 
+  let status = "Choose an address from the suggestions — typed addresses are not accepted.";
+  let statusTone: "muted" | "subtle" | "negative" = "subtle";
+  if (error) {
+    status = error;
+    statusTone = "negative";
+  } else if (busy) {
+    status = "Looking up property details…";
+    statusTone = "muted";
+  } else if (selectedLabel) {
+    status = `Selected: ${selectedLabel}`;
+    statusTone = "muted";
+  } else if (loading) {
+    status = "Searching…";
+    statusTone = "muted";
+  } else if (query.trim().length > 0 && query.trim().length < AUTOCOMPLETE_MIN_CHARS) {
+    status = `Keep typing — suggestions appear after ${AUTOCOMPLETE_MIN_CHARS} characters.`;
+    statusTone = "subtle";
+  } else if (
+    !loading &&
+    query.trim().length >= AUTOCOMPLETE_MIN_CHARS &&
+    suggestions.length === 0
+  ) {
+    status = "No matching address found. Choose a home from the MLS® catalogue.";
+    statusTone = "muted";
+  }
+
   return (
-    <div className="rounded-surface border border-line bg-surface p-6 shadow-card">
-      <h2 className="text-h2 text-ink">What&rsquo;s your address?</h2>
-      <p className="mt-1 text-small text-ink-muted">
-        We&rsquo;ll match it to recent comparable sales nearby.
-      </p>
+    <div className="relative" ref={containerRef}>
+      <label htmlFor="val-address" className="text-small font-semibold text-ink">
+        Property address
+        <span className="ml-0.5 text-negative" aria-hidden="true">
+          *
+        </span>
+      </label>
+      <div className="relative mt-2">
+        <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-navy">
+          <PinIcon />
+        </span>
+        <Input
+          id="val-address"
+          size="md"
+          data-autofocus
+          value={query}
+          onChange={(event) => {
+            const next = event.target.value;
+            setQuery(next);
+            if (selected) onClear();
+            setOpen(next.trim().length >= AUTOCOMPLETE_MIN_CHARS);
+          }}
+          onKeyDown={onKeyDown}
+          onFocus={() => !selected && suggestions.length > 0 && setOpen(true)}
+          placeholder="Start typing, then choose from the list…"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-invalid={error ? true : undefined}
+          aria-describedby="val-address-status"
+          aria-activedescendant={
+            highlight >= 0 ? `${listId}-option-${highlight}` : undefined
+          }
+          disabled={busy}
+          className="!pl-10"
+        />
 
-      <div className="relative mt-5" ref={containerRef}>
-        <Field label="Property address" htmlFor="val-address">
-          <Input
-            id="val-address"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={onKeyDown}
-            onFocus={() => suggestions.length > 0 && setOpen(true)}
-            placeholder="Start typing your street address…"
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              highlight >= 0 ? `${listId}-option-${highlight}` : undefined
-            }
-            disabled={busy}
-          />
-        </Field>
-
-        {open && suggestions.length > 0 && (
+        {open && suggestions.length > 0 && !selected && (
           <ul
             id={listId}
             role="listbox"
             aria-label="Address suggestions"
-            className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-control border border-line bg-surface shadow-pop"
+            className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-auto rounded-control border border-line bg-surface shadow-pop"
           >
             {suggestions.map((suggestion, index) => (
               <li key={`${suggestion.listingKey}-${index}`} role="none">
@@ -331,13 +519,11 @@ function AddressStep({
                   role="option"
                   aria-selected={index === highlight}
                   onMouseEnter={() => setHighlight(index)}
-                  onClick={() => {
-                    onSelect(suggestion);
-                    setOpen(false);
-                  }}
-                  className={`block w-full px-4 py-2.5 text-left text-small transition-colors ${
-                    index === highlight ? "bg-surface-alt text-ink" : "text-ink-soft"
-                  }`}
+                  onClick={() => choose(suggestion)}
+                  className={cn(
+                    "block w-full px-4 py-2.5 text-left text-small transition-colors",
+                    index === highlight ? "bg-navy-tint text-ink" : "text-ink-soft hover:bg-surface-alt",
+                  )}
                 >
                   {suggestion.label}
                 </button>
@@ -345,21 +531,169 @@ function AddressStep({
             ))}
           </ul>
         )}
-
-        {loading && (
-          <p className="mt-2 text-caption text-ink-muted" role="status">
-            Searching…
-          </p>
-        )}
-
-        {!loading && query.trim().length >= AUTOCOMPLETE_MIN_CHARS && suggestions.length === 0 && (
-          <p className="mt-2 text-caption text-ink-muted">
-            No matching address found. We can only evaluate homes present in the
-            MLS® catalogue today.
-          </p>
-        )}
       </div>
+
+      {/* Fixed-height status slot — avoids layout shift when messages change. */}
+      <p
+        id="val-address-status"
+        role={error ? "alert" : "status"}
+        className={cn(
+          "mt-1.5 h-5 truncate text-caption",
+          statusTone === "negative" && "text-negative",
+          statusTone === "muted" && "text-ink-muted",
+          statusTone === "subtle" && "text-ink-subtle",
+        )}
+      >
+        {status}
+      </p>
     </div>
+  );
+}
+
+function SpecField({
+  label,
+  htmlFor,
+  required,
+  error,
+  icon,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  required?: boolean;
+  error?: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-caption font-semibold text-ink">
+        {label}
+        {required && (
+          <span className="ml-0.5 text-negative" aria-hidden="true">
+            *
+          </span>
+        )}
+      </label>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ink-muted">
+          {icon}
+        </span>
+        {children}
+      </div>
+      {/* Fixed-height error slot so invalid states don't shift the grid. */}
+      <p
+        className={cn("h-4 text-caption", error ? "text-negative" : "invisible")}
+        role={error ? "alert" : undefined}
+      >
+        {error || "\u00a0"}
+      </p>
+    </div>
+  );
+}
+
+function iconProps(className?: string) {
+  return {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    "aria-hidden": true as const,
+    className,
+  };
+}
+
+function PinIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function BedIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M3 11h18v7H3v-7Zm2-4h6a2 2 0 0 1 2 2v2H5V7Zm10 0h4v4h-4V7ZM3 18h18"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function BathIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M5 12h14v3a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-3Zm2-5.5A2.5 2.5 0 0 1 9.5 4H11v3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function AreaIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CarIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M4 14h16l-1.5-5.5A2 2 0 0 0 16.6 7H7.4a2 2 0 0 0-1.9 1.5L4 14Zm0 0v3m16-3v3M7.5 17.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ShieldIcon({ className }: { className?: string }) {
+  return (
+    <svg {...iconProps(className)}>
+      <path
+        d="M12 3 5 6v5c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg {...iconProps()}>
+      <path
+        d="M5 12h14m-5-5 5 5-5 5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

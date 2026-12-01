@@ -266,6 +266,53 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
   };
 }
 
+function moneyError(value: string, label: string): string | null {
+  const raw = value.trim();
+  if (!raw) return `Enter ${label}.`;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount)) return `Enter a valid ${label}.`;
+  if (amount <= 0) return `${label[0].toUpperCase()}${label.slice(1)} must be greater than zero.`;
+  if (amount > 100_000_000) return `That ${label} looks too high.`;
+  return null;
+}
+
+function optionalMoneyError(value: string, label: string): string | null {
+  if (!value.trim()) return null;
+  return moneyError(value, label);
+}
+
+function optionalNumberError(
+  value: string,
+  label: string,
+  { max, decimals = false }: { max: number; decimals?: boolean },
+): string | null {
+  if (!value.trim()) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return `Enter a valid ${label}.`;
+  if (amount < 0) return `${label[0].toUpperCase()}${label.slice(1)} can't be negative.`;
+  if (amount > max) return `That ${label} looks too high.`;
+  if (!decimals && !Number.isInteger(amount)) return `Enter a whole number for ${label}.`;
+  return null;
+}
+
+function requiredNumberError(
+  value: string,
+  label: string,
+  { max, decimals = false }: { max: number; decimals?: boolean },
+): string | null {
+  if (!value.trim()) return `Enter ${label}.`;
+  return optionalNumberError(value, label, { max, decimals });
+}
+
+function dateError(value: string, label: string, required: boolean): string | null {
+  const raw = value.trim();
+  if (!raw) return required ? `Enter ${label}.` : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return `Enter a valid ${label}.`;
+  const time = Date.parse(raw);
+  if (!Number.isFinite(time)) return `Enter a valid ${label}.`;
+  return null;
+}
+
 /** Client-side checks per step. Mirrors the serializer; the server still decides. */
 export function validateStep(step: number, form: ListingForm): FieldErrors {
   const errors: FieldErrors = {};
@@ -276,24 +323,63 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
 
   if (step === 0) {
     need("purpose", "Choose what you're listing.");
+    need("submitter_type", "Choose who is submitting this listing.");
     need("property_type", "Choose a property type.");
     need("address_line_1", "Enter the street address.");
     need("city", "Enter the city.");
+    need("postal_code", "Enter a postal code.");
     if (form.postal_code.trim()) {
       const code = normalizePostal(form.postal_code);
-      if (!code || code.length !== 6) errors.postal_code = "Enter a full postal code, like L7A 3K9.";
+      if (!code || code.length !== 6) {
+        errors.postal_code = "Enter a full postal code, like L7A 3K9.";
+      }
     }
-    for (const key of ["bedrooms", "bathrooms"] as const) {
-      if (form[key] && Number(form[key]) > 99) errors[key] = "That looks too high.";
-    }
+
+    const beds = requiredNumberError(form.bedrooms, "bedrooms", { max: 99, decimals: true });
+    if (beds) errors.bedrooms = beds;
+    const baths = requiredNumberError(form.bathrooms, "bathrooms", { max: 99, decimals: true });
+    if (baths) errors.bathrooms = baths;
+    const sqft = requiredNumberError(form.interior_area_sqft, "interior area", { max: 100_000 });
+    if (sqft) errors.interior_area_sqft = sqft;
+
     if (form.purpose === "assignment") {
+      need("ownership_title", "Choose an ownership / title type.");
       need("project_name", "Enter the pre-construction project name.");
       need("builder_name", "Enter the builder name.");
-      need("occupancy_date", "Enter the expected occupancy date.");
-      need("original_purchase_price", "Enter the original purchase price.");
+      need("parking", "Enter parking details.");
+      need("locker", "Enter locker details (or None).");
+      need("floors", "Enter the floor(s).");
+      const occupancy = dateError(form.occupancy_date, "the expected occupancy date", true);
+      if (occupancy) errors.occupancy_date = occupancy;
+      const agreement = dateError(form.agreement_date, "the agreement date", true);
+      if (agreement) errors.agreement_date = agreement;
+      const original = moneyError(form.original_purchase_price, "the original purchase price");
+      if (original) errors.original_purchase_price = original;
+      const deposit = moneyError(form.deposit_paid, "deposit paid");
+      if (deposit) errors.deposit_paid = deposit;
+      const fee = moneyError(form.assignment_fee, "assignment fee");
+      if (fee) errors.assignment_fee = fee;
+      const storeys = requiredNumberError(form.storeys, "storeys", { max: 99 });
+      if (storeys) errors.storeys = storeys;
+      const fees = moneyError(form.maintenance_fees, "maintenance fees");
+      if (fees) errors.maintenance_fees = fees;
     }
   } else if (step === 1) {
-    need("asking_price", form.purpose === "rent" ? "Enter the monthly rent." : "Enter an asking price.");
+    const price = moneyError(
+      form.asking_price,
+      form.purpose === "rent" ? "the monthly rent" : "an asking price",
+    );
+    if (price) errors.asking_price = price;
+    const available = dateError(
+      form.available_from,
+      form.purpose === "rent" ? "the available-from date" : "the possession date",
+      true,
+    );
+    if (available) errors.available_from = available;
+    need("description", "Enter a short description.");
+    if (form.description.trim().length > 5000) {
+      errors.description = "Keep the description under 5,000 characters.";
+    }
     const name = validateName(form.contact_name);
     const email = validateEmail(form.contact_email);
     const phone = validatePhone(form.contact_phone);
@@ -312,4 +398,22 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
     }
   }
   return errors;
+}
+
+/** Full-page form payload (details + pricing + declarations). */
+export function payloadAll(form: ListingForm): Partial<ListingSubmissionInput> {
+  return {
+    ...payloadFor(0, form),
+    ...payloadFor(1, form),
+    ...payloadFor(2, form),
+  };
+}
+
+/** Client-side checks for the full listing form. */
+export function validateAll(form: ListingForm): FieldErrors {
+  return {
+    ...validateStep(0, form),
+    ...validateStep(1, form),
+    ...validateStep(2, form),
+  };
 }

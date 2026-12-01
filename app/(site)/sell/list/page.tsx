@@ -1,5 +1,6 @@
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ListingWizard } from "@/components/sell/ListingWizard";
 import type { ListingFormPrefs } from "@/components/sell/form";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+const HERO_IMAGE = "/images/home/modern-toronto-residence.png";
 const PURPOSES = new Set<SubmissionPurpose>(["sale", "rent", "assignment"]);
 
 function firstParam(value: string | string[] | undefined): string {
@@ -57,22 +59,33 @@ export default async function ListPropertyPage({
 
   return (
     <>
-      <section className="border-b border-line bg-surface-alt py-10 sm:py-12">
-        <div className="container-page">
-          <Eyebrow>List with HomeAtlas</Eyebrow>
-          <h1 className="mt-3 max-w-2xl text-h1 text-ink">List your property or assignment</h1>
-          <p className="mt-2 max-w-xl text-small text-ink-muted">
-            About five minutes. Every submission is reviewed by our team before it goes live.
-          </p>
+      <section className="border-b border-line bg-surface-alt">
+        <div className="container-page flex items-center justify-between gap-6 py-5 sm:py-6">
+          <div className="min-w-0 max-w-xl">
+            <Eyebrow>List with HomeAtlas</Eyebrow>
+            <h1 className="mt-1.5 text-h1 text-ink">List your property or assignment</h1>
+            <p className="mt-1.5 text-small text-ink-muted">
+              About five minutes. Every submission is reviewed by our team before it goes live.
+            </p>
+          </div>
+          <div className="relative hidden h-24 w-40 shrink-0 overflow-hidden rounded-control border border-line sm:block lg:h-28 lg:w-48">
+            <Image
+              src={HERO_IMAGE}
+              alt="Modern Toronto residence"
+              fill
+              priority
+              sizes="192px"
+              className="object-cover object-center"
+            />
+          </div>
         </div>
       </section>
-      <section className="bg-surface py-10 sm:py-14">
+
+      <section className="bg-surface pb-10 pt-5 sm:pb-12 sm:pt-6">
         <div className="container-page">
-          <div className="mx-auto w-full max-w-3xl">
-            <HydrationBoundary state={dehydrate(client)}>
-              <ListingWizard submissionId={submissionId} prefs={prefs} />
-            </HydrationBoundary>
-          </div>
+          <HydrationBoundary state={dehydrate(client)}>
+            <ListingWizard submissionId={submissionId} prefs={prefs} />
+          </HydrationBoundary>
         </div>
       </section>
     </>
