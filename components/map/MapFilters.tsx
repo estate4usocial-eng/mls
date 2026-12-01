@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type SetStateAction,
 } from "react";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import {
   ChipToggle,
@@ -193,6 +194,7 @@ export function MapFilters({
   onOpenChange?: (open: boolean) => void;
 }) {
   const schema = DEFAULT_FILTER_SCHEMA;
+  const { user, openAuth } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>("filters");
   const [draft, setDraft] = useState<Draft>(() => draftFromQuery(query));
@@ -268,6 +270,17 @@ export function MapFilters({
   };
 
   const setDraftTransaction = (next: ListingTransaction) => {
+    if (next === "sold" && !user) {
+      openAuth("login", () => {
+        setDraft((current) => ({
+          ...current,
+          transaction: "sold",
+          status: "Sold",
+          event: "",
+        }));
+      });
+      return;
+    }
     setDraft((current) => {
       if (current.transaction === next) return current;
       const keepMin = isPriceAllowed(
@@ -293,6 +306,10 @@ export function MapFilters({
 
   const applySheet = (event?: FormEvent) => {
     event?.preventDefault();
+    if (draft.transaction === "sold" && !user) {
+      openAuth("login", () => applySheet());
+      return;
+    }
     const [priceMin, priceMax] = orderedRange(draft.priceMin, draft.priceMax);
     const [sqftMin, sqftMax] = orderedRange(draft.sqftMin, draft.sqftMax);
     const postal = parsePostalList(draft.postal);

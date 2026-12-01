@@ -389,7 +389,8 @@ export function MapSearch() {
     listRef.current?.scrollTo({ top: 0 });
   }, [viewKey]);
 
-  const aggregatesEnabled = view !== null && !polyKey && !filtered;
+  const soldNeedsAuth = query.transaction === "sold" && !user;
+  const aggregatesEnabled = view !== null && !soldNeedsAuth && !polyKey && !filtered;
   const aggregates = useQuery({
     ...mapAggregatesQuery(view ?? EMPTY_VIEW),
     enabled: aggregatesEnabled,
@@ -400,7 +401,9 @@ export function MapSearch() {
     aggregatesEnabled && !aggregates.isError && isClusterReply(aggregates.data);
 
   const listingsEnabled =
-    view !== null && (!aggregatesEnabled || (aggregatesSettled && !clusterMode));
+    view !== null &&
+    !soldNeedsAuth &&
+    (!aggregatesEnabled || (aggregatesSettled && !clusterMode));
   const listings = useInfiniteQuery({
     ...mapListingsQuery(view ?? EMPTY_VIEW),
     enabled: listingsEnabled,
@@ -531,8 +534,11 @@ export function MapSearch() {
   }, [query.city, query.polygon, flyToPlace]);
 
   const mappable = useMemo(
-    () => properties.filter((p) => p.latitude !== null && p.longitude !== null),
-    [properties],
+    () =>
+      soldNeedsAuth
+        ? []
+        : properties.filter((p) => p.latitude !== null && p.longitude !== null),
+    [properties, soldNeedsAuth],
   );
 
   const selected = selectedId ? (mappable.find((p) => p.id === selectedId) ?? null) : null;
@@ -615,15 +621,16 @@ export function MapSearch() {
       query={query}
       onChange={pushQuery}
       countLabel={countLabel}
-      properties={properties}
-      clustered={clustered}
-      loading={loading}
+      properties={soldNeedsAuth ? [] : properties}
+      clustered={soldNeedsAuth ? false : clustered}
+      loading={soldNeedsAuth ? false : loading}
       refreshing={refreshing}
       error={error}
+      soldAuthRequired={soldNeedsAuth}
       polygon={Boolean(polygon)}
       filtered={filtered}
-      total={total}
-      hasMore={Boolean(listings.hasNextPage)}
+      total={soldNeedsAuth ? null : total}
+      hasMore={!soldNeedsAuth && Boolean(listings.hasNextPage)}
       loadingMore={listings.isFetchingNextPage}
       failedMore={listings.isFetchNextPageError}
       paused={listings.isPlaceholderData}

@@ -14,6 +14,8 @@ import {
   PendingContent,
   PendingLink,
 } from "@/components/navigation/PendingNavigation";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { cn } from "@/lib/utils/cn";
 import {
@@ -108,8 +110,9 @@ const emptySold = (city: string, community: string | null): SoldTrends => ({
  * Header KPI cards — sold trends fetched in the browser via `/api/mls/…`.
  */
 export function HeaderKpis({ filters }: { filters: MarketFilters }) {
+  const { user } = useAuth();
   const { data: sold } = useMlsQuery<SoldTrends>(
-    ["market", "kpi", filters.city, filters.range.months, filters.community, filters.type],
+    ["market", "kpi", filters.city, filters.range.months, filters.community, filters.type, user?.id ?? "anon"],
     () =>
       getSoldTrends(filters.city, filters.range.months, {}, {
         community: filters.community || undefined,
@@ -118,9 +121,11 @@ export function HeaderKpis({ filters }: { filters: MarketFilters }) {
     emptySold(filters.city, filters.community),
   );
 
-  const months = !sold || sold.unavailable
-    ? []
-    : monthsForPeriod(sold.months, filters.range.months);
+  const locked = !user || Boolean(sold?.soldLocked);
+  const months =
+    locked || !sold || sold.unavailable
+      ? []
+      : monthsForPeriod(sold.months, filters.range.months);
   const latest = months.at(-1);
   const earliest = months[0];
   const priceChange =
@@ -133,6 +138,23 @@ export function HeaderKpis({ filters }: { filters: MarketFilters }) {
       : null;
   const ratio = latest?.saleToListRatio ?? null;
   const periodNote = periodSpanLabel(months) ?? `last ${filters.range.label}`;
+
+  if (locked) {
+    return (
+      <div className="rounded-2xl bg-white/10 px-5 py-4">
+        <p className="text-[13px] text-white/80">
+          Sign in to unlock sold-market KPIs for {filters.city}.
+        </p>
+        <div className="mt-3">
+          <SoldLockedEmptyState
+            title="Sign in for sold market data"
+            description="Median sold price, days on market, and sale-to-list require a free account."
+            className="border-white/20 bg-white/95"
+          />
+        </div>
+      </div>
+    );
+  }
 
   const cards = [
     {
@@ -186,8 +208,9 @@ export function MarketBoard({
   const filtered = Boolean(type || community);
   const heatmapNames = (cityOptions.length > 0 ? cityOptions : [...MARKET_CITIES]).slice(0, 12);
 
+  const { user } = useAuth();
   const { data, isPending } = useMlsQuery<BoardPayload>(
-    ["market", "board", city, range.months, community, type, heatmapNames.join(",")],
+    ["market", "board", city, range.months, community, type, heatmapNames.join(","), user?.id ?? "anon"],
     async () => {
       const [trends, citySold, viewSold, cities] = await Promise.all([
         getMarketTrends({ city }, range.months).catch(() => null),
@@ -218,9 +241,15 @@ export function MarketBoard({
 
   const trends = data?.trends ?? null;
   const citySold = data?.citySold ?? emptySold(city, null);
-  const sold = data?.viewSold ?? citySold;
+  const soldRaw = data?.viewSold ?? citySold;
+  const soldLocked = !user || soldRaw.soldLocked || citySold.soldLocked;
+  const sold = soldLocked
+    ? { ...soldRaw, months: [], soldLocked: true, unavailable: false }
+    : soldRaw;
   const cities = data?.cities ?? [];
-  const heatmapCities = buildHeatmapCities(heatmapNames, cities);
+  const heatmapCities = buildHeatmapCities(heatmapNames, cities).map((row) =>
+    soldLocked ? { ...row, medianPrice: null } : row,
+  );
 
   if (!trends && sold.unavailable && cities.length === 0) {
     return <ErrorState description={`We couldn't load market data for ${city}.`} />;
@@ -309,7 +338,12 @@ export function MarketBoard({
                 </p>
               </div>
 
-              {sold.unavailable ? (
+              {soldLocked ? (
+                <SoldLockedEmptyState
+                  title="Sign in to view sold trends"
+                  description="Median sold price, days on market, and sale-to-list for this area unlock after you sign in."
+                />
+              ) : sold.unavailable ? (
                 <p className="text-small text-ink-muted">
                   Sold-transaction data is temporarily unavailable. Median price, days on market and
                   sale-to-list will appear here once the sold feed is back.

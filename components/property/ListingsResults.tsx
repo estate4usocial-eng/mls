@@ -4,9 +4,11 @@ import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { PropertyRow } from "@/components/property/PropertyRow";
 import { ViewToggle } from "@/components/property/ViewToggle";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, PropertyGridSkeleton } from "@/components/ui/States";
 import { useListingView } from "@/lib/hooks/useListingView";
@@ -16,6 +18,7 @@ import {
   listingsSearchQuery,
   useListingsSearch,
 } from "@/lib/queries/properties";
+import { requireAuthForSold } from "@/lib/sold/gate";
 import {
   PAGE_SIZE,
   buildListingHref,
@@ -41,11 +44,21 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
   const effectiveView = listAllowed ? view : "grid";
   const group = backendStatusGroup(query.status);
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const [dismissTruncation, setDismissTruncation] = useState(false);
   const [dismissSoldNote, setDismissSoldNote] = useState(false);
 
-  const { data: result, isPending, isError, error, isFetching } = useListingsSearch(search);
+  const soldNeedsAuth = requireAuthForSold({
+    isAuthenticated: Boolean(user),
+    transaction: query.transaction,
+    status: query.status,
+  });
+
+  const { data: result, isPending, isError, error, isFetching, refetch } = useListingsSearch(
+    search,
+    !soldNeedsAuth,
+  );
 
   // Prefetch the next page while the user scans this one.
   useEffect(() => {
@@ -61,6 +74,16 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
     setDismissSoldNote(false);
   }, [search]);
 
+  if (soldNeedsAuth) {
+    return (
+      <SoldLockedEmptyState
+        title="Sign in to view sold listings"
+        description="MLS® rules require a free account before sold prices and historical listings can be shown."
+        onUnlocked={() => void refetch()}
+      />
+    );
+  }
+
   if (isPending && !result) {
     return <PropertyGridSkeleton />;
   }
@@ -70,6 +93,16 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
       <ErrorState
         title="Listings unavailable"
         description={`${error?.message ?? "We couldn't load listings right now."} Please try again in a moment.`}
+      />
+    );
+  }
+
+  if (result.soldLocked && !user) {
+    return (
+      <SoldLockedEmptyState
+        title="Sign in to view sold listings"
+        description="MLS® rules require a free account before sold prices and historical listings can be shown."
+        onUnlocked={() => void refetch()}
       />
     );
   }

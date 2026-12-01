@@ -2,6 +2,7 @@
 
 import { ComparablesBoard } from "@/components/property/ComparablesBoard";
 import { EMPTY_LISTINGS, peerQuery } from "@/components/property/listingPeers";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { getListingEngagement, type ListingEngagement } from "@/lib/api/neighbourhood";
 import {
   getPropertyComparables,
@@ -36,8 +37,9 @@ export function ComparablesSection({
   /** When the parent listing is a locked sold home — hide sold-comp dollars. */
   lockSoldComps?: boolean;
 }) {
+  const { user } = useAuth();
   const { data = EMPTY_COMPS } = useMlsQuery<ComparablesPayload>(
-    ["property", "comparables", property.id],
+    ["property", "comparables", property.id, user?.id ?? "anon"],
     async () => {
       const dropSelf = (items: PropertySummary[]) =>
         items.filter((item) => item.id !== property.id);
@@ -109,7 +111,13 @@ export function ComparablesSection({
       engagement={data.engagement}
       price={property.price}
       annualTax={property.taxAnnualAmount}
-      lockSoldComps={lockSoldComps || property.soldLocked || property.status === "sold"}
+      lockSoldComps={
+        lockSoldComps ||
+        !user ||
+        property.soldLocked ||
+        property.status === "sold" ||
+        property.status === "leased"
+      }
       subject={{
         address: property.address,
         beds: property.beds,

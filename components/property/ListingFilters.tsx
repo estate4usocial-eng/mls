@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import { createPortal } from "react-dom";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import {
   Field,
@@ -298,6 +299,7 @@ export function ListingFilters({
 }) {
   const { navigate } = usePendingNavigation();
   const params = usePendingSearchParams();
+  const { user, openAuth } = useAuth();
 
   const urlQuery = paramGet(params, "search", "q");
   const [search, setSearch] = useState(urlQuery);
@@ -414,6 +416,18 @@ export function ListingFilters({
   };
 
   const setDraftTransaction = (next: ListingTransaction) => {
+    if (next === "sold" && !user) {
+      openAuth("login", () => {
+        setDraft((current) => ({
+          ...current,
+          transaction: "sold",
+          status: "Sold",
+          event: "",
+          listedSince: "",
+        }));
+      });
+      return;
+    }
     setDraft((current) => {
       if (current.transaction === next) return current;
       const keepMin = isPriceAllowed(
@@ -586,8 +600,7 @@ export function ListingFilters({
   const sortValue =
     params.get("sort") ?? (hasSemantic ? RELEVANCE_SORT.value : "newest");
 
-  const setTransaction = (next: ListingTransaction) => {
-    if (next === transaction) return;
+  const applyTransaction = (next: ListingTransaction) => {
     const currentMin = priceMin ? Number(priceMin) : undefined;
     const currentMax = priceMax ? Number(priceMax) : undefined;
     const keepMin = isPriceAllowed(schema, next, currentMin);
@@ -607,6 +620,15 @@ export function ListingFilters({
       sold_within_days: next === "sold" ? paramGet(params, "sold_within_days") || null : null,
       listed_since: next === "sold" ? null : paramGet(params, "listed_since") || null,
     });
+  };
+
+  const setTransaction = (next: ListingTransaction) => {
+    if (next === transaction) return;
+    if (next === "sold" && !user) {
+      openAuth("login", () => applyTransaction("sold"));
+      return;
+    }
+    applyTransaction(next);
   };
 
   const postalCodes = parsePostalList(paramGet(params, "postal_code", "postal")).codes;

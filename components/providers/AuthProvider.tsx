@@ -126,6 +126,9 @@ export function AuthProvider({
       void queryClient.invalidateQueries({ queryKey: ["home"] });
       void queryClient.invalidateQueries({ queryKey: ["property"] });
       void queryClient.invalidateQueries({ queryKey: ["listings"] });
+      void queryClient.invalidateQueries({ queryKey: ["market"] });
+      void queryClient.invalidateQueries({ queryKey: ["valuation"] });
+      void queryClient.invalidateQueries({ queryKey: ["estimates"] });
     }
   }, [userId, queryClient]);
 

@@ -176,6 +176,8 @@ export interface ValuationResult {
   beta: boolean;
   agentName: string | null;
   message: string | null;
+  /** Anonymous sold gate — hide sold comps / sold trend dollars. */
+  soldLocked: boolean;
 }
 
 /** Minimum characters before the backend will answer (enforced server-side). */
@@ -396,6 +398,10 @@ export async function estimateValue(
       null,
     // Present when the backend could not geolocate the subject property.
     message: data.detail ?? null,
+    soldLocked:
+      data.sold_locked === true ||
+      data.sold_login_required === true ||
+      data.access === "login_required",
   };
 }
 

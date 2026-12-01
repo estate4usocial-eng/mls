@@ -8,6 +8,8 @@ import type { ListingTransaction, PropertyStatus } from "@/lib/types/domain";
 export function useSoldLock(input: {
   soldLocked?: boolean | null;
   responseSoldLocked?: boolean | null;
+  soldLoginRequired?: boolean | null;
+  access?: string | null;
   status?: PropertyStatus | string | null;
   transaction?: ListingTransaction | string | null;
   closePrice?: number | null;
@@ -17,6 +19,8 @@ export function useSoldLock(input: {
     isAuthenticated: Boolean(user),
     soldLocked: input.soldLocked,
     responseSoldLocked: input.responseSoldLocked,
+    soldLoginRequired: input.soldLoginRequired,
+    access: input.access,
     status: input.status,
     transaction: input.transaction,
   });

@@ -14,6 +14,7 @@ import {
   MapListingSkeletons,
 } from "@/components/map/MapListingCard";
 import { MapFilters } from "@/components/map/MapFilters";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Button } from "@/components/ui/Button";
 import { clearListingFilters } from "@/lib/map/mapChips";
 import { DEFAULT_SCHOOL_RADIUS_KM } from "@/lib/api/schools";
@@ -71,6 +72,7 @@ export function MapResultsPanel({
   loading,
   refreshing,
   error,
+  soldAuthRequired = false,
   polygon,
   filtered,
   total,
@@ -103,6 +105,8 @@ export function MapResultsPanel({
   loading: boolean;
   refreshing: boolean;
   error: string | null;
+  /** Logged-out sold map search — show sign-in gate, no pins/results. */
+  soldAuthRequired?: boolean;
   polygon: boolean;
   filtered: boolean;
   total: number | null;
@@ -320,9 +324,20 @@ export function MapResultsPanel({
         )}
         onMouseLeave={() => onActivate(null)}
       >
-        {properties.length === 0 && loading && <MapListingSkeletons count={8} />}
+        {soldAuthRequired && (
+          <li className="list-none px-4 py-6 sm:px-5">
+            <SoldLockedEmptyState
+              title="Sign in to search sold homes"
+              description="MLS® rules require a free account before sold map results and prices can be shown."
+            />
+          </li>
+        )}
 
-        {properties.length === 0 && !loading && (
+        {!soldAuthRequired && properties.length === 0 && loading && (
+          <MapListingSkeletons count={8} />
+        )}
+
+        {!soldAuthRequired && properties.length === 0 && !loading && (
           <MapEmptyState
             clustered={clustered}
             query={query}

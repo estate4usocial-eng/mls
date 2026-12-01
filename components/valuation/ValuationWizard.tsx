@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Button } from "@/components/ui/Button";
 import { AvmReport } from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
@@ -381,6 +383,8 @@ function ResultCard({
   address: string;
   onRestart: () => void;
 }) {
+  const { user } = useAuth();
+  const soldLocked = !user || result.soldLocked;
   // A zero market value means every fallback (sold, proxy, active, trend) failed.
   if (result.market <= 0) {
     return (
@@ -450,20 +454,27 @@ function ResultCard({
           )}
         </div>
 
-        {result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month)
-          .length >= 2 && (
-          <div className="rounded-surface border border-line bg-surface p-6 shadow-card sm:p-8">
-            <h3 className="text-h3 text-ink">Local sold trend</h3>
-            <p className="mt-1 text-caption text-ink-muted">
-              Median sold price for similar homes nearby. Use the chart to see how
-              that median moved month by month.
-            </p>
-            <SoldTrendChart
-              points={result.trendSeries}
-              trendPct={trendPct}
-              trendLabel={trendLabel}
-            />
-          </div>
+        {soldLocked ? (
+          <SoldLockedEmptyState
+            title="Sign in to view local sold trends"
+            description="Median sold prices for nearby homes are available after you sign in."
+          />
+        ) : (
+          result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month)
+            .length >= 2 && (
+            <div className="rounded-surface border border-line bg-surface p-6 shadow-card sm:p-8">
+              <h3 className="text-h3 text-ink">Local sold trend</h3>
+              <p className="mt-1 text-caption text-ink-muted">
+                Median sold price for similar homes nearby. Use the chart to see how
+                that median moved month by month.
+              </p>
+              <SoldTrendChart
+                points={result.trendSeries}
+                trendPct={trendPct}
+                trendLabel={trendLabel}
+              />
+            </div>
+          )
         )}
       </div>
 

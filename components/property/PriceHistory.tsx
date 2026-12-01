@@ -25,10 +25,12 @@ export function PriceHistory({
   soldLocked?: boolean;
   status?: string;
 }) {
-  const { locked: hideSoldPrices } = useSoldLock({
+  const { user, locked: hideSoldPrices } = useSoldLock({
     soldLocked,
     status,
   });
+  // Sold / closed events stay redacted for anonymous users even on active listings.
+  const redactSoldEvents = !user;
   const ordered = [...snapshots].sort((a, b) =>
     (a.dateStart ?? a.recordedAt ?? "") < (b.dateStart ?? b.recordedAt ?? "") ? -1 : 1,
   );
@@ -38,7 +40,7 @@ export function PriceHistory({
     return previous?.listPrice != null && row.listPrice != null && row.listPrice !== previous.listPrice;
   });
 
-  if (hideSoldPrices && (soldLocked || status === "sold")) {
+  if (hideSoldPrices && (soldLocked || status === "sold" || status === "leased")) {
     return (
       <div className="space-y-6">
         <div className="overflow-hidden rounded-2xl border border-line">
@@ -84,13 +86,15 @@ export function PriceHistory({
                   const end = row.dateEnd ? formatDate(row.dateEnd) : EMPTY;
                   const eventText = row.event ?? row.status;
                   const rowListingId = row.listingId || listingId || EMPTY;
-                  const isSoldEvent = normalizeStatus(eventText ?? "") === "sold";
+                  const eventStatus = normalizeStatus(eventText ?? "");
+                  const isSoldEvent =
+                    eventStatus === "sold" || eventStatus === "leased";
                   return (
                     <tr key={`${start}-${index}`} className="border-b border-line-soft">
                       <td className="px-4 py-4 sm:px-6">{formatDate(start)}</td>
                       <td className="px-4 py-4 text-ink-muted sm:px-6">{end}</td>
                       <td className="px-4 py-4 font-semibold text-navy sm:px-6">
-                        {hideSoldPrices && isSoldEvent
+                        {redactSoldEvents && isSoldEvent
                           ? "Sign in to view"
                           : formatPrice(row.listPrice)}
                       </td>
@@ -111,14 +115,34 @@ export function PriceHistory({
         <h3 className="mb-2 text-[16px] font-semibold text-ink">Price Changes ({changes.length})</h3>
         {changes.length === 0 ? (
           <p className="text-[13px] text-ink-muted">No price changes recorded for this listing.</p>
+        ) : redactSoldEvents && (soldLocked || status === "sold" || status === "leased") ? (
+          <SoldLockedEmptyState
+            title="Sign in to view price history"
+            description="Previous asking prices on sold homes are available after you sign in."
+            className="border-0 bg-transparent px-0 py-6 shadow-none"
+          />
         ) : (
           <ul className="space-y-2 text-[13px]">
-            {changes.map((row) => (
-              <li key={row.dateStart ?? row.recordedAt ?? String(row.listPrice)} className="flex justify-between gap-3">
-                <span className="text-ink-muted">{formatDate(row.dateStart ?? row.recordedAt)}</span>
-                <span className="font-medium text-ink">{formatPrice(row.listPrice)}</span>
-              </li>
-            ))}
+            {changes.map((row) => {
+              const eventStatus = normalizeStatus(row.event ?? row.status ?? "");
+              const isSoldEvent =
+                eventStatus === "sold" || eventStatus === "leased";
+              return (
+                <li
+                  key={row.dateStart ?? row.recordedAt ?? String(row.listPrice)}
+                  className="flex justify-between gap-3"
+                >
+                  <span className="text-ink-muted">
+                    {formatDate(row.dateStart ?? row.recordedAt)}
+                  </span>
+                  <span className="font-medium text-ink">
+                    {redactSoldEvents && isSoldEvent
+                      ? "Sign in to view"
+                      : formatPrice(row.listPrice)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

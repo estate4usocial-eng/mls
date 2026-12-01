@@ -320,6 +320,9 @@ export interface BackendTrendsResponse {
 
 /** POST valuation/estimate/ */
 export interface BackendValuationEstimate {
+  sold_locked?: boolean | null;
+  sold_login_required?: boolean | null;
+  access?: string | null;
   estimate: {
     low: number;
     market: number;

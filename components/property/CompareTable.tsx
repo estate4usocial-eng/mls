@@ -1,8 +1,12 @@
+"use client";
+
 import { SafeImage } from "@/components/ui/SafeImage";
 import Link from "next/link";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { cn } from "@/lib/utils/cn";
 import { PropertyBadgePill } from "@/components/ui/Badge";
 import { statusLabel } from "@/lib/api/mappers";
+import { isSoldDataLocked } from "@/lib/sold/gate";
 import {
   EMPTY,
   formatLeasePrice,
@@ -70,12 +74,12 @@ export const COMPARE_ROWS: Array<{
   {
     label: "Last sold price",
     value: (p) =>
-      p.soldLocked || p.closePrice === null
+      p.closePrice === null
         ? EMPTY
         : p.isLease
           ? formatLeasePrice(p.closePrice)
           : formatPrice(p.closePrice),
-    numeric: (p) => (p.soldLocked ? null : p.closePrice),
+    numeric: (p) => p.closePrice,
     lowerIsBetter: true,
   },
   {
@@ -177,6 +181,30 @@ export function CompareTable({
   onAdd?: () => void;
   canAdd?: boolean;
 }) {
+  const { user } = useAuth();
+  const rows = COMPARE_ROWS.map((row) => {
+    if (row.label !== "Last sold price") return row;
+    return {
+      ...row,
+      value: (p: PropertyDetail) => {
+        const locked = isSoldDataLocked({
+          isAuthenticated: Boolean(user),
+          soldLocked: p.soldLocked,
+          status: p.status,
+        });
+        if (locked || p.closePrice === null) return EMPTY;
+        return p.isLease ? formatLeasePrice(p.closePrice) : formatPrice(p.closePrice);
+      },
+      numeric: (p: PropertyDetail) => {
+        const locked = isSoldDataLocked({
+          isAuthenticated: Boolean(user),
+          soldLocked: p.soldLocked,
+          status: p.status,
+        });
+        return locked ? null : p.closePrice;
+      },
+    };
+  });
   const showAdd = canAdd && Boolean(onAdd);
   const count = properties.length + (showAdd ? 1 : 0);
   const columns = `${LABEL_COL} repeat(${count}, ${COL})`;
@@ -272,7 +300,7 @@ export function CompareTable({
         {/* Matrix */}
         <div className="mt-6 overflow-hidden rounded-surface border border-line bg-surface shadow-card">
           <dl className="divide-y divide-line">
-            {COMPARE_ROWS.map((row) => {
+            {rows.map((row) => {
               const values = properties.map(row.value);
               const allSame = values.every((value) => value === values[0]);
 

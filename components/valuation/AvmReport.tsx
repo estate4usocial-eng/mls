@@ -1,5 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { SafeImage } from "@/components/ui/SafeImage";
 import type { AvmDetails, ValuationComp, ValuationResult } from "@/lib/api/valuation";
 import { cn } from "@/lib/utils/cn";
@@ -211,15 +215,20 @@ const ROWS: Row[] = [
  * on narrow screens; the first column stays pinned.
  */
 export function AvmReport({ result }: { result: ValuationResult }) {
+  const { user } = useAuth();
+  const soldLocked = !user || result.soldLocked;
   // Sold table from estimate comps only (sold + sold_proxy). Never use active_comps.
   // Keep rows without photos / with null source — comps[] is the sold feed.
-  const soldComps = [
-    ...result.comps.filter((c) => c.source === "sold"),
-    ...result.comps.filter((c) => c.source === "sold_proxy"),
-    ...result.comps.filter(
-      (c) => c.source !== "sold" && c.source !== "sold_proxy" && c.source !== "active_listing",
-    ),
-  ].slice(0, AVM_COMP_COLUMNS);
+  const soldComps = soldLocked
+    ? []
+    : [
+        ...result.comps.filter((c) => c.source === "sold"),
+        ...result.comps.filter((c) => c.source === "sold_proxy"),
+        ...result.comps.filter(
+          (c) =>
+            c.source !== "sold" && c.source !== "sold_proxy" && c.source !== "active_listing",
+        ),
+      ].slice(0, AVM_COMP_COLUMNS);
   const columns: Column[] = [
     { kind: "subject", details: result.subjectDetails },
     ...soldComps.map((comp) => ({ kind: "comp" as const, comp, details: comp.details })),
@@ -316,7 +325,14 @@ export function AvmReport({ result }: { result: ValuationResult }) {
 
       <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
         <h3 className="text-h3 text-navy">Comparable information</h3>
-        {soldComps.length === 0 ? (
+        {soldLocked ? (
+          <div className="mt-4">
+            <SoldLockedEmptyState
+              title="Sign in to view sold comparables"
+              description="MLS® rules require a free account before sold comps and close prices can be shown. Active listings nearby still appear below when available."
+            />
+          </div>
+        ) : soldComps.length === 0 ? (
           <p className="mt-3 text-small text-ink-muted">
             No nearby sold comparables found.
           </p>
