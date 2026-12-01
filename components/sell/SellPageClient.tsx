@@ -13,8 +13,6 @@ import { isOptimizableImage } from "@/lib/api/homeMappers";
 import { sellingImage } from "@/lib/home/contentSections";
 import { cn } from "@/lib/utils/cn";
 
-type EnquiryKind = SellEnquiryKind;
-
 type PathCard =
   | {
       id: string;
@@ -25,11 +23,10 @@ type PathCard =
       emphasized?: boolean;
     }
   | {
-      id: EnquiryKind;
+      id: SellEnquiryKind;
       kind: "enquiry";
       title: string;
       help: string;
-      emphasized?: boolean;
     };
 
 const PATHS: PathCard[] = [
@@ -48,24 +45,17 @@ const PATHS: PathCard[] = [
     help: "A HomeAtlas advisor reviews comps and calls you with a firmer number.",
   },
   {
-    id: "assignment",
+    id: "general",
     kind: "enquiry",
-    title: "Send an enquiry to sell your assignment",
-    help: "Share a few details and our team will follow up about your contract.",
+    title: "Send an enquiry to sell",
+    help: "Sale, rent, or assignment — choose the type in the form and we’ll follow up.",
   },
   {
-    id: "list-assignment",
-    kind: "link",
-    href: "/sell/list?purpose=assignment",
-    title: "List your assignment free",
-    help: "Submit your preconstruction assignment for review, then go live.",
-  },
-  {
-    id: "list-home",
+    id: "list",
     kind: "link",
     href: "/sell/list",
-    title: "List my home or rental",
-    help: "Submit a sale or rental listing for staff review in about five minutes.",
+    title: "List your property free",
+    help: "Sale, rental, or assignment — pick the type in the listing form for staff review.",
   },
 ];
 
@@ -87,7 +77,7 @@ const WHY_POINTS = [
 const HOW_STEPS = [
   {
     title: "Pick a path",
-    body: "Evaluate, request a Realtor analysis, enquire about an assignment, or start a listing.",
+    body: "Evaluate, request a Realtor analysis, send an enquiry, or start a listing.",
   },
   {
     title: "We estimate or review",
@@ -100,11 +90,11 @@ const HOW_STEPS = [
 ] as const;
 
 /**
- * Seller conversion landing: five clear paths, stepped CMA / assignment
- * enquiry dialogs, and below-fold promotion that loops users back to the cards.
+ * Seller conversion landing: four paths (evaluation, CMA, combined enquiry,
+ * combined listing) plus below-fold promotion.
  */
 export function SellPageClient() {
-  const [activeEnquiry, setActiveEnquiry] = useState<EnquiryKind | null>(null);
+  const [activeEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
 
   return (
     <>
@@ -132,19 +122,19 @@ export function SellPageClient() {
           <Eyebrow>Sell with HomeAtlas</Eyebrow>
           <h1 className="mt-2 max-w-xl text-h1 text-white">Ready to sell?</h1>
           <p className="mt-2 max-w-lg text-small text-white/80">
-            Choose how you want to start — free evaluation, a Realtor market analysis, an assignment
-            enquiry, or a full listing for review.
+            Free evaluation, a Realtor market analysis, a quick enquiry, or a full listing — choose
+            how you want to start.
           </p>
         </div>
       </section>
 
       <section id="sell-paths" className="relative z-10 scroll-mt-24 bg-surface-alt pb-4 pt-6 sm:pt-8">
         <div className="container-page">
-          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             {PATHS.map((path) => {
               if (path.kind === "link") {
                 return (
-                  <li key={path.id} className={path.id === "list-home" ? "sm:col-span-2 lg:col-span-1" : undefined}>
+                  <li key={path.id}>
                     <LinkPathCard
                       href={path.href}
                       title={path.title}
@@ -228,7 +218,7 @@ export function SellPageClient() {
             <Eyebrow>Next step</Eyebrow>
             <h2 className="mt-3 max-w-lg text-h2 text-white">Ready when you are</h2>
             <p className="mt-2 max-w-md text-small text-white/70">
-              Pick an option above — evaluation, Realtor analysis, assignment help, or a full listing.
+              Pick an option above — evaluation, Realtor analysis, enquiry, or a full listing.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
