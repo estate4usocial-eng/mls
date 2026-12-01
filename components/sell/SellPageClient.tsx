@@ -2,15 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
+import { useState } from "react";
+import {
+  SellEnquiryDialog,
+  type SellEnquiryKind,
+} from "@/components/sell/SellEnquiryDialog";
 import { Eyebrow } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { isOptimizableImage } from "@/lib/api/homeMappers";
 import { sellingImage } from "@/lib/home/contentSections";
 import { cn } from "@/lib/utils/cn";
 
-type EnquiryKind = "cma" | "assignment";
+type EnquiryKind = SellEnquiryKind;
 
 type PathCard =
   | {
@@ -97,22 +100,18 @@ const HOW_STEPS = [
 ] as const;
 
 /**
- * Seller conversion landing: five clear paths, inline CMA / assignment enquiry,
- * and below-fold promotion that loops users back to the cards.
+ * Seller conversion landing: five clear paths, stepped CMA / assignment
+ * enquiry dialogs, and below-fold promotion that loops users back to the cards.
  */
 export function SellPageClient() {
   const [activeEnquiry, setActiveEnquiry] = useState<EnquiryKind | null>(null);
-  const enquiryRef = useRef<HTMLDivElement>(null);
-
-  function openEnquiry(kind: EnquiryKind) {
-    setActiveEnquiry(kind);
-    requestAnimationFrame(() => {
-      enquiryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }
 
   return (
     <>
+      {activeEnquiry && (
+        <SellEnquiryDialog kind={activeEnquiry} onClose={() => setActiveEnquiry(null)} />
+      )}
+
       <section className="relative isolate overflow-hidden bg-navy">
         <Image
           src={sellingImage}
@@ -161,45 +160,12 @@ export function SellPageClient() {
                     title={path.title}
                     help={path.help}
                     active={activeEnquiry === path.id}
-                    onSelect={() => openEnquiry(path.id)}
+                    onSelect={() => setActiveEnquiry(path.id)}
                   />
                 </li>
               );
             })}
           </ul>
-
-          <div ref={enquiryRef} id="sell-enquiry" className="scroll-mt-28">
-            {activeEnquiry && (
-              <div className="mt-6 sm:mt-8">
-                <CallMeLeadForm
-                  key={activeEnquiry}
-                  intent={activeEnquiry === "cma" ? "sell_valuation" : "sell_assignment"}
-                  sourcePage="/sell"
-                  headline={
-                    activeEnquiry === "cma"
-                      ? "Request a comparative market analysis"
-                      : "Enquire about selling your assignment"
-                  }
-                  blurb={
-                    activeEnquiry === "cma"
-                      ? "A professional Realtor will review nearby solds and follow up with a firmer number within one business day."
-                      : "Tell us about your preconstruction contract. Our team will contact you — this is not the full listing form."
-                  }
-                  submitLabel={activeEnquiry === "cma" ? "Request market analysis" : "Send assignment enquiry"}
-                  messageLines={
-                    activeEnquiry === "cma"
-                      ? ["Sell page — Realtor comparative market analysis request."]
-                      : ["[Sell page — assignment sale enquiry]"]
-                  }
-                  metadata={{
-                    flow: activeEnquiry === "cma" ? "valuation" : "assignment",
-                    entry: activeEnquiry === "cma" ? "cma_card" : "assignment_enquiry_card",
-                  }}
-                  onCancel={() => setActiveEnquiry(null)}
-                />
-              </div>
-            )}
-          </div>
         </div>
       </section>
 
@@ -371,7 +337,7 @@ function EnquiryPathCard({
         <span className="mt-2 block text-small text-ink-muted">{help}</span>
       </span>
       <span className="inline-flex items-center gap-1 text-small font-medium text-navy transition-transform group-hover:translate-x-0.5">
-        {active ? "Form below" : "Request a call"}
+        {active ? "Form open" : "Request a call"}
         <ChevronIcon />
       </span>
     </button>
