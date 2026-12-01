@@ -128,10 +128,10 @@ export function SellPageClient() {
           className="absolute inset-0 -z-10 bg-linear-to-r from-navy-deep/85 via-navy-deep/45 to-navy-deep/20"
           aria-hidden="true"
         />
-        <div className="container-page relative flex min-h-[220px] flex-col justify-end pb-6 pt-16 sm:min-h-[280px] sm:pb-8 sm:pt-20 lg:min-h-[320px] lg:pb-10 lg:pt-24">
+        <div className="container-page relative py-8 sm:py-10 lg:py-12">
           <Eyebrow>Sell with HomeAtlas</Eyebrow>
-          <h1 className="mt-3 max-w-xl text-display text-white">Ready to sell?</h1>
-          <p className="mt-3 max-w-lg text-body text-white/80">
+          <h1 className="mt-2 max-w-xl text-h1 text-white">Ready to sell?</h1>
+          <p className="mt-2 max-w-lg text-small text-white/80">
             Choose how you want to start — free evaluation, a Realtor market analysis, an assignment
             enquiry, or a full listing for review.
           </p>
