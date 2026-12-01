@@ -52,6 +52,8 @@ const PROPERTY_BADGE_TONES: Record<PropertyBadge["tone"], BadgeTone> = {
   sold: "negative",
   featured: "gold",
   exclusive: "navy",
+  precon: "warm",
+  assignment: "navy",
 };
 
 export function PropertyBadgePill({

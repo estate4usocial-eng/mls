@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { fromBackendParams, searchIdentity } from "@/lib/api/savedSearches";
+import { savedSearchQuery, searchIdentity } from "@/lib/api/savedSearches";
 import type { ListingQuery } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
 import { SaveSearchModal } from "./SaveSearchModal";
@@ -28,7 +28,7 @@ export function SaveSearchButton({
 
   const isSaved =
     saved !== null &&
-    searchIdentity(fromBackendParams(saved.filters)) === searchIdentity(query);
+    searchIdentity(savedSearchQuery(saved)) === searchIdentity(query);
 
   const onClick = () => {
     if (!user) {

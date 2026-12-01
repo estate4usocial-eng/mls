@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { parseListingSearch } from "@/lib/utils/searchParams";
 import {
   defaultSearchName,
+  describeCriteria,
   fromBackendParams,
+  inventoryKindFromFilters,
+  savedSearchHref,
+  savedSearchQuery,
   searchIdentity,
   toAlertCadence,
   toSavedFilters,
+  type SavedSearch,
 } from "./savedSearches";
 
 describe("saved search filters codec", () => {
@@ -114,6 +119,95 @@ describe("saved search filters codec", () => {
     const restored = fromBackendParams({ price_min: "100", has_open_house: "true", bogus: "x" });
     expect(restored.priceMin).toBe(100);
     expect(restored.openHouse).toBe(true);
+  });
+});
+
+describe("precon and assignment saved searches", () => {
+  it("persists precon transaction_type and filters without remapping to sale", () => {
+    const query = parseListingSearch(
+      "transaction_type=precon&city=Toronto&price_min=500000&sales_stage=now_selling&developer_name=Acme",
+    );
+    const filters = toSavedFilters(query);
+    expect(filters.transaction_type).toBe("precon");
+    expect(filters).toMatchObject({
+      city: "Toronto",
+      price_min: "500000",
+      sales_stage: "now_selling",
+      developer_name: "Acme",
+    });
+    expect(filters).not.toHaveProperty("status_group");
+    expect(inventoryKindFromFilters(filters)).toBe("precon");
+  });
+
+  it("persists assignment transaction_type", () => {
+    const filters = toSavedFilters(
+      parseListingSearch("transaction_type=assignment&city=Toronto&precon_property=12"),
+    );
+    expect(filters.transaction_type).toBe("assignment");
+    expect(filters.precon_property).toBe("12");
+    expect(inventoryKindFromFilters(filters)).toBe("assignment");
+  });
+
+  it("rehydrates preferring inventory_kind over a missing transaction_type", () => {
+    const saved: SavedSearch = {
+      id: 1,
+      name: "Sky towers",
+      filters: { price_min: "500000", sales_stage: "vip_release" },
+      inventoryKind: "precon",
+      alertCadence: "daily",
+      lastRunAt: null,
+      lastResultCount: null,
+      createdAt: null,
+      updatedAt: null,
+    };
+    const query = savedSearchQuery(saved);
+    expect(query.transaction).toBe("precon");
+    expect(query.salesStage).toBe("vip_release");
+    expect(query.priceMin).toBe(500000);
+  });
+
+  it("round-trips precon and assignment URLs through filters_json", () => {
+    for (const url of [
+      "transaction_type=precon&city=Mississauga&sales_stage=coming_soon&beds=2",
+      "transaction_type=assignment&city=Toronto&price_max=900000&precon_property=7",
+    ]) {
+      const query = parseListingSearch(url);
+      const restored = fromBackendParams(toSavedFilters(query), {
+        inventoryKind: inventoryKindFromFilters(toSavedFilters(query)),
+      });
+      expect(restored.transaction).toBe(query.transaction);
+      expect(searchIdentity(restored)).toBe(searchIdentity(query));
+    }
+  });
+
+  it("summarises precon/assignment without MLS status chips", () => {
+    const precon = describeCriteria(
+      parseListingSearch("transaction_type=precon&sales_stage=now_selling&developer_name=Acme"),
+    );
+    expect(precon).toContain("Preconstruction");
+    expect(precon).toContain("Now Selling");
+    expect(precon).toContain("Acme");
+    expect(precon.some((chip) => /active/i.test(chip))).toBe(false);
+
+    expect(defaultSearchName(parseListingSearch("transaction_type=assignment&city=Toronto"))).toBe(
+      "Assignments in Toronto",
+    );
+  });
+
+  it("opens assignment saved searches on the list, not the map", () => {
+    const saved: SavedSearch = {
+      id: 2,
+      name: "Assignments",
+      filters: { transaction_type: "assignment", city: "Toronto" },
+      inventoryKind: "assignment",
+      alertCadence: "weekly",
+      lastRunAt: null,
+      lastResultCount: null,
+      createdAt: null,
+      updatedAt: null,
+    };
+    expect(savedSearchHref(saved)).toContain("/listings?");
+    expect(savedSearchHref(saved)).toContain("transaction_type=assignment");
   });
 });
 

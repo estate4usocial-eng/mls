@@ -60,6 +60,58 @@ describe("mapPropertySummary rent", () => {
   });
 });
 
+describe("mapPropertySummary inventory kinds", () => {
+  it("maps precon rows to project cards", () => {
+    const summary = mapPropertySummary(
+      row({
+        inventory_kind: "precon",
+        id: 42,
+        listing_key: "precon-42",
+        slug: "sky-tower",
+        title: "Sky Tower",
+        list_price: "750000",
+        sales_stage: "now_selling",
+        developer_name: "Acme",
+        featured_image_url: "https://cdn.example/precon.jpg",
+        latitude: "43.7",
+        longitude: "-79.4",
+      }),
+    );
+    expect(summary.inventoryKind).toBe("precon");
+    expect(summary.entityId).toBe(42);
+    expect(summary.title).toBe("Sky Tower");
+    expect(summary.developerName).toBe("Acme");
+    expect(summary.badge).toEqual({ label: "Now Selling", tone: "precon" });
+    expect(summary.image).toBe("https://cdn.example/precon.jpg");
+    expect(summary.latitude).toBe(43.7);
+  });
+
+  it("maps assignment rows without fabricating coordinates", () => {
+    const summary = mapPropertySummary(
+      row({
+        inventory_kind: "assignment",
+        id: 9,
+        listing_key: "assignment-9",
+        title: "Queen Condo",
+        project_name: "Queen Condo",
+        builder_name: "Builder Co",
+        asking_price: "899000",
+        list_price: "899000",
+        city: "Toronto",
+        latitude: null,
+        longitude: null,
+      }),
+    );
+    expect(summary.inventoryKind).toBe("assignment");
+    expect(summary.entityId).toBe(9);
+    expect(summary.projectName).toBe("Queen Condo");
+    expect(summary.builderName).toBe("Builder Co");
+    expect(summary.badge?.tone).toBe("assignment");
+    expect(summary.latitude).toBeNull();
+    expect(summary.longitude).toBeNull();
+  });
+});
+
 describe("mapPropertySummary Featured badge", () => {
   it("uses API badge Featured", () => {
     const summary = mapPropertySummary(row({ list_price: "899000", badge: "Featured" }));

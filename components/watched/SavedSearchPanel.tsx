@@ -11,8 +11,8 @@ import { AlertCadencePicker } from "@/components/search/AlertCadencePicker";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import {
   describeCriteria,
-  fromBackendParams,
   savedSearchHref,
+  savedSearchQuery,
   type SavedSearch,
 } from "@/lib/api/savedSearches";
 import { formatDate } from "@/lib/utils/format";
@@ -67,7 +67,7 @@ function SavedSearchCard({ saved }: { saved: SavedSearch }) {
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { remove, setAlerts } = useSavedSearchActions();
-  const query = fromBackendParams(saved.filters);
+  const query = savedSearchQuery(saved);
   const updated = saved.updatedAt ?? saved.createdAt;
 
   return (

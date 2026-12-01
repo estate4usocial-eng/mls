@@ -6,6 +6,8 @@
  * between two addresses for the same content.
  */
 
+import type { InventoryKind, PropertySummary } from "@/lib/types/domain";
+
 /** Lowercase, ASCII a-z0-9 words joined by single hyphens. */
 export function slugify(value: string): string {
   return value
@@ -31,6 +33,38 @@ export function preconPath(id: number | string, slugOrTitle?: string | null): st
 
 export function propertyPath(listingKey: string): string {
   return `/property/${encodeURIComponent(listingKey)}`;
+}
+
+export function assignmentDetailPath(id: number | string): string {
+  return `/assignments/${encodeURIComponent(String(id))}`;
+}
+
+/**
+ * Detail href for a unified listings card. Uses inventory_kind (or
+ * transaction-shaped fields) so precon/assignment never open `/property/…`.
+ */
+export function propertySummaryHref(
+  property: Pick<
+    PropertySummary,
+    | "id"
+    | "entityId"
+    | "inventoryKind"
+    | "slug"
+    | "title"
+    | "projectName"
+    | "address"
+  >,
+): string {
+  const kind: InventoryKind = property.inventoryKind ?? "mls";
+  if (kind === "precon") {
+    const id = property.entityId ?? property.id.replace(/^precon-/i, "");
+    return preconPath(id, property.slug || property.title || property.address);
+  }
+  if (kind === "assignment") {
+    const id = property.entityId ?? property.id.replace(/^assignment-/i, "");
+    return assignmentDetailPath(id);
+  }
+  return propertyPath(property.id);
 }
 
 /**

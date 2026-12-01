@@ -11,6 +11,7 @@ import { CompareButton } from "@/components/property/CompareButton";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { rememberListingsScroll } from "@/lib/hooks/useListingsScrollRestore";
+import { propertySummaryHref } from "@/lib/seo/urls";
 import type { PropertySummary } from "@/lib/types/domain";
 import {
   EMPTY,
@@ -43,7 +44,7 @@ export function PropertyRow({
   layout?: boolean;
 }) {
   const router = useRouter();
-  const href = `/property/${encodeURIComponent(property.id)}`;
+  const href = propertySummaryHref(property);
   const prefetch = () => {
     router.prefetch(href);
   };
@@ -65,9 +66,21 @@ export function PropertyRow({
     statusChangedAt,
     closePrice,
     closeDate,
+    inventoryKind,
+    developerName,
+    projectName,
+    builderName,
+    title,
   } = property;
 
-  const location = [neighbourhood, community].filter(Boolean).join(", ");
+  const isMls = inventoryKind === "mls";
+  const headline = title || address;
+  const location = [
+    inventoryKind === "assignment" ? projectName || builderName : developerName,
+    [neighbourhood, community].filter(Boolean).join(", ") || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const { locked: soldLocked, closePrice: revealedClose } = useSoldLock({
     soldLocked: property.soldLocked,
@@ -168,10 +181,10 @@ export function PropertyRow({
               <Link
                 href={href}
                 onClick={rememberListingsScroll}
-                aria-label={`${address}${soldLocked ? ", sold" : headlinePrice === null ? "" : `, ${isSold ? "sold for " : ""}${isLease ? formatLeasePrice(headlinePrice) : formatPrice(headlinePrice)}`}`}
+                aria-label={`${headline}${soldLocked ? ", sold" : headlinePrice === null ? "" : `, ${isSold ? "sold for " : ""}${isLease ? formatLeasePrice(headlinePrice) : formatPrice(headlinePrice)}`}`}
                 className="outline-none before:absolute before:inset-0 before:rounded-surface focus-visible:before:outline-1 focus-visible:before:outline-offset-2 focus-visible:before:outline-navy/40"
               >
-                {address}
+                {headline}
               </Link>
             </h3>
             <p className="mt-0.5 truncate text-caption text-ink-muted">
@@ -182,7 +195,7 @@ export function PropertyRow({
             </p>
           </div>
 
-          {status === "active" && (
+          {isMls && status === "active" && (
             // z-10 lifts these above the stretched link covering the row.
             <div className="z-10 flex shrink-0 items-center gap-2">
               <CompareButton listingKey={id} address={address} />
@@ -199,7 +212,7 @@ export function PropertyRow({
             label="Area"
             value={sqft === null ? EMPTY : `${formatNumber(sqft)} sq ft`}
           />
-          <span className="text-ink-muted">MLS® {mls}</span>
+          <span className="text-ink-muted">{isMls ? `MLS® ${mls}` : mls}</span>
         </dl>
       </div>
     </motion.article>

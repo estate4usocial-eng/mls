@@ -10,7 +10,7 @@ import { AlertCadencePicker } from "@/components/search/AlertCadencePicker";
 import {
   defaultSearchName,
   describeCriteria,
-  fromBackendParams,
+  savedSearchQuery,
   searchIdentity,
   toSavedFilters,
   type AlertCadence,
@@ -58,7 +58,9 @@ export function SaveSearchModal({
   const [error, setError] = useState<string | null>(null);
 
   const criteria = describeCriteria(query);
-  const alreadySaved = saved !== null && searchIdentity(fromBackendParams(saved.filters)) === searchIdentity(query);
+  const alreadySaved =
+    saved !== null &&
+    searchIdentity(savedSearchQuery(saved)) === searchIdentity(query);
   const replacing = saved !== null && !alreadySaved;
 
   const submit = (event: FormEvent) => {
@@ -140,7 +142,7 @@ export function SaveSearchModal({
             <p className="text-eyebrow uppercase text-ink-muted">Currently saved</p>
             <p className="mt-1 text-small font-medium text-ink">{saved.name}</p>
             <div className="mt-2">
-              <CriteriaChips criteria={describeCriteria(fromBackendParams(saved.filters))} />
+              <CriteriaChips criteria={describeCriteria(savedSearchQuery(saved))} />
             </div>
           </div>
         )}

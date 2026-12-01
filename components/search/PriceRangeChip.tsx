@@ -12,33 +12,34 @@ import { formatPrice } from "@/lib/utils/format";
  */
 export function PriceRangeChip({
   id,
-  isRent,
+  priceLabel = "Price",
   min,
   max,
   options,
   onChange,
 }: {
   id: string;
-  isRent: boolean;
+  /** Schema-driven label: Price / Rent / Sold Price / Asking Price. */
+  priceLabel?: string;
   min: string;
   max: string;
   options: FilterSchemaPriceOption[];
   onChange: (next: { min: string | null; max: string | null }) => void;
 }) {
   const active = Boolean(min || max);
-  const display = priceChipLabel(min, max, isRent);
+  const display = priceChipLabel(min, max, priceLabel);
 
   return (
     <FilterChipMenu
       id={id}
-      label={isRent ? "Rent range" : "Price range"}
+      label={`${priceLabel} range`}
       display={display}
       active={active}
       panelClassName="w-[min(20rem,calc(100vw-2rem))]"
     >
       {(close) => (
         <PriceRangePanel
-          isRent={isRent}
+          priceLabel={priceLabel}
           min={min}
           max={max}
           options={options}
@@ -53,13 +54,13 @@ export function PriceRangeChip({
 }
 
 function PriceRangePanel({
-  isRent,
+  priceLabel,
   min,
   max,
   options,
   onApply,
 }: {
-  isRent: boolean;
+  priceLabel: string;
   min: string;
   max: string;
   options: FilterSchemaPriceOption[];
@@ -85,7 +86,7 @@ function PriceRangePanel({
     <div className="flex max-h-80 flex-col">
       <div className="border-b border-line px-4 py-2.5">
         <p className="text-caption font-semibold tracking-wide text-ink-muted uppercase">
-          {isRent ? "Rent" : "Price"}
+          {priceLabel}
         </p>
       </div>
 
@@ -98,7 +99,7 @@ function PriceRangePanel({
           <label className="space-y-1.5">
             <span className="block text-caption font-medium text-ink-muted">Minimum</span>
             <NumericInput
-              aria-label={isRent ? "Minimum rent" : "Minimum price"}
+              aria-label={`Minimum ${priceLabel.toLowerCase()}`}
               placeholder="No min"
               value={draftMin}
               onChange={(event) => setDraftMin(event.target.value)}
@@ -108,7 +109,7 @@ function PriceRangePanel({
           <label className="space-y-1.5">
             <span className="block text-caption font-medium text-ink-muted">Maximum</span>
             <NumericInput
-              aria-label={isRent ? "Maximum rent" : "Maximum price"}
+              aria-label={`Maximum ${priceLabel.toLowerCase()}`}
               placeholder="No max"
               value={draftMax}
               onChange={(event) => setDraftMax(event.target.value)}
@@ -149,8 +150,8 @@ function PriceRangePanel({
   );
 }
 
-export function priceChipLabel(min: string, max: string, isRent: boolean): string {
-  if (!min && !max) return isRent ? "Rent" : "Price";
+export function priceChipLabel(min: string, max: string, priceLabel = "Price"): string {
+  if (!min && !max) return priceLabel;
   const minLabel = min ? compactPrice(Number(min)) : null;
   const maxLabel = max ? compactPrice(Number(max)) : null;
   if (minLabel && maxLabel) return `${minLabel}–${maxLabel}`;

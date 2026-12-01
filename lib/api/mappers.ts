@@ -18,9 +18,11 @@ import type {
   BackendWashroom,
   BackendWashroomInfo,
 } from "@/lib/types/backend";
+import { salesStageLabel, type PreconSalesStage } from "@/lib/api/preconstruction";
 import {
   UI_PROPERTY_TYPES,
   type AuthUser,
+  type InventoryKind,
   type PropertyBadge,
   type PropertyDetail,
   type PropertyFact,
@@ -278,8 +280,47 @@ function resolveMediaUrl(raw: string | null | undefined): string {
 }
 
 function summaryImage(raw: BackendPropertySummary): string | null {
+  const featured = resolveMediaUrl(raw.featured_image_url);
+  if (featured) return featured;
   const url = resolveMediaUrl(raw.media?.media_url);
   return url || null;
+}
+
+function resolveInventoryKind(raw: BackendPropertySummary): InventoryKind {
+  const kind = String(raw.inventory_kind ?? "").trim().toLowerCase();
+  if (kind === "precon" || kind === "assignment") return kind;
+  const key = String(raw.listing_key ?? "").toLowerCase();
+  if (key.startsWith("precon-")) return "precon";
+  if (key.startsWith("assignment-")) return "assignment";
+  return "mls";
+}
+
+function resolveEntityId(
+  raw: BackendPropertySummary,
+  kind: InventoryKind,
+): number | null {
+  const direct = toNumber(raw.id);
+  if (direct !== null && direct > 0) return direct;
+  if (kind === "mls") return null;
+  const key = String(raw.listing_key ?? "");
+  const match = key.match(/^(?:precon|assignment)-(\d+)$/i);
+  return match ? Number(match[1]) : null;
+}
+
+function inventoryBadge(
+  raw: BackendPropertySummary,
+  kind: InventoryKind,
+): PropertyBadge | null {
+  if (kind === "precon") {
+    const stage = (raw.sales_stage || "").trim() as PreconSalesStage | "";
+    const label = stage ? salesStageLabel(stage as PreconSalesStage) : null;
+    if (label) return { label, tone: "precon" };
+    return { label: "Preconstruction", tone: "precon" };
+  }
+  if (kind === "assignment") {
+    return { label: "Assignment", tone: "assignment" };
+  }
+  return null;
 }
 
 function mapImages(media: BackendMedia[] | undefined): PropertyImage[] {
@@ -356,14 +397,22 @@ export function deriveUnitNumber(
 /* -------------------------------------------------------------------------- */
 
 export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary {
+  const inventoryKind = resolveInventoryKind(raw);
+  const entityId = resolveEntityId(raw, inventoryKind);
   const status = normalizeStatus(raw.standard_status);
-  const listPrice = toNumber(raw.list_price);
+  const listPrice =
+    toNumber(raw.list_price) ?? toNumber(raw.asking_price) ?? toNumber(raw.price);
   // Monthly rent. DDF / TRREB often fill total_actual_rent (or lease_amount)
   // AND still set list_price to the asking rent — treat any positive rent
   // field as a lease so For Rent / Watched grouping stays correct.
   const leaseAmount = toNumber(raw.lease_amount) ?? toNumber(raw.total_actual_rent);
-  const isLease = Boolean(leaseAmount && leaseAmount > 0);
-  const { label, uiType } = resolvePropertyType(raw.property_sub_type, raw.structure_type, raw.property_attached_yn);
+  const isLease =
+    inventoryKind === "mls" && Boolean(leaseAmount && leaseAmount > 0);
+  const { label, uiType } = resolvePropertyType(
+    raw.property_sub_type || (raw as { property_type?: string | null }).property_type,
+    raw.structure_type,
+    raw.property_attached_yn,
+  );
   const { municipality, community } = parseCityAndCommunity(
     raw.city,
     raw.city_region,
@@ -373,25 +422,84 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
   // building_area_total is the RESO primary; fall through LivingArea, the
   // DDF min/max band, above-grade, then a sqft mention in public remarks.
   const { sqft } = resolveSqft(raw);
+  const kindBadge = inventoryBadge(raw, inventoryKind);
+  const listingKey =
+    raw.listing_key?.trim() ||
+    (inventoryKind === "precon" && entityId != null
+      ? `precon-${entityId}`
+      : inventoryKind === "assignment" && entityId != null
+        ? `assignment-${entityId}`
+        : String(raw.id ?? ""));
+
+  const title =
+    (typeof raw.title === "string" && raw.title.trim()) ||
+    (typeof raw.project_name === "string" && raw.project_name.trim()) ||
+    null;
+  const address =
+    raw.unparsed_address?.trim() ||
+    (typeof raw.address === "string" && raw.address.trim()) ||
+    title ||
+    "Address not disclosed";
 
   return {
-    id: raw.listing_key,
-    address: raw.unparsed_address?.trim() || "Address not disclosed",
+    id: listingKey,
+    entityId,
+    inventoryKind,
+    slug: typeof raw.slug === "string" && raw.slug.trim() ? raw.slug.trim() : null,
+    title,
+    salesStage:
+      typeof raw.sales_stage === "string" && raw.sales_stage.trim()
+        ? raw.sales_stage.trim()
+        : null,
+    developerName:
+      (typeof raw.developer_name === "string" && raw.developer_name.trim()) ||
+      (typeof raw.builder_name === "string" && raw.builder_name.trim()) ||
+      null,
+    projectName:
+      typeof raw.project_name === "string" && raw.project_name.trim()
+        ? raw.project_name.trim()
+        : null,
+    builderName:
+      typeof raw.builder_name === "string" && raw.builder_name.trim()
+        ? raw.builder_name.trim()
+        : null,
+    address,
     // Domain: neighbourhood = Community, community = Municipality.
     neighbourhood: community,
-    community: municipality,
+    community: municipality || (raw.city?.trim() || null),
     price: isLease ? leaseAmount : listPrice,
     isLease,
-    beds: raw.bedrooms_total ?? null,
-    baths: raw.bathrooms_total_integer ?? null,
-    type: isLease && !uiType ? "Rental" : label,
-    propertySubType: raw.property_sub_type?.trim() || null,
+    beds: raw.bedrooms_total ?? toNumber((raw as { bedrooms?: unknown }).bedrooms) ?? null,
+    baths:
+      raw.bathrooms_total_integer ??
+      toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
+      null,
+    type:
+      inventoryKind === "precon"
+        ? "Preconstruction"
+        : inventoryKind === "assignment"
+          ? "Assignment"
+          : isLease && !uiType
+            ? "Rental"
+            : label,
+    propertySubType:
+      raw.property_sub_type?.trim() ||
+      (typeof (raw as { property_type?: string }).property_type === "string"
+        ? (raw as { property_type: string }).property_type.trim()
+        : null) ||
+      null,
     uiType: isLease ? "Rental" : uiType,
     sqft,
     status,
-    badge: deriveBadge(raw, status),
-    isFeatured: raw.is_featured === true || /^featured$/i.test(String(raw.badge ?? "").trim()),
-    mls: raw.listing_id?.trim() || raw.listing_key,
+    badge: kindBadge ?? deriveBadge(raw, status),
+    isFeatured:
+      raw.is_featured === true || /^featured$/i.test(String(raw.badge ?? "").trim()),
+    mls:
+      inventoryKind === "mls"
+        ? raw.listing_id?.trim() || raw.listing_key
+        : inventoryKind === "precon"
+          ? title || `Project #${entityId ?? listingKey}`
+          : title || `Assignment #${entityId ?? listingKey}`,
     image: summaryImage(raw),
     photosCount: raw.photos_count ?? 0,
     latitude: toNumber(raw.latitude),

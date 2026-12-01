@@ -25,8 +25,12 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import {
   DEFAULT_FILTER_SCHEMA,
+  SALES_STAGE_OPTIONS,
   TRANSACTION_OPTIONS,
+  isMlsTransaction,
   isPriceAllowed,
+  isSheetFieldVisible,
+  priceLabelForTransaction,
   priceOptionsForTransaction,
   type FilterSchema,
 } from "@/lib/search/filterSchema";
@@ -86,6 +90,9 @@ interface Draft {
   yearBuiltMin: string;
   yearBuiltMax: string;
   status: string;
+  salesStage: string;
+  developerName: string;
+  preconProperty: string;
   /** "" | openHouse | livestream — sale/rent only. */
   event: string;
 }
@@ -118,6 +125,9 @@ function draftFromQuery(query: ListingQuery): Draft {
     yearBuiltMin: str(query.yearBuiltMin),
     yearBuiltMax: str(query.yearBuiltMax),
     status: query.status ?? "",
+    salesStage: query.salesStage ?? "",
+    developerName: query.developerName ?? "",
+    preconProperty: query.preconPropertyId ? String(query.preconPropertyId) : "",
     event: query.livestream ? "livestream" : query.openHouse ? "openHouse" : "",
   };
 }
@@ -142,6 +152,9 @@ function emptyDraft(transaction: ListingTransaction = "sale"): Draft {
     yearBuiltMin: "",
     yearBuiltMax: "",
     status: "",
+    salesStage: "",
+    developerName: "",
+    preconProperty: "",
     event: "",
   };
 }
@@ -161,7 +174,10 @@ function countSheetFilters(query: ListingQuery): number {
     query.search,
     query.semantic,
     query.type,
-    query.transaction === "rent" || query.transaction === "sold" ? query.transaction : null,
+    query.transaction && query.transaction !== "sale" ? query.transaction : null,
+    query.salesStage,
+    query.developerName,
+    query.preconPropertyId,
     query.priceMin,
     query.priceMax,
     query.city,
@@ -234,7 +250,6 @@ export function MapFilters({
   const baseline = draftFromQuery(query);
   const dirty = !sameDraft(draft, baseline);
   const sheetFilterCount = countSheetFilters(query);
-  const draftRent = draft.transaction === "rent";
   const draftPriceOptions = priceOptionsForTransaction(schema, draft.transaction);
   const draftSortOptions =
     query.semantic || draft.sort === RELEVANCE_SORT.value
@@ -330,35 +345,49 @@ export function MapFilters({
       search = undefined;
     }
 
+    const mls = isMlsTransaction(draft.transaction);
     setPostalError(null);
     onChange({
       ...query,
       search,
       transaction: draft.transaction,
-      type: draft.homeType || undefined,
+      type: mls ? draft.homeType || undefined : undefined,
       sort: (draft.sort || undefined) as ListingSort | undefined,
       priceMin,
       priceMax,
       city: draft.city.trim() || undefined,
-      postalCodes,
+      postalCodes: mls ? postalCodes : undefined,
       bedsMin: num(draft.beds),
       bathsMin: num(draft.baths),
-      sqftMin,
-      sqftMax,
-      garagesMin: num(draft.garages),
-      storiesMin: num(draft.floors),
-      basement: (draft.basement || undefined) as ListingQuery["basement"] | undefined,
-      yearBuiltMin: num(draft.yearBuiltMin),
-      yearBuiltMax: num(draft.yearBuiltMax),
+      sqftMin: draft.transaction === "assignment" ? undefined : sqftMin,
+      sqftMax: draft.transaction === "assignment" ? undefined : sqftMax,
+      garagesMin: mls ? num(draft.garages) : undefined,
+      storiesMin: mls ? num(draft.floors) : undefined,
+      basement: mls
+        ? ((draft.basement || undefined) as ListingQuery["basement"] | undefined)
+        : undefined,
+      yearBuiltMin: mls ? num(draft.yearBuiltMin) : undefined,
+      yearBuiltMax: mls ? num(draft.yearBuiltMax) : undefined,
       status:
         draft.transaction === "sold"
           ? "Sold"
-          : draft.status || "Active",
+          : mls
+            ? draft.status || "Active"
+            : undefined,
       openHouse:
-        draft.transaction === "sold" || draft.event !== "openHouse" ? undefined : true,
+        !mls || draft.transaction === "sold" || draft.event !== "openHouse"
+          ? undefined
+          : true,
       livestream:
-        draft.transaction === "sold" || draft.event !== "livestream" ? undefined : true,
+        !mls || draft.transaction === "sold" || draft.event !== "livestream"
+          ? undefined
+          : true,
       soldWithinDays: draft.transaction === "sold" ? query.soldWithinDays : undefined,
+      salesStage: draft.transaction === "precon" ? draft.salesStage || undefined : undefined,
+      developerName:
+        draft.transaction === "precon" ? draft.developerName.trim() || undefined : undefined,
+      preconPropertyId:
+        draft.transaction === "assignment" ? num(draft.preconProperty) : undefined,
     });
     setSheetOpen(false);
     setPanelTab("filters");
@@ -469,7 +498,7 @@ export function MapFilters({
 
             <PanelPriceField
               id="map-sheet-price-min"
-              label={draftRent ? "Min rent" : "Min price"}
+              label={`Min ${priceLabelForTransaction(schema, draft.transaction).toLowerCase()}`}
               placeholder="No min"
               value={draft.priceMin}
               options={draftPriceOptions}
@@ -478,7 +507,7 @@ export function MapFilters({
 
             <PanelPriceField
               id="map-sheet-price-max"
-              label={draftRent ? "Max rent" : "Max price"}
+              label={`Max ${priceLabelForTransaction(schema, draft.transaction).toLowerCase()}`}
               placeholder="No max"
               value={draft.priceMax}
               options={draftPriceOptions}
@@ -516,31 +545,33 @@ export function MapFilters({
             </Field>
           </section>
 
-          <section className="space-y-3 border-t border-line pt-5">
-            <h3 className="text-small font-semibold text-ink">Home type</h3>
-            <div className="flex flex-wrap gap-2">
-              <ChipToggle
-                active={!draft.homeType}
-                onClick={() => setDraft((d) => ({ ...d, homeType: "" }))}
-              >
-                All
-              </ChipToggle>
-              {SEARCH_PROPERTY_TYPES.map((type) => (
+          {isMlsTransaction(draft.transaction) ? (
+            <section className="space-y-3 border-t border-line pt-5">
+              <h3 className="text-small font-semibold text-ink">Home type</h3>
+              <div className="flex flex-wrap gap-2">
                 <ChipToggle
-                  key={type}
-                  active={draft.homeType === type}
-                  onClick={() =>
-                    setDraft((d) => ({
-                      ...d,
-                      homeType: d.homeType === type ? "" : type,
-                    }))
-                  }
+                  active={!draft.homeType}
+                  onClick={() => setDraft((d) => ({ ...d, homeType: "" }))}
                 >
-                  {type}
+                  All
                 </ChipToggle>
-              ))}
-            </div>
-          </section>
+                {SEARCH_PROPERTY_TYPES.map((type) => (
+                  <ChipToggle
+                    key={type}
+                    active={draft.homeType === type}
+                    onClick={() =>
+                      setDraft((d) => ({
+                        ...d,
+                        homeType: d.homeType === type ? "" : type,
+                      }))
+                    }
+                  >
+                    {type}
+                  </ChipToggle>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <section className="space-y-4 border-t border-line pt-5">
             <div>
@@ -555,6 +586,7 @@ export function MapFilters({
               draft={draft}
               setDraft={setDraft}
               transaction={draft.transaction}
+              schema={schema}
               postalError={postalError}
               clearPostalError={() => setPostalError(null)}
             />
@@ -671,107 +703,176 @@ function FilterFields({
   draft,
   setDraft,
   transaction,
+  schema,
   postalError,
   clearPostalError,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
   transaction: ListingTransaction;
+  schema: FilterSchema;
   postalError: string | null;
   clearPostalError: () => void;
 }) {
+  const show = (field: Parameters<typeof isSheetFieldVisible>[2]) =>
+    isSheetFieldVisible(schema, transaction, field);
   const isSold = transaction === "sold";
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="City" htmlFor="map-sheet-city">
-          <Input
-            id="map-sheet-city"
-            placeholder="e.g. Toronto"
-            value={draft.city}
-            onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
-          />
-        </Field>
+      {show("city") || show("postal_code") ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {show("city") ? (
+            <Field label="City" htmlFor="map-sheet-city">
+              <Input
+                id="map-sheet-city"
+                placeholder="e.g. Toronto"
+                value={draft.city}
+                onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
+              />
+            </Field>
+          ) : null}
 
-        <Field
-          label="Postal code"
-          htmlFor="map-sheet-postal"
-          hint="L7A or L7A 3K9 — separate several with commas"
-          error={postalError}
-        >
-          <Input
-            id="map-sheet-postal"
-            placeholder="e.g. L7A, L6P 2K1"
-            autoCapitalize="characters"
-            autoComplete="postal-code"
-            value={draft.postal}
-            aria-invalid={postalError ? true : undefined}
-            onChange={(event) => {
-              clearPostalError();
-              setDraft((d) => ({ ...d, postal: event.target.value }));
-            }}
-          />
-        </Field>
-      </div>
-
-      <fieldset>
-        <legend className="text-small font-medium text-ink">Size (sq ft)</legend>
-        <div className="mt-1.5 grid grid-cols-2 gap-3">
-          <NumericInput
-            aria-label="Minimum square feet"
-            min={0}
-            max={100000}
-            placeholder="No min"
-            value={draft.sqftMin}
-            onChange={(event) => setDraft((d) => ({ ...d, sqftMin: event.target.value }))}
-          />
-          <NumericInput
-            aria-label="Maximum square feet"
-            min={0}
-            max={100000}
-            placeholder="No max"
-            value={draft.sqftMax}
-            onChange={(event) => setDraft((d) => ({ ...d, sqftMax: event.target.value }))}
-          />
-        </div>
-      </fieldset>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ChipField
-          label="Garages"
-          value={draft.garages}
-          options={GARAGE_OPTIONS}
-          suffix="+"
-          onChange={(garages) => setDraft((d) => ({ ...d, garages }))}
-        />
-        <ChipField
-          label="Floors"
-          value={draft.floors}
-          options={FLOOR_OPTIONS}
-          suffix="+"
-          onChange={(floors) => setDraft((d) => ({ ...d, floors }))}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <span className="block text-small font-medium text-ink">Basement</span>
-        <div className="flex flex-wrap gap-2">
-          {BASEMENT_OPTIONS.map((option) => (
-            <ChipToggle
-              key={option.value || "any"}
-              active={draft.basement === option.value}
-              onClick={() => setDraft((d) => ({ ...d, basement: option.value }))}
+          {show("postal_code") ? (
+            <Field
+              label="Postal code"
+              htmlFor="map-sheet-postal"
+              hint="L7A or L7A 3K9 — separate several with commas"
+              error={postalError}
             >
-              {option.label}
-            </ChipToggle>
-          ))}
+              <Input
+                id="map-sheet-postal"
+                placeholder="e.g. L7A, L6P 2K1"
+                autoCapitalize="characters"
+                autoComplete="postal-code"
+                value={draft.postal}
+                aria-invalid={postalError ? true : undefined}
+                onChange={(event) => {
+                  clearPostalError();
+                  setDraft((d) => ({ ...d, postal: event.target.value }));
+                }}
+              />
+            </Field>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
-      <MapYearBuiltFields draft={draft} setDraft={setDraft} />
+      {show("sqft") ? (
+        <fieldset>
+          <legend className="text-small font-medium text-ink">Size (sq ft)</legend>
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
+            <NumericInput
+              aria-label="Minimum square feet"
+              min={0}
+              max={100000}
+              placeholder="No min"
+              value={draft.sqftMin}
+              onChange={(event) => setDraft((d) => ({ ...d, sqftMin: event.target.value }))}
+            />
+            <NumericInput
+              aria-label="Maximum square feet"
+              min={0}
+              max={100000}
+              placeholder="No max"
+              value={draft.sqftMax}
+              onChange={(event) => setDraft((d) => ({ ...d, sqftMax: event.target.value }))}
+            />
+          </div>
+        </fieldset>
+      ) : null}
 
-      {!isSold ? (
+      {show("garages") || show("storeys") ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {show("garages") ? (
+            <ChipField
+              label="Garages"
+              value={draft.garages}
+              options={GARAGE_OPTIONS}
+              suffix="+"
+              onChange={(garages) => setDraft((d) => ({ ...d, garages }))}
+            />
+          ) : null}
+          {show("storeys") ? (
+            <ChipField
+              label="Floors"
+              value={draft.floors}
+              options={FLOOR_OPTIONS}
+              suffix="+"
+              onChange={(floors) => setDraft((d) => ({ ...d, floors }))}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {show("basement") ? (
+        <div className="space-y-1.5">
+          <span className="block text-small font-medium text-ink">Basement</span>
+          <div className="flex flex-wrap gap-2">
+            {BASEMENT_OPTIONS.map((option) => (
+              <ChipToggle
+                key={option.value || "any"}
+                active={draft.basement === option.value}
+                onClick={() => setDraft((d) => ({ ...d, basement: option.value }))}
+              >
+                {option.label}
+              </ChipToggle>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {show("year_built") ? <MapYearBuiltFields draft={draft} setDraft={setDraft} /> : null}
+
+      {show("sales_stage") || show("developer_name") || show("precon_property") ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {show("sales_stage") ? (
+            <Field label="Sales stage" htmlFor="map-sales-stage">
+              <Select
+                id="map-sales-stage"
+                value={draft.salesStage}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, salesStage: event.target.value }))
+                }
+              >
+                <option value="">Any</option>
+                {SALES_STAGE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {show("developer_name") ? (
+            <Field label="Developer" htmlFor="map-developer">
+              <Input
+                id="map-developer"
+                placeholder="Builder or developer name"
+                value={draft.developerName}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, developerName: event.target.value }))
+                }
+              />
+            </Field>
+          ) : null}
+          {show("precon_property") ? (
+            <Field label="Project ID" htmlFor="map-precon-property">
+              <NumericInput
+                id="map-precon-property"
+                min={1}
+                max={9_999_999}
+                placeholder="Linked precon project id"
+                value={draft.preconProperty}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, preconProperty: event.target.value }))
+                }
+              />
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!isSold && show("open_houses") ? (
         <Field label="Events" htmlFor="map-sheet-events">
           <Select
             id="map-sheet-events"

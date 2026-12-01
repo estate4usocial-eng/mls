@@ -57,6 +57,7 @@ import {
   hasActiveFilters,
   parseListingSearch,
 } from "@/lib/utils/searchParams";
+import { propertySummaryHref } from "@/lib/seo/urls";
 import { EMPTY, formatPriceCompact } from "@/lib/utils/format";
 import type { ListingQuery, PropertySummary } from "@/lib/types/domain";
 import type { GeocodeResult, MapCluster } from "@/lib/api/geo";
@@ -295,6 +296,14 @@ export function MapSearch() {
   }, []);
 
   const query = useMemo(() => parseListingSearch(params), [params]);
+
+  // Assignments rarely have coordinates — prefer the list experience.
+  useEffect(() => {
+    if (query.transaction !== "assignment") return;
+    const qs = buildListingQueryString({ ...query, view: undefined, page: undefined });
+    router.replace(qs ? `/listings?${qs}` : "/listings?transaction_type=assignment");
+  }, [query, router]);
+
   const polygon = query.polygon ?? null;
   const polyKey = serializePolygonParam(polygon);
   const filterQuery = useMemo(
@@ -561,8 +570,12 @@ export function MapSearch() {
   const basemap = MAP_BASEMAPS[prefs.basemap];
 
   const prefetchProperty = useCallback(
-    (id: string) => {
-      router.prefetch(`/property/${encodeURIComponent(id)}`);
+    (property: PropertySummary | string) => {
+      if (typeof property === "string") {
+        router.prefetch(`/property/${encodeURIComponent(property)}`);
+        return;
+      }
+      router.prefetch(propertySummaryHref(property));
     },
     [router],
   );
@@ -769,7 +782,7 @@ export function MapSearch() {
                       if (hoverClearRef.current) window.clearTimeout(hoverClearRef.current);
                       setActiveId(property.id);
                       setHoverPreviewId(property.id);
-                      prefetchProperty(property.id);
+                      prefetchProperty(property);
                     },
                     mouseout: () => {
                       if (hoverClearRef.current) window.clearTimeout(hoverClearRef.current);

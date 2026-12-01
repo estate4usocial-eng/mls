@@ -10,17 +10,27 @@
  * saved search against the API verbatim. `fromBackendParams` is the inverse
  * that rebuilds the /listings URL; the pair is round-trip tested.
  *
+ * Unified inventory: `transaction_type` may be sale|rent|sold|precon|assignment.
+ * The API also returns `inventory_kind` (mls|precon|assignment); prefer that
+ * when rehydrating sheet visibility / routing.
+ *
  * Alerts: `alert_cadence` drives the backend's saved-search email job
  * (mls-v2 services/saved_search_alerts.py), which replays `filters_json`
- * through `properties/filter/` and emails listings new since the last check.
- * The backend also accepts "instant", which it runs as daily; the UI offers
- * only what actually happens.
+ * through `properties/filter/` — including precon/assignment — and emails
+ * new matches since the last check. The backend also accepts "instant", which
+ * it runs as daily; the UI offers only what actually happens.
  */
 
 import { apiFetch } from "@/lib/api/client";
 import { SORT_TO_ORDERBY, toBackendParams } from "@/lib/api/properties";
 import { matchPropertyAgePreset } from "@/lib/search/listingFilterOptions";
-import type { ListingQuery, ListingSort } from "@/lib/types/domain";
+import { SALES_STAGE_OPTIONS } from "@/lib/search/filterSchema";
+import type {
+  InventoryKind,
+  ListingQuery,
+  ListingSort,
+  ListingTransaction,
+} from "@/lib/types/domain";
 import { formatPriceCompact } from "@/lib/utils/format";
 import { formatPostal } from "@/lib/utils/postal";
 import { backendStatusGroup, STATUS_TABS, statusParamForGroup } from "@/lib/utils/status";
@@ -60,6 +70,11 @@ export interface SavedSearch {
   id: number;
   name: string;
   filters: SavedFilters;
+  /**
+   * From the API response (`inventory_kind`). Prefer this over inferring from
+   * `filters.transaction_type` when restoring UI / routing.
+   */
+  inventoryKind: InventoryKind;
   alertCadence: AlertCadence;
   lastRunAt: string | null;
   lastResultCount: number | null;
@@ -71,11 +86,54 @@ interface BackendSavedSearch {
   id: number;
   name: string;
   filters_json?: Record<string, unknown> | null;
+  inventory_kind?: string | null;
   alert_cadence?: string;
   last_run_at?: string | null;
   last_result_count?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+}
+
+export function inventoryKindFromFilters(
+  filters: SavedFilters | Record<string, unknown> | null | undefined,
+): InventoryKind {
+  const txn = String(
+    (filters as SavedFilters | undefined)?.transaction_type ?? "",
+  )
+    .trim()
+    .toLowerCase();
+  if (txn === "precon") return "precon";
+  if (txn === "assignment") return "assignment";
+  return "mls";
+}
+
+function parseInventoryKind(raw: unknown): InventoryKind | null {
+  const value = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (value === "mls" || value === "precon" || value === "assignment") return value;
+  return null;
+}
+
+function parseTransactionType(
+  raw: string | undefined,
+  legacyRent = false,
+): ListingTransaction {
+  const txn = (raw ?? "").trim().toLowerCase();
+  if (txn === "sold") return "sold";
+  if (txn === "rent" || legacyRent) return "rent";
+  if (txn === "precon") return "precon";
+  if (txn === "assignment") return "assignment";
+  return "sale";
+}
+
+/** Map API inventory_kind → ListingQuery.transaction when filters are sparse. */
+function transactionFromInventoryKind(
+  kind: InventoryKind | null | undefined,
+): ListingTransaction | null {
+  if (kind === "precon") return "precon";
+  if (kind === "assignment") return "assignment";
+  return null;
 }
 
 function mapSavedSearch(row: BackendSavedSearch): SavedSearch {
@@ -87,6 +145,8 @@ function mapSavedSearch(row: BackendSavedSearch): SavedSearch {
     id: row.id,
     name: row.name,
     filters,
+    inventoryKind:
+      parseInventoryKind(row.inventory_kind) ?? inventoryKindFromFilters(filters),
     alertCadence: toAlertCadence(row.alert_cadence),
     lastRunAt: row.last_run_at ?? null,
     lastResultCount: row.last_result_count ?? null,
@@ -108,12 +168,22 @@ export function toSavedFilters(query: ListingQuery): SavedFilters {
     if (value === null || value === undefined || value === "") continue;
     out[key] = Array.isArray(value) ? value.join(",") : String(value);
   }
+  // Always persist transaction_type — including precon/assignment — so alerts
+  // and rehydrate hit the same inventory. Never remap non-MLS to sale.
+  out.transaction_type = query.transaction ?? "sale";
   // "newest" is the default ordering; storing it would make an otherwise
   // identical search compare unequal to one saved without it.
   if (out.orderby === SORT_TO_ORDERBY.newest) delete out.orderby;
   // With AI preferences, "Best match" is the default instead.
   if (query.semantic && out.orderby === SORT_TO_ORDERBY.relevance) delete out.orderby;
-  if (query.type) out[UI_TYPE_KEY] = query.type;
+  // MLS-only UI type; precon/assignment do not use home_type chips.
+  if (
+    query.type &&
+    query.transaction !== "precon" &&
+    query.transaction !== "assignment"
+  ) {
+    out[UI_TYPE_KEY] = query.type;
+  }
   return out;
 }
 
@@ -146,7 +216,10 @@ function parsePolygonJson(raw: string | undefined): ListingQuery["polygon"] {
 }
 
 /** `filters_json` → ListingQuery. Unknown keys are ignored. */
-export function fromBackendParams(filters: SavedFilters): ListingQuery {
+export function fromBackendParams(
+  filters: SavedFilters,
+  options?: { inventoryKind?: InventoryKind | null },
+): ListingQuery {
   const sort = (Object.entries(SORT_TO_ORDERBY).find(([, orderby]) => orderby === filters.orderby)?.[0] ??
     (filters.semantic ? "relevance" : "newest")) as ListingSort;
   const postal = (filters.postal_code ?? "").split(",").map((code) => code.trim()).filter(Boolean);
@@ -163,28 +236,44 @@ export function fromBackendParams(filters: SavedFilters): ListingQuery {
     ? HOME_TYPE_TO_UI[filters.home_type.toLowerCase()]
     : undefined;
 
+  // Prefer API inventory_kind when present; else filters_json.transaction_type.
+  const fromKind = transactionFromInventoryKind(options?.inventoryKind);
+  const transaction =
+    fromKind ?? parseTransactionType(filters.transaction_type, legacyRent);
+  const isNonMls = transaction === "precon" || transaction === "assignment";
+
   return {
     search: filters.search || undefined,
     city: filters.city || undefined,
-    // Searches saved before the Buy/Rent split have no transaction_type; they
-    // restore as Buy, the same default the URL parser applies.
-    transaction:
-      filters.transaction_type === "sold"
-        ? "sold"
-        : filters.transaction_type === "rent" || legacyRent
-          ? "rent"
-          : "sale",
+    transaction,
+    salesStage: filters.sales_stage || undefined,
+    developerName: filters.developer_name || undefined,
+    preconPropertyId: intParam(filters.precon_property),
     // Status tabs save as `status_group`; searches saved before that kept `status`.
-    status: statusParamForGroup(filters.status_group) ?? (filters.status || undefined),
-    type: legacyRent ? undefined : filters[UI_TYPE_KEY] || homeTypeUi || undefined,
+    // Non-MLS inventory ignores MLS status groups. Implicit `active` for
+    // sale/rent is the filter default — omit it so URL identity matches
+    // searches that never had `?status=`.
+    status: isNonMls
+      ? undefined
+      : filters.status_group === "active" &&
+          (transaction === "sale" || transaction === "rent")
+        ? undefined
+        : statusParamForGroup(filters.status_group) ?? (filters.status || undefined),
+    type: isNonMls
+      ? filters.property_type_group || undefined
+      : legacyRent
+        ? undefined
+        : filters[UI_TYPE_KEY] || homeTypeUi || undefined,
     hasLease: filters.has_lease === "true" || undefined,
     priceMin: intParam(filters.price_min),
     priceMax: intParam(filters.price_max),
     bedsMin: intParam(filters.bedrooms) ?? intParam(filters.beds_min),
     bathsMin: intParam(filters.bathrooms) ?? intParam(filters.baths_min),
     soldWithinDays: intParam(filters.sold_within_days),
-    sqftMin: intParam(filters.sqft_min),
-    sqftMax: intParam(filters.sqft_max),
+    sqftMin:
+      intParam(filters.sqft_min) ?? intParam(filters.building_area_min),
+    sqftMax:
+      intParam(filters.sqft_max) ?? intParam(filters.building_area_max),
     yearBuiltMin: intParam(filters.year_built_min),
     yearBuiltMax: intParam(filters.year_built_max),
     garagesMin: intParam(filters.garages_min),
@@ -208,19 +297,31 @@ export function fromBackendParams(filters: SavedFilters): ListingQuery {
     propertySubTypes: subTypes.length ? subTypes : undefined,
     postalCodes: postal.length ? postal : undefined,
     openHouse:
-      filters.has_livestream === "1" || filters.has_livestream === "true"
+      isNonMls ||
+      filters.has_livestream === "1" ||
+      filters.has_livestream === "true"
         ? undefined
         : filters.has_open_house === "1" || filters.has_open_house === "true" || undefined,
-    livestream:
-      filters.has_livestream === "1" ||
-      filters.has_livestream === "true" ||
-      filters.livestream === "1" ||
-      filters.livestream === "true" ||
-      undefined,
-    polygon: parsePolygonJson(filters.polygon),
-    semantic: filters.semantic?.trim() || undefined,
+    livestream: isNonMls
+      ? undefined
+      : filters.has_livestream === "1" ||
+          filters.has_livestream === "true" ||
+          filters.livestream === "1" ||
+          filters.livestream === "true" ||
+          undefined,
+    polygon: isNonMls ? undefined : parsePolygonJson(filters.polygon),
+    semantic: isNonMls ? undefined : filters.semantic?.trim() || undefined,
     sort: sort === "relevance" && !filters.semantic ? "newest" : sort,
   };
+}
+
+/**
+ * Rehydrate a saved search into a ListingQuery. Prefers response.inventory_kind
+ * so sheet visibility / card routing match the catalogue even if filters_json
+ * is sparse.
+ */
+export function savedSearchQuery(saved: SavedSearch): ListingQuery {
+  return fromBackendParams(saved.filters, { inventoryKind: saved.inventoryKind });
 }
 
 /**
@@ -233,12 +334,16 @@ export function searchIdentity(query: ListingQuery): string {
 }
 
 export function savedSearchIdentity(saved: SavedSearch): string {
-  return searchIdentity(fromBackendParams(saved.filters));
+  return searchIdentity(savedSearchQuery(saved));
 }
 
-/** Where "Run search" goes: the map when the search is a drawn area. */
+/** Where "Run search" goes: the map when the search is a drawn MLS area. */
 export function savedSearchHref(saved: SavedSearch): string {
-  const query = fromBackendParams(saved.filters);
+  const query = savedSearchQuery(saved);
+  // Assignments are list-first (few/no coordinates). Precon may use the map.
+  if (query.transaction === "assignment") {
+    return buildListingHref(query, "/listings");
+  }
   return buildListingHref(query, query.polygon ? "/map-search" : "/listings");
 }
 
@@ -255,12 +360,26 @@ const TYPE_PLURALS: Record<string, string> = {
   Rental: "Rentals",
 };
 
+function salesStageChip(stage: string): string {
+  const label =
+    SALES_STAGE_OPTIONS.find((option) => option.value === stage)?.label ?? stage;
+  return label;
+}
+
 /** Read-only chips describing a search, in a stable order. */
 export function describeCriteria(query: ListingQuery): string[] {
   const chips: string[] = [];
+  const isNonMls =
+    query.transaction === "precon" || query.transaction === "assignment";
   if (query.search) chips.push(`"${query.search}"`);
   if (query.city) chips.push(query.city);
   if (query.transaction === "rent") chips.push("For rent");
+  if (query.transaction === "sold") chips.push("Sold");
+  if (query.transaction === "precon") chips.push("Preconstruction");
+  if (query.transaction === "assignment") chips.push("Assignments");
+  if (query.salesStage) chips.push(salesStageChip(query.salesStage));
+  if (query.developerName) chips.push(query.developerName);
+  if (query.preconPropertyId) chips.push(`Project #${query.preconPropertyId}`);
   for (const code of query.postalCodes ?? []) chips.push(formatPostal(code));
   if (query.polygon?.length) {
     chips.push(
@@ -269,7 +388,8 @@ export function describeCriteria(query: ListingQuery): string[] {
         : "Drawn area",
     );
   }
-  if (query.status) {
+  // MLS status chips only — precon/assignment have no Active/Sold status group.
+  if (!isNonMls && query.status) {
     const group = backendStatusGroup(query.status);
     chips.push(STATUS_TABS.find((tab) => tab.group === group)?.label ?? query.status);
   }
@@ -312,7 +432,14 @@ export function describeCriteria(query: ListingQuery): string[] {
 
 /** Default name, e.g. "Condos in Vaughan under $900K". Max 120 chars (backend limit). */
 export function defaultSearchName(query: ListingQuery): string {
-  const subject = query.type ? (TYPE_PLURALS[query.type] ?? query.type) : "Homes";
+  const subject =
+    query.transaction === "precon"
+      ? "Preconstruction projects"
+      : query.transaction === "assignment"
+        ? "Assignments"
+        : query.type
+          ? (TYPE_PLURALS[query.type] ?? query.type)
+          : "Homes";
   const place = query.city
     ? query.city
     : query.postalCodes?.length
@@ -321,9 +448,12 @@ export function defaultSearchName(query: ListingQuery): string {
         ? "my drawn area"
         : query.search
           ? `"${query.search}"`
-          : null;
+          : query.developerName
+            ? query.developerName
+            : null;
 
   let name = place ? `${subject} in ${place}` : subject;
+  if (query.salesStage) name += ` · ${salesStageChip(query.salesStage)}`;
   if (query.priceMax) name += ` under ${formatPriceCompact(query.priceMax)}`;
   else if (query.priceMin) name += ` from ${formatPriceCompact(query.priceMin)}`;
   if (query.bedsMin) name += `, ${query.bedsMin}+ beds`;

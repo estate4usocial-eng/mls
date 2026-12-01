@@ -70,6 +70,28 @@ export interface BackendWashroom {
 export interface BackendPropertySummary {
   listing_key: string;
   listing_id: string | null;
+  /**
+   * Unified filter catalogue: mls (default) | precon | assignment.
+   * Precon/assignment rows share list_price / beds / baths / address fields
+   * plus kind-specific keys below.
+   */
+  inventory_kind?: "mls" | "precon" | "assignment" | string | null;
+  /** Numeric id for precon/assignment entities (also encoded in listing_key). */
+  id?: number | string | null;
+  slug?: string | null;
+  title?: string | null;
+  address?: string | null;
+  developer_name?: string | null;
+  sales_stage?: string | null;
+  project_name?: string | null;
+  builder_name?: string | null;
+  property_type?: string | null;
+  featured_image_url?: string | null;
+  detail_path?: string | null;
+  asking_price?: string | number | null;
+  price?: string | number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | string | null;
   list_price: string | null;
   lease_amount: string | null;
   /** Where most DDF rentals carry their monthly rent. Older backends omit it. */

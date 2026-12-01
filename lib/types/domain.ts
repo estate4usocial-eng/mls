@@ -37,17 +37,51 @@ export const SEARCH_PROPERTY_TYPES = UI_PROPERTY_TYPES.filter(
     type !== "Rental" && type !== "Open Houses" && type !== "Luxury",
 );
 
-/** For sale / For rent / Sold — backend `transaction_type`. */
-export type ListingTransaction = "sale" | "rent" | "sold";
+/**
+ * Backend `transaction_type` for unified listings search.
+ * `precon` / `assignment` switch inventory_kind away from MLS.
+ */
+export type ListingTransaction = "sale" | "rent" | "sold" | "precon" | "assignment";
+
+/** Which catalogue a filter/card row belongs to. */
+export type InventoryKind = "mls" | "precon" | "assignment";
 
 export interface PropertyBadge {
   label: string;
-  tone: "new" | "openHouse" | "livestream" | "priceDrop" | "sold" | "featured" | "exclusive";
+  tone:
+    | "new"
+    | "openHouse"
+    | "livestream"
+    | "priceDrop"
+    | "sold"
+    | "featured"
+    | "exclusive"
+    | "precon"
+    | "assignment";
 }
 
 export interface PropertySummary {
-  /** listing_key — the canonical id used in routes. */
+  /**
+   * Stable card id: MLS `listing_key`, or `precon-{id}` / `assignment-{id}`.
+   * Detail routing uses `inventoryKind` + `entityId` / slug — not this alone.
+   */
   id: string;
+  /** Numeric entity id for precon/assignment detail routes; null for MLS. */
+  entityId: number | null;
+  /** Catalogue this row belongs to (from `inventory_kind`). */
+  inventoryKind: InventoryKind;
+  /** Precon CMS slug when present. */
+  slug: string | null;
+  /** Card title override (project / assignment name). */
+  title: string | null;
+  /** Precon sales stage key (`coming_soon`, …). */
+  salesStage: string | null;
+  /** Precon developer / assignment builder. */
+  developerName: string | null;
+  /** Assignment project name. */
+  projectName: string | null;
+  /** Assignment builder name. */
+  builderName: string | null;
   address: string;
   /** city_region ?? subdivision_name — may be absent in the feed. */
   neighbourhood: string | null;
@@ -251,10 +285,17 @@ export interface ListingQuery {
   city?: string;
   status?: string;
   /**
-   * For sale (default), For rent, or Sold. Sent as `transaction_type`.
-   * Rent moves price filters onto monthly lease; Sold selects closed listings.
+   * For sale (default), For rent, Sold, Preconstruction, or Assignments.
+   * Sent as `transaction_type`. Rent moves price filters onto monthly lease;
+   * Sold selects closed MLS listings; precon/assignment switch inventory.
    */
   transaction?: ListingTransaction;
+  /** Precon `sales_stage` filter. */
+  salesStage?: string;
+  /** Precon developer name contains-filter. */
+  developerName?: string;
+  /** Assignment linked `precon_property` id. */
+  preconPropertyId?: number;
   type?: string;
   /**
    * Backend home_type values for multi-select chip filtering:

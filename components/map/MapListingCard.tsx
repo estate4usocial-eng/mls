@@ -10,11 +10,10 @@ import { CompareButton } from "@/components/property/CompareButton";
 import { SaveButton } from "@/components/property/SaveButton";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
+import { propertySummaryHref } from "@/lib/seo/urls";
 import type { PropertySummary } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
 import { EMPTY, formatLeasePrice, formatNumber, formatPrice } from "@/lib/utils/format";
-
-const propertyHref = (id: string) => `/property/${encodeURIComponent(id)}`;
 
 /** Sold homes lead with what they sold for, as on <PropertyCard>. */
 function headlinePrice(
@@ -42,7 +41,19 @@ function specs(property: PropertySummary): string {
 }
 
 function location(property: PropertySummary): string {
-  return [property.neighbourhood, property.community].filter(Boolean).join(", ") || EMPTY;
+  const kindMeta =
+    property.inventoryKind === "assignment"
+      ? property.projectName || property.builderName
+      : property.developerName;
+  return (
+    [kindMeta, [property.neighbourhood, property.community].filter(Boolean).join(", ") || null]
+      .filter(Boolean)
+      .join(" · ") || EMPTY
+  );
+}
+
+function cardTitle(property: PropertySummary): string {
+  return property.title || property.address;
 }
 
 /**
@@ -62,7 +73,9 @@ export const MapListingCard = forwardRef<
   }
 >(function MapListingCard({ property, active, onActivate, onShowOnMap }, ref) {
   const router = useRouter();
-  const { id, address, image, badge, photosCount, status } = property;
+  const { id, address, image, badge, photosCount, status, inventoryKind } = property;
+  const isMls = inventoryKind === "mls";
+  const title = cardTitle(property);
   const { locked, closePrice } = useSoldLock({
     soldLocked: property.soldLocked,
     status,
@@ -70,7 +83,7 @@ export const MapListingCard = forwardRef<
   });
   const price = headlinePrice(property, { locked, closePrice });
   const details = specs(property);
-  const href = propertyHref(id);
+  const href = propertySummaryHref(property);
   const prefetch = () => {
     router.prefetch(href);
   };
@@ -121,10 +134,10 @@ export const MapListingCard = forwardRef<
         <h3 className="mt-0.5 truncate text-small text-ink">
           <Link
             href={href}
-            aria-label={`${address}, ${price}`}
+            aria-label={`${title}, ${price}`}
             className="outline-none before:absolute before:inset-0 group-hover:text-navy"
           >
-            {address}
+            {title}
           </Link>
         </h3>
         <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
@@ -133,7 +146,7 @@ export const MapListingCard = forwardRef<
 
       {/* z-10 lifts these above the stretched link covering the row. */}
       <div className="z-10 flex shrink-0 flex-col items-end gap-2">
-        {status === "active" && (
+        {isMls && status === "active" && (
           <>
             <SaveButton listingKey={id} address={address} size="sm" />
             <CompareButton
@@ -148,7 +161,7 @@ export const MapListingCard = forwardRef<
           <button
             type="button"
             onClick={onShowOnMap}
-            aria-label={`Show ${address} on the map`}
+            aria-label={`Show ${title} on the map`}
             title="Show on map"
             className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-ink-muted shadow-card transition-colors hover:border-navy hover:text-navy"
           >
@@ -205,14 +218,14 @@ export function MapPreviewCard({
           <p className="text-small font-semibold text-ink">{price}</p>
           <h3 className="mt-0.5 truncate text-small text-ink">
             {ephemeral ? (
-              property.address
+              cardTitle(property)
             ) : (
               <Link
-                href={propertyHref(property.id)}
-                aria-label={`${property.address}, ${price}`}
+                href={propertySummaryHref(property)}
+                aria-label={`${cardTitle(property)}, ${price}`}
                 className="outline-none before:absolute before:inset-0 group-hover:text-navy"
               >
-                {property.address}
+                {cardTitle(property)}
               </Link>
             )}
           </h3>
@@ -221,7 +234,7 @@ export function MapPreviewCard({
           {!ephemeral && (
             <div className="relative z-10 mt-2 flex flex-wrap items-center gap-2">
               <p className="text-caption font-medium text-navy">View details →</p>
-              {property.status === "active" && (
+              {property.inventoryKind === "mls" && property.status === "active" && (
                 <CompareButton
                   listingKey={property.id}
                   address={property.address}

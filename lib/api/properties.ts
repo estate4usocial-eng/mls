@@ -102,17 +102,20 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
   // match must render the empty state — substitute listings are always wrong.
   // Status tabs select a GROUP ("Sold" also matches "Closed"/"Leased").
   const transaction = query.transaction ?? "sale";
+  const isNonMls = transaction === "precon" || transaction === "assignment";
   // Prefer an explicit status group. When the URL has none, For Sale / For Rent
   // must still exclude sold — otherwise map (and any caller that forgets
   // status=Active) mixes closed homes into the active catalogue.
-  const explicitGroup = backendStatusGroup(query.status);
-  const group =
-    explicitGroup ??
-    (query.status
-      ? undefined
-      : transaction === "sold"
-        ? "sold"
-        : "active");
+  // Precon/assignment ignore MLS status_group.
+  const explicitGroup = isNonMls ? undefined : backendStatusGroup(query.status);
+  const group = isNonMls
+    ? undefined
+    : explicitGroup ??
+      (query.status
+        ? undefined
+        : transaction === "sold"
+          ? "sold"
+          : "active");
   const sortKey =
     query.sort === "relevance" && !query.semantic ? "newest" : (query.sort ?? "newest");
   // Omit default "newest" — sorted active+sale queries are intermittent and
@@ -125,12 +128,12 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
     offset,
     search: query.search,
     city: query.city,
-    status: group ? undefined : query.status,
+    status: group ? undefined : isNonMls ? undefined : query.status,
     status_group: group ?? undefined,
     transaction_type: transaction,
     has_lease: query.hasLease ? "true" : undefined,
     orderby,
-    semantic: query.semantic,
+    semantic: isNonMls ? undefined : query.semantic,
     // Server-side since G1 — exact counts, no window cap.
     price_min: query.priceMin,
     price_max: query.priceMax,
@@ -140,38 +143,51 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
     baths_min: query.bathsMin,
     sold_within_days:
       transaction === "sold" ? query.soldWithinDays : undefined,
+    sales_stage: transaction === "precon" ? query.salesStage : undefined,
+    developer_name: transaction === "precon" ? query.developerName : undefined,
+    precon_property:
+      transaction === "assignment" ? query.preconPropertyId : undefined,
     sqft_min: effectiveSqftMin(query),
     sqft_max: query.sqftMax,
-    year_built_min: query.yearBuiltMin,
-    garages_min: query.garagesMin,
-    stories_min: query.storiesMin,
-    basement: query.basement,
+    building_area_min: effectiveSqftMin(query),
+    building_area_max: query.sqftMax,
+    year_built_min: isNonMls ? undefined : query.yearBuiltMin,
+    garages_min: isNonMls ? undefined : query.garagesMin,
+    stories_min: isNonMls ? undefined : query.storiesMin,
+    basement: isNonMls ? undefined : query.basement,
     // Repeatable: buildQuery() appends one key per entry, which DRF reads via
     // getlist(). Only sent when the caller passes real feed values.
-    property_sub_type: query.propertySubTypes?.length ? query.propertySubTypes : undefined,
-    home_type: query.homeTypes?.length
-      ? query.homeTypes
-      : query.type
-        ? HOME_TYPE_PARAM[query.type]
-        : undefined,
+    property_sub_type:
+      isNonMls || !query.propertySubTypes?.length ? undefined : query.propertySubTypes,
+    home_type: isNonMls
+      ? undefined
+      : query.homeTypes?.length
+        ? query.homeTypes
+        : query.type
+          ? HOME_TYPE_PARAM[query.type]
+          : undefined,
+    property_type_group:
+      transaction === "assignment" && query.type ? query.type : undefined,
     // Matched against the listing description (public_remarks), OR'ed.
     keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
-    year_built_max: query.yearBuiltMax,
-    stories_max: query.storiesMax,
-    maintenance_fee_min: query.feeMin,
-    maintenance_fee_max: query.feeMax,
-    listed_since: query.listedSince,
-    structure_type: query.buildingType,
-    common_interest: query.ownership,
+    year_built_max: isNonMls ? undefined : query.yearBuiltMax,
+    stories_max: isNonMls ? undefined : query.storiesMax,
+    maintenance_fee_min: isNonMls ? undefined : query.feeMin,
+    maintenance_fee_max: isNonMls ? undefined : query.feeMax,
+    listed_since: isNonMls ? undefined : query.listedSince,
+    structure_type: isNonMls ? undefined : query.buildingType,
+    common_interest: isNonMls ? undefined : query.ownership,
     lat_min: query.bounds?.latMin,
     lat_max: query.bounds?.latMax,
     lng_min: query.bounds?.lngMin,
     lng_max: query.bounds?.lngMax,
-    polygon: query.polygon ? JSON.stringify(query.polygon) : undefined,
+    polygon: isNonMls ? undefined : query.polygon ? JSON.stringify(query.polygon) : undefined,
     // Backend normalises spaces/case; FSAs prefix-match, full codes are exact.
-    postal_code: query.postalCodes?.length ? query.postalCodes.join(",") : undefined,
-    has_open_house: query.livestream ? undefined : query.openHouse ? "1" : undefined,
-    has_livestream: query.livestream ? "1" : undefined,
+    postal_code:
+      isNonMls || !query.postalCodes?.length ? undefined : query.postalCodes.join(","),
+    has_open_house:
+      isNonMls || query.livestream ? undefined : query.openHouse ? "1" : undefined,
+    has_livestream: isNonMls ? undefined : query.livestream ? "1" : undefined,
     allow_fallback: "false",
   };
 }

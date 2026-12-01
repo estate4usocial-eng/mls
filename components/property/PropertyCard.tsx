@@ -11,6 +11,7 @@ import { CompareButton } from "@/components/property/CompareButton";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { rememberListingsScroll } from "@/lib/hooks/useListingsScrollRestore";
+import { propertySummaryHref } from "@/lib/seo/urls";
 import type { PropertySummary } from "@/lib/types/domain";
 import {
   EMPTY,
@@ -47,7 +48,7 @@ export function PropertyCard({
   layout?: boolean;
 }) {
   const router = useRouter();
-  const href = `/property/${encodeURIComponent(property.id)}`;
+  const href = propertySummaryHref(property);
   const prefetch = () => {
     router.prefetch(href);
   };
@@ -69,9 +70,20 @@ export function PropertyCard({
     statusChangedAt,
     closePrice,
     closeDate,
+    inventoryKind,
+    developerName,
+    projectName,
+    builderName,
+    title,
   } = property;
-
-  const location = [neighbourhood, community].filter(Boolean).join(", ");
+  const isMls = inventoryKind === "mls";
+  const headline = title || address;
+  const metaLine = [
+    inventoryKind === "assignment" ? projectName || builderName : developerName,
+    [neighbourhood, community].filter(Boolean).join(", ") || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const { locked: soldLocked, closePrice: revealedClose } = useSoldLock({
     soldLocked: property.soldLocked,
@@ -135,7 +147,7 @@ export function PropertyCard({
 
         {soldLocked && <SoldLockedOverlay dense className="rounded-t-surface" />}
 
-        {status === "active" && (
+        {isMls && status === "active" && (
           <>
             {/* z-10 keeps these above the stretched card link below them. */}
             <SaveButton
@@ -195,18 +207,21 @@ export function PropertyCard({
           <Link
             href={href}
             onClick={rememberListingsScroll}
-            aria-label={`${address}${soldLocked ? ", sold" : headlinePrice === null ? "" : `, ${isSold ? "sold for " : ""}${isLease ? formatLeasePrice(headlinePrice) : formatPrice(headlinePrice)}`}`}
+            aria-label={`${headline}${soldLocked ? ", sold" : headlinePrice === null ? "" : `, ${isSold ? "sold for " : ""}${isLease ? formatLeasePrice(headlinePrice) : formatPrice(headlinePrice)}`}`}
             className="outline-none before:absolute before:inset-0 before:rounded-surface focus-visible:before:outline-1 focus-visible:before:outline-offset-2 focus-visible:before:outline-navy/40"
           >
-            {address}
+            {headline}
           </Link>
         </h3>
         <p className="mt-0.5 text-caption text-ink-muted">
-          {location || EMPTY}
+          {metaLine || EMPTY}
           {isSold && soldOn && (
             <span className="ml-1.5">· Sold {formatDate(soldOn)}</span>
           )}
         </p>
+        {!isMls && title && address && title !== address ? (
+          <p className="mt-0.5 text-caption text-ink-muted">{address}</p>
+        ) : null}
 
         {/* Absorbs the leftover height so the specs block sits flush with the
             bottom of every card in a row, whatever height the address wraps to. */}
@@ -221,7 +236,9 @@ export function PropertyCard({
             value={sqft === null ? EMPTY : `${formatNumber(sqft)} sq ft`}
           />
         </dl>
-        <p className="mt-2 text-caption text-ink-muted">MLS® {mls}</p>
+        <p className="mt-2 text-caption text-ink-muted">
+          {isMls ? `MLS® ${mls}` : mls}
+        </p>
       </div>
     </motion.article>
   );

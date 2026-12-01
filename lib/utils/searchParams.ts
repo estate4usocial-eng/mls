@@ -90,7 +90,7 @@ function parseHomeTypes(value: string | string[] | undefined): string[] | undefi
 }
 
 /**
- * `transaction_type=sale|rent|sold` (aliases `tx=`).
+ * `transaction_type=sale|rent|sold|precon|assignment` (aliases `tx=`).
  * `type=Rental` is the pre-`tx` spelling and still means Rent.
  */
 function parseTransaction(params: RawParams): {
@@ -110,6 +110,8 @@ function parseTransaction(params: RawParams): {
     : typeRaw || mappedHomeType;
   if (raw === "sold") return { transaction: "sold", type };
   if (raw === "rent" || legacyRent) return { transaction: "rent", type };
+  if (raw === "precon") return { transaction: "precon", type };
+  if (raw === "assignment") return { transaction: "assignment", type };
   return { transaction: "sale", type };
 }
 
@@ -154,8 +156,11 @@ export function parseListingParams(params: RawParams): ListingQuery {
     bedsMin: int(pick(params, "bedrooms", "beds_min", "beds")),
     bathsMin: int(pick(params, "bathrooms", "baths_min", "baths")),
     soldWithinDays: int(pick(params, "sold_within_days", "soldWithinDays")),
-    sqftMin: int(pick(params, "sqft_min", "sqftMin")),
-    sqftMax: int(pick(params, "sqft_max", "sqftMax")),
+    salesStage: pick(params, "sales_stage", "salesStage") || undefined,
+    developerName: pick(params, "developer_name", "developerName") || undefined,
+    preconPropertyId: int(pick(params, "precon_property", "preconProperty")),
+    sqftMin: int(pick(params, "sqft_min", "sqftMin", "building_area_min")),
+    sqftMax: int(pick(params, "sqft_max", "sqftMax", "building_area_max")),
     yearBuiltMin: int(pick(params, "year_built_min", "yearBuiltMin")),
     garagesMin: int(pick(params, "garages_min", "garages")),
     storiesMin: int(pick(params, "stories_min", "floors")),
@@ -216,9 +221,16 @@ export function buildListingQueryString(
     // primary sale/rent/sold control; status remains for staff / deep links.
     params.set("status", query.status);
   }
-  // Sale is the default — only rent/sold are written.
+  // Sale is the default — only non-sale transactions are written.
   if (query.transaction === "rent") params.set("transaction_type", "rent");
   if (query.transaction === "sold") params.set("transaction_type", "sold");
+  if (query.transaction === "precon") params.set("transaction_type", "precon");
+  if (query.transaction === "assignment") params.set("transaction_type", "assignment");
+  if (query.salesStage) params.set("sales_stage", query.salesStage);
+  if (query.developerName) params.set("developer_name", query.developerName);
+  if (query.preconPropertyId) {
+    params.set("precon_property", String(query.preconPropertyId));
+  }
   if (query.homeTypes?.length) {
     for (const homeType of query.homeTypes) {
       params.append("home_type", homeType);
@@ -299,11 +311,16 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.homeTypes?.length ||
       query.transaction === "rent" ||
       query.transaction === "sold" ||
+      query.transaction === "precon" ||
+      query.transaction === "assignment" ||
       query.priceMin ||
       query.priceMax ||
       query.bedsMin ||
       query.bathsMin ||
       query.soldWithinDays ||
+      query.salesStage ||
+      query.developerName ||
+      query.preconPropertyId ||
       query.sqftMin ||
       query.sqftMax ||
       query.yearBuiltMin ||
