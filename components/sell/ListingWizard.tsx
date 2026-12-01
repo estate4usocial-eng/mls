@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button, LinkButton } from "@/components/ui/Button";
+import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
 import { ListingWizardForm } from "@/components/sell/ListingWizardForm";
 import type { ListingFormPrefs } from "@/components/sell/form";
+import { PURPOSE_OPTIONS, purposeLabel } from "@/components/sell/purposeOptions";
 import { usePhoneGate } from "@/lib/hooks/usePhoneGate";
 import {
   isEditable,
@@ -16,29 +18,12 @@ import {
 import { formatDate } from "@/lib/utils/format";
 import { useMySubmissions, useSubmission } from "@/lib/queries/submissions";
 
-const PURPOSE_TILES: Array<{
-  value: SubmissionPurpose;
-  title: string;
-  body: string;
-}> = [
-  { value: "sale", title: "For sale", body: "List a home you want to sell." },
-  { value: "rent", title: "For rent", body: "List a home or unit to lease." },
-  {
-    value: "assignment",
-    title: "Assignment",
-    body: "List a pre-construction contract before closing.",
-  },
-];
-
 /**
  * List-your-property entry point.
  *
- * 1. Gate: the backend refuses to submit without a verified phone, so the
- *    wizard only opens behind usePhoneGate. A verified user skips the intro.
- * 2. Resolve what to edit: `?id=` (from My listings → Continue editing), else
- *    offer to resume the newest draft rather than silently starting a second.
- * 3. Hand off to ListingWizardForm, keyed by submission id so it initialises
- *    its state from the chosen record exactly once.
+ * 1. Gate: phone verification via usePhoneGate before the wizard opens.
+ * 2. Resolve draft: `?id=` or offer to resume the newest editable draft.
+ * 3. Hand off to ListingWizardForm keyed by submission id.
  *
  * `prefs` come from `?purpose=` / address query params for a smooth handoff.
  */
@@ -71,7 +56,7 @@ export function ListingWizard({
           intent={assignment ? "sell_assignment" : "sell_valuation"}
           sourcePage="/sell/list"
           headline="Prefer we call you?"
-          blurb="Share a few details and a HomeAtlas advisor will follow up — no long form required."
+          blurb="Share a few details and a HomeAtlas advisor will follow up within one business day."
           submitLabel="Request a call"
           messageLines={[
             assignment
@@ -99,6 +84,7 @@ export function ListingWizard({
       <IntroCard
         signedIn={Boolean(user)}
         purpose={localPurpose}
+        purposeFromQuery={Boolean(prefs?.purpose)}
         onSelectPurpose={setLocalPurpose}
         onStart={() => gate(() => setStarted(true))}
         onCallMe={() => setShowCallMe(true)}
@@ -116,61 +102,55 @@ export function ListingWizard({
 function IntroCard({
   signedIn,
   purpose,
+  purposeFromQuery,
   onSelectPurpose,
   onStart,
   onCallMe,
 }: {
   signedIn: boolean;
   purpose: SubmissionPurpose | null;
+  purposeFromQuery: boolean;
   onSelectPurpose: (value: SubmissionPurpose) => void;
   onStart: () => void;
   onCallMe: () => void;
 }) {
   return (
-    <div className="rounded-surface border border-line bg-surface p-6 shadow-card md:p-8">
-      <h2 className="text-center text-h2 text-ink">List your property or assignment</h2>
-      <p className="mx-auto mt-2 max-w-md text-center text-small text-ink-muted">
-        About five minutes. Our team reviews every submission before it goes live.
+    <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
+      <h2 className="text-h2 text-ink">What are you listing?</h2>
+      <p className="mt-2 max-w-xl text-small text-ink-muted">
+        Choose a type to continue. Our team reviews every submission before it publishes.
         {signedIn
-          ? " We’ll confirm your phone number first so buyers’ inquiries reach a real person."
+          ? " We’ll confirm your phone number first so buyer inquiries reach a real person."
           : " Sign in and confirm your phone number to get started."}
       </p>
 
-      <fieldset className="mt-8">
-        <legend className="mb-3 text-small font-medium text-ink">What are you listing?</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {PURPOSE_TILES.map((tile) => {
-            const selected = purpose === tile.value;
-            return (
-              <button
-                key={tile.value}
-                type="button"
-                onClick={() => onSelectPurpose(tile.value)}
-                className={
-                  selected
-                    ? "rounded-control border border-navy bg-navy/5 px-4 py-3 text-left"
-                    : "rounded-control border border-line bg-surface px-4 py-3 text-left hover:border-navy/30"
-                }
-                aria-pressed={selected}
-              >
-                <span className="block text-small font-semibold text-ink">{tile.title}</span>
-                <span className="mt-1 block text-caption text-ink-muted">{tile.body}</span>
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      {purposeFromQuery && purpose && (
+        <p className="mt-4 inline-flex rounded-control bg-navy-tint px-3 py-1.5 text-caption font-medium text-navy">
+          Starting a {purposeLabel(purpose).toLowerCase()} listing
+        </p>
+      )}
+
+      <div className="mt-6">
+        <OptionCardGroup
+          name="list-intro-purpose"
+          label="Listing type"
+          options={PURPOSE_OPTIONS}
+          value={purpose}
+          onChange={onSelectPurpose}
+        />
+      </div>
 
       <Button
         variant="primary"
         size="lg"
-        className="mt-6 w-full"
+        className="mt-6 w-full sm:w-auto sm:min-w-48"
         onClick={onStart}
         disabled={!purpose}
       >
         Get started
       </Button>
-      <p className="mt-4 text-center text-caption text-ink-muted">
+
+      <p className="mt-4 text-caption text-ink-muted">
         Prefer not to fill the form?{" "}
         <button
           type="button"
@@ -186,7 +166,11 @@ function IntroCard({
 
 function LoadingCard() {
   return (
-    <div className="space-y-4 rounded-surface border border-line bg-surface p-6" role="status" aria-label="Loading">
+    <div
+      className="space-y-4 rounded-surface border border-line bg-surface p-6"
+      role="status"
+      aria-label="Loading"
+    >
       <Skeleton className="h-7 w-full" />
       <Skeleton className="h-6 w-1/2" />
       <Skeleton className="h-11 w-full" />
@@ -210,13 +194,13 @@ function ResumeById({ id, prefs }: { id: number; prefs: ListingFormPrefs }) {
   }
   if (!isEditable(query.data.status)) {
     return (
-      <div className="rounded-surface border border-line bg-surface p-6 text-center">
+      <div className="rounded-surface border border-line bg-surface p-6">
         <h2 className="text-h3 text-ink">This listing can no longer be edited</h2>
         <p className="mt-2 text-small text-ink-muted">
           It is {query.data.status_label.toLowerCase()}. Our team will be in touch if anything
           changes.
         </p>
-        <div className="mt-5 flex justify-center gap-3">
+        <div className="mt-5 flex flex-wrap gap-3">
           <LinkButton href="/watched?tab=listings" variant="secondary">
             My listings
           </LinkButton>
@@ -234,16 +218,9 @@ function ResumeLatest({ prefs }: { prefs: ListingFormPrefs }) {
   const [choice, setChoice] = useState<"ask" | "resume" | "new">("ask");
   const query = useMySubmissions();
 
-  /*
-   * Freeze the draft decision on the first result. The form invalidates this
-   * query on every save, and a live `latest` would flip a fresh wizard into the
-   * "continue your draft?" prompt right after it created that draft.
-   * (Adjusting state during render — React's pattern for derived-once state.)
-   */
   const [resolved, setResolved] = useState(false);
   const [latest, setLatest] = useState<ListingSubmission | null>(null);
   if (!resolved && !query.isPending) {
-    // A failed lookup shouldn't block listing — just start fresh.
     const drafts = (query.data ?? []).filter((s) => isEditable(s.status));
     setLatest(drafts[0] ?? null);
     setResolved(true);
@@ -252,7 +229,7 @@ function ResumeLatest({ prefs }: { prefs: ListingFormPrefs }) {
 
   if (latest && choice === "ask") {
     return (
-      <div className="rounded-surface border border-line bg-surface p-6 shadow-card md:p-8">
+      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
         <h2 className="text-h2 text-ink">
           {latest.status === "needs_changes" ? "A listing needs your changes" : "Continue your draft?"}
         </h2>
@@ -261,7 +238,7 @@ function ResumeLatest({ prefs }: { prefs: ListingFormPrefs }) {
           {latest.city ? `, ${latest.city}` : ""} · last saved {formatDate(latest.updated_at)}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button variant="primary" className="flex-1" onClick={() => setChoice("resume")}>
+          <Button variant="primary" className="min-w-40" onClick={() => setChoice("resume")}>
             Continue your draft
           </Button>
           <Button variant="secondary" onClick={() => setChoice("new")}>

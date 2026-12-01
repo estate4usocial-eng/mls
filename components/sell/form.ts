@@ -114,7 +114,7 @@ export function stepOfField(field: string): number | null {
   return index === -1 ? null : index;
 }
 
-/** Optional URL/query prefs for a fresh listing (purpose deep-link, AVM handoff). */
+/** Optional URL/query prefs for a fresh listing (purpose deep-link, evaluation handoff). */
 export interface ListingFormPrefs {
   purpose?: SubmissionPurpose | null;
   address_line_1?: string;

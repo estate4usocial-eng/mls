@@ -9,7 +9,6 @@ import { getQueryClient, getServerSession, prefetchSubmission } from "@/lib/quer
 export const metadata: Metadata = {
   title: "List your property",
   description: "Submit a home for sale, a rental or a pre-construction assignment for review.",
-  // A per-user form with nothing to rank; keep it out of the index.
   robots: { index: false, follow: true },
 };
 
@@ -36,9 +35,8 @@ function prefsFromSearch(
 }
 
 /**
- * /sell/list — thin server wrapper. `?id=` (from My listings → Continue
- * editing) and `?purpose=` / address handoff from evaluation are read here
- * and passed down, so the client wizard needs no useSearchParams / Suspense.
+ * /sell/list — thin server wrapper. `?id=` and `?purpose=` / address handoff
+ * are read here and passed down (no client useSearchParams / Suspense).
  */
 export default async function ListPropertyPage({
   searchParams,
@@ -51,10 +49,6 @@ export default async function ListPropertyPage({
   const submissionId = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   const prefs = prefsFromSearch(params);
 
-  // Open the wizard straight onto the draft (docs/06 Phase 3). Per-user, and
-  // this page reads cookies + searchParams, so it renders per request. A
-  // 403/404 fails the prefetch, which is left out of the dehydrated state; the
-  // wizard then fetches and shows its own error.
   const client = getQueryClient();
   if (submissionId !== null) {
     const session = await getServerSession();
@@ -63,17 +57,16 @@ export default async function ListPropertyPage({
 
   return (
     <>
-      <section className="bg-navy py-12">
+      <section className="border-b border-line bg-surface-alt py-10 sm:py-12">
         <div className="container-page">
           <Eyebrow>List with HomeAtlas</Eyebrow>
-          <h1 className="mt-3 max-w-2xl text-h1 text-white">List your property or assignment</h1>
-          <p className="mt-2 max-w-xl text-small text-white/70">
-            Every submission is reviewed by our team before it goes live. Your contact details stay
-            private.
+          <h1 className="mt-3 max-w-2xl text-h1 text-ink">List your property or assignment</h1>
+          <p className="mt-2 max-w-xl text-small text-ink-muted">
+            About five minutes. Every submission is reviewed by our team before it goes live.
           </p>
         </div>
       </section>
-      <section className="bg-surface-alt py-10 sm:py-14">
+      <section className="bg-surface py-10 sm:py-14">
         <div className="container-page">
           <div className="mx-auto w-full max-w-3xl">
             <HydrationBoundary state={dehydrate(client)}>

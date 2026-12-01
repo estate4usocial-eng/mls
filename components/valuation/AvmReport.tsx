@@ -249,7 +249,7 @@ export function AvmReport({ result }: { result: ValuationResult }) {
             <h3 className="text-h3 text-navy">How to read this estimate</h3>
             <p className="mt-1 max-w-2xl text-caption text-ink-muted">
               Four plain-language numbers from the automated valuation model
-              (AVM). This is a market guide, not a formal appraisal.
+              This is a market guide, not a formal appraisal.
             </p>
           </div>
         </div>
@@ -508,7 +508,7 @@ function confidenceHint(result: ValuationResult): string {
   if (result.confidenceStars >= 3) {
     return "Decent sold coverage nearby. Useful as a guide, not a final list price.";
   }
-  return "Thin sold evidence nearby. Ask an agent for a firmer CMA.";
+  return "Thin sold evidence nearby. Ask an advisor for a firmer review.";
 }
 
 function Stars({ count }: { count: number }) {

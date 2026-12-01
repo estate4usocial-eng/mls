@@ -367,10 +367,10 @@ const NO_SUGGESTIONS: AddressSuggestion[] = [];
 
 function friendlyEstimateMessage(message: string | null | undefined): string {
   const fallback =
-    "We couldn't find enough nearby sold or active listings to price this home. Try another address, or ask an agent for a manual CMA.";
+    "We couldn't find enough nearby sold or active listings to price this home. Try another address, or request a free advisor review.";
   if (!message) return fallback;
   if (/latitude|longitude|geolocat/i.test(message)) {
-    return "We couldn't locate this address on the map. Try another nearby listing, or ask an agent for a manual CMA.";
+    return "We couldn't locate this address on the map. Try another nearby listing, or request a free advisor review.";
   }
   return message;
 }
@@ -381,6 +381,93 @@ function listHrefFromSubject(subject: ValuationSubject | null): string {
   if (subject?.city) params.set("city", subject.city);
   if (subject?.postalCode) params.set("postal", subject.postalCode);
   return `/sell/list?${params.toString()}`;
+}
+
+function NextStepsPanel({
+  listHref,
+  showAdvisor,
+  onShowAdvisor,
+  onHideAdvisor,
+  address,
+  subject,
+  result,
+  recovery = false,
+}: {
+  listHref: string;
+  showAdvisor: boolean;
+  onShowAdvisor: () => void;
+  onHideAdvisor: () => void;
+  address: string;
+  subject: ValuationSubject | null;
+  result: ValuationResult;
+  /** Estimate failed — lead with advisor review. */
+  recovery?: boolean;
+}) {
+  if (showAdvisor) {
+    return (
+      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
+        <CallMeLeadForm
+          bare
+          intent="sell_valuation"
+          sourcePage="/home-evaluation"
+          headline="Request a free advisor review"
+          blurb="An advisor will review nearby solds and follow up with a firmer number within one business day."
+          submitLabel="Request advisor review"
+          messageLines={[
+            "Home evaluation — advisor review request.",
+            address ? `Property: ${address}` : null,
+            result.market > 0 ? `Estimate mid: ${formatPrice(result.market)}` : null,
+            result.market > 0
+              ? `Estimate range: ${formatPrice(result.low)} – ${formatPrice(result.high)}`
+              : null,
+          ].filter(Boolean) as string[]}
+          metadata={{
+            property_context: {
+              address: address || null,
+              city: subject?.city || null,
+              postal_code: subject?.postalCode || null,
+              estimate_market: result.market > 0 ? result.market : null,
+              estimate_low: result.market > 0 ? result.low : null,
+              estimate_high: result.market > 0 ? result.high : null,
+            },
+          }}
+          onCancel={onHideAdvisor}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
+      <h3 className="text-h3 text-ink">{recovery ? "Get help from an advisor" : "Next steps"}</h3>
+      <p className="mt-1.5 max-w-xl text-small text-ink-muted">
+        {recovery
+          ? "An advisor can still review this property and call you with a professional opinion."
+          : "Ready to list, or want an advisor to review this estimate with you?"}
+      </p>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {recovery ? (
+          <>
+            <Button variant="primary" onClick={onShowAdvisor}>
+              Request a free advisor review
+            </Button>
+            <LinkButton href={listHref} variant="secondary">
+              Start a listing anyway
+            </LinkButton>
+          </>
+        ) : (
+          <>
+            <LinkButton href={listHref} variant="primary">
+              Ready to sell? Start listing
+            </LinkButton>
+            <Button variant="secondary" onClick={onShowAdvisor}>
+              Request a free advisor review
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function ResultCard({
@@ -398,56 +485,35 @@ function ResultCard({
   const address = subject?.address ?? "";
   const listHref = listHrefFromSubject(subject);
 
-  const advisorForm = showAdvisor ? (
-    <CallMeLeadForm
-      intent="sell_valuation"
-      sourcePage="/home-evaluation"
-      headline="Request a free advisor CMA"
-      blurb="An advisor will review nearby solds and call you with a firmer number."
-      submitLabel="Request advisor CMA"
-      messageLines={[
-        "Home evaluation — advisor CMA request.",
-        address ? `Property: ${address}` : null,
-        result.market > 0 ? `AVM mid: ${formatPrice(result.market)}` : null,
-        result.market > 0
-          ? `AVM range: ${formatPrice(result.low)} – ${formatPrice(result.high)}`
-          : null,
-      ].filter(Boolean) as string[]}
-      metadata={{
-        property_context: {
-          address: address || null,
-          city: subject?.city || null,
-          postal_code: subject?.postalCode || null,
-          avm_market: result.market > 0 ? result.market : null,
-          avm_low: result.market > 0 ? result.low : null,
-          avm_high: result.market > 0 ? result.high : null,
-        },
-      }}
-      onCancel={() => setShowAdvisor(false)}
+  const nextSteps = (recovery = false) => (
+    <NextStepsPanel
+      listHref={listHref}
+      showAdvisor={showAdvisor}
+      onShowAdvisor={() => setShowAdvisor(true)}
+      onHideAdvisor={() => setShowAdvisor(false)}
+      address={address}
+      subject={subject}
+      result={result}
+      recovery={recovery}
     />
-  ) : null;
+  );
 
   // A zero market value means every fallback (sold, proxy, active, trend) failed.
   if (result.market <= 0) {
     return (
-      <div className="space-y-5">
-        <div className="rounded-surface border border-line bg-surface p-6 text-center shadow-card">
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
           <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
           <p className="mt-2 text-small text-ink-muted">
             {friendlyEstimateMessage(result.message)}
           </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5">
             <Button variant="secondary" onClick={onRestart}>
               Try another address
             </Button>
-            {!showAdvisor && (
-              <Button variant="primary" onClick={() => setShowAdvisor(true)}>
-                Request a free advisor CMA
-              </Button>
-            )}
           </div>
         </div>
-        {advisorForm}
+        {nextSteps(true)}
       </div>
     );
   }
@@ -490,7 +556,7 @@ function ResultCard({
             {result.confidence && !result.sparse && (
               <Badge tone="positive">{result.confidence} confidence</Badge>
             )}
-            {result.ai.used && <Badge tone="neutral">Hybrid CMA + AI</Badge>}
+            {result.ai.used && <Badge tone="neutral">Hybrid estimate + AI</Badge>}
             {trendPct !== 0 && (
               <Badge tone="neutral">
                 {trendLabel} {formatPercent(trendPct)}
@@ -501,20 +567,9 @@ function ResultCard({
           {result.sparse && (
             <p className="mt-5 rounded-control bg-surface-alt px-4 py-3 text-caption text-ink-muted">
               Fewer than five comparable sales were found nearby, so treat this
-              range as indicative only. An agent can give you a firmer number.
+              range as indicative only. An advisor can give you a firmer number.
             </p>
           )}
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            {!showAdvisor && (
-              <Button variant="secondary" onClick={() => setShowAdvisor(true)}>
-                Request a free advisor CMA
-              </Button>
-            )}
-            <LinkButton href={listHref} variant="primary">
-              Ready to sell? Start listing
-            </LinkButton>
-          </div>
         </div>
 
         {soldLocked ? (
@@ -541,7 +596,7 @@ function ResultCard({
         )}
       </div>
 
-      {advisorForm}
+      {nextSteps()}
 
       <AvmReport result={result} />
 

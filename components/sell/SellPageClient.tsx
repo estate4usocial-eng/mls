@@ -1,162 +1,89 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { LinkButton } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Badge";
+import { LinkButton } from "@/components/ui/Button";
+import { isOptimizableImage } from "@/lib/api/homeMappers";
+import { sellingImage } from "@/lib/home/contentSections";
 
 /**
- * Seller hub — two intents only:
- * 1. Get a home value → /home-evaluation
- * 2. List a home or assignment → /sell/list
- *
- * Lead forms and the listing wizard live on those destinations, not here.
+ * Seller hub — ThinkingOfSelling-style composition: copy + photo, real CTAs.
+ * Forms live on /home-evaluation and /sell/list.
  */
 export function SellPageClient() {
   return (
     <>
-      <section className="relative overflow-hidden bg-navy">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-40"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 20% 0%, rgba(212,175,55,0.25), transparent 55%), radial-gradient(ellipse 60% 50% at 90% 80%, rgba(255,255,255,0.08), transparent 50%)",
-          }}
-          aria-hidden
-        />
-        <div className="container-page relative py-16 sm:py-20 lg:py-24">
-          <Eyebrow className="text-gold">Sell with HomeAtlas</Eyebrow>
-          <h1 className="mt-4 max-w-2xl text-display text-white">
-            Know your value. List with confidence.
-          </h1>
-          <p className="mt-4 max-w-xl text-body text-white/75">
-            Get a data-backed estimate of your home, or submit a listing for our team to review
-            before it goes live.
-          </p>
-        </div>
-      </section>
-
-      <section className="bg-surface-alt py-12 sm:py-16">
+      <section className="bg-surface py-10 sm:py-14 lg:py-16">
         <div className="container-page">
-          <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2 sm:gap-5">
-            <IntentCard
-              href="/home-evaluation"
-              eyebrow="Get a value"
-              title="Free home evaluation"
-              body="Instant estimate from nearby sold comps. Request a human CMA if you want a firmer number."
-              cta="Get my home’s value"
-              primary
-            />
-            <IntentCard
-              href="/sell/list"
-              eyebrow="List with us"
-              title="List a property"
-              body="Sale or rental — about five minutes. Every submission is reviewed before it publishes."
-              cta="Start a listing"
-            />
-          </div>
-
-          <div className="mx-auto mt-4 max-w-4xl">
-            <Link
-              href="/sell/list?purpose=assignment"
-              className="group flex flex-col gap-2 rounded-surface border border-line bg-surface px-5 py-4 shadow-card transition hover:border-navy/25 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/15 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
-            >
-              <div>
-                <p className="text-caption font-semibold uppercase tracking-wide text-ink-muted">
-                  Preconstruction
-                </p>
-                <p className="mt-1 text-body font-semibold text-ink group-hover:text-navy">
-                  List a preconstruction assignment
-                </p>
-                <p className="mt-1 text-small text-ink-muted">
-                  Opens the listing wizard with assignment already selected.
-                </p>
+          <div className="grid min-h-90 overflow-hidden rounded-surface bg-ink lg:grid-cols-2">
+            <div className="flex flex-col justify-center p-8 sm:p-12">
+              <Eyebrow>Sell with HomeAtlas</Eyebrow>
+              <h1 className="mt-4 text-display text-white">Sell with clarity</h1>
+              <p className="mt-4 max-w-md text-body text-white/70">
+                Get a free estimate of your home’s value, or submit a listing for our team to
+                review before buyers see it.
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <LinkButton href="/home-evaluation" variant="accent" size="lg">
+                  Get a free home evaluation
+                </LinkButton>
+                <LinkButton
+                  href="/sell/list"
+                  variant="ghost"
+                  size="lg"
+                  className="border border-white/30 text-white hover:border-white/60 hover:bg-transparent hover:text-white"
+                >
+                  List a property
+                </LinkButton>
               </div>
-              <span className="shrink-0 text-small font-medium text-navy">
-                Continue →
-              </span>
-            </Link>
+              <p className="mt-5 text-small text-white/55">
+                Selling a preconstruction contract?{" "}
+                <Link
+                  href="/sell/list?purpose=assignment"
+                  className="font-medium text-white underline-offset-2 transition hover:text-gold hover:underline"
+                >
+                  List an assignment
+                </Link>
+              </p>
+            </div>
+            <div className="relative hidden min-h-72 lg:block">
+              <Image
+                src={sellingImage}
+                alt="Bright living room interior"
+                unoptimized={!isOptimizableImage(sellingImage)}
+                fill
+                sizes="(min-width: 1024px) 50vw, 0px"
+                className="object-cover"
+                priority
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-ink via-transparent to-transparent"
+              />
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-line bg-surface py-12 sm:py-16">
+      <section className="border-t border-line bg-surface-alt py-10 sm:py-12">
         <div className="container-page">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-h2 text-ink">Why sellers choose HomeAtlas</h2>
-            <p className="mt-2 text-small text-ink-muted">
-              Full MLS® exposure, advisor support, and a clear path from estimate to live listing.
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-2xl text-body text-ink-muted">
+              See what homes nearby have sold for, then come back when you are ready to evaluate
+              or list.
             </p>
-          </div>
-          <ul className="mx-auto mt-8 grid max-w-4xl gap-4 sm:grid-cols-3">
-            {[
-              {
-                title: "Data-backed pricing",
-                body: "Start with an AVM, then deepen with a free advisor CMA when you are ready.",
-              },
-              {
-                title: "Reviewed listings",
-                body: "Homes and assignments go through staff review before buyers see them.",
-              },
-              {
-                title: "Neighbourhood proof",
-                body: "Browse recent solds nearby, then jump into evaluation or listing when it fits.",
-              },
-            ].map((item) => (
-              <li
-                key={item.title}
-                className="rounded-surface border border-line bg-surface-alt px-5 py-5"
-              >
-                <h3 className="text-body font-semibold text-ink">{item.title}</h3>
-                <p className="mt-2 text-small leading-relaxed text-ink-muted">{item.body}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <LinkButton href="/recently-sold" variant="secondary">
-              Browse recent solds
-            </LinkButton>
-            <LinkButton href="/home-evaluation" variant="primary">
-              Evaluate my home
-            </LinkButton>
+            <div className="flex flex-wrap gap-3">
+              <LinkButton href="/recently-sold" variant="secondary">
+                Browse recent solds
+              </LinkButton>
+              <LinkButton href="/home-evaluation" variant="primary">
+                Evaluate my home
+              </LinkButton>
+            </div>
           </div>
         </div>
       </section>
     </>
-  );
-}
-
-function IntentCard({
-  href,
-  eyebrow,
-  title,
-  body,
-  cta,
-  primary,
-}: {
-  href: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  cta: string;
-  primary?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col rounded-surface border border-line bg-surface p-6 shadow-card transition hover:border-navy/25 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/15 sm:p-7"
-    >
-      <p className="text-caption font-semibold uppercase tracking-wide text-ink-muted">{eyebrow}</p>
-      <h2 className="mt-2 text-h3 text-ink group-hover:text-navy">{title}</h2>
-      <p className="mt-2 flex-1 text-small leading-relaxed text-ink-muted">{body}</p>
-      <span
-        className={
-          primary
-            ? "mt-6 inline-flex h-11 items-center justify-center rounded-control bg-navy px-5 text-small font-medium text-white"
-            : "mt-6 inline-flex h-11 items-center justify-center rounded-control border border-line bg-surface px-5 text-small font-medium text-ink group-hover:border-navy group-hover:text-navy"
-        }
-      >
-        {cta}
-      </span>
-    </Link>
   );
 }

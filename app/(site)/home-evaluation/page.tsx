@@ -12,20 +12,18 @@ export const metadata: Metadata = {
 export default function HomeEvaluationPage() {
   return (
     <>
-      <section className="border-b border-line bg-surface-alt py-10 sm:py-14">
-        <div className="container-page text-center">
+      <section className="border-b border-line bg-surface-alt py-10 sm:py-12">
+        <div className="container-page">
           <Eyebrow>Home evaluation</Eyebrow>
-          <h1 className="mx-auto mt-3 max-w-2xl text-display text-ink">
-            What is your home worth today?
-          </h1>
-          <p className="mx-auto mt-3 max-w-xl text-body text-ink-muted">
-            Our model compares your property against recent nearby sales and
-            adjusts for size, bedrooms, parking and local price trends.
+          <h1 className="mt-3 max-w-2xl text-h1 text-ink">What is your home worth today?</h1>
+          <p className="mt-2 max-w-xl text-small text-ink-muted">
+            We compare your property with recent nearby sales and adjust for size, bedrooms,
+            parking, and local price trends.
           </p>
         </div>
       </section>
 
-      <section className="py-10 sm:py-14">
+      <section className="bg-surface py-10 sm:py-14">
         <div className="container-page">
           <ValuationWizard />
         </div>
