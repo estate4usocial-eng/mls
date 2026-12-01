@@ -87,7 +87,7 @@ export function AssignmentsResults({
         action={
           filtered
             ? { label: "Clear filters", href: "/assignments" }
-            : { label: "List your assignment", href: "/sell/list" }
+            : { label: "List your assignment", href: "/sell/list?purpose=assignment" }
         }
       />
     );

@@ -27,6 +27,7 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
     links: [
       { label: "Home evaluation", href: "/home-evaluation" },
       { label: "Sell with us", href: "/sell" },
+      { label: "List a property", href: "/sell/list" },
       { label: "Market trends", href: "/market-trends" },
     ],
   },

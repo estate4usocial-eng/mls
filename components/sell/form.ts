@@ -114,16 +114,24 @@ export function stepOfField(field: string): number | null {
   return index === -1 ? null : index;
 }
 
-export function emptyForm(user: AuthUser | null): ListingForm {
+/** Optional URL/query prefs for a fresh listing (purpose deep-link, AVM handoff). */
+export interface ListingFormPrefs {
+  purpose?: SubmissionPurpose | null;
+  address_line_1?: string;
+  city?: string;
+  postal_code?: string;
+}
+
+export function emptyForm(user: AuthUser | null, prefs?: ListingFormPrefs | null): ListingForm {
   return {
-    purpose: null,
+    purpose: prefs?.purpose ?? null,
     submitter_type: "owner",
     property_type: "",
     ownership_title: "",
-    address_line_1: "",
+    address_line_1: prefs?.address_line_1?.trim() ?? "",
     address_line_2: "",
-    city: "",
-    postal_code: "",
+    city: prefs?.city?.trim() ?? "",
+    postal_code: prefs?.postal_code?.trim() ?? "",
     bedrooms: "",
     bathrooms: "",
     storeys: "",

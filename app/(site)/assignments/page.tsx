@@ -79,7 +79,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                 agents and builders, and reviewed by our team before they go live.
               </p>
             </div>
-            <LinkButton href="/sell/list" variant="accent" size="md">
+            <LinkButton href="/sell/list?purpose=assignment" variant="accent" size="md">
               List your assignment free
             </LinkButton>
           </div>

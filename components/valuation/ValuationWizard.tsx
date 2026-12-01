@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { AvmReport } from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
 import { Stepper } from "@/components/ui/Stepper";
@@ -210,7 +211,7 @@ export function ValuationWizard() {
       {step === "result" && result && (
         <ResultCard
           result={result}
-          address={subject?.address ?? ""}
+          subject={subject}
           onRestart={() => {
             setStep("address");
             setResult(null);
@@ -374,28 +375,79 @@ function friendlyEstimateMessage(message: string | null | undefined): string {
   return message;
 }
 
+function listHrefFromSubject(subject: ValuationSubject | null): string {
+  const params = new URLSearchParams({ purpose: "sale" });
+  if (subject?.address) params.set("address", subject.address);
+  if (subject?.city) params.set("city", subject.city);
+  if (subject?.postalCode) params.set("postal", subject.postalCode);
+  return `/sell/list?${params.toString()}`;
+}
+
 function ResultCard({
   result,
-  address,
+  subject,
   onRestart,
 }: {
   result: ValuationResult;
-  address: string;
+  subject: ValuationSubject | null;
   onRestart: () => void;
 }) {
   const { user } = useAuth();
+  const [showAdvisor, setShowAdvisor] = useState(false);
   const soldLocked = !user || result.soldLocked;
+  const address = subject?.address ?? "";
+  const listHref = listHrefFromSubject(subject);
+
+  const advisorForm = showAdvisor ? (
+    <CallMeLeadForm
+      intent="sell_valuation"
+      sourcePage="/home-evaluation"
+      headline="Request a free advisor CMA"
+      blurb="An advisor will review nearby solds and call you with a firmer number."
+      submitLabel="Request advisor CMA"
+      messageLines={[
+        "Home evaluation — advisor CMA request.",
+        address ? `Property: ${address}` : null,
+        result.market > 0 ? `AVM mid: ${formatPrice(result.market)}` : null,
+        result.market > 0
+          ? `AVM range: ${formatPrice(result.low)} – ${formatPrice(result.high)}`
+          : null,
+      ].filter(Boolean) as string[]}
+      metadata={{
+        property_context: {
+          address: address || null,
+          city: subject?.city || null,
+          postal_code: subject?.postalCode || null,
+          avm_market: result.market > 0 ? result.market : null,
+          avm_low: result.market > 0 ? result.low : null,
+          avm_high: result.market > 0 ? result.high : null,
+        },
+      }}
+      onCancel={() => setShowAdvisor(false)}
+    />
+  ) : null;
+
   // A zero market value means every fallback (sold, proxy, active, trend) failed.
   if (result.market <= 0) {
     return (
-      <div className="rounded-surface border border-line bg-surface p-6 text-center shadow-card">
-        <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
-        <p className="mt-2 text-small text-ink-muted">
-          {friendlyEstimateMessage(result.message)}
-        </p>
-        <Button variant="secondary" className="mt-5" onClick={onRestart}>
-          Try another address
-        </Button>
+      <div className="space-y-5">
+        <div className="rounded-surface border border-line bg-surface p-6 text-center shadow-card">
+          <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
+          <p className="mt-2 text-small text-ink-muted">
+            {friendlyEstimateMessage(result.message)}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Button variant="secondary" onClick={onRestart}>
+              Try another address
+            </Button>
+            {!showAdvisor && (
+              <Button variant="primary" onClick={() => setShowAdvisor(true)}>
+                Request a free advisor CMA
+              </Button>
+            )}
+          </div>
+        </div>
+        {advisorForm}
       </div>
     );
   }
@@ -452,6 +504,17 @@ function ResultCard({
               range as indicative only. An agent can give you a firmer number.
             </p>
           )}
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            {!showAdvisor && (
+              <Button variant="secondary" onClick={() => setShowAdvisor(true)}>
+                Request a free advisor CMA
+              </Button>
+            )}
+            <LinkButton href={listHref} variant="primary">
+              Ready to sell? Start listing
+            </LinkButton>
+          </div>
         </div>
 
         {soldLocked ? (
@@ -477,6 +540,8 @@ function ResultCard({
           )
         )}
       </div>
+
+      {advisorForm}
 
       <AvmReport result={result} />
 

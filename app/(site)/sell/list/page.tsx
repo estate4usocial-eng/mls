@@ -2,6 +2,8 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ListingWizard } from "@/components/sell/ListingWizard";
+import type { ListingFormPrefs } from "@/components/sell/form";
+import type { SubmissionPurpose } from "@/lib/api/listingSubmissions";
 import { getQueryClient, getServerSession, prefetchSubmission } from "@/lib/queries/server";
 
 export const metadata: Metadata = {
@@ -11,20 +13,43 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+const PURPOSES = new Set<SubmissionPurpose>(["sale", "rent", "assignment"]);
+
+function firstParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
+
+function prefsFromSearch(
+  params: Record<string, string | string[] | undefined>,
+): ListingFormPrefs {
+  const purposeRaw = firstParam(params.purpose).trim().toLowerCase();
+  const purpose = PURPOSES.has(purposeRaw as SubmissionPurpose)
+    ? (purposeRaw as SubmissionPurpose)
+    : null;
+  return {
+    purpose,
+    address_line_1: firstParam(params.address).trim() || undefined,
+    city: firstParam(params.city).trim() || undefined,
+    postal_code: firstParam(params.postal).trim() || undefined,
+  };
+}
+
 /**
- * /sell/list — thin server wrapper. `?id=<n>` (from My listings → Continue
- * editing) is read here and passed down, so the client wizard needs no
- * useSearchParams / Suspense boundary.
+ * /sell/list — thin server wrapper. `?id=` (from My listings → Continue
+ * editing) and `?purpose=` / address handoff from evaluation are read here
+ * and passed down, so the client wizard needs no useSearchParams / Suspense.
  */
 export default async function ListPropertyPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await searchParams;
-  const raw = Array.isArray(id) ? id[0] : id;
+  const params = await searchParams;
+  const raw = firstParam(params.id);
   const parsed = raw ? Number.parseInt(raw, 10) : NaN;
   const submissionId = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  const prefs = prefsFromSearch(params);
 
   // Open the wizard straight onto the draft (docs/06 Phase 3). Per-user, and
   // this page reads cookies + searchParams, so it renders per request. A
@@ -52,7 +77,7 @@ export default async function ListPropertyPage({
         <div className="container-page">
           <div className="mx-auto w-full max-w-3xl">
             <HydrationBoundary state={dehydrate(client)}>
-              <ListingWizard submissionId={submissionId} />
+              <ListingWizard submissionId={submissionId} prefs={prefs} />
             </HydrationBoundary>
           </div>
         </div>

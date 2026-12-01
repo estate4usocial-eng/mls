@@ -24,7 +24,7 @@ const ACTIONS: Array<{
   { label: "Buy", desc: "Browse MLS® listings", href: "/listings", Icon: IconBuy },
   { label: "Rent", desc: "Find rental homes", href: "/listings?transaction_type=rent", Icon: IconRent },
   { label: "Preconstruction", desc: "Invest early", href: "/preconstruction", Icon: IconPrecon },
-  { label: "Sell", desc: "Request a home valuation", href: "/sell", Icon: IconSell },
+  { label: "Sell", desc: "List a home or get support", href: "/sell", Icon: IconSell },
 ];
 
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {

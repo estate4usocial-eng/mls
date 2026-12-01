@@ -18,6 +18,7 @@ import {
   type FieldErrors,
   type FieldKey,
   type ListingForm,
+  type ListingFormPrefs,
 } from "@/components/sell/form";
 import { DetailsStep } from "@/components/sell/DetailsStep";
 import { PricingStep } from "@/components/sell/PricingStep";
@@ -45,7 +46,13 @@ const STEP_COPY = [
  *
  * Mounted with `key` = the submission id, so state initialises from props once.
  */
-export function ListingWizardForm({ initial }: { initial: ListingSubmission | null }) {
+export function ListingWizardForm({
+  initial,
+  prefs,
+}: {
+  initial: ListingSubmission | null;
+  prefs?: ListingFormPrefs | null;
+}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const keys = useUserKeys();
@@ -54,7 +61,7 @@ export function ListingWizardForm({ initial }: { initial: ListingSubmission | nu
 
   const [submission, setSubmission] = useState<ListingSubmission | null>(initial);
   const [form, setForm] = useState<ListingForm>(() =>
-    initial ? formFromSubmission(initial, user) : emptyForm(user),
+    initial ? formFromSubmission(initial, user) : emptyForm(user, prefs),
   );
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});
