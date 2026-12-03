@@ -168,7 +168,8 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
           : undefined,
     property_type_group:
       transaction === "assignment" && query.type ? query.type : undefined,
-    // Matched against the listing description (public_remarks), OR'ed.
+    // OR'ed case-insensitive substrings matched against description, address,
+    // appliances and parking/lot/interior/property features.
     keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
     year_built_max: isNonMls ? undefined : query.yearBuiltMax,
     stories_max: isNonMls ? undefined : query.storiesMax,

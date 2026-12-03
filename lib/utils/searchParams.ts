@@ -50,7 +50,7 @@ function parseBasement(
 }
 
 function parseKeywords(value: string | undefined): string[] | undefined {
-  const words = (value ?? "").split(",").map((word) => word.trim()).filter(Boolean).slice(0, 10);
+  const words = (value ?? "").split(",").map((word) => word.trim()).filter(Boolean).slice(0, 30);
   return words.length > 0 ? words : undefined;
 }
 

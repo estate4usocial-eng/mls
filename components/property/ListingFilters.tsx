@@ -1803,34 +1803,14 @@ function FilterFields({
             <Field
               label="Keywords"
               htmlFor="sheet-keywords"
-              hint="Matches the listing description. Pick a preset, or clear for any."
+              hint="Matches the description, address, features and appliances — listings with any selected keyword. Pick presets and/or type your own."
+              className="sm:col-span-2"
             >
-              <Select
+              <KeywordPicker
                 id="sheet-keywords"
-                value={
-                  KEYWORD_OPTIONS.some((option) => option.value === draft.keywords)
-                    ? draft.keywords
-                    : draft.keywords
-                      ? "__custom__"
-                      : ""
-                }
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (next === "__custom__") return;
-                  setDraft((d) => ({ ...d, keywords: next }));
-                }}
-              >
-                <option value="">Any</option>
-                {KEYWORD_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-                {draft.keywords &&
-                !KEYWORD_OPTIONS.some((option) => option.value === draft.keywords) ? (
-                  <option value="__custom__">{keywordPillLabel(draft.keywords)}</option>
-                ) : null}
-              </Select>
+                value={draft.keywords}
+                onChange={(next) => setDraft((d) => ({ ...d, keywords: next }))}
+              />
             </Field>
           ) : null}
         </div>
@@ -1962,12 +1942,150 @@ function ChipField({
   );
 }
 
+function splitKeywords(value: string): string[] {
+  return value.split(",").map((part) => part.trim()).filter(Boolean);
+}
+
+function presetTokens(option: { value: string }): string[] {
+  return splitKeywords(option.value).map((token) => token.toLowerCase());
+}
+
+/**
+ * Multi-select keyword picker. The stored value stays a comma-separated string
+ * (same `keywords` URL param, OR'ed server-side) — presets expand to their
+ * synonym tokens and custom phrases are appended as-is.
+ */
+function KeywordPicker({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const [text, setText] = useState("");
+  const tokens = splitKeywords(value);
+  const lower = new Set(tokens.map((token) => token.toLowerCase()));
+
+  const activePresets = KEYWORD_OPTIONS.filter((option) =>
+    presetTokens(option).every((token) => lower.has(token)),
+  );
+  const covered = new Set(activePresets.flatMap(presetTokens));
+  const custom = tokens.filter((token) => !covered.has(token.toLowerCase()));
+
+  function commit(next: string[]) {
+    const seen = new Set<string>();
+    const unique = next.filter((token) => {
+      const key = token.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    onChange(unique.join(","));
+  }
+
+  function togglePreset(option: { value: string }) {
+    const optionTokens = presetTokens(option);
+    if (optionTokens.every((token) => lower.has(token))) {
+      const drop = new Set(optionTokens);
+      commit(tokens.filter((token) => !drop.has(token.toLowerCase())));
+    } else {
+      commit([...tokens, ...splitKeywords(option.value)]);
+    }
+  }
+
+  function addCustom() {
+    // The API ignores single-character terms, so don't offer them as chips.
+    const added = text
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part.length > 1);
+    if (added.length === 0) return;
+    commit([...tokens, ...added]);
+    setText("");
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {KEYWORD_OPTIONS.map((option) => (
+          <ChipToggle
+            key={option.value}
+            active={activePresets.includes(option)}
+            onClick={() => togglePreset(option)}
+          >
+            {option.label}
+          </ChipToggle>
+        ))}
+      </div>
+
+      {custom.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {custom.map((token) => (
+            <button
+              key={token}
+              type="button"
+              onClick={() =>
+                commit(tokens.filter((item) => item.toLowerCase() !== token.toLowerCase()))
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-navy bg-navy-tint px-3 py-1 text-caption font-medium text-ink"
+              aria-label={`Remove keyword ${token}`}
+            >
+              {token}
+              <span aria-hidden="true" className="text-ink-muted">
+                ×
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={text}
+          placeholder="Type a keyword and press Enter"
+          maxLength={60}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === ",") {
+              event.preventDefault();
+              addCustom();
+            }
+          }}
+        />
+        <Button variant="secondary" onClick={addCustom} disabled={!text.trim()}>
+          Add
+        </Button>
+      </div>
+
+      {tokens.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="text-caption font-medium text-ink-muted underline-offset-2 hover:text-navy hover:underline"
+        >
+          Clear keywords
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function keywordPillLabel(value: string): string {
-  const preset = KEYWORD_OPTIONS.find((option) => option.value === value);
-  if (preset) return preset.label;
-  const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
-  if (parts.length <= 2) return parts.join(", ");
-  return `Keywords: ${parts[0]} +${parts.length - 1}`;
+  const tokens = splitKeywords(value).map((token) => token.toLowerCase());
+  const lower = new Set(tokens);
+  const presets = KEYWORD_OPTIONS.filter((option) =>
+    presetTokens(option).every((token) => lower.has(token)),
+  );
+  const covered = new Set(presets.flatMap(presetTokens));
+  const labels = [
+    ...presets.map((option) => option.label),
+    ...splitKeywords(value).filter((token) => !covered.has(token.toLowerCase())),
+  ];
+  if (labels.length <= 2) return labels.join(", ");
+  return `Keywords: ${labels[0]} +${labels.length - 1}`;
 }
 
 function pillLabel(key: FilterKey, params: URLSearchParams): string {

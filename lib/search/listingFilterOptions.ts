@@ -79,7 +79,8 @@ export const OWNERSHIP_OPTIONS = ["Freehold", "Condo/Strata", "Leasehold"] as co
 
 /**
  * Description-keyword presets for the listings filter sheet. Values are
- * comma-separated phrases OR'ed against public remarks (same as URL
+ * comma-separated phrases OR'ed as substrings against the description,
+ * address, appliances and feature fields (same as URL
  * `keywords`). Prefer phrases over short tokens that over-match.
  */
 export const KEYWORD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
@@ -88,8 +89,9 @@ export const KEYWORD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = 
     label: "Power of sale",
   },
   {
-    value:
-      "sold as is,as-is,estate sale,handyman,motivated seller,fixer upper,fixer-upper,needs work,tlc",
+    // Keep presets disjoint (no shared tokens) so toggling one never breaks
+    // another — "Estate sale" and "Motivated seller" are their own presets.
+    value: "sold as is,as-is,handyman,fixer upper,fixer-upper,needs work,tlc",
     label: "Distress / fixer-upper",
   },
   { value: "waterfront", label: "Waterfront" },
