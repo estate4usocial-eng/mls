@@ -1,12 +1,13 @@
 /**
  * Listings filter schema — option sets + which sheet fields show per
- * transaction_type. Prefer GET /api/mls/properties/filter-schema/ (v2+);
- * fall back to these defaults when the endpoint is missing or still on v1.
+ * transaction_type. Prefer GET /api/mls/properties/filter-schema/ (v4);
+ * fall back to these defaults when the endpoint is missing or still on v1-v3.
  */
 
-import type { ListingTransaction } from "@/lib/types/domain";
+import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
 
 export type FilterSchemaPriceOption = { value: number; label: string };
+export type FilterSchemaSelectOption = { value: string; label: string };
 
 /**
  * FE sheet field keys. Backend schema uses RESO/param ids
@@ -30,18 +31,80 @@ export type SheetFieldKey =
   | "basement"
   | "garages"
   | "city"
+  | "neighbourhood"
   | "postal_code"
   | "sales_stage"
   | "developer_name"
-  | "precon_property";
+  | "builder_name"
+  | "precon_property"
+  | "occupancy_year"
+  | "has_parking"
+  | "has_locker";
+
+export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
+  "property_type",
+  "sqft",
+  "land",
+  "listed_since",
+  "building_type",
+  "storeys",
+  "ownership",
+  "maintenance",
+  "tax",
+  "year_built",
+  "open_houses",
+  "keywords",
+  "sold_within_days",
+  "basement",
+  "garages",
+  "city",
+  "neighbourhood",
+  "postal_code",
+  "sales_stage",
+  "developer_name",
+  "builder_name",
+  "precon_property",
+  "occupancy_year",
+  "has_parking",
+  "has_locker",
+] as const;
+
+export const ALL_HOME_TYPES: readonly HomeTypeKey[] = [
+  "detached",
+  "semi",
+  "townhouse",
+  "condo",
+] as const;
+
+export type PropertyTypeFilterMap = Partial<Record<HomeTypeKey, SheetFieldKey[]>>;
 
 export type TransactionSheetVisibility = {
+  property_type_applicable?: boolean;
+  common_filters?: SheetFieldKey[];
+  property_type_filters?: PropertyTypeFilterMap;
+  supported_property_types?: HomeTypeKey[];
   show?: SheetFieldKey[];
   hide?: SheetFieldKey[];
   price_options?: "price_sale" | "price_rent" | string;
   price_label?: string;
   inventory_kind?: "mls" | "precon" | "assignment" | string;
 };
+
+export interface AdvancedPanelField {
+  id: string;
+  type?: string;
+  param?: string;
+  label?: string;
+  visible_when?: {
+    transaction_type?: ListingTransaction | ListingTransaction[];
+  };
+}
+
+export interface AdvancedPanelSection {
+  id: string;
+  label?: string;
+  fields: AdvancedPanelField[];
+}
 
 export interface FilterSchema {
   version?: number;
@@ -51,11 +114,20 @@ export interface FilterSchema {
     bedrooms: number[];
     bathrooms: number[];
     sold_within_days: number[];
+    assignment_property_types: string[];
+    assignment_ownership_titles: string[];
+    precon_ownership_titles: string[];
+    precon_basement: FilterSchemaSelectOption[];
+    occupancy_years: number[];
   };
   sheet_visibility_by_transaction: Record<
     ListingTransaction,
     TransactionSheetVisibility
   >;
+  advanced_panel?: {
+    title?: string;
+    sections: AdvancedPanelSection[];
+  };
   /** From filter-schema `ui.sold_login_required` — sold search needs auth. */
   ui?: {
     sold_login_required?: boolean;
@@ -104,36 +176,72 @@ export const DEFAULT_PRICE_RENT: FilterSchemaPriceOption[] = [
   price(10_000, "$10,000"),
 ];
 
+export const DEFAULT_ASSIGNMENT_PROPERTY_TYPES: string[] = [
+  "Detached home",
+  "Semi-detached home",
+  "Townhouse",
+  "Condo apartment",
+  "Condo townhouse",
+  "Multiplex",
+  "Vacant land",
+  "Commercial",
+  "Other",
+];
+
+export const DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES: string[] = [
+  "Freehold",
+  "Condo / Strata",
+  "Leasehold",
+  "Other",
+];
+
+export const DEFAULT_PRECON_OWNERSHIP_TITLES: string[] = [
+  "Freehold",
+  "Condo",
+  "Leasehold",
+];
+
+export const DEFAULT_PRECON_BASEMENT: FilterSchemaSelectOption[] = [
+  { value: "yes", label: "Yes" },
+  { value: "finished", label: "Finished" },
+  { value: "unfinished", label: "Unfinished" },
+  { value: "none", label: "None" },
+];
+
+export const DEFAULT_OCCUPANCY_YEARS: number[] = [
+  2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032,
+];
+
 const MLS_HIDE_FOR_NON_MLS: SheetFieldKey[] = [
-  "land",
   "listed_since",
   "building_type",
-  "storeys",
-  "ownership",
-  "maintenance",
   "tax",
   "year_built",
   "open_houses",
   "sold_within_days",
-  "basement",
-  "garages",
-  "postal_code",
 ];
 
 export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
-  version: 2,
+  version: 4,
   option_sets: {
     price_sale: DEFAULT_PRICE_SALE,
     price_rent: DEFAULT_PRICE_RENT,
     bedrooms: [1, 2, 3, 4, 5],
     bathrooms: [1, 2, 3, 4],
     sold_within_days: [7, 30, 90, 180, 365],
+    assignment_property_types: DEFAULT_ASSIGNMENT_PROPERTY_TYPES,
+    assignment_ownership_titles: DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES,
+    precon_ownership_titles: DEFAULT_PRECON_OWNERSHIP_TITLES,
+    precon_basement: DEFAULT_PRECON_BASEMENT,
+    occupancy_years: DEFAULT_OCCUPANCY_YEARS,
   },
   ui: {
     sold_login_required: true,
   },
   sheet_visibility_by_transaction: {
     sale: {
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
       show: [
         "property_type",
         "sqft",
@@ -152,12 +260,24 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
         "city",
         "postal_code",
       ],
-      hide: ["sold_within_days", "sales_stage", "developer_name", "precon_property"],
+      hide: [
+        "sold_within_days",
+        "sales_stage",
+        "developer_name",
+        "builder_name",
+        "precon_property",
+        "neighbourhood",
+        "occupancy_year",
+        "has_parking",
+        "has_locker",
+      ],
       price_options: "price_sale",
       price_label: "Price",
       inventory_kind: "mls",
     },
     rent: {
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
       show: [
         "property_type",
         "sqft",
@@ -180,13 +300,20 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
         "land",
         "sales_stage",
         "developer_name",
+        "builder_name",
         "precon_property",
+        "neighbourhood",
+        "occupancy_year",
+        "has_parking",
+        "has_locker",
       ],
       price_options: "price_rent",
       price_label: "Rent",
       inventory_kind: "mls",
     },
     sold: {
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
       show: [
         "property_type",
         "sqft",
@@ -209,31 +336,104 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
         "listed_since",
         "sales_stage",
         "developer_name",
+        "builder_name",
         "precon_property",
+        "neighbourhood",
+        "occupancy_year",
+        "has_parking",
+        "has_locker",
       ],
       price_options: "price_sale",
       price_label: "Sold Price",
       inventory_kind: "mls",
     },
     precon: {
-      show: ["sqft", "sales_stage", "developer_name", "keywords", "city"],
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
+      common_filters: [
+        "city",
+        "neighbourhood",
+        "sales_stage",
+        "developer_name",
+        "sqft",
+        "occupancy_year",
+        "ownership",
+        "keywords",
+      ],
+      property_type_filters: {
+        detached: ["land", "garages", "storeys", "basement"],
+        semi: ["land", "garages", "storeys", "basement"],
+        townhouse: ["garages", "storeys", "basement", "maintenance"],
+        condo: ["maintenance"],
+      },
+      show: [
+        "city",
+        "neighbourhood",
+        "sales_stage",
+        "developer_name",
+        "sqft",
+        "occupancy_year",
+        "ownership",
+        "keywords",
+        "land",
+        "garages",
+        "storeys",
+        "basement",
+        "maintenance",
+      ],
       hide: [
         ...MLS_HIDE_FOR_NON_MLS,
-        "property_type",
+        "postal_code",
         "precon_property",
+        "builder_name",
+        "has_parking",
+        "has_locker",
       ],
       price_options: "price_sale",
       price_label: "Price",
       inventory_kind: "precon",
     },
     assignment: {
-      show: ["property_type", "precon_property", "keywords", "city"],
-      hide: [
-        ...MLS_HIDE_FOR_NON_MLS.filter((key) => key !== "postal_code"),
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
+      common_filters: [
+        "city",
+        "postal_code",
         "sqft",
+        "builder_name",
+        "occupancy_year",
+        "ownership",
+        "precon_property",
+        "keywords",
+      ],
+      property_type_filters: {
+        detached: ["storeys", "has_parking"],
+        semi: ["storeys", "has_parking"],
+        townhouse: ["storeys", "maintenance", "has_parking"],
+        condo: ["maintenance", "has_parking", "has_locker"],
+      },
+      show: [
+        "city",
+        "postal_code",
+        "sqft",
+        "builder_name",
+        "occupancy_year",
+        "ownership",
+        "precon_property",
+        "keywords",
+        "storeys",
+        "maintenance",
+        "has_parking",
+        "has_locker",
+      ],
+      hide: [
+        ...MLS_HIDE_FOR_NON_MLS,
+        "land",
+        "garages",
+        "basement",
+        "neighbourhood",
         "sales_stage",
         "developer_name",
-        "postal_code",
       ],
       price_options: "price_sale",
       price_label: "Asking Price",
@@ -263,40 +463,85 @@ export const SALES_STAGE_OPTIONS: ReadonlyArray<{ value: string; label: string }
 const API_FIELD_TO_SHEET: Record<string, SheetFieldKey | SheetFieldKey[]> = {
   property_type_group: "property_type",
   property_type: "property_type",
+  home_type: "property_type",
   building_area_min: "sqft",
   building_area_max: "sqft",
+  sqft_min: "sqft",
+  sqft_max: "sqft",
+  sqft: "sqft",
+  area: "sqft",
+  building_area: "sqft",
+  association_fee: "maintenance",
+  sales_stage_exclude: "sales_stage",
+  exclude_stage: "sales_stage",
   lot_size_min: "land",
   lot_size_max: "land",
+  lot_size: "land",
+  land: "land",
   listed_since: "listed_since",
   structure_type: "building_type",
+  building_type: "building_type",
   stories_min: "storeys",
   stories_max: "storeys",
+  stories: "storeys",
+  storeys: "storeys",
   common_interest: "ownership",
+  ownership: "ownership",
+  ownership_types: "ownership",
+  ownership_title: "ownership",
   association_fee_min: "maintenance",
   association_fee_max: "maintenance",
+  maintenance_fee_min: "maintenance",
+  maintenance_fee_max: "maintenance",
+  maintenance_fee: "maintenance",
+  maintenance: "maintenance",
   tax_min: "tax",
   tax_max: "tax",
+  tax: "tax",
   year_built_min: "year_built",
   year_built_max: "year_built",
+  year_built: "year_built",
   events: "open_houses",
   open_house_only: "open_houses",
+  open_houses: "open_houses",
+  has_open_house: "open_houses",
+  has_livestream: "open_houses",
   keywords: "keywords",
   sold_within_days: "sold_within_days",
   basement: "basement",
   garages: "garages",
+  garages_min: "garages",
   city: "city",
+  cities: "city",
+  neighbourhood: "neighbourhood",
+  neighbourhoods: "neighbourhood",
   postal_code: "postal_code",
   sales_stage: "sales_stage",
+  sales_stages: "sales_stage",
   developer_name: "developer_name",
+  developers: "developer_name",
+  builder_name: "builder_name",
+  builders: "builder_name",
   precon_property: "precon_property",
+  occupancy_year_min: "occupancy_year",
+  occupancy_year_max: "occupancy_year",
+  occupancy_year: "occupancy_year",
+  occupancy_years: "occupancy_year",
+  has_parking: "has_parking",
+  parking: "has_parking",
+  has_locker: "has_locker",
+  locker: "has_locker",
 };
 
-function mapApiFieldsToSheet(fields: string[]): SheetFieldKey[] {
+const VALID_SHEET_FIELDS = new Set<string>(ALL_SHEET_FIELDS);
+
+export function mapApiFieldsToSheet(fields: readonly string[]): SheetFieldKey[] {
   const out: SheetFieldKey[] = [];
   const seen = new Set<SheetFieldKey>();
   for (const raw of fields) {
     if (typeof raw !== "string") continue;
-    const mapped = API_FIELD_TO_SHEET[raw] ?? (raw as SheetFieldKey);
+    const mapped = API_FIELD_TO_SHEET[raw] ?? (VALID_SHEET_FIELDS.has(raw) ? (raw as SheetFieldKey) : null);
+    if (!mapped) continue;
     const keys = Array.isArray(mapped) ? mapped : [mapped];
     for (const key of keys) {
       if (seen.has(key)) continue;
@@ -305,6 +550,117 @@ function mapApiFieldsToSheet(fields: string[]): SheetFieldKey[] {
     }
   }
   return out;
+}
+
+export function isHomeTypeKey(value: string): value is HomeTypeKey {
+  return value === "detached" || value === "semi" || value === "townhouse" || value === "condo";
+}
+
+export function isPropertyTypeApplicable(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+): boolean {
+  const rules = schema.sheet_visibility_by_transaction[transaction];
+  if (typeof rules?.property_type_applicable === "boolean") {
+    return rules.property_type_applicable;
+  }
+  return true;
+}
+
+export function supportedPropertyTypesFor(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+): HomeTypeKey[] {
+  const rules = schema.sheet_visibility_by_transaction[transaction];
+  if (rules?.supported_property_types?.length) {
+    return rules.supported_property_types;
+  }
+  return [...ALL_HOME_TYPES];
+}
+
+/**
+ * Sheet fields that only exist for precon / assignment. MLS never renders or
+ * sends them, even if a sparse/legacy schema lists them in `show`.
+ */
+export const NON_MLS_ONLY_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFieldKey>([
+  "neighbourhood",
+  "builder_name",
+  "occupancy_year",
+  "has_parking",
+  "has_locker",
+  "sales_stage",
+  "developer_name",
+  "precon_property",
+]);
+
+/**
+ * Home types a transaction accepts, or [] when Level 2 is not applicable.
+ * Used to drop stale `home_type` values on transaction change.
+ */
+export function allowedHomeTypes(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  homeTypes: readonly string[],
+): HomeTypeKey[] {
+  if (!isPropertyTypeApplicable(schema, transaction)) return [];
+  const supported = new Set(supportedPropertyTypesFor(schema, transaction));
+  return homeTypes.filter(isHomeTypeKey).filter((type) => supported.has(type));
+}
+
+/**
+ * Visible advanced filters for a transaction + selected home types:
+ * - MLS (sale / rent / sold): unchanged from today's `show` / `hide` rules.
+ * - Non-MLS (precon / assignment):
+ *     `common_filters` UNION intersection(`property_type_filters[t]` for t in homeTypes)
+ *     (0 selected = `common_filters` only), then intersected with facet
+ *     `available_fields` when present so empty filters never show.
+ */
+export function visibleFieldsFor(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  homeTypes: readonly string[] = [],
+  availableFields?: readonly string[] | null,
+): Set<SheetFieldKey> {
+  const rules =
+    schema.sheet_visibility_by_transaction[transaction] ??
+    schema.sheet_visibility_by_transaction.sale;
+
+  if (isMlsTransaction(transaction)) {
+    const visible = new Set<SheetFieldKey>();
+    const base = rules.show?.length ? rules.show : ALL_SHEET_FIELDS;
+    for (const field of base) {
+      if (!rules.hide?.includes(field)) visible.add(field);
+    }
+    return visible;
+  }
+
+  const visible = new Set<SheetFieldKey>(
+    rules.common_filters ?? rules.show ?? [],
+  );
+
+  const selected = homeTypes.filter(isHomeTypeKey);
+  if (selected.length > 0 && rules.property_type_filters) {
+    const sets = selected.map(
+      (type) => new Set<SheetFieldKey>(rules.property_type_filters?.[type] ?? []),
+    );
+    const [first, ...rest] = sets;
+    for (const field of first) {
+      if (rest.every((set) => set.has(field))) {
+        visible.add(field);
+      }
+    }
+  }
+
+  if (Array.isArray(availableFields)) {
+    const available = new Set<SheetFieldKey>(mapApiFieldsToSheet(availableFields));
+    for (const field of Array.from(visible)) {
+      if (!available.has(field)) {
+        visible.delete(field);
+      }
+    }
+  }
+
+  return visible;
 }
 
 export function isMlsTransaction(transaction: ListingTransaction): boolean {
@@ -383,29 +739,9 @@ export function hiddenSheetFieldsForTransaction(
     schema.sheet_visibility_by_transaction[transaction] ??
     schema.sheet_visibility_by_transaction.sale;
   if (rules.hide?.length) return rules.hide;
-  const all: SheetFieldKey[] = [
-    "property_type",
-    "sqft",
-    "land",
-    "listed_since",
-    "building_type",
-    "storeys",
-    "ownership",
-    "maintenance",
-    "tax",
-    "year_built",
-    "open_houses",
-    "keywords",
-    "sold_within_days",
-    "basement",
-    "garages",
-    "city",
-    "postal_code",
-    "sales_stage",
-    "developer_name",
-    "precon_property",
-  ];
-  return all.filter((field) => !isSheetFieldVisible(schema, transaction, field));
+  return ALL_SHEET_FIELDS.filter(
+    (field) => !isSheetFieldVisible(schema, transaction, field),
+  );
 }
 
 function asPriceOptions(raw: unknown): FilterSchemaPriceOption[] | null {
@@ -446,10 +782,136 @@ function asNumberList(raw: unknown, fallback: number[]): number[] {
   return nums.length ? nums : fallback;
 }
 
+function asStringList(raw: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(raw)) return fallback;
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === "string" && item.trim()) {
+      out.push(item.trim());
+    } else if (item && typeof item === "object") {
+      const value = (item as { value?: unknown; label?: unknown }).value ??
+        (item as { label?: unknown }).label;
+      if (typeof value === "string" && value.trim()) out.push(value.trim());
+    }
+  }
+  return out.length ? out : fallback;
+}
+
+function asSelectOptions(
+  raw: unknown,
+  fallback: FilterSchemaSelectOption[],
+): FilterSchemaSelectOption[] {
+  if (!Array.isArray(raw)) return fallback;
+  const out: FilterSchemaSelectOption[] = [];
+  for (const item of raw) {
+    if (typeof item === "string" && item.trim()) {
+      const value = item.trim();
+      out.push({ value, label: value.charAt(0).toUpperCase() + value.slice(1) });
+    } else if (item && typeof item === "object") {
+      const value = (item as { value?: unknown }).value;
+      const label = (item as { label?: unknown }).label;
+      if (typeof value !== "string" || !value.trim()) continue;
+      out.push({
+        value: value.trim(),
+        label:
+          typeof label === "string" && label.trim()
+            ? label.trim()
+            : value.trim(),
+      });
+    }
+  }
+  return out.length ? out : fallback;
+}
+
+function asHomeTypeList(
+  raw: unknown,
+  fallback: HomeTypeKey[] | undefined,
+): HomeTypeKey[] | undefined {
+  if (!Array.isArray(raw)) return fallback;
+  const out = raw
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim().toLowerCase())
+    .filter(isHomeTypeKey);
+  return out.length ? Array.from(new Set(out)) : fallback;
+}
+
+function asPropertyTypeFilterMap(
+  raw: unknown,
+  fallback: PropertyTypeFilterMap | undefined,
+): PropertyTypeFilterMap | undefined {
+  if (!raw || typeof raw !== "object") return fallback;
+  const obj = raw as Record<string, unknown>;
+  const out: PropertyTypeFilterMap = {};
+  let hasAny = false;
+  for (const key of ALL_HOME_TYPES) {
+    const val = obj[key];
+    if (Array.isArray(val)) {
+      out[key] = mapApiFieldsToSheet(
+        val.filter((item): item is string => typeof item === "string"),
+      );
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : fallback;
+}
+
+function asAdvancedPanel(raw: unknown): FilterSchema["advanced_panel"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const panel = raw as { title?: unknown; sections?: unknown };
+  if (!Array.isArray(panel.sections)) return undefined;
+  const sections: AdvancedPanelSection[] = [];
+  for (const sec of panel.sections) {
+    if (!sec || typeof sec !== "object") continue;
+    const s = sec as { id?: unknown; label?: unknown; fields?: unknown };
+    if (typeof s.id !== "string" || !Array.isArray(s.fields)) continue;
+    const fields: AdvancedPanelField[] = [];
+    for (const fld of s.fields) {
+      if (!fld || typeof fld !== "object") continue;
+      const f = fld as {
+        id?: unknown;
+        type?: unknown;
+        param?: unknown;
+        label?: unknown;
+        visible_when?: unknown;
+      };
+      if (typeof f.id !== "string") continue;
+      let visible_when: AdvancedPanelField["visible_when"];
+      if (f.visible_when && typeof f.visible_when === "object") {
+        const vw = (f.visible_when as { transaction_type?: unknown }).transaction_type;
+        if (typeof vw === "string") {
+          visible_when = { transaction_type: vw as ListingTransaction };
+        } else if (Array.isArray(vw)) {
+          visible_when = {
+            transaction_type: vw.filter(
+              (item): item is ListingTransaction => typeof item === "string",
+            ),
+          };
+        }
+      }
+      fields.push({
+        id: f.id,
+        type: typeof f.type === "string" ? f.type : undefined,
+        param: typeof f.param === "string" ? f.param : undefined,
+        label: typeof f.label === "string" ? f.label : undefined,
+        visible_when,
+      });
+    }
+    sections.push({
+      id: s.id,
+      label: typeof s.label === "string" ? s.label : undefined,
+      fields,
+    });
+  }
+  return {
+    title: typeof panel.title === "string" ? panel.title : undefined,
+    sections,
+  };
+}
+
 /**
  * When `unionShowWithFallback` is true (MLS sale/rent/sold), union API `show`
  * with FE defaults so a sparse backend list cannot hide core sheet fields.
- * Non-MLS transactions use the API/default show list as-is.
+ * Non-MLS transactions use the API/default v4 lists as-is.
  */
 function asVisibility(
   raw: unknown,
@@ -457,11 +919,10 @@ function asVisibility(
   unionShowWithFallback: boolean,
 ): TransactionSheetVisibility {
   if (!raw || typeof raw !== "object") return fallback;
-  const apiShow = Array.isArray((raw as { show?: unknown }).show)
+  const obj = raw as Record<string, unknown>;
+  const apiShow = Array.isArray(obj.show)
     ? mapApiFieldsToSheet(
-        (raw as { show: unknown[] }).show.filter(
-          (item): item is string => typeof item === "string",
-        ),
+        obj.show.filter((item): item is string => typeof item === "string"),
       )
     : null;
   const show = apiShow
@@ -469,26 +930,53 @@ function asVisibility(
       ? Array.from(new Set([...(fallback.show ?? []), ...apiShow]))
       : apiShow
     : fallback.show;
-  const hide = Array.isArray((raw as { hide?: unknown }).hide)
+  const hide = Array.isArray(obj.hide)
     ? mapApiFieldsToSheet(
-        (raw as { hide: unknown[] }).hide.filter(
+        obj.hide.filter((item): item is string => typeof item === "string"),
+      )
+    : fallback.hide;
+  const common_filters = Array.isArray(obj.common_filters)
+    ? mapApiFieldsToSheet(
+        obj.common_filters.filter(
           (item): item is string => typeof item === "string",
         ),
       )
-    : fallback.hide;
+    : fallback.common_filters;
+  const property_type_filters = asPropertyTypeFilterMap(
+    obj.property_type_filters,
+    fallback.property_type_filters,
+  );
+  const property_type_applicable =
+    typeof obj.property_type_applicable === "boolean"
+      ? obj.property_type_applicable
+      : fallback.property_type_applicable;
+  const supported_property_types = asHomeTypeList(
+    obj.supported_property_types,
+    fallback.supported_property_types,
+  );
   const price_options =
-    typeof (raw as { price_options?: unknown }).price_options === "string"
-      ? String((raw as { price_options: string }).price_options)
+    typeof obj.price_options === "string"
+      ? obj.price_options
       : fallback.price_options;
   const price_label =
-    typeof (raw as { price_label?: unknown }).price_label === "string"
-      ? String((raw as { price_label: string }).price_label)
+    typeof obj.price_label === "string"
+      ? obj.price_label
       : fallback.price_label;
   const inventory_kind =
-    typeof (raw as { inventory_kind?: unknown }).inventory_kind === "string"
-      ? String((raw as { inventory_kind: string }).inventory_kind)
+    typeof obj.inventory_kind === "string"
+      ? obj.inventory_kind
       : fallback.inventory_kind;
-  return { show, hide, price_options, price_label, inventory_kind };
+  return {
+    property_type_applicable,
+    common_filters,
+    property_type_filters,
+    supported_property_types,
+    show,
+    hide,
+    price_options,
+    price_label,
+    inventory_kind,
+  };
 }
 
 function readPrimaryPriceOptionsByTransaction(
@@ -565,7 +1053,30 @@ export function normalizeFilterSchema(raw: unknown): FilterSchema {
         sets.sold_within_days,
         DEFAULT_FILTER_SCHEMA.option_sets.sold_within_days,
       ),
+      assignment_property_types: asStringList(
+        sets.assignment_property_types,
+        DEFAULT_FILTER_SCHEMA.option_sets.assignment_property_types,
+      ),
+      assignment_ownership_titles: asStringList(
+        sets.assignment_ownership_titles,
+        DEFAULT_FILTER_SCHEMA.option_sets.assignment_ownership_titles,
+      ),
+      precon_ownership_titles: asStringList(
+        sets.precon_ownership_titles,
+        DEFAULT_FILTER_SCHEMA.option_sets.precon_ownership_titles,
+      ),
+      precon_basement: asSelectOptions(
+        sets.precon_basement,
+        DEFAULT_FILTER_SCHEMA.option_sets.precon_basement,
+      ),
+      occupancy_years: asNumberList(
+        sets.occupancy_years,
+        DEFAULT_FILTER_SCHEMA.option_sets.occupancy_years,
+      ),
     },
+    advanced_panel: asAdvancedPanel(
+      (raw as { advanced_panel?: unknown }).advanced_panel,
+    ),
     ui: {
       sold_login_required:
         typeof uiObj?.sold_login_required === "boolean"

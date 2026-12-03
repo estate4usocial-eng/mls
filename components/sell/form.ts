@@ -4,6 +4,10 @@ import type {
   SubmissionPurpose,
   SubmitterType,
 } from "@/lib/api/listingSubmissions";
+import {
+  DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES,
+  DEFAULT_ASSIGNMENT_PROPERTY_TYPES,
+} from "@/lib/search/filterSchema";
 import type { AuthUser } from "@/lib/types/domain";
 import { formatPostal, normalizePostal } from "@/lib/utils/postal";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
@@ -74,19 +78,9 @@ export function controlProps(key: FieldKey, errors: FieldErrors) {
   };
 }
 
-export const PROPERTY_TYPES = [
-  "Detached home",
-  "Semi-detached home",
-  "Townhouse",
-  "Condo apartment",
-  "Condo townhouse",
-  "Multiplex",
-  "Vacant land",
-  "Commercial",
-  "Other",
-];
+export const PROPERTY_TYPES = DEFAULT_ASSIGNMENT_PROPERTY_TYPES;
 
-export const OWNERSHIP_TITLES = ["Freehold", "Condo / Strata", "Leasehold", "Other"];
+export const OWNERSHIP_TITLES = DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES;
 
 export const SUBMITTER_TYPES: Array<{ value: SubmitterType; label: string }> = [
   { value: "owner", label: "I own the property" },

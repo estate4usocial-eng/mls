@@ -232,9 +232,14 @@ export function fromBackendParams(
     townhouse: "Townhome",
     condo: "Condo",
   };
-  const homeTypeUi = filters.home_type
-    ? HOME_TYPE_TO_UI[filters.home_type.toLowerCase()]
-    : undefined;
+  const parsedHomeTypes = (filters.home_type ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry in HOME_TYPE_TO_UI);
+  const homeTypes =
+    parsedHomeTypes.length > 0 ? Array.from(new Set(parsedHomeTypes)) : undefined;
+  const homeTypeUi =
+    homeTypes?.length === 1 ? HOME_TYPE_TO_UI[homeTypes[0]] : undefined;
 
   // Prefer API inventory_kind when present; else filters_json.transaction_type.
   const fromKind = transactionFromInventoryKind(options?.inventoryKind);
@@ -245,9 +250,12 @@ export function fromBackendParams(
   return {
     search: filters.search || undefined,
     city: filters.city || undefined,
+    neighbourhood: filters.neighbourhood || undefined,
     transaction,
     salesStage: filters.sales_stage || undefined,
+    excludeStage: filters.exclude_stage || undefined,
     developerName: filters.developer_name || undefined,
+    builderName: filters.builder_name || undefined,
     preconPropertyId: intParam(filters.precon_property),
     // Status tabs save as `status_group`; searches saved before that kept `status`.
     // Non-MLS inventory ignores MLS status groups. Implicit `active` for
@@ -264,6 +272,7 @@ export function fromBackendParams(
       : legacyRent
         ? undefined
         : filters[UI_TYPE_KEY] || homeTypeUi || undefined,
+    homeTypes: legacyRent ? undefined : homeTypes,
     hasLease: filters.has_lease === "true" || undefined,
     priceMin: intParam(filters.price_min),
     priceMax: intParam(filters.price_max),
@@ -274,14 +283,26 @@ export function fromBackendParams(
       intParam(filters.sqft_min) ?? intParam(filters.building_area_min),
     sqftMax:
       intParam(filters.sqft_max) ?? intParam(filters.building_area_max),
+    lotSizeMin: intParam(filters.lot_size_min),
+    lotSizeMax: intParam(filters.lot_size_max),
+    occupancyYearMin: intParam(filters.occupancy_year_min),
+    occupancyYearMax: intParam(filters.occupancy_year_max),
+    hasParking:
+      filters.has_parking === "1" || filters.has_parking === "true" || undefined,
+    hasLocker:
+      filters.has_locker === "1" || filters.has_locker === "true" || undefined,
     yearBuiltMin: intParam(filters.year_built_min),
     yearBuiltMax: intParam(filters.year_built_max),
     garagesMin: intParam(filters.garages_min),
     storiesMin: intParam(filters.stories_min),
     storiesMax: intParam(filters.stories_max),
     basement: parseBasementFilter(filters.basement),
-    feeMin: intParam(filters.maintenance_fee_min),
-    feeMax: intParam(filters.maintenance_fee_max),
+    feeMin:
+      intParam(filters.maintenance_fee_min) ??
+      intParam(filters.association_fee_min),
+    feeMax:
+      intParam(filters.maintenance_fee_max) ??
+      intParam(filters.association_fee_max),
     listedSince: /^\d{4}-\d{2}-\d{2}$/.test(filters.listed_since ?? "")
       ? filters.listed_since
       : undefined,
@@ -373,12 +394,14 @@ export function describeCriteria(query: ListingQuery): string[] {
     query.transaction === "precon" || query.transaction === "assignment";
   if (query.search) chips.push(`"${query.search}"`);
   if (query.city) chips.push(query.city);
+  if (query.neighbourhood) chips.push(query.neighbourhood);
   if (query.transaction === "rent") chips.push("For rent");
   if (query.transaction === "sold") chips.push("Sold");
   if (query.transaction === "precon") chips.push("Preconstruction");
   if (query.transaction === "assignment") chips.push("Assignments");
   if (query.salesStage) chips.push(salesStageChip(query.salesStage));
   if (query.developerName) chips.push(query.developerName);
+  if (query.builderName) chips.push(query.builderName);
   if (query.preconPropertyId) chips.push(`Project #${query.preconPropertyId}`);
   for (const code of query.postalCodes ?? []) chips.push(formatPostal(code));
   if (query.polygon?.length) {
@@ -395,7 +418,17 @@ export function describeCriteria(query: ListingQuery): string[] {
   }
   if (query.livestream) chips.push("Livestreams only");
   else if (query.openHouse) chips.push("Open houses only");
-  if (query.type) chips.push(query.type);
+  if (query.homeTypes?.length) {
+    const labels: Record<string, string> = {
+      detached: "Detached",
+      semi: "Semi-Detached",
+      townhouse: "Townhome",
+      condo: "Condo",
+    };
+    for (const ht of query.homeTypes) chips.push(labels[ht] ?? ht);
+  } else if (query.type) {
+    chips.push(query.type);
+  }
   if (query.priceMin && query.priceMax) {
     chips.push(`${formatPriceCompact(query.priceMin)} – ${formatPriceCompact(query.priceMax)}`);
   } else if (query.priceMin) {
@@ -426,6 +459,16 @@ export function describeCriteria(query: ListingQuery): string[] {
     };
     chips.push(labels[query.basement]);
   }
+  if (query.occupancyYearMin && query.occupancyYearMax) {
+    chips.push(`Occupancy ${query.occupancyYearMin}–${query.occupancyYearMax}`);
+  } else if (query.occupancyYearMin) {
+    chips.push(`Occupancy ${query.occupancyYearMin}+`);
+  } else if (query.occupancyYearMax) {
+    chips.push(`Occupancy by ${query.occupancyYearMax}`);
+  }
+  if (query.hasParking) chips.push("Parking");
+  if (query.hasLocker) chips.push("Locker");
+  if (query.ownership) chips.push(query.ownership);
   if (query.semantic) chips.push(`Like: ${query.semantic}`);
   return chips;
 }

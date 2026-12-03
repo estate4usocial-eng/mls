@@ -143,10 +143,17 @@ export function parseListingParams(params: RawParams): ListingQuery {
   const openHouse = livestream
     ? undefined
     : openHouseRaw === "1" || openHouseRaw === "true" || undefined;
+  const hasParkingRaw = pick(params, "has_parking");
+  const hasParking =
+    hasParkingRaw === "1" || hasParkingRaw === "true" || undefined;
+  const hasLockerRaw = pick(params, "has_locker");
+  const hasLocker =
+    hasLockerRaw === "1" || hasLockerRaw === "true" || undefined;
 
   return {
     search: pick(params, "search", "q") || undefined,
     city: pick(params, "city") || undefined,
+    neighbourhood: pick(params, "neighbourhood") || undefined,
     status: pick(params, "status_group", "status") || undefined,
     transaction,
     type,
@@ -157,18 +164,26 @@ export function parseListingParams(params: RawParams): ListingQuery {
     bathsMin: int(pick(params, "bathrooms", "baths_min", "baths")),
     soldWithinDays: int(pick(params, "sold_within_days", "soldWithinDays")),
     salesStage: pick(params, "sales_stage", "salesStage") || undefined,
+    excludeStage: pick(params, "exclude_stage") || undefined,
     developerName: pick(params, "developer_name", "developerName") || undefined,
+    builderName: pick(params, "builder_name") || undefined,
     preconPropertyId: int(pick(params, "precon_property", "preconProperty")),
     sqftMin: int(pick(params, "sqft_min", "sqftMin", "building_area_min")),
     sqftMax: int(pick(params, "sqft_max", "sqftMax", "building_area_max")),
+    lotSizeMin: int(pick(params, "lot_size_min")),
+    lotSizeMax: int(pick(params, "lot_size_max")),
+    occupancyYearMin: int(pick(params, "occupancy_year_min")),
+    occupancyYearMax: int(pick(params, "occupancy_year_max")),
+    hasParking,
+    hasLocker,
     yearBuiltMin: int(pick(params, "year_built_min", "yearBuiltMin")),
     garagesMin: int(pick(params, "garages_min", "garages")),
     storiesMin: int(pick(params, "stories_min", "floors")),
     basement: parseBasement(pick(params, "basement")),
     yearBuiltMax: int(pick(params, "year_built_max", "yearBuiltMax")),
     storiesMax: int(pick(params, "stories_max", "floorsMax")),
-    feeMin: int(pick(params, "maintenance_fee_min", "feeMin")),
-    feeMax: int(pick(params, "maintenance_fee_max", "feeMax")),
+    feeMin: int(pick(params, "maintenance_fee_min", "association_fee_min", "feeMin")),
+    feeMax: int(pick(params, "maintenance_fee_max", "association_fee_max", "feeMax")),
     listedSince: /^\d{4}-\d{2}-\d{2}$/.test(pick(params, "listed_since", "listedSince") ?? "")
       ? pick(params, "listed_since", "listedSince")
       : undefined,
@@ -216,6 +231,7 @@ export function buildListingQueryString(
   const params = new URLSearchParams();
   if (query.search) params.set("search", query.search);
   if (query.city) params.set("city", query.city);
+  if (query.neighbourhood) params.set("neighbourhood", query.neighbourhood);
   if (query.status) {
     // Readers accept `status` and `status_group`. Transaction Type is the
     // primary sale/rent/sold control; status remains for staff / deep links.
@@ -227,7 +243,9 @@ export function buildListingQueryString(
   if (query.transaction === "precon") params.set("transaction_type", "precon");
   if (query.transaction === "assignment") params.set("transaction_type", "assignment");
   if (query.salesStage) params.set("sales_stage", query.salesStage);
+  if (query.excludeStage) params.set("exclude_stage", query.excludeStage);
   if (query.developerName) params.set("developer_name", query.developerName);
+  if (query.builderName) params.set("builder_name", query.builderName);
   if (query.preconPropertyId) {
     params.set("precon_property", String(query.preconPropertyId));
   }
@@ -259,6 +277,16 @@ export function buildListingQueryString(
     query.type === "Luxury" ? Math.max(query.sqftMin ?? 0, LUXURY_MIN_SQFT) : query.sqftMin;
   if (sqftMin) params.set("sqft_min", String(sqftMin));
   if (query.sqftMax) params.set("sqft_max", String(query.sqftMax));
+  if (query.lotSizeMin) params.set("lot_size_min", String(query.lotSizeMin));
+  if (query.lotSizeMax) params.set("lot_size_max", String(query.lotSizeMax));
+  if (query.occupancyYearMin) {
+    params.set("occupancy_year_min", String(query.occupancyYearMin));
+  }
+  if (query.occupancyYearMax) {
+    params.set("occupancy_year_max", String(query.occupancyYearMax));
+  }
+  if (query.hasParking) params.set("has_parking", "1");
+  if (query.hasLocker) params.set("has_locker", "1");
   if (query.yearBuiltMin) params.set("year_built_min", String(query.yearBuiltMin));
   if (query.garagesMin) params.set("garages_min", String(query.garagesMin));
   if (query.storiesMin) params.set("stories_min", String(query.storiesMin));
@@ -305,8 +333,9 @@ export function currentPage(query: ListingQuery): number {
 
 export function hasActiveFilters(query: ListingQuery): boolean {
   return Boolean(
-    query.search ||
+      query.search ||
       query.city ||
+      query.neighbourhood ||
       query.type ||
       query.homeTypes?.length ||
       query.transaction === "rent" ||
@@ -319,10 +348,18 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.bathsMin ||
       query.soldWithinDays ||
       query.salesStage ||
+      query.excludeStage ||
       query.developerName ||
+      query.builderName ||
       query.preconPropertyId ||
       query.sqftMin ||
       query.sqftMax ||
+      query.lotSizeMin ||
+      query.lotSizeMax ||
+      query.occupancyYearMin ||
+      query.occupancyYearMax ||
+      query.hasParking ||
+      query.hasLocker ||
       query.yearBuiltMin ||
       query.garagesMin ||
       query.storiesMin ||

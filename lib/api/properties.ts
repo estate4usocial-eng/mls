@@ -19,7 +19,10 @@ import { ApiError, apiFetch, type RequestOptions } from "@/lib/api/client";
 import { mapPropertyDetail, mapPropertySummary, mapPropertyTypeFacet, matchesUiType } from "@/lib/api/mappers";
 import {
   DEFAULT_FILTER_SCHEMA,
+  allowedHomeTypes,
+  isHomeTypeKey,
   normalizeFilterSchema,
+  visibleFieldsFor,
   type FilterSchema,
 } from "@/lib/search/filterSchema";
 import { backendStatusGroup, type BackendStatusGroup } from "@/lib/utils/status";
@@ -30,13 +33,18 @@ import type {
   BackendPropertyTypeFacet,
 } from "@/lib/types/backend";
 import type {
+  FacetBucket,
+  FacetRange,
+  HomeTypeKey,
   ListingQuery,
   ListingSort,
+  ListingTransaction,
   Paginated,
   PropertyDetail,
   PropertyFacets,
   PropertySummary,
   PropertyTypeFacet,
+  TransactionFacets,
 } from "@/lib/types/domain";
 
 const MLS = "/api/mls";
@@ -97,16 +105,133 @@ function applyClientFilters(items: PropertySummary[], query: ListingQuery): Prop
  * translation: the map route and saved searches (whose `filters_json` stores
  * exactly this, minus paging) reuse it rather than re-deriving the mapping.
  */
-export function toBackendParams(query: ListingQuery, limit?: number, offset?: number) {
+/**
+ * Most recent schema returned by getFilterSchema(). toBackendParams uses it so
+ * the params it sends match the fields the UI showed (same `common_filters` /
+ * `property_type_filters`), without threading the schema through every caller.
+ */
+let lastFilterSchema: FilterSchema = DEFAULT_FILTER_SCHEMA;
+
+export function toBackendParams(
+  query: ListingQuery,
+  limit?: number,
+  offset?: number,
+  schema: FilterSchema = lastFilterSchema,
+) {
   // Never ask the backend for relaxed / nearby / catalogue fallbacks. An empty
   // match must render the empty state — substitute listings are always wrong.
-  // Status tabs select a GROUP ("Sold" also matches "Closed"/"Leased").
   const transaction = query.transaction ?? "sale";
   const isNonMls = transaction === "precon" || transaction === "assignment";
+  const sortKey =
+    query.sort === "relevance" && !query.semantic ? "newest" : (query.sort ?? "newest");
+  // Omit default "newest" — sorted active+sale queries are intermittent and
+  // often exceed the client timeout from Vercel, while the backend default is
+  // fast and returns the full active set.
+  const orderby =
+    sortKey === "newest" ? undefined : SORT_TO_ORDERBY[sortKey];
+
+  const resolvedHomeTypes: HomeTypeKey[] = query.homeTypes?.length
+    ? query.homeTypes.filter(isHomeTypeKey)
+    : query.type && HOME_TYPE_PARAM[query.type] && isHomeTypeKey(HOME_TYPE_PARAM[query.type])
+      ? [HOME_TYPE_PARAM[query.type] as HomeTypeKey]
+      : [];
+  // Level 2 for non-MLS: only home types the schema accepts for this
+  // transaction (none when `property_type_applicable` is false).
+  const nonMlsHomeTypes = isNonMls
+    ? allowedHomeTypes(schema, transaction, resolvedHomeTypes)
+    : [];
+  // Viewport scope (map) — not a sheet filter, kept as before for all inventories.
+  const boundsParams = {
+    lat_min: query.bounds?.latMin,
+    lat_max: query.bounds?.latMax,
+    lng_min: query.bounds?.lngMin,
+    lng_max: query.bounds?.lngMax,
+  };
+
+  if (transaction === "precon") {
+    const visible = visibleFieldsFor(schema, "precon", nonMlsHomeTypes);
+    return {
+      limit,
+      offset,
+      transaction_type: transaction,
+      search: query.search,
+      city: visible.has("city") ? query.city : undefined,
+      neighbourhood: visible.has("neighbourhood") ? query.neighbourhood : undefined,
+      developer_name: visible.has("developer_name") ? query.developerName : undefined,
+      sales_stage: visible.has("sales_stage") ? query.salesStage : undefined,
+      exclude_stage: visible.has("sales_stage") ? query.excludeStage : undefined,
+      home_type: nonMlsHomeTypes.length ? nonMlsHomeTypes : undefined,
+      price_min: query.priceMin,
+      price_max: query.priceMax,
+      beds_min: query.bedsMin,
+      baths_min: query.bathsMin,
+      building_area_min: visible.has("sqft") ? query.sqftMin : undefined,
+      building_area_max: visible.has("sqft") ? query.sqftMax : undefined,
+      lot_size_min: visible.has("land") ? query.lotSizeMin : undefined,
+      lot_size_max: visible.has("land") ? query.lotSizeMax : undefined,
+      garages_min: visible.has("garages") ? query.garagesMin : undefined,
+      stories_min: visible.has("storeys") ? query.storiesMin : undefined,
+      stories_max: visible.has("storeys") ? query.storiesMax : undefined,
+      basement: visible.has("basement") ? query.basement : undefined,
+      association_fee_min: visible.has("maintenance") ? query.feeMin : undefined,
+      association_fee_max: visible.has("maintenance") ? query.feeMax : undefined,
+      occupancy_year_min: visible.has("occupancy_year") ? query.occupancyYearMin : undefined,
+      occupancy_year_max: visible.has("occupancy_year") ? query.occupancyYearMax : undefined,
+      common_interest: visible.has("ownership") ? query.ownership : undefined,
+      keywords:
+        visible.has("keywords") && query.keywords?.length
+          ? query.keywords.join(",")
+          : undefined,
+      orderby,
+      ...boundsParams,
+      allow_fallback: "false",
+    };
+  }
+
+  if (transaction === "assignment") {
+    const visible = visibleFieldsFor(schema, "assignment", nonMlsHomeTypes);
+    return {
+      limit,
+      offset,
+      transaction_type: transaction,
+      search: query.search,
+      city: visible.has("city") ? query.city : undefined,
+      postal_code:
+        visible.has("postal_code") && query.postalCodes?.length
+          ? query.postalCodes.join(",")
+          : undefined,
+      home_type: nonMlsHomeTypes.length ? nonMlsHomeTypes : undefined,
+      price_min: query.priceMin,
+      price_max: query.priceMax,
+      beds_min: query.bedsMin,
+      baths_min: query.bathsMin,
+      building_area_min: visible.has("sqft") ? query.sqftMin : undefined,
+      building_area_max: visible.has("sqft") ? query.sqftMax : undefined,
+      stories_min: visible.has("storeys") ? query.storiesMin : undefined,
+      stories_max: visible.has("storeys") ? query.storiesMax : undefined,
+      association_fee_min: visible.has("maintenance") ? query.feeMin : undefined,
+      association_fee_max: visible.has("maintenance") ? query.feeMax : undefined,
+      occupancy_year_min: visible.has("occupancy_year") ? query.occupancyYearMin : undefined,
+      occupancy_year_max: visible.has("occupancy_year") ? query.occupancyYearMax : undefined,
+      builder_name: visible.has("builder_name") ? query.builderName : undefined,
+      common_interest: visible.has("ownership") ? query.ownership : undefined,
+      has_parking: visible.has("has_parking") && query.hasParking ? "1" : undefined,
+      has_locker: visible.has("has_locker") && query.hasLocker ? "1" : undefined,
+      precon_property: visible.has("precon_property") ? query.preconPropertyId : undefined,
+      keywords:
+        visible.has("keywords") && query.keywords?.length
+          ? query.keywords.join(",")
+          : undefined,
+      orderby,
+      ...boundsParams,
+      allow_fallback: "false",
+    };
+  }
+
+  // MLS (sale | rent | sold): unchanged from today.
   // Prefer an explicit status group. When the URL has none, For Sale / For Rent
   // must still exclude sold — otherwise map (and any caller that forgets
   // status=Active) mixes closed homes into the active catalogue.
-  // Precon/assignment ignore MLS status_group.
   const explicitGroup = isNonMls ? undefined : backendStatusGroup(query.status);
   const group = isNonMls
     ? undefined
@@ -116,24 +241,17 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
         : transaction === "sold"
           ? "sold"
           : "active");
-  const sortKey =
-    query.sort === "relevance" && !query.semantic ? "newest" : (query.sort ?? "newest");
-  // Omit default "newest" — sorted active+sale queries are intermittent and
-  // often exceed the client timeout from Vercel, while the backend default is
-  // fast and returns the full active set.
-  const orderby =
-    sortKey === "newest" ? undefined : SORT_TO_ORDERBY[sortKey];
   return {
     limit,
     offset,
     search: query.search,
     city: query.city,
-    status: group ? undefined : isNonMls ? undefined : query.status,
+    status: group ? undefined : query.status,
     status_group: group ?? undefined,
     transaction_type: transaction,
     has_lease: query.hasLease ? "true" : undefined,
     orderby,
-    semantic: isNonMls ? undefined : query.semantic,
+    semantic: query.semantic,
     // Server-side since G1 — exact counts, no window cap.
     price_min: query.priceMin,
     price_max: query.priceMax,
@@ -143,52 +261,41 @@ export function toBackendParams(query: ListingQuery, limit?: number, offset?: nu
     baths_min: query.bathsMin,
     sold_within_days:
       transaction === "sold" ? query.soldWithinDays : undefined,
-    sales_stage: transaction === "precon" ? query.salesStage : undefined,
-    developer_name: transaction === "precon" ? query.developerName : undefined,
-    precon_property:
-      transaction === "assignment" ? query.preconPropertyId : undefined,
     sqft_min: effectiveSqftMin(query),
     sqft_max: query.sqftMax,
     building_area_min: effectiveSqftMin(query),
     building_area_max: query.sqftMax,
-    year_built_min: isNonMls ? undefined : query.yearBuiltMin,
-    garages_min: isNonMls ? undefined : query.garagesMin,
-    stories_min: isNonMls ? undefined : query.storiesMin,
-    basement: isNonMls ? undefined : query.basement,
+    year_built_min: query.yearBuiltMin,
+    garages_min: query.garagesMin,
+    stories_min: query.storiesMin,
+    basement: query.basement,
     // Repeatable: buildQuery() appends one key per entry, which DRF reads via
     // getlist(). Only sent when the caller passes real feed values.
-    property_sub_type:
-      isNonMls || !query.propertySubTypes?.length ? undefined : query.propertySubTypes,
-    home_type: isNonMls
-      ? undefined
-      : query.homeTypes?.length
-        ? query.homeTypes
-        : query.type
-          ? HOME_TYPE_PARAM[query.type]
-          : undefined,
-    property_type_group:
-      transaction === "assignment" && query.type ? query.type : undefined,
+    property_sub_type: !query.propertySubTypes?.length ? undefined : query.propertySubTypes,
+    home_type: query.homeTypes?.length
+      ? query.homeTypes
+      : query.type
+        ? HOME_TYPE_PARAM[query.type]
+        : undefined,
     // OR'ed case-insensitive substrings matched against description, address,
     // appliances and parking/lot/interior/property features.
     keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
-    year_built_max: isNonMls ? undefined : query.yearBuiltMax,
-    stories_max: isNonMls ? undefined : query.storiesMax,
-    maintenance_fee_min: isNonMls ? undefined : query.feeMin,
-    maintenance_fee_max: isNonMls ? undefined : query.feeMax,
-    listed_since: isNonMls ? undefined : query.listedSince,
-    structure_type: isNonMls ? undefined : query.buildingType,
-    common_interest: isNonMls ? undefined : query.ownership,
+    year_built_max: query.yearBuiltMax,
+    stories_max: query.storiesMax,
+    maintenance_fee_min: query.feeMin,
+    maintenance_fee_max: query.feeMax,
+    listed_since: query.listedSince,
+    structure_type: query.buildingType,
+    common_interest: query.ownership,
     lat_min: query.bounds?.latMin,
     lat_max: query.bounds?.latMax,
     lng_min: query.bounds?.lngMin,
     lng_max: query.bounds?.lngMax,
-    polygon: isNonMls ? undefined : query.polygon ? JSON.stringify(query.polygon) : undefined,
+    polygon: query.polygon ? JSON.stringify(query.polygon) : undefined,
     // Backend normalises spaces/case; FSAs prefix-match, full codes are exact.
-    postal_code:
-      isNonMls || !query.postalCodes?.length ? undefined : query.postalCodes.join(","),
-    has_open_house:
-      isNonMls || query.livestream ? undefined : query.openHouse ? "1" : undefined,
-    has_livestream: isNonMls ? undefined : query.livestream ? "1" : undefined,
+    postal_code: !query.postalCodes?.length ? undefined : query.postalCodes.join(","),
+    has_open_house: query.livestream ? undefined : query.openHouse ? "1" : undefined,
+    has_livestream: query.livestream ? "1" : undefined,
     allow_fallback: "false",
   };
 }
@@ -233,6 +340,7 @@ async function fetchListingsPage(
     if (
       (data.count ?? 0) === 0 &&
       (data.results?.length ?? 0) === 0 &&
+      "status_group" in params &&
       params.status_group === "active" &&
       params.orderby
     ) {
@@ -337,9 +445,103 @@ export async function getFilterSchema(
       revalidate: 3600,
       ...options,
     });
-    return normalizeFilterSchema(data);
+    const schema = normalizeFilterSchema(data);
+    lastFilterSchema = schema;
+    return schema;
   } catch {
     return DEFAULT_FILTER_SCHEMA;
+  }
+}
+
+function asFacetBuckets(raw: unknown): FacetBucket[] {
+  if (!Array.isArray(raw)) return [];
+  const out: FacetBucket[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const value = (item as { value?: unknown }).value;
+    const count = Number((item as { count?: unknown }).count ?? 0);
+    if (value === null || value === undefined || String(value).trim() === "") continue;
+    out.push({
+      value: String(value).trim(),
+      count: Number.isFinite(count) ? count : 0,
+    });
+  }
+  return out;
+}
+
+function asFacetRange(raw: unknown): FacetRange | null {
+  if (!raw || typeof raw !== "object") return null;
+  const minRaw = (raw as { min?: unknown }).min;
+  const maxRaw = (raw as { max?: unknown }).max;
+  const min = minRaw === null || minRaw === undefined ? null : Number(minRaw);
+  const max = maxRaw === null || maxRaw === undefined ? null : Number(maxRaw);
+  const validMin = min !== null && Number.isFinite(min) ? min : null;
+  const validMax = max !== null && Number.isFinite(max) ? max : null;
+  if (validMin === null && validMax === null) return null;
+  return { min: validMin, max: validMax };
+}
+
+/**
+ * GET /api/mls/properties/facets/?transaction_type=precon|assignment
+ * Cached (~5 min) inventory-wide facets for option lists, slider ranges, and
+ * `available_fields` gating. Returns null on network error; returns
+ * `availableFields: null` when the backend still serves legacy MLS facets.
+ */
+export async function getTransactionFacets(
+  transaction: ListingTransaction,
+  options: RequestOptions = {},
+): Promise<TransactionFacets | null> {
+  try {
+    const data = await apiFetch<Record<string, unknown>>(
+      `${MLS}/properties/facets/`,
+      {
+        revalidate: 300,
+        ...options,
+        params: { transaction_type: transaction },
+      },
+    );
+    if (!data || typeof data !== "object") return null;
+    const ptRaw = data.property_types;
+    const propertyTypes: Partial<Record<HomeTypeKey, number>> = {};
+    if (ptRaw && typeof ptRaw === "object") {
+      for (const key of ["detached", "semi", "townhouse", "condo"] as HomeTypeKey[]) {
+        const count = Number((ptRaw as Record<string, unknown>)[key]);
+        if (Number.isFinite(count)) propertyTypes[key] = count;
+      }
+    }
+    const rangesRaw =
+      data.ranges && typeof data.ranges === "object"
+        ? (data.ranges as Record<string, unknown>)
+        : {};
+    const availableFields = Array.isArray(data.available_fields)
+      ? data.available_fields.filter(
+          (item): item is string => typeof item === "string" && item.trim().length > 0,
+        )
+      : null;
+
+    return {
+      total: Number.isFinite(Number(data.total)) ? Number(data.total) : 0,
+      propertyTypes,
+      salesStages: asFacetBuckets(data.sales_stages),
+      cities: asFacetBuckets(data.cities),
+      neighbourhoods: asFacetBuckets(data.neighbourhoods),
+      developers: asFacetBuckets(data.developers),
+      builders: asFacetBuckets(data.builders),
+      occupancyYears: asFacetBuckets(data.occupancy_years),
+      ownershipTypes: asFacetBuckets(data.ownership_types),
+      ranges: {
+        price: asFacetRange(rangesRaw.price),
+        bedrooms: asFacetRange(rangesRaw.bedrooms),
+        bathrooms: asFacetRange(rangesRaw.bathrooms),
+        area: asFacetRange(rangesRaw.area),
+        lotSize: asFacetRange(rangesRaw.lot_size),
+        stories: asFacetRange(rangesRaw.stories),
+        maintenanceFee: asFacetRange(rangesRaw.maintenance_fee),
+      },
+      availableFields,
+    };
+  } catch {
+    return null;
   }
 }
 

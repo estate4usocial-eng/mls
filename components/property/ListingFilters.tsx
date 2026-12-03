@@ -50,20 +50,28 @@ import {
   DEFAULT_FILTER_SCHEMA,
   SALES_STAGE_OPTIONS,
   TRANSACTION_OPTIONS,
+  ALL_SHEET_FIELDS,
+  NON_MLS_ONLY_FIELDS,
+  allowedHomeTypes,
   hiddenSheetFieldsForTransaction,
   isMlsTransaction,
   isPriceAllowed,
-  isSheetFieldVisible,
+  isPropertyTypeApplicable,
   priceLabelForTransaction,
   priceOptionsForTransaction,
+  supportedPropertyTypesFor,
+  visibleFieldsFor,
   type FilterSchema,
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
+import { getTransactionFacets } from "@/lib/api/properties";
+import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import {
-  SEARCH_PROPERTY_TYPES,
   LISTING_SORTS,
   RELEVANCE_SORT,
+  type HomeTypeKey,
   type ListingTransaction,
+  type TransactionFacets,
 } from "@/lib/types/domain";
 import { formatNumber, formatPrice } from "@/lib/utils/format";
 import { formatPostal, looksLikePostal, parsePostalList } from "@/lib/utils/postal";
@@ -90,9 +98,12 @@ function canonicalizeListingParams(params: URLSearchParams): URLSearchParams {
 /** Draft field → canonical URL key (MLS filter contract). Bar owns price/beds/baths. */
 const PANEL_FIELDS = [
   { draft: "city", url: "city" },
+  { draft: "neighbourhood", url: "neighbourhood" },
   { draft: "postal", url: "postal_code" },
   { draft: "sqftMin", url: "sqft_min" },
   { draft: "sqftMax", url: "sqft_max" },
+  { draft: "lotSizeMin", url: "lot_size_min" },
+  { draft: "lotSizeMax", url: "lot_size_max" },
   { draft: "garages", url: "garages_min" },
   { draft: "floors", url: "stories_min" },
   { draft: "basement", url: "basement" },
@@ -108,6 +119,11 @@ const PANEL_FIELDS = [
   { draft: "soldWithinDays", url: "sold_within_days" },
   { draft: "salesStage", url: "sales_stage" },
   { draft: "developerName", url: "developer_name" },
+  { draft: "builderName", url: "builder_name" },
+  { draft: "occupancyYearMin", url: "occupancy_year_min" },
+  { draft: "occupancyYearMax", url: "occupancy_year_max" },
+  { draft: "hasParking", url: "has_parking" },
+  { draft: "hasLocker", url: "has_locker" },
   { draft: "preconProperty", url: "precon_property" },
   { draft: "event", url: "has_open_house" },
 ] as const;
@@ -158,9 +174,12 @@ type FilterKey = (typeof ALL_KEYS)[number];
 
 const EMPTY_DETAILS: DetailDraft = {
   city: "",
+  neighbourhood: "",
   postal: "",
   sqftMin: "",
   sqftMax: "",
+  lotSizeMin: "",
+  lotSizeMax: "",
   garages: "",
   floors: "",
   basement: "",
@@ -176,15 +195,22 @@ const EMPTY_DETAILS: DetailDraft = {
   soldWithinDays: "",
   salesStage: "",
   developerName: "",
+  builderName: "",
+  occupancyYearMin: "",
+  occupancyYearMax: "",
+  hasParking: "",
+  hasLocker: "",
   preconProperty: "",
   event: "",
 };
 
-/** Map sheet visibility keys → draft fields cleared on transaction change. */
+/** Map sheet visibility keys → draft fields cleared when a field is not visible. */
 const SHEET_FIELD_DRAFT_KEYS: Partial<Record<SheetFieldKey, Array<keyof DetailDraft>>> = {
   city: ["city"],
+  neighbourhood: ["neighbourhood"],
   postal_code: ["postal"],
   sqft: ["sqftMin", "sqftMax"],
+  land: ["lotSizeMin", "lotSizeMax"],
   basement: ["basement"],
   garages: ["garages"],
   storeys: ["floors", "floorsMax"],
@@ -198,9 +224,12 @@ const SHEET_FIELD_DRAFT_KEYS: Partial<Record<SheetFieldKey, Array<keyof DetailDr
   open_houses: ["event"],
   sales_stage: ["salesStage"],
   developer_name: ["developerName"],
+  builder_name: ["builderName"],
+  occupancy_year: ["occupancyYearMin", "occupancyYearMax"],
+  has_parking: ["hasParking"],
+  has_locker: ["hasLocker"],
   precon_property: ["preconProperty"],
   property_type: [],
-  land: [],
   tax: [],
 };
 
@@ -271,17 +300,20 @@ function draftFromParams(params: URLSearchParams): Draft {
         : "";
   return {
     city: paramGet(params, "city"),
+    neighbourhood: paramGet(params, "neighbourhood"),
     postal: postalDraft(paramGet(params, "postal_code", "postal")),
-    sqftMin: paramGet(params, "sqft_min", "sqftMin"),
-    sqftMax: paramGet(params, "sqft_max", "sqftMax"),
+    sqftMin: paramGet(params, "sqft_min", "sqftMin", "building_area_min"),
+    sqftMax: paramGet(params, "sqft_max", "sqftMax", "building_area_max"),
+    lotSizeMin: paramGet(params, "lot_size_min"),
+    lotSizeMax: paramGet(params, "lot_size_max"),
     garages: paramGet(params, "garages_min", "garages"),
     floors: paramGet(params, "stories_min", "floors"),
     basement: paramGet(params, "basement"),
     yearBuiltMin: paramGet(params, "year_built_min", "yearBuiltMin"),
     yearBuiltMax: paramGet(params, "year_built_max", "yearBuiltMax"),
     floorsMax: paramGet(params, "stories_max", "floorsMax"),
-    feeMin: paramGet(params, "maintenance_fee_min", "feeMin"),
-    feeMax: paramGet(params, "maintenance_fee_max", "feeMax"),
+    feeMin: paramGet(params, "maintenance_fee_min", "association_fee_min", "feeMin"),
+    feeMax: paramGet(params, "maintenance_fee_max", "association_fee_max", "feeMax"),
     listedSince: paramGet(params, "listed_since", "listedSince"),
     building: paramGet(params, "structure_type", "building"),
     ownership: paramGet(params, "common_interest", "ownership"),
@@ -289,6 +321,17 @@ function draftFromParams(params: URLSearchParams): Draft {
     soldWithinDays: paramGet(params, "sold_within_days", "soldWithinDays"),
     salesStage: paramGet(params, "sales_stage", "salesStage"),
     developerName: paramGet(params, "developer_name", "developerName"),
+    builderName: paramGet(params, "builder_name"),
+    occupancyYearMin: paramGet(params, "occupancy_year_min"),
+    occupancyYearMax: paramGet(params, "occupancy_year_max"),
+    hasParking:
+      paramGet(params, "has_parking") === "1" || paramGet(params, "has_parking") === "true"
+        ? "1"
+        : "",
+    hasLocker:
+      paramGet(params, "has_locker") === "1" || paramGet(params, "has_locker") === "true"
+        ? "1"
+        : "",
     preconProperty: paramGet(params, "precon_property", "preconProperty"),
     event,
     transaction,
@@ -314,113 +357,145 @@ function parseTransactionParam(params: URLSearchParams): ListingTransaction {
   return "sale";
 }
 
+/** Sheet field → URL keys it owns (used to strip stale params). */
+const SHEET_FIELD_URL_KEYS: Partial<Record<SheetFieldKey, string[]>> = {
+  city: ["city"],
+  neighbourhood: ["neighbourhood"],
+  postal_code: ["postal_code"],
+  sqft: ["sqft_min", "sqft_max"],
+  land: ["lot_size_min", "lot_size_max"],
+  basement: ["basement"],
+  garages: ["garages_min"],
+  storeys: ["stories_min", "stories_max"],
+  year_built: ["year_built_min", "year_built_max"],
+  maintenance: ["maintenance_fee_min", "maintenance_fee_max"],
+  listed_since: ["listed_since"],
+  building_type: ["structure_type"],
+  ownership: ["common_interest"],
+  open_houses: ["has_open_house", "has_livestream"],
+  sold_within_days: ["sold_within_days"],
+  sales_stage: ["sales_stage", "exclude_stage"],
+  developer_name: ["developer_name"],
+  builder_name: ["builder_name"],
+  occupancy_year: ["occupancy_year_min", "occupancy_year_max"],
+  has_parking: ["has_parking"],
+  has_locker: ["has_locker"],
+  precon_property: ["precon_property"],
+  keywords: ["keywords"],
+};
+
+/** URL keys that only precon / assignment understand — never kept on MLS. */
+const NON_MLS_URL_KEYS = [
+  "neighbourhood",
+  "builder_name",
+  "occupancy_year_min",
+  "occupancy_year_max",
+  "has_parking",
+  "has_locker",
+  "exclude_stage",
+  "lot_size_min",
+  "lot_size_max",
+] as const;
+
+/**
+ * Fields the panel shows for a transaction. MLS: today's show/hide rules.
+ * Precon / assignment: common_filters ∪ ⋂ property_type_filters[homeTypes],
+ * gated on facet `available_fields` when loaded.
+ */
+function visibleSheetFields(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  homeTypes: readonly string[],
+  availableFields?: readonly string[] | null,
+): Set<SheetFieldKey> {
+  const visible = visibleFieldsFor(schema, transaction, homeTypes, availableFields);
+  if (isMlsTransaction(transaction)) {
+    for (const field of NON_MLS_ONLY_FIELDS) visible.delete(field);
+    // MLS has never had a lot-size control; keep its UI and requests unchanged.
+    visible.delete("land");
+  }
+  return visible;
+}
+
 function clearHiddenDraftFields(
   draft: Draft,
   schema: FilterSchema,
   transaction: ListingTransaction,
+  availableFields?: readonly string[] | null,
 ): Draft {
   const next = { ...draft };
-  for (const field of hiddenSheetFieldsForTransaction(schema, transaction)) {
-    const keys = SHEET_FIELD_DRAFT_KEYS[field];
-    if (!keys) continue;
-    for (const key of keys) next[key] = "";
+  if (isMlsTransaction(transaction)) {
+    // Unchanged MLS behaviour: clear the schema's hidden list.
+    for (const field of hiddenSheetFieldsForTransaction(schema, transaction)) {
+      const keys = SHEET_FIELD_DRAFT_KEYS[field];
+      if (!keys) continue;
+      for (const key of keys) next[key] = "";
+    }
+    for (const field of NON_MLS_ONLY_FIELDS) {
+      for (const key of SHEET_FIELD_DRAFT_KEYS[field] ?? []) next[key] = "";
+    }
+    next.lotSizeMin = "";
+    next.lotSizeMax = "";
+    return next;
   }
-  if (!isMlsTransaction(transaction)) {
-    next.event = "";
-    next.soldWithinDays = "";
-    next.status = "Active";
-    next.homeTypes = [];
+
+  next.homeTypes = allowedHomeTypes(schema, transaction, next.homeTypes);
+  const visible = visibleSheetFields(schema, transaction, next.homeTypes, availableFields);
+  for (const field of ALL_SHEET_FIELDS) {
+    if (field === "property_type" || visible.has(field)) continue;
+    for (const key of SHEET_FIELD_DRAFT_KEYS[field] ?? []) next[key] = "";
   }
-  if (transaction !== "precon") {
-    next.salesStage = "";
-    next.developerName = "";
-  }
-  if (transaction !== "assignment") {
-    next.preconProperty = "";
-  }
+  next.event = "";
+  next.soldWithinDays = "";
+  next.listedSince = "";
+  next.building = "";
+  next.status = "Active";
   return next;
 }
 
-/** URL keys to clear when a sheet field is hidden for the new transaction. */
+/**
+ * URL keys to clear for `transaction`. MLS keeps the schema `hide` list (plus
+ * non-MLS-only keys). Precon / assignment clear every field outside the
+ * visible set for the given home types, so nothing stale reaches the request.
+ */
 function hiddenUrlClears(
   schema: FilterSchema,
   transaction: ListingTransaction,
+  homeTypes: readonly string[] = [],
+  availableFields?: readonly string[] | null,
 ): Record<string, null> {
   const clears: Record<string, null> = {};
-  for (const field of hiddenSheetFieldsForTransaction(schema, transaction)) {
-    switch (field) {
-      case "city":
-        clears.city = null;
-        break;
-      case "postal_code":
-        clears.postal_code = null;
-        break;
-      case "sqft":
-        clears.sqft_min = null;
-        clears.sqft_max = null;
-        break;
-      case "basement":
-        clears.basement = null;
-        break;
-      case "garages":
-        clears.garages_min = null;
-        break;
-      case "storeys":
-        clears.stories_min = null;
-        clears.stories_max = null;
-        break;
-      case "year_built":
-        clears.year_built_min = null;
-        clears.year_built_max = null;
-        break;
-      case "maintenance":
-        clears.maintenance_fee_min = null;
-        clears.maintenance_fee_max = null;
-        break;
-      case "listed_since":
-        clears.listed_since = null;
-        break;
-      case "building_type":
-        clears.structure_type = null;
-        break;
-      case "ownership":
-        clears.common_interest = null;
-        break;
-      case "open_houses":
-        clears.has_open_house = null;
-        clears.has_livestream = null;
-        break;
-      case "sold_within_days":
-        clears.sold_within_days = null;
-        break;
-      case "sales_stage":
-        clears.sales_stage = null;
-        break;
-      case "developer_name":
-        clears.developer_name = null;
-        break;
-      case "precon_property":
-        clears.precon_property = null;
-        break;
-      case "property_type":
-        clears.home_type = null;
-        clears.type = null;
-        break;
-      case "keywords":
-        clears.keywords = null;
-        break;
-      default:
-        break;
+  const clearField = (field: SheetFieldKey) => {
+    if (field === "property_type") {
+      clears.home_type = null;
+      clears.type = null;
+      return;
     }
+    for (const key of SHEET_FIELD_URL_KEYS[field] ?? []) clears[key] = null;
+  };
+
+  if (isMlsTransaction(transaction)) {
+    for (const field of hiddenSheetFieldsForTransaction(schema, transaction)) {
+      clearField(field);
+    }
+    for (const key of NON_MLS_URL_KEYS) clears[key] = null;
+    return clears;
   }
-  if (!isMlsTransaction(transaction)) {
-    clears.has_open_house = null;
-    clears.has_livestream = null;
-    clears.sold_within_days = null;
-    clears.status = null;
-    clears.home_type = null;
-    clears.type = null;
+
+  const allowed = allowedHomeTypes(schema, transaction, homeTypes);
+  const visible = visibleSheetFields(schema, transaction, allowed, availableFields);
+  for (const field of ALL_SHEET_FIELDS) {
+    if (field === "property_type" || visible.has(field)) continue;
+    clearField(field);
   }
+  if (!isPropertyTypeApplicable(schema, transaction)) clears.home_type = null;
+  clears.type = null;
+  clears.has_open_house = null;
+  clears.has_livestream = null;
+  clears.sold_within_days = null;
+  clears.listed_since = null;
+  clears.structure_type = null;
+  clears.status = null;
   return clears;
 }
 
@@ -458,6 +533,11 @@ export function ListingFilters({
   const [draft, setDraft] = useState<Draft>(() => draftFromParams(params));
   const [postalError, setPostalError] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search, 400);
+  const transaction = parseTransactionParam(params);
+  // Inventory-wide facets (cached ~5 min) for precon / assignment: option
+  // lists, range bounds and `available_fields` gating. MLS uses none.
+  const appliedFacets = useTransactionFacets(transaction);
+  const draftFacets = useTransactionFacets(draft.transaction);
 
   const paramKey = params.toString();
   const [lastParamKey, setLastParamKey] = useState(paramKey);
@@ -613,6 +693,29 @@ export function ListingFilters({
     });
   };
 
+  // MLS keeps today's chips; precon / assignment follow `property_type_applicable`.
+  const draftPropertyTypeApplicable =
+    isMlsTransaction(draft.transaction) ||
+    isPropertyTypeApplicable(schema, draft.transaction);
+  const draftSupportedHomeTypes: HomeTypeKey[] = isMlsTransaction(draft.transaction)
+    ? (["detached", "semi", "townhouse", "condo"] as HomeTypeKey[])
+    : supportedPropertyTypesFor(schema, draft.transaction);
+
+  /** Level 2 change — non-MLS also drops fields that stop being visible. */
+  const setDraftHomeTypes = (homeTypes: string[]) => {
+    setDraft((current) => {
+      const next = { ...current, homeTypes };
+      return isMlsTransaction(current.transaction)
+        ? next
+        : clearHiddenDraftFields(
+            next,
+            schema,
+            current.transaction,
+            draftFacets?.availableFields,
+          );
+    });
+  };
+
   const applySheet = () => {
     const postal = parsePostalList(draft.postal);
     if (postal.invalid.length > 0) {
@@ -662,12 +765,20 @@ export function ListingFilters({
       bathrooms: draft.baths || null,
       baths_min: draft.baths || null,
       type: null,
-      home_type: draft.homeTypes.length ? draft.homeTypes : null,
+      home_type: (() => {
+        const types = isMlsTransaction(draft.transaction)
+          ? draft.homeTypes
+          : allowedHomeTypes(schema, draft.transaction, draft.homeTypes);
+        return types.length ? types : null;
+      })(),
       sort: draft.sort || null,
       city: nextCity,
+      neighbourhood: draft.neighbourhood.trim() || null,
       postal_code: postal.codes.join(",") || null,
       sqft_min: sqftMin || null,
       sqft_max: sqftMax || null,
+      lot_size_min: draft.lotSizeMin || null,
+      lot_size_max: draft.lotSizeMax || null,
       garages_min: draft.garages || null,
       stories_min: draft.floors || null,
       basement: draft.basement || null,
@@ -681,7 +792,7 @@ export function ListingFilters({
           ? null
           : draft.listedSince || null,
       structure_type: isMlsTransaction(draft.transaction) ? draft.building || null : null,
-      common_interest: isMlsTransaction(draft.transaction) ? draft.ownership || null : null,
+      common_interest: draft.ownership || null,
       keywords:
         draft.keywords
           .split(",")
@@ -690,9 +801,14 @@ export function ListingFilters({
           .join(",") || null,
       sold_within_days: draft.transaction === "sold" ? draft.soldWithinDays || null : null,
       sales_stage: draft.transaction === "precon" ? draft.salesStage || null : null,
-      developer_name: draft.transaction === "precon" ? draft.developerName || null : null,
+      developer_name: draft.transaction === "precon" ? draft.developerName.trim() || null : null,
       precon_property:
         draft.transaction === "assignment" ? draft.preconProperty || null : null,
+      builder_name: draft.builderName.trim() || null,
+      occupancy_year_min: draft.occupancyYearMin || null,
+      occupancy_year_max: draft.occupancyYearMax || null,
+      has_parking: draft.hasParking ? "1" : null,
+      has_locker: draft.hasLocker ? "1" : null,
       has_open_house:
         !isMlsTransaction(draft.transaction) ||
         draft.transaction === "sold" ||
@@ -705,14 +821,18 @@ export function ListingFilters({
         draft.event !== "livestream"
           ? null
           : "1",
-      ...hiddenUrlClears(schema, draft.transaction),
+      ...hiddenUrlClears(
+        schema,
+        draft.transaction,
+        draft.homeTypes,
+        draftFacets?.availableFields,
+      ),
     });
     setSheetOpen(false);
     setPanelTab("filters");
   };
 
   const legacyRent = params.get("type") === "Rental";
-  const transaction = parseTransactionParam(params);
   /** Tablet / desktop → centered dialog; phones → side sheet. */
   const useDialog = useMediaQuery("(min-width: 768px)");
   const activeHomeTypes = resolveHomeTypesFromParams(params);
@@ -782,12 +902,13 @@ export function ListingFilters({
     update({
       transaction_type: next === "sale" ? null : next,
       type: null,
-      home_type:
-        !isMlsTransaction(next) || legacyRent
-          ? null
-          : activeHomeTypes.length
-            ? activeHomeTypes
-            : null,
+      home_type: (() => {
+        if (legacyRent) return null;
+        const types = isMlsTransaction(next)
+          ? activeHomeTypes
+          : allowedHomeTypes(schema, next, activeHomeTypes);
+        return types.length ? types : null;
+      })(),
       price_min: keepMin ? priceMin || null : null,
       price_max: keepMax ? priceMax || null : null,
       status: next === "sold" ? "Sold" : null,
@@ -808,7 +929,9 @@ export function ListingFilters({
       developer_name: next === "precon" ? paramGet(params, "developer_name") || null : null,
       precon_property:
         next === "assignment" ? paramGet(params, "precon_property") || null : null,
-      ...hiddenUrlClears(schema, next),
+      // Facets for `next` are not loaded yet — gate on the schema alone here;
+      // the panel re-gates on `available_fields` once they arrive.
+      ...hiddenUrlClears(schema, next, activeHomeTypes),
     });
   };
 
@@ -961,35 +1084,40 @@ export function ListingFilters({
             </Field>
           </section>
 
-          <section className="space-y-3 border-t border-line pt-5">
-            <h3 className="text-small font-semibold text-ink">Home type</h3>
-            <div className="flex flex-wrap gap-2">
-              <ChipToggle
-                active={draft.homeTypes.length === 0}
-                onClick={() => setDraft((d) => ({ ...d, homeTypes: [] }))}
-              >
-                All
-              </ChipToggle>
-              {SEARCH_PROPERTY_TYPES.map((type) => (
-                // Luxury is excluded by SEARCH_PROPERTY_TYPES.
-                // Map UI labels to backend home_type values.
+          {draftPropertyTypeApplicable ? (
+            <section className="space-y-3 border-t border-line pt-5">
+              <h3 className="text-small font-semibold text-ink">Home type</h3>
+              <div className="flex flex-wrap gap-2">
                 <ChipToggle
-                  key={type}
-                  active={draft.homeTypes.includes(UI_TO_HOME_TYPE[type])}
-                  onClick={() =>
-                    setDraft((d) => ({
-                      ...d,
-                      homeTypes: d.homeTypes.includes(UI_TO_HOME_TYPE[type])
-                        ? d.homeTypes.filter((value) => value !== UI_TO_HOME_TYPE[type])
-                        : [...d.homeTypes, UI_TO_HOME_TYPE[type]],
-                    }))
-                  }
+                  active={draft.homeTypes.length === 0}
+                  onClick={() => setDraftHomeTypes([])}
                 >
-                  {type}
+                  All
                 </ChipToggle>
-              ))}
-            </div>
-          </section>
+                {draftSupportedHomeTypes.map((homeType) => {
+                  const count = draftFacets?.propertyTypes[homeType];
+                  return (
+                    <ChipToggle
+                      key={homeType}
+                      active={draft.homeTypes.includes(homeType)}
+                      onClick={() =>
+                        setDraftHomeTypes(
+                          draft.homeTypes.includes(homeType)
+                            ? draft.homeTypes.filter((value) => value !== homeType)
+                            : [...draft.homeTypes, homeType],
+                        )
+                      }
+                    >
+                      {HOME_TYPE_TO_UI[homeType] ?? homeType}
+                      {typeof count === "number" ? (
+                        <span className="ml-1 text-ink-muted">({formatNumber(count)})</span>
+                      ) : null}
+                    </ChipToggle>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
 
           <section className="space-y-4 border-t border-line pt-5">
             <div>
@@ -1005,6 +1133,7 @@ export function ListingFilters({
               setDraft={setDraft}
               transaction={draft.transaction}
               schema={schema}
+              facets={draftFacets}
               postalError={postalError}
               clearPostalError={() => setPostalError(null)}
             />
@@ -1275,6 +1404,15 @@ export function ListingFilters({
                 update({
                   type: null,
                   home_type: next.length ? next : null,
+                  // Precon / assignment: drop only fields that stop being visible.
+                  ...(isMlsTransaction(transaction)
+                    ? {}
+                    : hiddenUrlClears(
+                        schema,
+                        transaction,
+                        next,
+                        appliedFacets?.availableFields,
+                      )),
                 });
               }}
             />
@@ -1480,6 +1618,7 @@ function FilterFields({
   setDraft,
   transaction,
   schema,
+  facets,
   postalError,
   clearPostalError,
 }: {
@@ -1487,30 +1626,102 @@ function FilterFields({
   setDraft: Dispatch<SetStateAction<Draft>>;
   transaction: ListingTransaction;
   schema: FilterSchema;
+  facets: TransactionFacets | null;
   postalError: string | null;
   clearPostalError: () => void;
 }) {
-  // Core fields always match map-search Filters (API schema must not hide them).
-  // Schema still gates extras: fees, listed-since, building, ownership, keywords.
-  const show = (field: Parameters<typeof isSheetFieldVisible>[2]) =>
-    isSheetFieldVisible(schema, transaction, field);
+  // MLS: schema show/hide (unchanged). Precon / assignment: v4
+  // common_filters + intersection of property_type_filters, gated on facet
+  // available_fields.
+  const visible = visibleSheetFields(
+    schema,
+    transaction,
+    draft.homeTypes,
+    facets?.availableFields,
+  );
+  const show = (field: SheetFieldKey) => visible.has(field);
   const isSold = transaction === "sold";
+  const nonMls = !isMlsTransaction(transaction);
   const floorsMinNum = draft.floors ? Number(draft.floors) : null;
   const floorsMaxNum = draft.floorsMax ? Number(draft.floorsMax) : null;
+  const ranges = nonMls ? facets?.ranges : undefined;
+  const storiesMax = ranges?.stories?.max;
+  const floorOptions =
+    typeof storiesMax === "number"
+      ? FLOOR_OPTIONS.filter((option) => option <= Math.max(1, storiesMax))
+      : FLOOR_OPTIONS;
+  const basementOptions = nonMls
+    ? [{ value: "", label: "Any" }, ...schema.option_sets.precon_basement]
+    : BASEMENT_OPTIONS;
+  const ownershipOptions: string[] = nonMls
+    ? facets?.ownershipTypes.length
+      ? facets.ownershipTypes.map((bucket) => bucket.value)
+      : transaction === "assignment"
+        ? schema.option_sets.assignment_ownership_titles
+        : schema.option_sets.precon_ownership_titles
+    : [...OWNERSHIP_OPTIONS];
+  const salesStageOptions = facets?.salesStages.length
+    ? facets.salesStages.map((bucket) => ({
+        value: bucket.value,
+        label: `${
+          SALES_STAGE_OPTIONS.find(
+            (option) => option.value.toLowerCase() === bucket.value.toLowerCase(),
+          )?.label ?? bucket.value
+        } (${formatNumber(bucket.count)})`,
+      }))
+    : [...SALES_STAGE_OPTIONS];
+  const occupancyYears: string[] = facets?.occupancyYears.length
+    ? facets.occupancyYears
+        .map((bucket) => bucket.value)
+        .sort((a, b) => Number(a) - Number(b))
+    : schema.option_sets.occupancy_years.map(String);
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      {show("city") || show("postal_code") ? (
+      {show("city") || show("neighbourhood") || show("postal_code") ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {show("city") ? (
-            <Field label="City" htmlFor="sheet-city">
-              <Input
+            nonMls && facets?.cities.length ? (
+              <FacetSelect
                 id="sheet-city"
-                placeholder="e.g. Toronto"
+                label="City"
                 value={draft.city}
-                onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
+                buckets={facets.cities}
+                onChange={(city) => setDraft((d) => ({ ...d, city }))}
               />
-            </Field>
+            ) : (
+              <Field label="City" htmlFor="sheet-city">
+                <Input
+                  id="sheet-city"
+                  placeholder="e.g. Toronto"
+                  value={draft.city}
+                  onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
+                />
+              </Field>
+            )
+          ) : null}
+
+          {show("neighbourhood") ? (
+            facets?.neighbourhoods.length ? (
+              <FacetSelect
+                id="sheet-neighbourhood"
+                label="Neighbourhood"
+                value={draft.neighbourhood}
+                buckets={facets.neighbourhoods}
+                onChange={(neighbourhood) => setDraft((d) => ({ ...d, neighbourhood }))}
+              />
+            ) : (
+              <Field label="Neighbourhood" htmlFor="sheet-neighbourhood">
+                <Input
+                  id="sheet-neighbourhood"
+                  placeholder="e.g. Liberty Village"
+                  value={draft.neighbourhood}
+                  onChange={(event) =>
+                    setDraft((d) => ({ ...d, neighbourhood: event.target.value }))
+                  }
+                />
+              </Field>
+            )
           ) : null}
 
           {show("postal_code") ? (
@@ -1546,7 +1757,7 @@ function FilterFields({
               aria-label="Minimum square feet"
               min={0}
               max={100000}
-              placeholder="No min"
+              placeholder={rangePlaceholder("No min", ranges?.area?.min)}
               value={draft.sqftMin}
               onChange={(event) => setDraft((d) => ({ ...d, sqftMin: event.target.value }))}
             />
@@ -1554,9 +1765,33 @@ function FilterFields({
               aria-label="Maximum square feet"
               min={0}
               max={100000}
-              placeholder="No max"
+              placeholder={rangePlaceholder("No max", ranges?.area?.max)}
               value={draft.sqftMax}
               onChange={(event) => setDraft((d) => ({ ...d, sqftMax: event.target.value }))}
+            />
+          </div>
+        </fieldset>
+      ) : null}
+
+      {show("land") ? (
+        <fieldset>
+          <legend className="text-small font-medium text-ink">Lot size (sq ft)</legend>
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
+            <NumericInput
+              aria-label="Minimum lot size"
+              min={0}
+              max={10_000_000}
+              placeholder={rangePlaceholder("No min", ranges?.lotSize?.min)}
+              value={draft.lotSizeMin}
+              onChange={(event) => setDraft((d) => ({ ...d, lotSizeMin: event.target.value }))}
+            />
+            <NumericInput
+              aria-label="Maximum lot size"
+              min={0}
+              max={10_000_000}
+              placeholder={rangePlaceholder("No max", ranges?.lotSize?.max)}
+              value={draft.lotSizeMax}
+              onChange={(event) => setDraft((d) => ({ ...d, lotSizeMax: event.target.value }))}
             />
           </div>
         </fieldset>
@@ -1581,7 +1816,7 @@ function FilterFields({
             <ChipField
               label="Min"
               value={draft.floors}
-              options={FLOOR_OPTIONS}
+              options={floorOptions}
               isDisabled={(option) => floorsMaxNum !== null && option > floorsMaxNum}
               onChange={(floors) =>
                 setDraft((d) => {
@@ -1597,7 +1832,7 @@ function FilterFields({
             <ChipField
               label="Max"
               value={draft.floorsMax}
-              options={FLOOR_OPTIONS}
+              options={floorOptions}
               isDisabled={(option) => floorsMinNum !== null && option < floorsMinNum}
               onChange={(floorsMax) =>
                 setDraft((d) => {
@@ -1618,7 +1853,7 @@ function FilterFields({
         <div className="space-y-1.5">
           <span className="block text-small font-medium text-ink">Basement</span>
           <div className="flex flex-wrap gap-2">
-            {BASEMENT_OPTIONS.map((option) => (
+            {basementOptions.map((option) => (
               <ChipToggle
                 key={option.value || "any"}
                 active={draft.basement === option.value}
@@ -1654,7 +1889,10 @@ function FilterFields({
         />
       ) : null}
 
-      {show("sales_stage") || show("developer_name") || show("precon_property") ? (
+      {show("sales_stage") ||
+      show("developer_name") ||
+      show("builder_name") ||
+      show("precon_property") ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {show("sales_stage") ? (
             <Field label="Sales stage" htmlFor="sheet-sales-stage">
@@ -1666,7 +1904,11 @@ function FilterFields({
                 }
               >
                 <option value="">Any</option>
-                {SALES_STAGE_OPTIONS.map((option) => (
+                {draft.salesStage &&
+                !salesStageOptions.some((option) => option.value === draft.salesStage) ? (
+                  <option value={draft.salesStage}>{draft.salesStage}</option>
+                ) : null}
+                {salesStageOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -1675,16 +1917,48 @@ function FilterFields({
             </Field>
           ) : null}
           {show("developer_name") ? (
-            <Field label="Developer" htmlFor="sheet-developer">
-              <Input
+            facets?.developers.length ? (
+              <FacetSelect
                 id="sheet-developer"
-                placeholder="Builder or developer name"
+                label="Developer"
                 value={draft.developerName}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, developerName: event.target.value }))
-                }
+                buckets={facets.developers}
+                onChange={(developerName) => setDraft((d) => ({ ...d, developerName }))}
               />
-            </Field>
+            ) : (
+              <Field label="Developer" htmlFor="sheet-developer">
+                <Input
+                  id="sheet-developer"
+                  placeholder="Builder or developer name"
+                  value={draft.developerName}
+                  onChange={(event) =>
+                    setDraft((d) => ({ ...d, developerName: event.target.value }))
+                  }
+                />
+              </Field>
+            )
+          ) : null}
+          {show("builder_name") ? (
+            facets?.builders.length ? (
+              <FacetSelect
+                id="sheet-builder"
+                label="Builder"
+                value={draft.builderName}
+                buckets={facets.builders}
+                onChange={(builderName) => setDraft((d) => ({ ...d, builderName }))}
+              />
+            ) : (
+              <Field label="Builder" htmlFor="sheet-builder">
+                <Input
+                  id="sheet-builder"
+                  placeholder="Builder name"
+                  value={draft.builderName}
+                  onChange={(event) =>
+                    setDraft((d) => ({ ...d, builderName: event.target.value }))
+                  }
+                />
+              </Field>
+            )
           ) : null}
           {show("precon_property") ? (
             <Field label="Project ID" htmlFor="sheet-precon-property">
@@ -1703,6 +1977,70 @@ function FilterFields({
         </div>
       ) : null}
 
+      {show("occupancy_year") ? (
+        <fieldset>
+          <legend className="text-small font-medium text-ink">Occupancy year</legend>
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
+            <Select
+              aria-label="Earliest occupancy year"
+              value={draft.occupancyYearMin}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, occupancyYearMin: event.target.value }))
+              }
+            >
+              <option value="">No min</option>
+              {withCurrent(occupancyYears, draft.occupancyYearMin).map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Latest occupancy year"
+              value={draft.occupancyYearMax}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, occupancyYearMax: event.target.value }))
+              }
+            >
+              <option value="">No max</option>
+              {withCurrent(occupancyYears, draft.occupancyYearMax).map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </fieldset>
+      ) : null}
+
+      {show("has_parking") || show("has_locker") ? (
+        <div className="space-y-1.5">
+          <span className="block text-small font-medium text-ink">Includes</span>
+          <div className="flex flex-wrap gap-2">
+            {show("has_parking") ? (
+              <ChipToggle
+                active={draft.hasParking === "1"}
+                onClick={() =>
+                  setDraft((d) => ({ ...d, hasParking: d.hasParking ? "" : "1" }))
+                }
+              >
+                Parking
+              </ChipToggle>
+            ) : null}
+            {show("has_locker") ? (
+              <ChipToggle
+                active={draft.hasLocker === "1"}
+                onClick={() =>
+                  setDraft((d) => ({ ...d, hasLocker: d.hasLocker ? "" : "1" }))
+                }
+              >
+                Locker
+              </ChipToggle>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {show("maintenance") ? (
         <fieldset>
           <legend className="text-small font-medium text-ink">
@@ -1713,7 +2051,7 @@ function FilterFields({
               aria-label="Minimum monthly maintenance fee"
               min={0}
               max={100000}
-              placeholder="No min"
+              placeholder={rangePlaceholder("No min", ranges?.maintenanceFee?.min)}
               value={draft.feeMin}
               onChange={(event) => setDraft((d) => ({ ...d, feeMin: event.target.value }))}
             />
@@ -1721,7 +2059,7 @@ function FilterFields({
               aria-label="Maximum monthly maintenance fee"
               min={0}
               max={100000}
-              placeholder="No max"
+              placeholder={rangePlaceholder("No max", ranges?.maintenanceFee?.max)}
               value={draft.feeMax}
               onChange={(event) => setDraft((d) => ({ ...d, feeMax: event.target.value }))}
             />
@@ -1790,7 +2128,7 @@ function FilterFields({
                 onChange={(event) => setDraft((d) => ({ ...d, ownership: event.target.value }))}
               >
                 <option value="">Any</option>
-                {OWNERSHIP_OPTIONS.map((option) => (
+                {withCurrent(ownershipOptions, draft.ownership).map((option) => (
                   <option key={option} value={option}>
                     {option}
                   </option>
@@ -1832,6 +2170,61 @@ function FilterFields({
         </Field>
       ) : null}
     </div>
+  );
+}
+
+/** Facets for precon / assignment (null for MLS or on failure). */
+function useTransactionFacets(transaction: ListingTransaction): TransactionFacets | null {
+  const nonMls = !isMlsTransaction(transaction);
+  const { data } = useMlsQuery<TransactionFacets | null>(
+    ["listings", "facets", transaction],
+    () => (nonMls ? getTransactionFacets(transaction) : Promise.resolve(null)),
+    null,
+  );
+  return nonMls ? (data ?? null) : null;
+}
+
+function rangePlaceholder(base: string, bound: number | null | undefined): string {
+  return typeof bound === "number" ? `${base} (${formatNumber(bound)})` : base;
+}
+
+/** Keep a URL value selectable even when it is not in the option list. */
+function withCurrent(options: readonly string[], current: string): string[] {
+  if (!current) return [...options];
+  const lower = current.toLowerCase();
+  return options.some((option) => option.toLowerCase() === lower)
+    ? [...options]
+    : [current, ...options];
+}
+
+/** Select fed by facet buckets (value + count). */
+function FacetSelect({
+  id,
+  label,
+  value,
+  buckets,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  buckets: readonly { value: string; count: number }[];
+  onChange: (next: string) => void;
+}) {
+  const match = buckets.find((bucket) => bucket.value.toLowerCase() === value.toLowerCase());
+  const selected = match?.value ?? value;
+  return (
+    <Field label={label} htmlFor={id}>
+      <Select id={id} value={selected} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Any</option>
+        {value && !match ? <option value={value}>{value}</option> : null}
+        {buckets.map((bucket) => (
+          <option key={bucket.value} value={bucket.value}>
+            {bucket.value} ({formatNumber(bucket.count)})
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
@@ -2105,7 +2498,25 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
         `Stage: ${value}`
       );
     case "developer_name":
+    case "builder_name":
+    case "neighbourhood":
       return value;
+    case "occupancy_year_min": {
+      const max = params.get("occupancy_year_max");
+      return max ? `Occupancy ${value}-${max}` : `Occupancy ${value}+`;
+    }
+    case "occupancy_year_max": {
+      const min = params.get("occupancy_year_min");
+      return min ? `Occupancy ${min}-${value}` : `Occupancy by ${value}`;
+    }
+    case "has_parking":
+      return "Parking";
+    case "has_locker":
+      return "Locker";
+    case "lot_size_min":
+      return `Lot ${formatNumber(Number(value))}+ sq ft`;
+    case "lot_size_max":
+      return `Lot up to ${formatNumber(Number(value))} sq ft`;
     case "precon_property":
       return `Project #${value}`;
     case "home_type": {

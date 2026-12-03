@@ -46,6 +46,9 @@ export type ListingTransaction = "sale" | "rent" | "sold" | "precon" | "assignme
 /** Which catalogue a filter/card row belongs to. */
 export type InventoryKind = "mls" | "precon" | "assignment";
 
+/** Backend `home_type` keys for Level 2 property type chips. */
+export type HomeTypeKey = "detached" | "semi" | "townhouse" | "condo";
+
 export interface PropertyBadge {
   label: string;
   tone:
@@ -292,10 +295,25 @@ export interface ListingQuery {
   transaction?: ListingTransaction;
   /** Precon `sales_stage` filter. */
   salesStage?: string;
+  /** Precon `exclude_stage` filter. */
+  excludeStage?: string;
+  /** Precon `neighbourhood` filter. */
+  neighbourhood?: string;
   /** Precon developer name contains-filter. */
   developerName?: string;
+  /** Assignment `builder_name` filter. */
+  builderName?: string;
   /** Assignment linked `precon_property` id. */
   preconPropertyId?: number;
+  /** Precon / assignment expected occupancy year range. */
+  occupancyYearMin?: number;
+  occupancyYearMax?: number;
+  /** Assignment parking / locker toggles (`has_parking=1`, `has_locker=1`). */
+  hasParking?: boolean;
+  hasLocker?: boolean;
+  /** Lot size range (`lot_size_min` / `lot_size_max`). */
+  lotSizeMin?: number;
+  lotSizeMax?: number;
   type?: string;
   /**
    * Backend home_type values for multi-select chip filtering:
@@ -401,6 +419,40 @@ export const RELEVANCE_SORT: { value: ListingSort; label: string } = {
   value: "relevance",
   label: "Best match",
 };
+
+export interface FacetBucket {
+  value: string;
+  count: number;
+}
+
+export interface FacetRange {
+  min: number | null;
+  max: number | null;
+}
+
+/** `properties/facets/?transaction_type=precon|assignment` (v4 inventory facets). */
+export interface TransactionFacets {
+  total: number;
+  propertyTypes: Partial<Record<HomeTypeKey, number>>;
+  salesStages: FacetBucket[];
+  cities: FacetBucket[];
+  neighbourhoods: FacetBucket[];
+  developers: FacetBucket[];
+  builders: FacetBucket[];
+  occupancyYears: FacetBucket[];
+  ownershipTypes: FacetBucket[];
+  ranges: {
+    price: FacetRange | null;
+    bedrooms: FacetRange | null;
+    bathrooms: FacetRange | null;
+    area: FacetRange | null;
+    lotSize: FacetRange | null;
+    stories: FacetRange | null;
+    maintenanceFee: FacetRange | null;
+  };
+  /** Schema filter ids with data in this inventory; null on legacy responses. */
+  availableFields: string[] | null;
+}
 
 /** `properties/facets/` — counts for the current filter set (API_GAPS G2). */
 export interface PropertyFacets {

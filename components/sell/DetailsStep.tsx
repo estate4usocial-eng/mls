@@ -2,7 +2,10 @@
 
 import { Input, NumericInput, Select } from "@/components/ui/Field";
 import { OptionCardGroup } from "@/components/ui/OptionCard";
+import { getFilterSchema } from "@/lib/api/properties";
 import type { SubmitterType } from "@/lib/api/listingSubmissions";
+import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSchema";
 import {
   controlProps,
   OWNERSHIP_TITLES,
@@ -21,6 +24,28 @@ const SUBMITTER_OPTIONS = SUBMITTER_TYPES.map((option) => ({
 /** Property details — stacked card layout matching /home-evaluation. */
 export function DetailsStep({ form, errors, set }: StepProps) {
   const assignment = form.purpose === "assignment";
+  const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
+    ["listings", "filter-schema"],
+    () => getFilterSchema(),
+    DEFAULT_FILTER_SCHEMA,
+  );
+  const propertyTypes = assignment
+    ? (schema.option_sets.assignment_property_types.length
+        ? schema.option_sets.assignment_property_types
+        : PROPERTY_TYPES)
+    : PROPERTY_TYPES;
+  const ownershipTitles =
+    schema.option_sets.assignment_ownership_titles.length
+      ? schema.option_sets.assignment_ownership_titles
+      : OWNERSHIP_TITLES;
+  const propertyTypeList =
+    form.property_type && !propertyTypes.includes(form.property_type)
+      ? [form.property_type, ...propertyTypes]
+      : propertyTypes;
+  const ownershipTitleList =
+    form.ownership_title && !ownershipTitles.includes(form.ownership_title)
+      ? [form.ownership_title, ...ownershipTitles]
+      : ownershipTitles;
 
   return (
     <div className="space-y-4">
@@ -74,7 +99,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
               <option value="" disabled>
                 Choose a type
               </option>
-              {PROPERTY_TYPES.map((type) => (
+              {propertyTypeList.map((type) => (
                 <option key={type} value={type}>
                   {type}
                 </option>
@@ -97,7 +122,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                 onChange={(event) => set("ownership_title", event.target.value)}
               >
                 <option value="">Choose ownership</option>
-                {OWNERSHIP_TITLES.map((title) => (
+                {ownershipTitleList.map((title) => (
                   <option key={title} value={title}>
                     {title}
                   </option>
