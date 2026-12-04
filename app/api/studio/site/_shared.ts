@@ -7,7 +7,9 @@ import { SITE_KEYS, type SiteKey } from "@/lib/site/types";
 export const HOME_CONTENT_TAG = "home-content";
 
 export function revalidateSite() {
-  revalidateTag(HOME_CONTENT_TAG, "max");
+  // expire: 0 — a publish must show on the next visit, not after one more
+  // stale render (the "max" profile serves stale content once).
+  revalidateTag(HOME_CONTENT_TAG, { expire: 0 });
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/communities");

@@ -89,7 +89,7 @@ export function withCurrentCopy<T extends Record<string, unknown>>(content: T): 
 }
 
 /** Rewrite every `href` / `actionHref` string in a value to its current link. */
-function withCurrentHrefs<T>(value: T): T {
+export function withCurrentHrefs<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => withCurrentHrefs(item)) as T;
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
