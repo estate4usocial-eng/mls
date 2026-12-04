@@ -10,7 +10,6 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import { WatchedProvider } from "@/components/providers/WatchedProvider";
 import { JsonLd, SITE_URL, absoluteUrl } from "@/components/seo/JsonLd";
 import { AppToaster } from "@/components/ui/AppToaster";
-import { getCurrentUser } from "@/lib/auth/session";
 import { WhatsappProvider } from "@/components/providers/WhatsappProvider";
 import { getPublicConnections } from "@/lib/api/integrations";
 import { getSeoDocument, getWhatsappNumber } from "@/lib/site/load";
@@ -90,9 +89,10 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Parallel so chrome/session never serializes three round-trips on every page.
-  const [user, connections, whatsappNumber] = await Promise.all([
-    getCurrentUser(),
+  // No cookies here: reading the session in the root layout made every page
+  // dynamic (no static / ISR HTML anywhere). The signed-in user is resolved in
+  // the browser by AuthProvider; pages that need it on the server ask for it.
+  const [connections, whatsappNumber] = await Promise.all([
     getPublicConnections(),
     getWhatsappNumber(),
   ]);
@@ -109,7 +109,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <QueryProvider>
           <PublicConnectionsProvider value={connections}>
-            <AuthProvider initialUser={user}>
+            <AuthProvider>
               <WhatsappProvider number={whatsappNumber}>
                 <WatchedProvider>
                   <Suspense fallback={null}>

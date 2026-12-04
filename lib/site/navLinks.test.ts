@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { withMissingSections } from "@/lib/site/fillDefaults";
+import { fillChromeDefaults } from "@/lib/site/fillDefaults";
 import {
+  currentHref,
   navLinkTransaction,
   transactionActionHref,
   withTransactionSectionLinks,
@@ -102,6 +104,35 @@ describe("withMissingSections", () => {
       "newPrecon",
       "newAssignments",
       "todaysNew",
+    ]);
+  });
+});
+
+describe("Studio shows current links", () => {
+  it("rewrites legacy hrefs", () => {
+    expect(currentHref("/preconstruction")).toBe("/listings?transaction_type=precon");
+    expect(currentHref("/assignments/")).toBe("/listings?transaction_type=assignment");
+    expect(currentHref("/listings?status=Active")).toBe("/listings");
+    expect(currentHref("/listings?tx=rent")).toBe("/listings?transaction_type=rent");
+    expect(currentHref("/preconstruction/the-one")).toBe("/preconstruction/the-one");
+    expect(currentHref("https://example.com/assignments")).toBe("https://example.com/assignments");
+  });
+
+  it("migrates a saved chrome document for the editor", () => {
+    const doc = fillChromeDefaults({
+      nav: {
+        links: [
+          { label: "Preconstruction", href: "/preconstruction" },
+          { label: "Assignments", href: "/assignments" },
+        ],
+        ctaLabel: "x",
+        ctaHref: "/home-evaluation",
+      },
+    });
+    expect(doc.nav.links.map((link) => link.href)).toEqual([
+      "/listings",
+      "/listings?transaction_type=precon",
+      "/listings?transaction_type=assignment",
     ]);
   });
 });

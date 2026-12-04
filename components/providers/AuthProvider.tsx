@@ -14,6 +14,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import type { AuthUser } from "@/lib/types/domain";
@@ -69,6 +70,71 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Display-only copy of the last signed-in user (no email / phone), so a
+ * returning visitor's header shows their account on the first client paint
+ * instead of flashing "Sign in" while /api/auth/me is in flight. /me always
+ * wins once it answers; this is never sent anywhere.
+ */
+const USER_SNAPSHOT_KEY = "ha_user_snapshot";
+
+function parseUserSnapshot(raw: string | null): AuthUser | null {
+  try {
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<AuthUser>;
+    if (typeof value?.id !== "number") return null;
+    return {
+      id: value.id,
+      name: typeof value.name === "string" ? value.name : "",
+      email: "",
+      phone: null,
+      phoneVerified: Boolean(value.phoneVerified),
+      avatar: typeof value.avatar === "string" ? value.avatar : null,
+      canUseStudio: Boolean(value.canUseStudio),
+      isStaff: Boolean(value.isStaff),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// useSyncExternalStore needs a stable value per stored string.
+let snapshotRaw: string | null | undefined;
+let snapshotUser: AuthUser | null = null;
+
+function readUserSnapshot(): AuthUser | null {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(USER_SNAPSHOT_KEY);
+  } catch {
+    raw = null;
+  }
+  if (raw !== snapshotRaw) {
+    snapshotRaw = raw;
+    snapshotUser = parseUserSnapshot(raw);
+  }
+  return snapshotUser;
+}
+
+const noSubscribe = () => () => undefined;
+const noSnapshot = () => null;
+
+function writeUserSnapshot(user: AuthUser | null) {
+  try {
+    if (!user) {
+      window.localStorage.removeItem(USER_SNAPSHOT_KEY);
+      return;
+    }
+    const { id, name, avatar, phoneVerified, canUseStudio, isStaff } = user;
+    window.localStorage.setItem(
+      USER_SNAPSHOT_KEY,
+      JSON.stringify({ id, name, avatar, phoneVerified, canUseStudio, isStaff }),
+    );
+  } catch {
+    // Private mode / quota: the snapshot is only a paint hint.
+  }
+}
+
 /** One auth-recovery attempt per window, however many queries 401 at once. */
 const AUTH_RECHECK_MS = 10_000;
 
@@ -76,8 +142,8 @@ export function AuthProvider({
   initialUser,
   children,
 }: {
-  /** Resolved on the server so the first paint already knows who is signed in. */
-  initialUser: AuthUser | null;
+  /** Optional server-resolved user; omitted on cached pages (resolved via /me). */
+  initialUser?: AuthUser | null;
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -87,8 +153,19 @@ export function AuthProvider({
    * the first render never fetches. Everything that changes it — sign-in,
    * social sign-in, sign-out, phone verification — writes the cache.
    */
-  const meQuery = useQuery({ ...authMeQuery, initialData: initialUser });
-  const user = meQuery.data ?? null;
+  const meQuery = useQuery(
+    initialUser !== undefined ? { ...authMeQuery, initialData: initialUser } : authMeQuery,
+  );
+  const resolved = meQuery.data !== undefined;
+
+  // Until /me answers, show the last known account. The server snapshot is
+  // null, so hydration matches and the stored account appears right after.
+  const snapshot = useSyncExternalStore(noSubscribe, readUserSnapshot, noSnapshot);
+  useEffect(() => {
+    if (resolved) writeUserSnapshot(meQuery.data ?? null);
+  }, [resolved, meQuery.data]);
+
+  const user = resolved ? (meQuery.data ?? null) : snapshot;
 
   const setUser = useCallback(
     (next: AuthUser | null) => queryClient.setQueryData(qk.auth.me, next),
@@ -111,8 +188,17 @@ export function AuthProvider({
    * which matters on a shared computer.
    */
   const userId = user?.id ?? null;
-  const lastUserId = useRef(userId);
+  // undefined = /me has not answered yet; its first answer is the baseline,
+  // not a sign-in (otherwise every page load would refetch every rail).
+  const lastUserId = useRef<number | null | undefined>(
+    initialUser !== undefined ? (initialUser?.id ?? null) : undefined,
+  );
   useEffect(() => {
+    if (!resolved) return;
+    if (lastUserId.current === undefined) {
+      lastUserId.current = userId;
+      return;
+    }
     if (lastUserId.current === userId) return;
     const previous = lastUserId.current;
     lastUserId.current = userId;
@@ -130,7 +216,7 @@ export function AuthProvider({
       void queryClient.invalidateQueries({ queryKey: ["valuation"] });
       void queryClient.invalidateQueries({ queryKey: ["estimates"] });
     }
-  }, [userId, queryClient]);
+  }, [userId, resolved, queryClient]);
 
   // Run the queued continuation once a user appears. An effect (not the
   // individual sign-in paths) so every route — password, social, a refresh

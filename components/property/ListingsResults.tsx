@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -40,6 +40,25 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
   const query = listingQueryFromSearch(params);
   const page = currentPage(query);
   const [view, setView] = useListingView();
+  /*
+   * The grid <-> list layoutId morph measures ~70 elements on every render
+   * while enabled, so it is switched on only around a view change (the old
+   * view must render once with layoutIds before the swap) and off after.
+   */
+  const [morphing, setMorphing] = useState(false);
+  const changeView = useCallback(
+    (next: typeof view) => {
+      if (next === view) return;
+      setMorphing(true);
+      requestAnimationFrame(() => setView(next));
+    },
+    [view, setView],
+  );
+  useEffect(() => {
+    if (!morphing) return;
+    const timer = setTimeout(() => setMorphing(false), 700);
+    return () => clearTimeout(timer);
+  }, [morphing, view]);
   const listAllowed = useMediaQuery("(min-width: 768px)");
   const effectiveView = listAllowed ? view : "grid";
   const group = backendStatusGroup(query.status);
@@ -216,7 +235,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
             </span>
           </p>
         </div>
-        <ViewToggle view={effectiveView} onChange={setView} />
+        <ViewToggle view={effectiveView} onChange={changeView} />
       </div>
 
       {result.truncated && !dismissTruncation && (
@@ -250,7 +269,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
                     key={property.id}
                     property={property}
                     priority={index < 3}
-                    layout
+                    layout={morphing}
                   />
                 ))}
               </div>
@@ -261,7 +280,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
                     key={property.id}
                     property={property}
                     priority={index < 3}
-                    layout
+                    layout={morphing}
                   />
                 ))}
               </div>

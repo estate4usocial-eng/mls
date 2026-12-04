@@ -17,7 +17,7 @@
             "Smarter."
           ],
           "accentLine": 3,
-          "description": "Search live MLS\u00ae listings, discover pre-construction projects, compare communities, and make informed decisions with real market data and trusted local expertise.",
+          "description": "Search live MLS® listings, discover pre-construction projects, compare communities, and make informed decisions with real market data and trusted local expertise.",
           "tryPrompts": [
             "3 bed condo under $900K near a subway in Toronto",
             "Family home in Oakville with a big backyard and double garage",
@@ -78,7 +78,7 @@
             {
               "icon": "buy",
               "label": "Buy",
-              "description": "Browse MLS\u00ae listings",
+              "description": "Browse MLS® listings",
               "href": "/listings"
             },
             {
@@ -91,7 +91,7 @@
               "icon": "precon",
               "label": "Preconstruction",
               "description": "Invest early",
-              "href": "/preconstruction"
+              "href": "/listings?transaction_type=precon"
             },
             {
               "icon": "sell",
@@ -117,7 +117,7 @@
         "visible": true,
         "content": {
           "eyebrow": "Curated for you",
-          "title": "Featured MLS\u00ae Listings",
+          "title": "Featured MLS® Listings",
           "description": "Hand-picked homes from the HomeAtlas team.",
           "useAutomaticDescription": true,
           "actionLabel": "View All",
@@ -199,7 +199,7 @@
         "content": {
           "eyebrow": "For investors",
           "title": "High Return Properties",
-          "description": "Top rental yield opportunities in the GTA \u2014 strong cash flow potential",
+          "description": "Top rental yield opportunities in the GTA — strong cash flow potential",
           "caption": "Estimated from asking rents of comparable rentals; excludes financing.",
           "actionLabel": "View All",
           "actionHref": "/high-return"
@@ -219,7 +219,7 @@
         "content": {
           "eyebrow": "Buyer's opportunity",
           "title": "Sold Below Last Purchase",
-          "description": "Properties that recently sold below their previous purchase price \u2014 potential value opportunities",
+          "description": "Properties that recently sold below their previous purchase price — potential value opportunities",
           "actionLabel": "View All Sold Data",
           "actionHref": "/listings?transaction_type=sold"
         }
@@ -271,7 +271,7 @@
               "href": "/listings?city=Oakville"
             },
             {
-              "name": "St. Brother Andr\u00e9",
+              "name": "St. Brother André",
               "community": "Vaughan",
               "rating": 8.5,
               "listings": 41,
@@ -305,7 +305,7 @@
         "content": {
           "eyebrow": "For renters & neighbours",
           "title": "When Your Neighbours\nAre Selling",
-          "description": "Stay informed about listings near you. Whether you're renting and your landlord is selling, or you're a homeowner tracking your street's value \u2014 HomeAtlas keeps you in the loop with instant alerts when nearby homes hit the market.",
+          "description": "Stay informed about listings near you. Whether you're renting and your landlord is selling, or you're a homeowner tracking your street's value — HomeAtlas keeps you in the loop with instant alerts when nearby homes hit the market.",
           "bullets": [
             "Get alerted when a home near you is listed or sold",
             "Renters: know if your building or street is for sale",
@@ -444,7 +444,7 @@
             },
             {
               "title": "Discover your perfect GTA property",
-              "description": "Browse 2,300+ daily-updated MLS listings with detailed search, interactive map, and community insights \u2014 all in one place."
+              "description": "Browse 2,300+ daily-updated MLS listings with detailed search, interactive map, and community insights — all in one place."
             },
             {
               "title": "Close with confidence",
@@ -463,7 +463,7 @@
           "actionLabel": "All News",
           "actionHref": "/blog",
           "newsletterTitle": "Get Daily Market Updates in Your Inbox",
-          "newsletterDescription": "GTA market news, rate changes, and investment opportunities \u2014 every morning."
+          "newsletterDescription": "GTA market news, rate changes, and investment opportunities — every morning."
         }
       },
       {
@@ -518,10 +518,10 @@
         {
           "text": "New pre-construction projects released this week",
           "label": "View projects",
-          "href": "/preconstruction"
+          "href": "/listings?transaction_type=precon"
         },
         {
-          "text": "MLS\u00ae listings updated daily across the GTA",
+          "text": "MLS® listings updated daily across the GTA",
           "label": "",
           "href": ""
         },
@@ -549,16 +549,16 @@
           "href": "/listings"
         },
         {
-          "label": "Map Search",
-          "href": "/map-search"
-        },
-        {
           "label": "Preconstruction",
-          "href": "/preconstruction"
+          "href": "/listings?transaction_type=precon"
         },
         {
           "label": "Assignments",
-          "href": "/assignments"
+          "href": "/listings?transaction_type=assignment"
+        },
+        {
+          "label": "Map Search",
+          "href": "/map-search"
         },
         {
           "label": "Sell",
@@ -614,11 +614,11 @@
             },
             {
               "label": "Preconstruction",
-              "href": "/preconstruction"
+              "href": "/listings?transaction_type=precon"
             },
             {
               "label": "Assignments",
-              "href": "/assignments"
+              "href": "/listings?transaction_type=assignment"
             },
             {
               "label": "Map search",
@@ -738,8 +738,8 @@
     }
   },
   "seo": {
-    "title": "HomeAtlas \u2014 GTA Real Estate Intelligence",
-    "description": "Search active MLS\u00ae listings across the Greater Toronto Area, track market trends, and get an instant home valuation.",
+    "title": "HomeAtlas — GTA Real Estate Intelligence",
+    "description": "Search active MLS® listings across the Greater Toronto Area, track market trends, and get an instant home valuation.",
     "shareImageUrl": "",
     "shareImageAlt": ""
   }

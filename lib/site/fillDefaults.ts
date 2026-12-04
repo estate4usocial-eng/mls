@@ -1,6 +1,6 @@
 import { defaultCuratedDocument, type CuratedDocument } from "@/lib/seo/curatedPages";
 import defaults from "@/lib/site/defaults.json";
-import { withUnifiedListingsLink } from "@/lib/site/navLinks";
+import { currentHref, withUnifiedListingsLink } from "@/lib/site/navLinks";
 import {
   SECTION_IDS,
   type ChromeDocument,
@@ -67,6 +67,22 @@ export function withMissingSections<T extends { id: SectionId }>(
   return out;
 }
 
+/** Rewrite every `href` / `actionHref` string in a value to its current link. */
+function withCurrentHrefs<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => withCurrentHrefs(item)) as T;
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      out[key] =
+        (key === "href" || key.endsWith("Href")) && typeof item === "string"
+          ? currentHref(item)
+          : withCurrentHrefs(item);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export function fillHomepageDefaults(draft: unknown): HomepageDocument {
   const saved = (draft && typeof draft === "object" ? draft : {}) as Partial<HomepageDocument>;
   const base = defaults.homepage as HomepageDocument;
@@ -85,13 +101,15 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
       // Removed from the product; drop stale keys from older drafts so Studio
       // and the public hero stop showing them.
       if (section.id === "hero") delete content.popularSearches;
-      return { ...section, content };
+      // Older drafts point at /preconstruction, /assignments or ?status=Sold;
+      // show (and save) the links the site actually uses.
+      return { ...section, content: withCurrentHrefs(content) };
     }),
   };
 }
 
 export function fillChromeDefaults(draft: unknown): ChromeDocument {
-  const filled = fillMissing(draft, defaults.chrome) as ChromeDocument;
+  const filled = withCurrentHrefs(fillMissing(draft, defaults.chrome) as ChromeDocument);
   const links = Array.isArray(filled.nav?.links) ? filled.nav.links : [];
   return {
     ...filled,

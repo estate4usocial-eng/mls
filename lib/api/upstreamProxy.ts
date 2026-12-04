@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { API_BASE_URL } from "@/lib/api/client";
+import { cachedUpstream, isCacheableRequest, type CachedResponse } from "@/lib/api/proxyCache";
 import { ACCESS_COOKIE } from "@/lib/auth/session";
 
 /**
@@ -75,32 +76,54 @@ export async function proxyUpstream(
     method === "POST" && targetPath.replace(/\/+$/, "").endsWith("valuation/estimate");
   const timer = setTimeout(() => controller.abort(), slowValuation ? 55_000 : 25_000);
 
-  try {
+  const requestBody = hasBody ? await request.arrayBuffer() : undefined;
+  const fetchUpstream = async (): Promise<CachedResponse> => {
     const upstreamRes = await fetch(upstream, {
       method,
       headers,
-      body: hasBody ? await request.arrayBuffer() : undefined,
+      body: requestBody,
       cache: "no-store",
       redirect: "follow",
       signal: controller.signal,
     });
-
     // Buffer so we never advertise an upstream Content-Length that no longer
     // matches the bytes we send (decoded / recompressed).
     const body = await upstreamRes.arrayBuffer();
-
-    const outHeaders = new Headers();
+    const kept: Array<[string, string]> = [];
     upstreamRes.headers.forEach((value, key) => {
-      if (!DROP_RESPONSE_HEADERS.has(key.toLowerCase())) outHeaders.set(key, value);
+      if (!DROP_RESPONSE_HEADERS.has(key.toLowerCase())) kept.push([key, value]);
     });
+    return { status: upstreamRes.status, statusText: upstreamRes.statusText, headers: kept, body };
+  };
+
+  try {
+    // Anonymous reads of public catalog data are shared for a minute (and
+    // served stale while refreshing) instead of costing every visitor a
+    // backend round trip. See lib/api/proxyCache.ts for what qualifies.
+    const cacheable = isCacheableRequest(
+      method,
+      prefix,
+      targetPath,
+      incoming.searchParams,
+      headers.has("authorization"),
+    );
+    const { value, hit } = cacheable
+      ? await cachedUpstream(upstream, fetchUpstream)
+      : { value: await fetchUpstream(), hit: null };
+
+    const outHeaders = new Headers(value.headers);
     if (!outHeaders.has("content-type")) {
       outHeaders.set("Content-Type", "application/json");
     }
+    // Never let a browser or CDN reuse it: one URL serves anonymous and
+    // signed-in (sold-gated) answers, and the CDN key ignores cookies.
     outHeaders.set("Cache-Control", "private, no-store");
+    if (hit) outHeaders.set("X-Proxy-Cache", hit);
 
-    return new NextResponse(body, {
-      status: upstreamRes.status,
-      statusText: upstreamRes.statusText,
+    // Copy: a cached body is shared between responses.
+    return new NextResponse(hit ? value.body.slice(0) : value.body, {
+      status: value.status,
+      statusText: value.statusText,
       headers: outHeaders,
     });
   } catch (error) {

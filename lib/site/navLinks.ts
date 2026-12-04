@@ -1,3 +1,5 @@
+import { buildListingHref, parseListingSearch } from "@/lib/utils/searchParams";
+
 export type NavLinkItem = { label: string; href: string };
 
 /** One browse entry for every inventory kind (resale, rentals, sold, precon, assignments). */
@@ -38,6 +40,22 @@ export function transactionActionHref(href: string | undefined, transaction: str
   const value = href?.trim();
   if (!value) return listingsHrefForTransaction(transaction);
   return withTransactionSectionLinks([{ label: "", href: value }])[0].href;
+}
+
+/**
+ * The link a saved Studio href means today: the old /preconstruction and
+ * /assignments index pages become Homes with that transaction, and legacy
+ * /listings queries (status=Active, tx=rent, status=Sold) are rewritten to
+ * transaction_type. Anything else is returned unchanged.
+ */
+export function currentHref(href: string): string {
+  const value = href.trim();
+  const [rawPath, query = ""] = value.split("?");
+  const path = rawPath.replace(/\/+$/, "");
+  const section = TRANSACTION_NAV_SECTIONS.find((row) => row.path === path);
+  if (section) return listingsHrefForTransaction(section.transaction);
+  if (path === "/listings" && query) return buildListingHref(parseListingSearch(query));
+  return href;
 }
 
 /** The transaction a nav href selects on /listings, or null for plain Homes. */
@@ -81,7 +99,10 @@ export function withUnifiedListingsLink(links: NavLinkItem[]): NavLinkItem[] {
     if (seenBrowse) behind.push(link);
     else ahead.push(link);
   }
-  if (!seenBrowse && !links.some((link) => link.href.split("?")[0] === "/listings")) {
+  const hasHomes = links.some(
+    (link) => link.href.split("?")[0] === "/listings" && navLinkTransaction(link.href) === null,
+  );
+  if (!seenBrowse && !hasHomes) {
     return [LISTINGS_NAV_LINK, ...links];
   }
   if (!seenBrowse) return links;
