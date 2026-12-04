@@ -104,7 +104,12 @@ export function ProfitableInvestmentCard({
           </p>
         </div>
 
-        <ListingBrokerage name={row.listingBrokerage} className="mt-auto" />
+        <ListingBrokerage
+          variant="panel"
+          name={row.listingBrokerage}
+          reserveSpace
+          className="mt-auto"
+        />
       </div>
     </Link>
   );

@@ -90,12 +90,6 @@ export function HighReturnCard({
         >
           {facts.join(" · ") || "—"}
         </p>
-        <ListingBrokerage
-          name={pick.listingBrokerage}
-          reserveSpace
-          tone={dark ? "inverse" : "default"}
-          className="mt-0.5"
-        />
 
         <dl className="mt-auto grid grid-cols-3 gap-2 pt-4">
           {stats.map((s) => (
@@ -118,6 +112,13 @@ export function HighReturnCard({
             </div>
           ))}
         </dl>
+        <ListingBrokerage
+          variant="panel"
+          name={pick.listingBrokerage}
+          reserveSpace
+          tone={dark ? "inverse" : "default"}
+          className="mt-3"
+        />
       </div>
     </Link>
   );

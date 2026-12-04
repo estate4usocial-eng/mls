@@ -232,17 +232,19 @@ export function PropertyCard({
           <Spec label="Beds" value={beds === null ? EMPTY : formatNumber(beds)} />
           <Spec label="Baths" value={baths === null ? EMPTY : formatNumber(baths)} />
           {type && <Spec label="Type" value={type} />}
-          <Spec
-            label="Area"
-            value={sqft === null ? EMPTY : `${formatNumber(sqft)} sq ft`}
-          />
+          {sqft !== null && <Spec label="Area" value={`${formatNumber(sqft)} sq ft`} />}
         </dl>
-        <p className="mt-2 text-caption text-ink-muted">
-          {isMls ? `MLS® ${mls}` : mls}
-        </p>
         {isMls ? (
-          <ListingBrokerage name={property.listingBrokerage} reserveSpace className="mt-0.5" />
-        ) : null}
+          <ListingBrokerage
+            variant="panel"
+            name={property.listingBrokerage}
+            mls={mls}
+            reserveSpace
+            className="mt-3"
+          />
+        ) : (
+          <p className="mt-2 text-caption text-ink-muted">{mls}</p>
+        )}
       </div>
     </motion.article>
   );

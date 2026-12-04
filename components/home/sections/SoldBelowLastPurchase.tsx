@@ -161,8 +161,13 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
                 ? facts.join(" · ")
                 : `Sold ${compactLoss(row.lossAmount)} below previous purchase`}
           </p>
-          <ListingBrokerage name={row.listingBrokerage} reserveSpace className="mt-0.5" />
         </div>
+        <ListingBrokerage
+          variant="panel"
+          name={row.listingBrokerage}
+          reserveSpace
+          className="mt-auto"
+        />
       </div>
     </Link>
   );
