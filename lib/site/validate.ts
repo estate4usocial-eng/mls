@@ -7,8 +7,9 @@ import {
   CURATED_LISTING_KEYS_MAX,
   normalizeListingKeys,
 } from "@/lib/seo/curatedPages";
+import { DEFAULT_FILTER_SCHEMA } from "@/lib/search/filterSchema";
 import {
-  BASEMENT_VALUES,
+  CURATED_BASEMENT_VALUES,
   BUILDING_OPTIONS,
   OWNERSHIP_OPTIONS,
 } from "@/lib/search/listingFilterOptions";
@@ -505,6 +506,13 @@ export function validateSeo(document: unknown): FieldErrors {
 
 const CURATED_GROUP_SET = new Set(["Deals", "By price", "By type", "Rentals", "By city"]);
 const CURATED_TYPE_SET = new Set(["Detached", "Semi-Detached", "Townhome", "Condo", "Luxury"]);
+const CURATED_TRANSACTION_SET = new Set(["sale", "rent", "sold", "precon", "assignment"]);
+/** MLS, precon and assignment ownership titles (the editor offers per transaction). */
+const CURATED_OWNERSHIP_SET = new Set<string>([
+  ...OWNERSHIP_OPTIONS,
+  ...DEFAULT_FILTER_SCHEMA.option_sets.precon_ownership_titles,
+  ...DEFAULT_FILTER_SCHEMA.option_sets.assignment_ownership_titles,
+]);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MLS_KEY_RE = /^[A-Z0-9][A-Z0-9._-]{2,39}$/i;
 
@@ -538,11 +546,9 @@ export function validateCurated(document: unknown): FieldErrors {
     if (
       query.transaction != null &&
       query.transaction !== "" &&
-      query.transaction !== "sale" &&
-      query.transaction !== "rent" &&
-      query.transaction !== "sold"
+      !CURATED_TRANSACTION_SET.has(String(query.transaction))
     ) {
-      errors[`${path}.query.transaction`] = "Choose sale, rent, or sold.";
+      errors[`${path}.query.transaction`] = "Choose a transaction type.";
     }
     if (query.type != null && query.type !== "" && !CURATED_TYPE_SET.has(String(query.type))) {
       errors[`${path}.query.type`] = "Pick a property type.";
@@ -562,6 +568,11 @@ export function validateCurated(document: unknown): FieldErrors {
       "feeMin",
       "feeMax",
       "soldWithinDays",
+      "lotSizeMin",
+      "lotSizeMax",
+      "occupancyYearMin",
+      "occupancyYearMax",
+      "preconPropertyId",
     ] as const) {
       const value = query[key];
       if (value == null || value === "") continue;
@@ -573,7 +584,7 @@ export function validateCurated(document: unknown): FieldErrors {
     if (
       query.basement != null &&
       query.basement !== "" &&
-      !BASEMENT_VALUES.has(String(query.basement))
+      !CURATED_BASEMENT_VALUES.has(String(query.basement))
     ) {
       errors[`${path}.query.basement`] = "Pick a basement option.";
     }
@@ -587,7 +598,7 @@ export function validateCurated(document: unknown): FieldErrors {
     if (
       query.ownership != null &&
       query.ownership !== "" &&
-      !(OWNERSHIP_OPTIONS as readonly string[]).includes(String(query.ownership))
+      !CURATED_OWNERSHIP_SET.has(String(query.ownership))
     ) {
       errors[`${path}.query.ownership`] = "Pick an ownership type.";
     }

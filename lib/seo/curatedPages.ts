@@ -11,7 +11,7 @@
  */
 
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
-import { BASEMENT_VALUES } from "@/lib/search/listingFilterOptions";
+import { CURATED_BASEMENT_VALUES } from "@/lib/search/listingFilterOptions";
 import type { ListingQuery } from "@/lib/types/domain";
 import { formatPostal, parsePostalList } from "@/lib/utils/postal";
 
@@ -302,7 +302,9 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (
     queryRaw.transaction === "sale" ||
     queryRaw.transaction === "rent" ||
-    queryRaw.transaction === "sold"
+    queryRaw.transaction === "sold" ||
+    queryRaw.transaction === "precon" ||
+    queryRaw.transaction === "assignment"
   ) {
     query.transaction = queryRaw.transaction;
   }
@@ -328,7 +330,11 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (typeof queryRaw.ownership === "string" && queryRaw.ownership.trim()) {
     query.ownership = queryRaw.ownership.trim();
   }
-  if (typeof queryRaw.basement === "string" && BASEMENT_VALUES.has(queryRaw.basement)) {
+  for (const key of ["neighbourhood", "developerName", "builderName", "salesStage"] as const) {
+    const value = queryRaw[key];
+    if (typeof value === "string" && value.trim()) query[key] = value.trim();
+  }
+  if (typeof queryRaw.basement === "string" && CURATED_BASEMENT_VALUES.has(queryRaw.basement)) {
     query.basement = queryRaw.basement as NonNullable<ListingQuery["basement"]>;
   }
   if (typeof queryRaw.listedSince === "string" && /^\d{4}-\d{2}-\d{2}$/.test(queryRaw.listedSince)) {
@@ -349,6 +355,11 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   const feeMin = positiveInt(queryRaw.feeMin);
   const feeMax = positiveInt(queryRaw.feeMax);
   const soldWithinDays = positiveInt(queryRaw.soldWithinDays);
+  const lotSizeMin = positiveInt(queryRaw.lotSizeMin);
+  const lotSizeMax = positiveInt(queryRaw.lotSizeMax);
+  const occupancyYearMin = positiveInt(queryRaw.occupancyYearMin);
+  const occupancyYearMax = positiveInt(queryRaw.occupancyYearMax);
+  const preconPropertyId = positiveInt(queryRaw.preconPropertyId);
   if (priceMin) query.priceMin = priceMin;
   if (priceMax) query.priceMax = priceMax;
   if (bedsMin) query.bedsMin = bedsMin;
@@ -363,6 +374,13 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (feeMin) query.feeMin = feeMin;
   if (feeMax) query.feeMax = feeMax;
   if (soldWithinDays) query.soldWithinDays = soldWithinDays;
+  if (lotSizeMin) query.lotSizeMin = lotSizeMin;
+  if (lotSizeMax) query.lotSizeMax = lotSizeMax;
+  if (occupancyYearMin) query.occupancyYearMin = occupancyYearMin;
+  if (occupancyYearMax) query.occupancyYearMax = occupancyYearMax;
+  if (preconPropertyId) query.preconPropertyId = preconPropertyId;
+  if (queryRaw.hasParking === true) query.hasParking = true;
+  if (queryRaw.hasLocker === true) query.hasLocker = true;
   if (queryRaw.livestream === true) {
     query.livestream = true;
   } else if (queryRaw.openHouse === true) {

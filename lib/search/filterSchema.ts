@@ -663,6 +663,25 @@ export function visibleFieldsFor(
   return visible;
 }
 
+/**
+ * Fields a filter panel shows (listings, map, Studio). Same as
+ * visibleFieldsFor, plus MLS never shows precon/assignment-only fields or lot
+ * size, even if a sparse schema lists them.
+ */
+export function panelVisibleFields(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  homeTypes: readonly string[],
+  availableFields?: readonly string[] | null,
+): Set<SheetFieldKey> {
+  const visible = visibleFieldsFor(schema, transaction, homeTypes, availableFields);
+  if (isMlsTransaction(transaction)) {
+    for (const field of NON_MLS_ONLY_FIELDS) visible.delete(field);
+    visible.delete("land");
+  }
+  return visible;
+}
+
 export function isMlsTransaction(transaction: ListingTransaction): boolean {
   return transaction === "sale" || transaction === "rent" || transaction === "sold";
 }

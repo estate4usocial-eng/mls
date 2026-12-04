@@ -8,6 +8,7 @@ import {
   mergeCuratedPages,
   parseCuratedDocument,
 } from "./curatedPages";
+import { validateCurated } from "@/lib/site/validate";
 
 describe("curated pages", () => {
   it("has unique, URL-safe slugs", () => {
@@ -182,5 +183,75 @@ describe("curated pages", () => {
       livestream: true,
     });
     expect(doc.pages[1]?.query.openHouse).toBeUndefined();
+  });
+});
+
+describe("curated pages: precon / assignment filters", () => {
+  const page = (query: Record<string, unknown>) => ({
+    pages: [{ slug: "x", label: "X", h1: "X", description: "Test search.", group: "Deals", query }],
+  });
+
+  it("keeps precon transaction and its filters", () => {
+    const doc = parseCuratedDocument(
+      page({
+        transaction: "precon",
+        homeTypes: ["detached"],
+        neighbourhood: "Leslieville",
+        developerName: "Mattamy",
+        salesStage: "now_selling",
+        lotSizeMin: 4000,
+        storiesMax: 2,
+        occupancyYearMin: 2027,
+        occupancyYearMax: 2029,
+        basement: "none",
+        keywords: ["pool"],
+      }),
+    );
+    expect(doc.pages[0]?.query).toMatchObject({
+      transaction: "precon",
+      homeTypes: ["detached"],
+      neighbourhood: "Leslieville",
+      developerName: "Mattamy",
+      salesStage: "now_selling",
+      lotSizeMin: 4000,
+      storiesMax: 2,
+      occupancyYearMin: 2027,
+      occupancyYearMax: 2029,
+      basement: "none",
+      keywords: ["pool"],
+    });
+  });
+
+  it("keeps assignment builder, project, parking and locker", () => {
+    const doc = parseCuratedDocument(
+      page({
+        transaction: "assignment",
+        builderName: "Tridel",
+        preconPropertyId: 42,
+        hasParking: true,
+        hasLocker: true,
+        ownership: "Condo / Strata",
+      }),
+    );
+    expect(doc.pages[0]?.query).toMatchObject({
+      transaction: "assignment",
+      builderName: "Tridel",
+      preconPropertyId: 42,
+      hasParking: true,
+      hasLocker: true,
+      ownership: "Condo / Strata",
+    });
+  });
+
+  it("Studio validation accepts precon / assignment pages", () => {
+    expect(
+      validateCurated(
+        page({ transaction: "precon", ownership: "Condo", basement: "none", lotSizeMin: 4000 }),
+      ),
+    ).toEqual({});
+    expect(validateCurated(page({ transaction: "assignment", ownership: "Other" }))).toEqual({});
+    expect(validateCurated(page({ transaction: "lease" }))).toHaveProperty(
+      "pages.0.query.transaction",
+    );
   });
 });

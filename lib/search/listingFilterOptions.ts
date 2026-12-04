@@ -139,3 +139,9 @@ export const BASEMENT_OPTIONS: ReadonlyArray<{
 export const BASEMENT_VALUES: ReadonlySet<string> = new Set(
   BASEMENT_OPTIONS.map((option) => option.value).filter((value) => value !== ""),
 );
+
+/** Basement values a saved keyword page may hold: MLS options + precon "none". */
+export const CURATED_BASEMENT_VALUES: ReadonlySet<string> = new Set([
+  ...BASEMENT_VALUES,
+  "none",
+]);

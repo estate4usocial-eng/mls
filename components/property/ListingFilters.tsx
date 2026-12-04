@@ -60,11 +60,18 @@ import {
   priceLabelForTransaction,
   priceOptionsForTransaction,
   supportedPropertyTypesFor,
-  visibleFieldsFor,
+  panelVisibleFields as visibleSheetFields,
   type FilterSchema,
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
 import { getTransactionFacets } from "@/lib/api/properties";
+import { FilterGroups } from "@/components/search/FilterGroups";
+import { KeywordPicker, presetTokens, splitKeywords } from "@/components/search/KeywordPicker";
+import {
+  EVENT_OPTIONS,
+  summarizeFilterField,
+  type FilterSummaryValues,
+} from "@/lib/search/filterGroups";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import {
   LISTING_SORTS,
@@ -128,12 +135,6 @@ const PANEL_FIELDS = [
   { draft: "event", url: "has_open_house" },
 ] as const;
 
-/** Events filter — open house / livestream (sale & rent only). */
-const EVENT_OPTIONS = [
-  { value: "", label: "Any" },
-  { value: "openHouse", label: "Open houses only" },
-  { value: "livestream", label: "Livestreams only" },
-] as const;
 
 type PanelKey = (typeof PANEL_FIELDS)[number]["draft"];
 type DetailDraft = Record<PanelKey, string>;
@@ -396,26 +397,6 @@ const NON_MLS_URL_KEYS = [
   "lot_size_min",
   "lot_size_max",
 ] as const;
-
-/**
- * Fields the panel shows for a transaction. MLS: today's show/hide rules.
- * Precon / assignment: common_filters ∪ ⋂ property_type_filters[homeTypes],
- * gated on facet `available_fields` when loaded.
- */
-function visibleSheetFields(
-  schema: FilterSchema,
-  transaction: ListingTransaction,
-  homeTypes: readonly string[],
-  availableFields?: readonly string[] | null,
-): Set<SheetFieldKey> {
-  const visible = visibleFieldsFor(schema, transaction, homeTypes, availableFields);
-  if (isMlsTransaction(transaction)) {
-    for (const field of NON_MLS_ONLY_FIELDS) visible.delete(field);
-    // MLS has never had a lot-size control; keep its UI and requests unchanged.
-    visible.delete("land");
-  }
-  return visible;
-}
 
 function clearHiddenDraftFields(
   draft: Draft,
@@ -2162,305 +2143,50 @@ function FilterFields({
     }
   };
 
-  /** One-line value for a field when it is set (group header summary). */
-  const summarize = (field: SheetFieldKey): string | null => {
-    switch (field) {
-      case "city":
-        return draft.city.trim() || null;
-      case "neighbourhood":
-        return draft.neighbourhood.trim() || null;
-      case "postal_code":
-        return draft.postal.trim() ? formatPostalSummary(draft.postal) : null;
-      case "sqft":
-        return rangeSummary(draft.sqftMin, draft.sqftMax, formatNumber, " sq ft");
-      case "land":
-        return withPrefix("Lot ", rangeSummary(draft.lotSizeMin, draft.lotSizeMax, formatNumber, " sq ft"));
-      case "garages":
-        return draft.garages ? `${draft.garages}+ garages` : null;
-      case "storeys":
-        return rangeSummary(draft.floors, draft.floorsMax, String, " floors");
-      case "basement": {
-        if (!draft.basement) return null;
-        const label =
-          basementOptions.find((option) => option.value === draft.basement)?.label ??
-          draft.basement;
-        return `Basement: ${label}`;
-      }
-      case "year_built": {
-        const min = draft.yearBuiltMin ? Number(draft.yearBuiltMin) : null;
-        const max = draft.yearBuiltMax ? Number(draft.yearBuiltMax) : null;
-        const preset = matchPropertyAgePreset(min, max);
-        if (preset) return `Age ${preset.label}`;
-        if (max !== null) return `Built ${max} or earlier`;
-        if (min !== null) return `Built ${min} or later`;
-        return null;
-      }
-      case "building_type":
-        return draft.building || null;
-      case "ownership":
-        return draft.ownership || null;
-      case "maintenance":
-        return withPrefix("Fees ", rangeSummary(draft.feeMin, draft.feeMax, (n) => formatPrice(n), ""));
-      case "has_parking":
-        return draft.hasParking ? "Parking" : null;
-      case "has_locker":
-        return draft.hasLocker ? "Locker" : null;
-      case "sales_stage":
-        return draft.salesStage
-          ? (SALES_STAGE_OPTIONS.find(
-              (option) => option.value.toLowerCase() === draft.salesStage.toLowerCase(),
-            )?.label ?? draft.salesStage)
-          : null;
-      case "developer_name":
-        return draft.developerName.trim() || null;
-      case "builder_name":
-        return draft.builderName.trim() || null;
-      case "precon_property":
-        return draft.preconProperty ? `Project #${draft.preconProperty}` : null;
-      case "occupancy_year":
-        return withPrefix(
-          "Occupancy ",
-          rangeSummary(draft.occupancyYearMin, draft.occupancyYearMax, String, ""),
-        );
-      case "listed_since":
-        return draft.listedSince ? `Listed since ${draft.listedSince}` : null;
-      case "sold_within_days":
-        return draft.soldWithinDays ? `Sold in last ${draft.soldWithinDays} days` : null;
-      case "open_houses":
-        return draft.event
-          ? (EVENT_OPTIONS.find((option) => option.value === draft.event)?.label ?? null)
-          : null;
-      case "keywords":
-        return keywordSummary(draft.keywords);
-      default:
-        return null;
-    }
+  const basementLabel = draft.basement
+    ? (basementOptions.find((option) => option.value === draft.basement)?.label ?? draft.basement)
+    : undefined;
+  const summaryValues: FilterSummaryValues = {
+    city: draft.city,
+    neighbourhood: draft.neighbourhood,
+    postal: draft.postal,
+    sqftMin: draft.sqftMin,
+    sqftMax: draft.sqftMax,
+    lotSizeMin: draft.lotSizeMin,
+    lotSizeMax: draft.lotSizeMax,
+    garages: draft.garages,
+    floorsMin: draft.floors,
+    floorsMax: draft.floorsMax,
+    basementLabel,
+    yearBuiltMin: draft.yearBuiltMin,
+    yearBuiltMax: draft.yearBuiltMax,
+    building: draft.building,
+    ownership: draft.ownership,
+    feeMin: draft.feeMin,
+    feeMax: draft.feeMax,
+    hasParking: draft.hasParking === "1",
+    hasLocker: draft.hasLocker === "1",
+    salesStage: draft.salesStage,
+    developerName: draft.developerName,
+    builderName: draft.builderName,
+    preconProperty: draft.preconProperty,
+    occupancyYearMin: draft.occupancyYearMin,
+    occupancyYearMax: draft.occupancyYearMax,
+    listedSince: draft.listedSince,
+    soldWithinDays: draft.soldWithinDays,
+    event: draft.event,
+    keywords: draft.keywords,
   };
 
-  // Groups follow whatever the schema made visible for this transaction +
-  // home types; a group with no visible field is not rendered at all.
-  const groups = FILTER_GROUPS.map((group) => {
-    const fields = group.fields.filter(
-      (field) => show(field) && !(field === "open_houses" && isSold),
-    );
-    const summaries = fields
-      .map(summarize)
-      .filter((value): value is string => Boolean(value));
-    return {
-      ...group,
-      title:
-        group.id === "project" && transaction === "assignment" ? "Assignment" : group.title,
-      fields,
-      summaries,
-    };
-  }).filter((group) => group.fields.length > 0);
-
-  // Open the first group plus any group that already has a value.
-  const [openGroups, setOpenGroups] = useState<Set<FilterGroupId>>(
-    () =>
-      new Set(
-        groups
-          .filter((group, index) => index === 0 || group.summaries.length > 0)
-          .map((group) => group.id),
-      ),
-  );
-  const toggleGroup = (id: FilterGroupId) =>
-    setOpenGroups((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
   return (
-    <div className="divide-y divide-line overflow-hidden rounded-control border border-line">
-      {groups.map((group) => {
-        const open = openGroups.has(group.id);
-        const panelId = `filter-group-${group.id}`;
-        // Parking + locker share one block; render it once.
-        const blocks = group.fields.filter(
-          (field) => !(field === "has_locker" && group.fields.includes("has_parking")),
-        );
-        return (
-          <section key={group.id} className="bg-surface">
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={panelId}
-              onClick={() => toggleGroup(group.id)}
-              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-alt focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-navy/40"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="text-small font-semibold text-ink">{group.title}</span>
-                  {group.summaries.length > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-caption font-medium text-white">
-                      {group.summaries.length}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="mt-0.5 block truncate text-caption text-ink-muted">
-                  {group.summaries.length > 0
-                    ? group.summaries.join(" · ")
-                    : group.fields
-                        .filter((field) => field !== "has_locker" || !group.fields.includes("has_parking"))
-                        .map((field) => FIELD_SHORT_LABELS[field])
-                        .join(", ")}
-                </span>
-              </span>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                className={cn(
-                  "h-4 w-4 shrink-0 text-ink-muted transition-transform",
-                  open && "rotate-180",
-                )}
-              >
-                <path
-                  d="M5 7.5 10 12.5 15 7.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-            {open ? (
-              <div id={panelId} className="grid grid-cols-1 gap-4 px-4 pb-5 pt-1 sm:grid-cols-2">
-                {blocks.map((field) => (
-                  <div
-                    key={field}
-                    className={WIDE_FIELDS.has(field) ? "sm:col-span-2" : undefined}
-                  >
-                    {renderField(field)}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
-    </div>
+    <FilterGroups
+      fields={Array.from(visible).filter((field) => !(field === "open_houses" && isSold))}
+      transaction={transaction}
+      renderField={renderField}
+      summarize={(field) => summarizeFilterField(field, summaryValues)}
+      idPrefix="sheet-group"
+    />
   );
-}
-
-type FilterGroupId = "location" | "size" | "building" | "project" | "listing" | "keywords";
-
-/**
- * Filter-sheet groups, in display order. Membership is fixed; which fields
- * (and therefore which groups) show is decided per transaction + home type by
- * the schema, so these work for every transaction without per-case lists.
- */
-const FILTER_GROUPS: ReadonlyArray<{
-  id: FilterGroupId;
-  title: string;
-  fields: readonly SheetFieldKey[];
-}> = [
-  { id: "location", title: "Location", fields: ["city", "neighbourhood", "postal_code"] },
-  {
-    id: "size",
-    title: "Size & layout",
-    fields: ["sqft", "land", "storeys", "garages", "basement"],
-  },
-  {
-    id: "building",
-    title: "Building & fees",
-    fields: ["building_type", "ownership", "year_built", "maintenance", "has_parking", "has_locker"],
-  },
-  {
-    id: "project",
-    title: "Project",
-    fields: ["sales_stage", "occupancy_year", "developer_name", "builder_name", "precon_property"],
-  },
-  {
-    id: "listing",
-    title: "Listing activity",
-    fields: ["listed_since", "sold_within_days", "open_houses"],
-  },
-  { id: "keywords", title: "Keywords", fields: ["keywords"] },
-];
-
-/** Fields that take the full row inside a group (ranges, chip rows, pickers). */
-const WIDE_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFieldKey>([
-  "sqft",
-  "land",
-  "storeys",
-  "basement",
-  "year_built",
-  "maintenance",
-  "occupancy_year",
-  "has_parking",
-  "has_locker",
-  "keywords",
-]);
-
-/** Collapsed-group hint: what the group contains when nothing is set yet. */
-const FIELD_SHORT_LABELS: Record<SheetFieldKey, string> = {
-  property_type: "Home type",
-  city: "City",
-  neighbourhood: "Neighbourhood",
-  postal_code: "Postal code",
-  sqft: "Size",
-  land: "Lot size",
-  storeys: "Floors",
-  garages: "Garages",
-  basement: "Basement",
-  building_type: "Building type",
-  ownership: "Ownership",
-  year_built: "Age",
-  maintenance: "Fees",
-  has_parking: "Parking",
-  has_locker: "Locker",
-  tax: "Tax",
-  sales_stage: "Sales stage",
-  occupancy_year: "Occupancy",
-  developer_name: "Developer",
-  builder_name: "Builder",
-  precon_property: "Project ID",
-  listed_since: "Listed since",
-  sold_within_days: "Sold in last",
-  open_houses: "Events",
-  keywords: "Keywords",
-};
-
-function rangeSummary(
-  min: string,
-  max: string,
-  format: (value: number) => string,
-  unit: string,
-): string | null {
-  const lo = min ? Number(min) : null;
-  const hi = max ? Number(max) : null;
-  if (lo !== null && hi !== null) return `${format(lo)}–${format(hi)}${unit}`;
-  if (lo !== null) return `${format(lo)}+${unit}`;
-  if (hi !== null) return `Up to ${format(hi)}${unit}`;
-  return null;
-}
-
-function withPrefix(prefix: string, value: string | null): string | null {
-  return value ? `${prefix}${value}` : null;
-}
-
-function formatPostalSummary(value: string): string {
-  const codes = splitKeywords(value);
-  return codes.length > 2 ? `${codes.slice(0, 2).join(", ")} +${codes.length - 2}` : codes.join(", ");
-}
-
-/** Preset labels + custom words, matching what KeywordPicker shows as selected. */
-function keywordSummary(value: string): string | null {
-  const tokens = splitKeywords(value);
-  if (!tokens.length) return null;
-  const lower = new Set(tokens.map((token) => token.toLowerCase()));
-  const presets = KEYWORD_OPTIONS.filter((option) =>
-    presetTokens(option).every((token) => lower.has(token)),
-  );
-  const covered = new Set(presets.flatMap(presetTokens));
-  const labels = [
-    ...presets.map((option) => option.label),
-    ...tokens.filter((token) => !covered.has(token.toLowerCase())),
-  ];
-  return labels.length > 3 ? `${labels.slice(0, 3).join(", ")} +${labels.length - 3}` : labels.join(", ");
 }
 
 /** Facets for precon / assignment (null for MLS or on failure). */
@@ -2621,137 +2347,6 @@ function ChipField({
           </ChipToggle>
         ))}
       </div>
-    </div>
-  );
-}
-
-function splitKeywords(value: string): string[] {
-  return value.split(",").map((part) => part.trim()).filter(Boolean);
-}
-
-function presetTokens(option: { value: string }): string[] {
-  return splitKeywords(option.value).map((token) => token.toLowerCase());
-}
-
-/**
- * Multi-select keyword picker. The stored value stays a comma-separated string
- * (same `keywords` URL param, OR'ed server-side) — presets expand to their
- * synonym tokens and custom phrases are appended as-is.
- */
-function KeywordPicker({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const [text, setText] = useState("");
-  const tokens = splitKeywords(value);
-  const lower = new Set(tokens.map((token) => token.toLowerCase()));
-
-  const activePresets = KEYWORD_OPTIONS.filter((option) =>
-    presetTokens(option).every((token) => lower.has(token)),
-  );
-  const covered = new Set(activePresets.flatMap(presetTokens));
-  const custom = tokens.filter((token) => !covered.has(token.toLowerCase()));
-
-  function commit(next: string[]) {
-    const seen = new Set<string>();
-    const unique = next.filter((token) => {
-      const key = token.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    onChange(unique.join(","));
-  }
-
-  function togglePreset(option: { value: string }) {
-    const optionTokens = presetTokens(option);
-    if (optionTokens.every((token) => lower.has(token))) {
-      const drop = new Set(optionTokens);
-      commit(tokens.filter((token) => !drop.has(token.toLowerCase())));
-    } else {
-      commit([...tokens, ...splitKeywords(option.value)]);
-    }
-  }
-
-  function addCustom() {
-    // The API ignores single-character terms, so don't offer them as chips.
-    const added = text
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part.length > 1);
-    if (added.length === 0) return;
-    commit([...tokens, ...added]);
-    setText("");
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {KEYWORD_OPTIONS.map((option) => (
-          <ChipToggle
-            key={option.value}
-            active={activePresets.includes(option)}
-            onClick={() => togglePreset(option)}
-          >
-            {option.label}
-          </ChipToggle>
-        ))}
-      </div>
-
-      {custom.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {custom.map((token) => (
-            <button
-              key={token}
-              type="button"
-              onClick={() =>
-                commit(tokens.filter((item) => item.toLowerCase() !== token.toLowerCase()))
-              }
-              className="inline-flex items-center gap-1.5 rounded-full border border-navy bg-navy-tint px-3 py-1 text-caption font-medium text-ink"
-              aria-label={`Remove keyword ${token}`}
-            >
-              {token}
-              <span aria-hidden="true" className="text-ink-muted">
-                ×
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="flex gap-2">
-        <Input
-          id={id}
-          value={text}
-          placeholder="Type a keyword and press Enter"
-          maxLength={60}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === ",") {
-              event.preventDefault();
-              addCustom();
-            }
-          }}
-        />
-        <Button variant="secondary" onClick={addCustom} disabled={!text.trim()}>
-          Add
-        </Button>
-      </div>
-
-      {tokens.length > 0 ? (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="text-caption font-medium text-ink-muted underline-offset-2 hover:text-navy hover:underline"
-        >
-          Clear keywords
-        </button>
-      ) : null}
     </div>
   );
 }
