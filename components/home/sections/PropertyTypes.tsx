@@ -11,7 +11,8 @@ import {
   IconTownhome,
 } from "@/components/home/icons";
 import { Section } from "@/components/ui/Section";
-import { getPropertyTypes } from "@/lib/api/properties";
+import { getPropertyTypes, searchProperties } from "@/lib/api/properties";
+import { listingQueryFromParams } from "@/lib/search/listingQueryFromParams";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import type { PropertyTypeFacet, UiPropertyType } from "@/lib/types/domain";
 import { textOf } from "@/lib/site/read";
@@ -77,6 +78,42 @@ function tileKeys(tile: (typeof TILES)[number]): string[] {
   return [tile.icon, ...(tile.iconAliases ?? [])];
 }
 
+/** Query string of a `/listings` link, or null for any other destination. */
+function listingsSearch(href: string): string | null {
+  try {
+    const url = new URL(href, "https://local.invalid");
+    if (url.origin !== "https://local.invalid" || url.pathname !== "/listings") return null;
+    return url.search;
+  } catch {
+    return null;
+  }
+}
+
+/** href → listings total, run through the same query path as /listings. */
+async function countTileHrefs(hrefs: string[]): Promise<Record<string, number> | null> {
+  const unique = Array.from(new Set(hrefs));
+  const totals = await Promise.all(
+    unique.map(async (href) => {
+      const search = listingsSearch(href);
+      if (search === null) return [href, undefined] as const;
+      try {
+        const query = listingQueryFromParams(search);
+        const result = await searchProperties({ ...query, limit: 1, offset: 0 });
+        // Window-scanned (approximate) totals would undercount; skip them.
+        return [href, result.approximate ? undefined : result.total] as const;
+      } catch {
+        return [href, undefined] as const;
+      }
+    }),
+  );
+  const out: Record<string, number> = {};
+  for (const [href, total] of totals) {
+    if (typeof total === "number") out[href] = total;
+  }
+  // Every count failed → keep the backend placeholders instead of blanks.
+  return Object.keys(out).length ? out : null;
+}
+
 export function PropertyTypes({ content }: { content?: Record<string, unknown> }) {
   const { data: facets = [] } = useMlsQuery<PropertyTypeFacet[]>(
     ["home", "property-types"],
@@ -122,6 +159,17 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
     };
   });
 
+  // Count each tile with the exact search its link opens, so the number matches
+  // the total on /listings (and follows Studio href edits). The backend
+  // property-types counts use their own fixed rules, so they are only the
+  // placeholder until these arrive, and are dropped for a non-/listings link.
+  const hrefKey = tiles.map((tile) => tile.href).join("|");
+  const { data: hrefCounts } = useMlsQuery<Record<string, number> | null>(
+    ["home", "property-type-counts", hrefKey],
+    () => countTileHrefs(tiles.map((tile) => tile.href)),
+    null,
+  );
+
   return (
     <Section
       tone="alt"
@@ -130,7 +178,11 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
     >
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {tiles.map(({ label, href, Icon, uiType }) => {
-          const count = counts.get(uiType);
+          const count = hrefCounts
+            ? hrefCounts[href]
+            : listingsSearch(href) !== null
+              ? counts.get(uiType)
+              : undefined;
           return (
             <li key={uiType} className="h-full">
               <Link
