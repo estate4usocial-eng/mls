@@ -134,9 +134,10 @@ export default async function PropertyPage({
   // SoldSessionRefresh reveal dollars after auth.
   const soldClose =
     property.status === "sold" && !property.soldLocked ? property.closePrice : null;
+  const similarTx = property.status === "sold" ? "sold" : property.isLease ? "rent" : "sale";
   const similarHref = property.community
-    ? `/listings?city=${encodeURIComponent(property.community)}`
-    : "/listings";
+    ? `/listings?city=${encodeURIComponent(property.community)}&transaction_type=${similarTx}`
+    : `/listings?transaction_type=${similarTx}`;
   const hasLocation = property.latitude !== null && property.longitude !== null;
   // Sold listings: no $/sqft from close or list while locked (avoids leaking sold $).
   const priceBasis =

@@ -527,6 +527,19 @@ export function ListingFilters({
     setPostalError(null);
   }
 
+  // A bare /listings (old links, typed URL) shows For sale as the selected
+  // Transaction type in the address bar too.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.pathname !== "/listings" || url.searchParams.get("transaction_type")) return;
+    const legacy = url.searchParams.get("tx");
+    url.searchParams.delete("tx");
+    url.searchParams.set("transaction_type", parseTransactionParam(new URLSearchParams(
+      legacy ? `transaction_type=${legacy}&${url.searchParams}` : url.searchParams,
+    )));
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+  }, []);
+
   // Homepage "More Filters" lands with ?filters=open: open the panel once,
   // then drop the flag so refresh / back don't reopen it.
   useEffect(() => {
@@ -1199,7 +1212,7 @@ export function ListingFilters({
               id="bar-transaction"
               label="Transaction type"
               display={transactionLabel}
-              active={transaction !== "sale"}
+              active
             >
               {(close) => (
                 <FilterMenuPanel title="Transaction">
@@ -1451,9 +1464,7 @@ export function ListingFilters({
             type="button"
             onClick={() =>
               navigate(
-                transaction === "sale"
-                  ? "/listings"
-                  : `/listings?transaction_type=${transaction}`,
+                `/listings?transaction_type=${transaction}`,
               )
             }
             className="text-caption font-medium text-ink-muted underline underline-offset-2 transition-colors hover:text-ink"

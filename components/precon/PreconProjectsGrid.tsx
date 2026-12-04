@@ -68,7 +68,7 @@ export function PreconProjectsGrid({ deals }: { deals: PreconDealsQuery }) {
         action={
           filtered
             ? { label: "Show all projects", href: "/preconstruction" }
-            : { label: "Browse resale listings", href: "/listings" }
+            : { label: "Browse resale listings", href: "/listings?transaction_type=sale" }
         }
       />
     );

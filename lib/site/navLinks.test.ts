@@ -26,7 +26,7 @@ describe("nav links", () => {
       ]),
     );
     expect(links).toEqual([
-      { label: "Homes", href: "/listings" },
+      { label: "Homes", href: "/listings?transaction_type=sale" },
       { label: "Preconstruction", href: "/listings?transaction_type=precon" },
       { label: "Assignments", href: "/listings?transaction_type=assignment" },
       { label: "Sell", href: "/sell" },
@@ -69,6 +69,7 @@ describe("sold URLs use transaction_type only", () => {
   });
 
   it("never writes status=Sold from a sold query", () => {
+    expect(buildListingQueryString({})).toBe("transaction_type=sale");
     expect(buildListingQueryString({ transaction: "sold", status: "Sold" })).toBe(
       "transaction_type=sold",
     );
@@ -112,7 +113,8 @@ describe("Studio shows current links", () => {
   it("rewrites legacy hrefs", () => {
     expect(currentHref("/preconstruction")).toBe("/listings?transaction_type=precon");
     expect(currentHref("/assignments/")).toBe("/listings?transaction_type=assignment");
-    expect(currentHref("/listings?status=Active")).toBe("/listings");
+    expect(currentHref("/listings?status=Active")).toBe("/listings?transaction_type=sale");
+    expect(currentHref("/listings")).toBe("/listings?transaction_type=sale");
     expect(currentHref("/listings?tx=rent")).toBe("/listings?transaction_type=rent");
     expect(currentHref("/preconstruction/the-one")).toBe("/preconstruction/the-one");
     expect(currentHref("https://example.com/assignments")).toBe("https://example.com/assignments");
@@ -130,7 +132,7 @@ describe("Studio shows current links", () => {
       },
     });
     expect(doc.nav.links.map((link) => link.href)).toEqual([
-      "/listings",
+      "/listings?transaction_type=sale",
       "/listings?transaction_type=precon",
       "/listings?transaction_type=assignment",
     ]);

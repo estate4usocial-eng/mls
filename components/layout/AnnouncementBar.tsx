@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currentHref } from "@/lib/site/navLinks";
 
 /**
  * Looping announcement marquee.
@@ -12,9 +13,12 @@ import Link from "next/link";
 const ITEMS: Array<{ text: string; cta?: { label: string; href: string } }> = [
   {
     text: "New pre-construction projects released this week",
-    cta: { label: "View projects", href: "/preconstruction" },
+    cta: { label: "View projects", href: "/listings?transaction_type=precon" },
   },
-  { text: "MLS® listings updated daily across the GTA" },
+  {
+    text: "MLS® listings updated daily across the GTA",
+    cta: { label: "Browse homes", href: "/listings?transaction_type=sale" },
+  },
   {
     text: "Track price movements in your neighbourhood",
     cta: { label: "See trends", href: "/market-trends" },
@@ -23,7 +27,10 @@ const ITEMS: Array<{ text: string; cta?: { label: string; href: string } }> = [
     text: "Free, no-obligation home evaluation",
     cta: { label: "Get your estimate", href: "/home-evaluation" },
   },
-  { text: "VIP pre-construction access before public launch" },
+  {
+    text: "VIP pre-construction access before public launch",
+    cta: { label: "Get VIP access", href: "/listings?transaction_type=precon" },
+  },
 ];
 
 export function AnnouncementBar({
@@ -31,10 +38,12 @@ export function AnnouncementBar({
 }: {
   items?: Array<{ text: string; cta?: { label: string; href: string }; label?: string; href?: string }>;
 }) {
-  const lines = items.map((item) => ({
-    text: item.text,
-    cta: item.cta || (item.label && item.href ? { label: item.label, href: item.href } : undefined),
-  }));
+  const lines = items.map((item) => {
+    const cta =
+      item.cta || (item.label && item.href ? { label: item.label, href: item.href } : undefined);
+    // Old publishes may still hold /preconstruction or a bare /listings.
+    return { text: item.text, cta: cta ? { ...cta, href: currentHref(cta.href) } : undefined };
+  });
   return (
     <div className="flex h-9 w-full items-center overflow-hidden bg-navy">
       {/* aria-hidden: the duplicated track would read twice; links repeat in nav. */}

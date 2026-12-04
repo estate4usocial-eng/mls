@@ -259,11 +259,9 @@ export function buildListingQueryString(
     // primary sale/rent/sold control; status remains for staff / deep links.
     params.set("status", query.status);
   }
-  // Sale is the default — only non-sale transactions are written.
-  if (query.transaction === "rent") params.set("transaction_type", "rent");
-  if (query.transaction === "sold") params.set("transaction_type", "sold");
-  if (query.transaction === "precon") params.set("transaction_type", "precon");
-  if (query.transaction === "assignment") params.set("transaction_type", "assignment");
+  // Always explicit (For sale included) so the Transaction filter is visibly
+  // set on every /listings URL. A missing value still parses as sale.
+  params.set("transaction_type", query.transaction ?? "sale");
   if (query.salesStage) params.set("sales_stage", query.salesStage);
   if (query.excludeStage) params.set("exclude_stage", query.excludeStage);
   if (query.developerName) params.set("developer_name", query.developerName);

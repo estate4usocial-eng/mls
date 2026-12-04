@@ -13,7 +13,7 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
   {
     heading: "Explore",
     links: [
-      { label: "Buy a home", href: "/listings" },
+      { label: "Buy a home", href: "/listings?transaction_type=sale" },
       { label: "Rentals", href: "/listings?transaction_type=rent" },
       { label: "Preconstruction", href: "/preconstruction" },
       { label: "Assignments", href: "/assignments" },
@@ -113,7 +113,7 @@ export function Footer({ footer }: { footer?: ChromeDocument["footer"] }) {
             </h2>
           </div>
           <LinkButton
-            href={footer?.bannerHref || "/listings"}
+            href={footer?.bannerHref || "/listings?transaction_type=sale"}
             variant="accent"
             size="lg"
             className="w-full shrink-0 sm:w-auto"

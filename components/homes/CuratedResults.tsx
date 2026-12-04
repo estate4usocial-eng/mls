@@ -87,7 +87,7 @@ export function CuratedResults({
               ? "No current listings mention this in their description. New listings arrive daily, so check back soon."
               : "No current listings match. Try a nearby search."
         }
-        action={{ label: "Browse all homes", href: "/listings" }}
+        action={{ label: "Browse all homes", href: "/listings?transaction_type=sale" }}
       />
     );
   }

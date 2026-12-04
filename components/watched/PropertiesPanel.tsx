@@ -48,7 +48,7 @@ export function PropertiesPanel({
       <EmptyState
         title="No saved homes yet"
         description="Tap the heart on any listing to save it here."
-        action={{ label: "Browse homes", href: "/listings" }}
+        action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
       />
     );
   }

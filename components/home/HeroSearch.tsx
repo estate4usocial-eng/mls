@@ -94,7 +94,7 @@ const DEFAULT_BATH_OPTIONS: HeroOption[] = [
 
 /** `transaction_type` per intent; For Sale is the /listings default. */
 const INTENT_QUERY: Record<HeroIntentValue, { tx?: string }> = {
-  buy: {},
+  buy: { tx: "sale" },
   rent: { tx: "rent" },
   sold: { tx: "sold" },
   precon: { tx: "precon" },
@@ -322,7 +322,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
     if (openFilters) params.set("filters", "open");
 
     const qs = params.toString();
-    return qs ? `/listings?${qs}` : "/listings";
+    return `/listings?${qs}`;
   }
 
   function rememberHeroSearch() {

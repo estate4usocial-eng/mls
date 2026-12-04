@@ -21,7 +21,7 @@ const ACTIONS: Array<{
   href: string;
   Icon: ComponentType<{ className?: string }>;
 }> = [
-  { label: "Buy", desc: "Browse MLS® listings", href: "/listings", Icon: IconBuy },
+  { label: "Buy", desc: "Browse MLS® listings", href: "/listings?transaction_type=sale", Icon: IconBuy },
   { label: "Rent", desc: "Find rental homes", href: "/listings?transaction_type=rent", Icon: IconRent },
   { label: "Preconstruction", desc: "Invest early", href: "/preconstruction", Icon: IconPrecon },
   { label: "Sell", desc: "List a home or get support", href: "/sell", Icon: IconSell },
@@ -44,7 +44,7 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
     ? custom.map((item) => ({
         label: item.label || "Explore",
         desc: item.description || "",
-        href: item.href || "/listings",
+        href: item.href || "/listings?transaction_type=sale",
         Icon: ICONS[item.icon || "buy"] ?? IconBuy,
       }))
     : ACTIONS;

@@ -167,7 +167,7 @@ export function FeaturedListingsBrowse() {
         <EmptyState
           title="No featured listings right now"
           description="Check back soon, or browse the full catalogue."
-          action={{ label: "Browse homes", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
         />
       ) : (
         <>
@@ -214,7 +214,7 @@ export function TodaysNewBrowse() {
         <EmptyState
           title="No new listings in the last 24 hours"
           description="Fresh homes will show up here as they hit the market."
-          action={{ label: "Browse homes", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
         />
       ) : (
         <PropertyGrid listings={listings} showNewToday />
@@ -274,7 +274,7 @@ export function HighReturnBrowse() {
         <EmptyState
           title="No high return properties right now"
           description="Yield estimates will appear here when comparable rents are available."
-          action={{ label: "Browse homes", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
         />
       ) : (
         <>

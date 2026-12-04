@@ -76,7 +76,7 @@ export default async function VerifyEmailPage({
       <p className="mt-3 max-w-md text-body text-ink-muted">{body}</p>
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <LinkButton href="/listings" variant="primary">
+        <LinkButton href="/listings?transaction_type=sale" variant="primary">
           Browse listings
         </LinkButton>
         <LinkButton href="/" variant="secondary">

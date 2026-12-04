@@ -29,7 +29,7 @@ interface NavLinkItem {
 }
 
 const NAV_LINKS: NavLinkItem[] = [
-  { label: "Homes", href: "/listings" },
+  { label: "Homes", href: listingsHrefForTransaction("sale") },
   { label: "Preconstruction", href: listingsHrefForTransaction("precon") },
   { label: "Assignments", href: listingsHrefForTransaction("assignment") },
   { label: "Map Search", href: "/map-search" },

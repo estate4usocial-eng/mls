@@ -180,7 +180,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
           hasFilters
             ? {
                 label: "Clear filters",
-                href: rent ? "/listings?transaction_type=rent" : "/listings",
+                href: rent ? "/listings?transaction_type=rent" : "/listings?transaction_type=sale",
               }
             : undefined
         }

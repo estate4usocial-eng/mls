@@ -100,7 +100,7 @@ export function CompareSingle({
       </div>
 
       <div>
-        <LinkButton variant="secondary" size="md" href="/listings">
+        <LinkButton variant="secondary" size="md" href="/listings?transaction_type=sale">
           Browse listings
         </LinkButton>
       </div>

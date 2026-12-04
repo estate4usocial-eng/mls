@@ -33,7 +33,7 @@ export default async function HtmlSitemapPage() {
   ]);
 
   const search: LinkItem[] = [
-    { label: "Homes for sale", href: "/listings" },
+    { label: "Homes for sale", href: "/listings?transaction_type=sale" },
     { label: "Homes for rent", href: "/listings?transaction_type=rent" },
     { label: "Map search", href: "/map-search" },
     { label: "Recently sold homes", href: "/recently-sold" },

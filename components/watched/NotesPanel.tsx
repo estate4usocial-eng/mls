@@ -35,7 +35,7 @@ export function NotesPanel() {
       <EmptyState
         title="No notes yet"
         description="Add a private note from any listing page and it will appear here."
-        action={{ label: "Browse homes", href: "/listings" }}
+        action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
       />
     );
   }

@@ -123,7 +123,7 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
         <EmptyState
           title="No homes to compare yet"
           description={`Tick "Compare" on any listing to build a shortlist of up to ${MAX_COMPARE} homes, then bring them here side by side.`}
-          action={{ label: "Browse homes", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
         />
         <div className="mt-4 flex justify-center">
           <Button variant="secondary" size="md" onClick={openPicker}>
@@ -160,7 +160,7 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
         <EmptyState
           title="Those listings are no longer available"
           description="They may have been sold or removed from the feed."
-          action={{ label: "Browse homes", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings?transaction_type=sale" }}
         />
       </Shell>
     );
@@ -228,7 +228,7 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
       {/* Closing CTA, as in the reference — a comparison usually ends in a
           decision, so offer the obvious next step rather than a dead end. */}
       <div className="flex flex-wrap justify-center gap-3 pt-2">
-        <LinkButton variant="secondary" size="md" href="/listings">
+        <LinkButton variant="secondary" size="md" href="/listings?transaction_type=sale">
           ← Back to listings
         </LinkButton>
         <LinkButton variant="accent" size="md" href="/home-evaluation">
@@ -251,7 +251,7 @@ function Shell({ count, children }: { count: number; children: React.ReactNode }
       <div className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="container-page flex items-center gap-3 py-3 sm:gap-4">
           <Link
-            href="/listings"
+            href="/listings?transaction_type=sale"
             className="flex shrink-0 items-center gap-1.5 text-caption text-ink-muted transition-colors hover:text-ink"
           >
             <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -347,7 +347,7 @@ function SavedPicker({
             <Button variant="secondary" size="sm" onClick={onClose}>
               Close
             </Button>
-            <LinkButton variant="primary" size="sm" href="/listings">
+            <LinkButton variant="primary" size="sm" href="/listings?transaction_type=sale">
               Browse listings
             </LinkButton>
           </div>

@@ -57,6 +57,6 @@ describe("lastSearch / featured filters", () => {
 
   it("treats empty filters as no search history", () => {
     expect(hasFeaturedSearchFilters({})).toBe(false);
-    expect(featuredFiltersToListingsHref({})).toBe("/listings");
+    expect(featuredFiltersToListingsHref({})).toBe("/listings?transaction_type=sale");
   });
 });

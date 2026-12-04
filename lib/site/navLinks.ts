@@ -3,7 +3,7 @@ import { buildListingHref, parseListingSearch } from "@/lib/utils/searchParams";
 export type NavLinkItem = { label: string; href: string };
 
 /** One browse entry for every inventory kind (resale, rentals, sold, precon, assignments). */
-export const LISTINGS_NAV_LINK: NavLinkItem = { label: "Homes", href: "/listings" };
+export const LISTINGS_NAV_LINK: NavLinkItem = { label: "Homes", href: "/listings?transaction_type=sale" };
 
 /**
  * Nav sections that are a transaction of the unified search. Clicking them
@@ -54,7 +54,7 @@ export function currentHref(href: string): string {
   const path = rawPath.replace(/\/+$/, "");
   const section = TRANSACTION_NAV_SECTIONS.find((row) => row.path === path);
   if (section) return listingsHrefForTransaction(section.transaction);
-  if (path === "/listings" && query) return buildListingHref(parseListingSearch(query));
+  if (path === "/listings") return buildListingHref(parseListingSearch(query));
   return href;
 }
 

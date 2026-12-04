@@ -163,7 +163,7 @@ function PropertiesPreview({
       ) : inGroup.length === 0 ? (
         <PreviewEmpty
           message={`No ${WATCHED_PROPERTY_FILTER_LABELS[status].toLowerCase()} properties saved yet`}
-          action={{ label: "Browse Listings", href: "/listings", onClick: close }}
+          action={{ label: "Browse Listings", href: "/listings?transaction_type=sale", onClick: close }}
         />
       ) : (
         <div className="pt-2">
@@ -199,7 +199,7 @@ function NotesPreview({ close }: { close: () => void }) {
     return (
       <PreviewEmpty
         message="No notes saved yet"
-        action={{ label: "Browse Listings", href: "/listings", onClick: close }}
+        action={{ label: "Browse Listings", href: "/listings?transaction_type=sale", onClick: close }}
       />
     );
   }
@@ -268,7 +268,7 @@ function OverviewPreview({
     return (
       <PreviewEmpty
         message={tab === "toured" ? "No toured homes yet" : "Nothing viewed yet"}
-        action={{ label: "Browse Listings", href: "/listings", onClick: close }}
+        action={{ label: "Browse Listings", href: "/listings?transaction_type=sale", onClick: close }}
       />
     );
   }

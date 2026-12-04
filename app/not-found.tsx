@@ -12,7 +12,7 @@ export default function NotFound() {
         <LinkButton href="/" variant="primary">
           Back to home
         </LinkButton>
-        <LinkButton href="/listings" variant="secondary">
+        <LinkButton href="/listings?transaction_type=sale" variant="secondary">
           Browse listings
         </LinkButton>
       </div>
