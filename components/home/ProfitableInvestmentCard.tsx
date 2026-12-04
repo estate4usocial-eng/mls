@@ -18,7 +18,17 @@ function compactGain(amount: number): string {
   return `$${Math.round(abs / 1000)}K`;
 }
 
-/** Sold-above card — mirrors Sold Below, with gain instead of loss. */
+/** Whole months between the two sales, or null when a date is missing. */
+function monthsHeld(previous: string, latest: string): number | null {
+  const from = new Date(previous);
+  const to = new Date(latest);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null;
+  const months =
+    (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+  return months > 0 ? months : null;
+}
+
+/** Sold-above card: same layout as Sold Below, with the gain instead of the loss. */
 export function ProfitableInvestmentCard({
   row,
   locked = false,
@@ -30,17 +40,20 @@ export function ProfitableInvestmentCard({
     !locked && row.previousClosePrice > 0
       ? ((row.gainAmount / row.previousClosePrice) * 100).toFixed(1)
       : null;
-  const href = `/property/${encodeURIComponent(row.listingKey)}`;
-  const bottomLine = locked
-    ? "Sign in to view sold data"
-    : `Sold ${compactGain(row.gainAmount)} above previous purchase`;
+  const held = locked ? null : monthsHeld(row.previousCloseDate, row.closeDate);
+  const facts = [
+    row.city || null,
+    row.bedrooms != null ? `${row.bedrooms} bed` : null,
+    row.bathrooms != null ? `${row.bathrooms} bath` : null,
+    held ? `Held ${held} ${held === 1 ? "month" : "months"}` : null,
+  ].filter(Boolean);
 
   return (
     <Link
-      href={href}
-      className="group overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+      href={`/property/${encodeURIComponent(row.listingKey)}`}
+      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
-      <div className="relative h-[180px] overflow-hidden bg-surface-alt">
+      <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
           alt={row.address}
@@ -48,39 +61,50 @@ export function ProfitableInvestmentCard({
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           className={cn(
             "object-cover transition-transform duration-500 group-hover:scale-105",
-            locked && "blur-sm scale-105",
+            locked && "scale-105 blur-sm",
           )}
         />
         {locked ? (
           <SoldLockedOverlay dense />
         ) : (
-          <Badge tone="navy" className="absolute left-3 top-3 font-bold">
-            {pct}% above last purchase
-          </Badge>
+          pct && (
+            <Badge tone="navy" className="absolute left-3 top-3 shadow-sm">
+              +{pct}% vs last purchase
+            </Badge>
+          )
         )}
       </div>
-      <div className="p-4">
-        <div className="mb-1 flex items-start justify-between gap-2">
-          <div>
-            <p className="text-h3 text-ink">{locked ? "Sold" : formatPrice(row.closePrice)}</p>
+
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-h3 tabular-nums text-ink">
+              {locked ? "Sold" : formatPrice(row.closePrice)}
+            </p>
             {!locked && (
-              <p className="text-caption text-ink-muted line-through">
-                Prev: {formatPrice(row.previousClosePrice)}
+              <p className="mt-0.5 text-caption text-ink-muted">
+                Prev{" "}
+                <span className="tabular-nums line-through">
+                  {formatPrice(row.previousClosePrice)}
+                </span>
               </p>
             )}
           </div>
           {!locked && (
-            <Badge tone="gold" className="shrink-0 px-2 py-0.5 font-bold">
-              Gained {formatPrice(row.gainAmount)}
-            </Badge>
+            <span className="shrink-0 rounded-md bg-gold-soft px-2.5 py-1 text-caption font-semibold text-ink">
+              Gained {compactGain(row.gainAmount)}
+            </span>
           )}
         </div>
-        <p className="truncate text-small font-medium text-ink">{row.address}</p>
-        <p className="mt-0.5 text-caption text-ink-muted">
-          {row.city ? `${row.city} · ` : ""}
-          {bottomLine}
-        </p>
-        <ListingBrokerage name={row.listingBrokerage} reserveSpace className="mt-0.5" />
+
+        <div className="min-w-0">
+          <p className="truncate text-small font-semibold text-ink">{row.address}</p>
+          <p className="mt-1 truncate text-caption text-ink-muted">
+            {locked ? "Sign in to view sold data" : facts.join(" · ")}
+          </p>
+        </div>
+
+        <ListingBrokerage name={row.listingBrokerage} className="mt-auto" />
       </div>
     </Link>
   );

@@ -329,7 +329,7 @@ export function ProfitableInvestmentsBrowse() {
     <RailPageShell
       eyebrow="For investors"
       title="Profitable Investments"
-      description="Homes that sold again for more than their previous sale price in the last 12 months."
+      description="Homes that sold again for more than their previous sale price in the last 24 months."
     >
       {isPending && !feed ? (
         <PropertyGridSkeleton count={HOME_RAIL_LIMIT} />
@@ -361,7 +361,7 @@ export function ProfitableInvestmentsBrowse() {
           </div>
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {sortedRows.map((row) => (
-              <li key={row.listingKey}>
+              <li key={row.listingKey} className="h-full">
                 <ProfitableInvestmentCard
                   row={row}
                   locked={locked || row.soldLocked}

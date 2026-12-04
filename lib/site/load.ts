@@ -8,7 +8,7 @@ import {
   type CuratedPage,
 } from "@/lib/seo/curatedPages";
 import defaults from "@/lib/site/defaults.json";
-import { fillChromeDefaults, withMissingSections } from "@/lib/site/fillDefaults";
+import { fillChromeDefaults, withCurrentCopy, withMissingSections } from "@/lib/site/fillDefaults";
 import {
   SECTION_IDS,
   type ChromeDocument,
@@ -51,7 +51,7 @@ export async function getHomepageDocument(): Promise<HomepageDocument | null> {
     sections.push({
       id: raw.id as SectionId,
       visible: raw.id === "hero" ? true : raw.visible !== false,
-      content: isRecord(raw.content) ? raw.content : {},
+      content: isRecord(raw.content) ? withCurrentCopy(raw.content) : {},
     });
   }
   if (!sections.length) return null;

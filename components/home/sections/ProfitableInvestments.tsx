@@ -14,7 +14,7 @@ import { textOf } from "@/lib/site/read";
 
 /**
  * Profitable Investments rail — homes that sold again above their previous
- * close in the last 12 months. Opposite of Sold Below Last Purchase.
+ * close in the last 24 months. Opposite of Sold Below Last Purchase.
  */
 export function ProfitableInvestments({ content }: { content?: Record<string, unknown> }) {
   const { user } = useAuth();

@@ -150,7 +150,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   profitableInvestments: {
     label: "Profitable investments",
     summary:
-      "3 cards of homes that sold again above their previous close (last 12 months). View All opens /profitable-investments.",
+      "3 cards of homes that sold again above their previous close (last 24 months). View All opens /profitable-investments.",
     canHide: true,
   },
   schools: {

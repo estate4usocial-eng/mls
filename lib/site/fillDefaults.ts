@@ -67,6 +67,27 @@ export function withMissingSections<T extends { id: SectionId }>(
   return out;
 }
 
+/**
+ * Shipped copy that changed meaning (not wording the team chose): an old
+ * publish still holding the exact previous default gets the current one.
+ */
+const RETIRED_COPY: Record<string, string> = {
+  "Homes that sold again for more than their previous sale price in the last 12 months.":
+    "Homes that sold again for more than their previous sale price in the last 24 months.",
+};
+
+export function withCurrentCopy<T extends Record<string, unknown>>(content: T): T {
+  let changed = false;
+  const out: Record<string, unknown> = { ...content };
+  for (const [key, value] of Object.entries(content)) {
+    if (typeof value === "string" && RETIRED_COPY[value.trim()]) {
+      out[key] = RETIRED_COPY[value.trim()];
+      changed = true;
+    }
+  }
+  return (changed ? out : content) as T;
+}
+
 /** Rewrite every `href` / `actionHref` string in a value to its current link. */
 function withCurrentHrefs<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => withCurrentHrefs(item)) as T;
@@ -103,7 +124,7 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
       if (section.id === "hero") delete content.popularSearches;
       // Older drafts point at /preconstruction, /assignments or ?status=Sold;
       // show (and save) the links the site actually uses.
-      return { ...section, content: withCurrentHrefs(content) };
+      return { ...section, content: withCurrentCopy(withCurrentHrefs(content)) };
     }),
   };
 }

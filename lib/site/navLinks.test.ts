@@ -138,3 +138,16 @@ describe("Studio shows current links", () => {
     ]);
   });
 });
+
+describe("retired shipped copy", () => {
+  it("upgrades the old 12-month Profitable Investments sentence only", async () => {
+    const { withCurrentCopy } = await import("@/lib/site/fillDefaults");
+    expect(
+      withCurrentCopy({
+        description:
+          "Homes that sold again for more than their previous sale price in the last 12 months.",
+      }).description,
+    ).toBe("Homes that sold again for more than their previous sale price in the last 24 months.");
+    expect(withCurrentCopy({ description: "Our own words." }).description).toBe("Our own words.");
+  });
+});
