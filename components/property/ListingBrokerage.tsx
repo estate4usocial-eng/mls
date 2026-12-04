@@ -52,14 +52,27 @@ export function ListingBrokerage({
           <BuildingIcon />
         </span>
         <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              "text-[10px] font-semibold uppercase leading-none tracking-[0.1em]",
-              inverse ? "text-white/45" : "text-ink-subtle",
+          <div className="flex items-baseline justify-between gap-2">
+            <p
+              className={cn(
+                "text-[10px] font-semibold uppercase leading-none tracking-[0.1em]",
+                inverse ? "text-white/45" : "text-ink-subtle",
+              )}
+            >
+              Listed by
+            </p>
+            {mlsNumber && (
+              <span
+                className={cn(
+                  "truncate text-[10px] font-medium tabular-nums leading-none",
+                  inverse ? "text-white/45" : "text-ink-subtle",
+                )}
+                title={`MLS® ${mlsNumber}`}
+              >
+                MLS® {mlsNumber}
+              </span>
             )}
-          >
-            Listed by
-          </p>
+          </div>
           <p
             className={cn(
               "mt-1 truncate text-caption font-semibold leading-tight",
@@ -70,17 +83,6 @@ export function ListingBrokerage({
             {brokerage || "Brokerage not provided"}
           </p>
         </div>
-        {mlsNumber && (
-          <span
-            className={cn(
-              "shrink-0 self-start pt-px text-[10px] font-medium tabular-nums leading-none",
-              inverse ? "text-white/45" : "text-ink-subtle",
-            )}
-            title={`MLS® ${mlsNumber}`}
-          >
-            MLS® {mlsNumber}
-          </span>
-        )}
       </div>
     );
   }
