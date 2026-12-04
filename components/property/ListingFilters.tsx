@@ -1125,7 +1125,7 @@ export function ListingFilters({
               <p className="mt-1 text-caption text-ink-muted">
                 {dirty
                   ? "Edit freely, then tap Show homes."
-                  : "City, size, parking, basement, status and more."}
+                  : "Only filters that apply to your transaction and home type are shown."}
               </p>
             </div>
             <FilterFields
@@ -1676,129 +1676,126 @@ function FilterFields({
         .sort((a, b) => Number(a) - Number(b))
     : schema.option_sets.occupancy_years.map(String);
 
-  return (
-    <div className="grid grid-cols-1 gap-4">
-      {show("city") || show("neighbourhood") || show("postal_code") ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {show("city") ? (
-            nonMls && facets?.cities.length ? (
-              <FacetSelect
-                id="sheet-city"
-                label="City"
-                value={draft.city}
-                buckets={facets.cities}
-                onChange={(city) => setDraft((d) => ({ ...d, city }))}
+  const renderField = (field: SheetFieldKey): ReactNode => {
+    switch (field) {
+      case "city":
+        return nonMls && facets?.cities.length ? (
+          <FacetSelect
+            id="sheet-city"
+            label="City"
+            value={draft.city}
+            buckets={facets.cities}
+            onChange={(city) => setDraft((d) => ({ ...d, city }))}
+          />
+        ) : (
+          <Field label="City" htmlFor="sheet-city">
+            <Input
+              id="sheet-city"
+              placeholder="e.g. Toronto"
+              value={draft.city}
+              onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
+            />
+          </Field>
+        );
+
+      case "neighbourhood":
+        return facets?.neighbourhoods.length ? (
+          <FacetSelect
+            id="sheet-neighbourhood"
+            label="Neighbourhood"
+            value={draft.neighbourhood}
+            buckets={facets.neighbourhoods}
+            onChange={(neighbourhood) => setDraft((d) => ({ ...d, neighbourhood }))}
+          />
+        ) : (
+          <Field label="Neighbourhood" htmlFor="sheet-neighbourhood">
+            <Input
+              id="sheet-neighbourhood"
+              placeholder="e.g. Liberty Village"
+              value={draft.neighbourhood}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, neighbourhood: event.target.value }))
+              }
+            />
+          </Field>
+        );
+
+      case "postal_code":
+        return (
+          <Field
+            label="Postal code"
+            htmlFor="sheet-postal"
+            hint="L7A or L7A 3K9 — separate several with commas"
+            error={postalError}
+          >
+            <Input
+              id="sheet-postal"
+              placeholder="e.g. L7A, L6P 2K1"
+              autoCapitalize="characters"
+              autoComplete="postal-code"
+              value={draft.postal}
+              aria-invalid={postalError ? true : undefined}
+              aria-describedby={postalError ? "sheet-postal-error" : "sheet-postal-hint"}
+              onChange={(event) => {
+                clearPostalError();
+                setDraft((d) => ({ ...d, postal: event.target.value }));
+              }}
+            />
+          </Field>
+        );
+
+      case "sqft":
+        return (
+          <fieldset>
+            <legend className="text-small font-medium text-ink">Size (sq ft)</legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
+              <NumericInput
+                aria-label="Minimum square feet"
+                min={0}
+                max={100000}
+                placeholder={rangePlaceholder("No min", ranges?.area?.min)}
+                value={draft.sqftMin}
+                onChange={(event) => setDraft((d) => ({ ...d, sqftMin: event.target.value }))}
               />
-            ) : (
-              <Field label="City" htmlFor="sheet-city">
-                <Input
-                  id="sheet-city"
-                  placeholder="e.g. Toronto"
-                  value={draft.city}
-                  onChange={(event) => setDraft((d) => ({ ...d, city: event.target.value }))}
-                />
-              </Field>
-            )
-          ) : null}
-
-          {show("neighbourhood") ? (
-            facets?.neighbourhoods.length ? (
-              <FacetSelect
-                id="sheet-neighbourhood"
-                label="Neighbourhood"
-                value={draft.neighbourhood}
-                buckets={facets.neighbourhoods}
-                onChange={(neighbourhood) => setDraft((d) => ({ ...d, neighbourhood }))}
+              <NumericInput
+                aria-label="Maximum square feet"
+                min={0}
+                max={100000}
+                placeholder={rangePlaceholder("No max", ranges?.area?.max)}
+                value={draft.sqftMax}
+                onChange={(event) => setDraft((d) => ({ ...d, sqftMax: event.target.value }))}
               />
-            ) : (
-              <Field label="Neighbourhood" htmlFor="sheet-neighbourhood">
-                <Input
-                  id="sheet-neighbourhood"
-                  placeholder="e.g. Liberty Village"
-                  value={draft.neighbourhood}
-                  onChange={(event) =>
-                    setDraft((d) => ({ ...d, neighbourhood: event.target.value }))
-                  }
-                />
-              </Field>
-            )
-          ) : null}
+            </div>
+          </fieldset>
+        );
 
-          {show("postal_code") ? (
-            <Field
-              label="Postal code"
-              htmlFor="sheet-postal"
-              hint="L7A or L7A 3K9 — separate several with commas"
-              error={postalError}
-            >
-              <Input
-                id="sheet-postal"
-                placeholder="e.g. L7A, L6P 2K1"
-                autoCapitalize="characters"
-                autoComplete="postal-code"
-                value={draft.postal}
-                aria-invalid={postalError ? true : undefined}
-                aria-describedby={postalError ? "sheet-postal-error" : "sheet-postal-hint"}
-                onChange={(event) => {
-                  clearPostalError();
-                  setDraft((d) => ({ ...d, postal: event.target.value }));
-                }}
+      case "land":
+        return (
+          <fieldset>
+            <legend className="text-small font-medium text-ink">Lot size (sq ft)</legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
+              <NumericInput
+                aria-label="Minimum lot size"
+                min={0}
+                max={10_000_000}
+                placeholder={rangePlaceholder("No min", ranges?.lotSize?.min)}
+                value={draft.lotSizeMin}
+                onChange={(event) => setDraft((d) => ({ ...d, lotSizeMin: event.target.value }))}
               />
-            </Field>
-          ) : null}
-        </div>
-      ) : null}
+              <NumericInput
+                aria-label="Maximum lot size"
+                min={0}
+                max={10_000_000}
+                placeholder={rangePlaceholder("No max", ranges?.lotSize?.max)}
+                value={draft.lotSizeMax}
+                onChange={(event) => setDraft((d) => ({ ...d, lotSizeMax: event.target.value }))}
+              />
+            </div>
+          </fieldset>
+        );
 
-      {show("sqft") ? (
-        <fieldset>
-          <legend className="text-small font-medium text-ink">Size (sq ft)</legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-3">
-            <NumericInput
-              aria-label="Minimum square feet"
-              min={0}
-              max={100000}
-              placeholder={rangePlaceholder("No min", ranges?.area?.min)}
-              value={draft.sqftMin}
-              onChange={(event) => setDraft((d) => ({ ...d, sqftMin: event.target.value }))}
-            />
-            <NumericInput
-              aria-label="Maximum square feet"
-              min={0}
-              max={100000}
-              placeholder={rangePlaceholder("No max", ranges?.area?.max)}
-              value={draft.sqftMax}
-              onChange={(event) => setDraft((d) => ({ ...d, sqftMax: event.target.value }))}
-            />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {show("land") ? (
-        <fieldset>
-          <legend className="text-small font-medium text-ink">Lot size (sq ft)</legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-3">
-            <NumericInput
-              aria-label="Minimum lot size"
-              min={0}
-              max={10_000_000}
-              placeholder={rangePlaceholder("No min", ranges?.lotSize?.min)}
-              value={draft.lotSizeMin}
-              onChange={(event) => setDraft((d) => ({ ...d, lotSizeMin: event.target.value }))}
-            />
-            <NumericInput
-              aria-label="Maximum lot size"
-              min={0}
-              max={10_000_000}
-              placeholder={rangePlaceholder("No max", ranges?.lotSize?.max)}
-              value={draft.lotSizeMax}
-              onChange={(event) => setDraft((d) => ({ ...d, lotSizeMax: event.target.value }))}
-            />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {show("garages") ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      case "garages":
+        return (
           <ChipField
             label="Garages"
             value={draft.garages}
@@ -1806,371 +1803,664 @@ function FilterFields({
             suffix="+"
             onChange={(garages) => setDraft((d) => ({ ...d, garages }))}
           />
-        </div>
-      ) : null}
+        );
 
-      {show("storeys") ? (
-        <fieldset>
-          <legend className="text-small font-medium text-ink">Floors</legend>
-          <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <ChipField
-              label="Min"
-              value={draft.floors}
-              options={floorOptions}
-              isDisabled={(option) => floorsMaxNum !== null && option > floorsMaxNum}
-              onChange={(floors) =>
-                setDraft((d) => {
-                  const nextMin = floors ? Number(floors) : null;
-                  const currentMax = d.floorsMax ? Number(d.floorsMax) : null;
-                  if (nextMin !== null && currentMax !== null && nextMin > currentMax) {
-                    return { ...d, floors, floorsMax: floors };
-                  }
-                  return { ...d, floors };
-                })
-              }
-            />
-            <ChipField
-              label="Max"
-              value={draft.floorsMax}
-              options={floorOptions}
-              isDisabled={(option) => floorsMinNum !== null && option < floorsMinNum}
-              onChange={(floorsMax) =>
-                setDraft((d) => {
-                  const nextMax = floorsMax ? Number(floorsMax) : null;
-                  const currentMin = d.floors ? Number(d.floors) : null;
-                  if (nextMax !== null && currentMin !== null && nextMax < currentMin) {
-                    return { ...d, floors: floorsMax, floorsMax };
-                  }
-                  return { ...d, floorsMax };
-                })
-              }
-            />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {show("basement") ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Basement</span>
-          <div className="flex flex-wrap gap-2">
-            {basementOptions.map((option) => (
-              <ChipToggle
-                key={option.value || "any"}
-                active={draft.basement === option.value}
-                onClick={() => setDraft((d) => ({ ...d, basement: option.value }))}
-              >
-                {option.label}
-              </ChipToggle>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {show("year_built") ? (
-        <YearBuiltFields
-          yearBuiltMin={draft.yearBuiltMin}
-          yearBuiltMax={draft.yearBuiltMax}
-          onAgeChange={(age) => {
-            const years = propertyAgeToYears(age);
-            setDraft((d) => ({
-              ...d,
-              yearBuiltMin: years.min != null ? String(years.min) : "",
-              yearBuiltMax: years.max != null ? String(years.max) : "",
-            }));
-          }}
-          onYearMaxChange={(yearBuiltMax) =>
-            setDraft((d) => ({
-              ...d,
-              // Age and “built before” are either/or — a typed year clears the age range.
-              yearBuiltMin: "",
-              yearBuiltMax,
-            }))
-          }
-        />
-      ) : null}
-
-      {show("sales_stage") ||
-      show("developer_name") ||
-      show("builder_name") ||
-      show("precon_property") ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {show("sales_stage") ? (
-            <Field label="Sales stage" htmlFor="sheet-sales-stage">
-              <Select
-                id="sheet-sales-stage"
-                value={draft.salesStage}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, salesStage: event.target.value }))
+      case "storeys":
+        return (
+          <fieldset>
+            <legend className="text-small font-medium text-ink">Floors</legend>
+            <div className="mt-1.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <ChipField
+                label="Min"
+                value={draft.floors}
+                options={floorOptions}
+                isDisabled={(option) => floorsMaxNum !== null && option > floorsMaxNum}
+                onChange={(floors) =>
+                  setDraft((d) => {
+                    const nextMin = floors ? Number(floors) : null;
+                    const currentMax = d.floorsMax ? Number(d.floorsMax) : null;
+                    if (nextMin !== null && currentMax !== null && nextMin > currentMax) {
+                      return { ...d, floors, floorsMax: floors };
+                    }
+                    return { ...d, floors };
+                  })
                 }
-              >
-                <option value="">Any</option>
-                {draft.salesStage &&
-                !salesStageOptions.some((option) => option.value === draft.salesStage) ? (
-                  <option value={draft.salesStage}>{draft.salesStage}</option>
-                ) : null}
-                {salesStageOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          {show("developer_name") ? (
-            facets?.developers.length ? (
-              <FacetSelect
-                id="sheet-developer"
-                label="Developer"
-                value={draft.developerName}
-                buckets={facets.developers}
-                onChange={(developerName) => setDraft((d) => ({ ...d, developerName }))}
               />
-            ) : (
-              <Field label="Developer" htmlFor="sheet-developer">
-                <Input
-                  id="sheet-developer"
-                  placeholder="Builder or developer name"
-                  value={draft.developerName}
-                  onChange={(event) =>
-                    setDraft((d) => ({ ...d, developerName: event.target.value }))
-                  }
-                />
-              </Field>
-            )
-          ) : null}
-          {show("builder_name") ? (
-            facets?.builders.length ? (
-              <FacetSelect
-                id="sheet-builder"
-                label="Builder"
-                value={draft.builderName}
-                buckets={facets.builders}
-                onChange={(builderName) => setDraft((d) => ({ ...d, builderName }))}
+              <ChipField
+                label="Max"
+                value={draft.floorsMax}
+                options={floorOptions}
+                isDisabled={(option) => floorsMinNum !== null && option < floorsMinNum}
+                onChange={(floorsMax) =>
+                  setDraft((d) => {
+                    const nextMax = floorsMax ? Number(floorsMax) : null;
+                    const currentMin = d.floors ? Number(d.floors) : null;
+                    if (nextMax !== null && currentMin !== null && nextMax < currentMin) {
+                      return { ...d, floors: floorsMax, floorsMax };
+                    }
+                    return { ...d, floorsMax };
+                  })
+                }
               />
-            ) : (
-              <Field label="Builder" htmlFor="sheet-builder">
-                <Input
-                  id="sheet-builder"
-                  placeholder="Builder name"
-                  value={draft.builderName}
-                  onChange={(event) =>
-                    setDraft((d) => ({ ...d, builderName: event.target.value }))
-                  }
-                />
-              </Field>
-            )
-          ) : null}
-          {show("precon_property") ? (
-            <Field label="Project ID" htmlFor="sheet-precon-property">
+            </div>
+          </fieldset>
+        );
+
+      case "basement":
+        return (
+          <div className="space-y-1.5">
+            <span className="block text-small font-medium text-ink">Basement</span>
+            <div className="flex flex-wrap gap-2">
+              {basementOptions.map((option) => (
+                <ChipToggle
+                  key={option.value || "any"}
+                  active={draft.basement === option.value}
+                  onClick={() => setDraft((d) => ({ ...d, basement: option.value }))}
+                >
+                  {option.label}
+                </ChipToggle>
+              ))}
+            </div>
+          </div>
+        );
+
+      case "year_built":
+        return (
+          <YearBuiltFields
+            yearBuiltMin={draft.yearBuiltMin}
+            yearBuiltMax={draft.yearBuiltMax}
+            onAgeChange={(age) => {
+              const years = propertyAgeToYears(age);
+              setDraft((d) => ({
+                ...d,
+                yearBuiltMin: years.min != null ? String(years.min) : "",
+                yearBuiltMax: years.max != null ? String(years.max) : "",
+              }));
+            }}
+            onYearMaxChange={(yearBuiltMax) =>
+              setDraft((d) => ({
+                ...d,
+                // Age and “built before” are either/or — a typed year clears the age range.
+                yearBuiltMin: "",
+                yearBuiltMax,
+              }))
+            }
+          />
+        );
+
+      case "building_type":
+        return (
+          <Field label="Building type" htmlFor="sheet-building">
+            <Select
+              id="sheet-building"
+              value={draft.building}
+              onChange={(event) => setDraft((d) => ({ ...d, building: event.target.value }))}
+            >
+              <option value="">Any</option>
+              {BUILDING_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        );
+
+      case "ownership":
+        return (
+          <Field label="Ownership / title" htmlFor="sheet-ownership">
+            <Select
+              id="sheet-ownership"
+              value={draft.ownership}
+              onChange={(event) => setDraft((d) => ({ ...d, ownership: event.target.value }))}
+            >
+              <option value="">Any</option>
+              {withCurrent(ownershipOptions, draft.ownership).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        );
+
+      case "maintenance":
+        return (
+          <fieldset>
+            <legend className="text-small font-medium text-ink">
+              {transaction === "rent" ? "Rent extras / fees (monthly)" : "Maintenance fees (monthly)"}
+            </legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
               <NumericInput
-                id="sheet-precon-property"
-                min={1}
-                max={9_999_999}
-                placeholder="Linked precon project id"
-                value={draft.preconProperty}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, preconProperty: event.target.value }))
-                }
+                aria-label="Minimum monthly maintenance fee"
+                min={0}
+                max={100000}
+                placeholder={rangePlaceholder("No min", ranges?.maintenanceFee?.min)}
+                value={draft.feeMin}
+                onChange={(event) => setDraft((d) => ({ ...d, feeMin: event.target.value }))}
               />
-            </Field>
-          ) : null}
-        </div>
-      ) : null}
+              <NumericInput
+                aria-label="Maximum monthly maintenance fee"
+                min={0}
+                max={100000}
+                placeholder={rangePlaceholder("No max", ranges?.maintenanceFee?.max)}
+                value={draft.feeMax}
+                onChange={(event) => setDraft((d) => ({ ...d, feeMax: event.target.value }))}
+              />
+            </div>
+          </fieldset>
+        );
 
-      {show("occupancy_year") ? (
-        <fieldset>
-          <legend className="text-small font-medium text-ink">Occupancy year</legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-3">
+      case "has_parking":
+      case "has_locker":
+        // Parking + locker render together as one "Includes" chip row.
+        return (
+          <div className="space-y-1.5">
+            <span className="block text-small font-medium text-ink">Includes</span>
+            <div className="flex flex-wrap gap-2">
+              {show("has_parking") ? (
+                <ChipToggle
+                  active={draft.hasParking === "1"}
+                  onClick={() =>
+                    setDraft((d) => ({ ...d, hasParking: d.hasParking ? "" : "1" }))
+                  }
+                >
+                  Parking
+                </ChipToggle>
+              ) : null}
+              {show("has_locker") ? (
+                <ChipToggle
+                  active={draft.hasLocker === "1"}
+                  onClick={() =>
+                    setDraft((d) => ({ ...d, hasLocker: d.hasLocker ? "" : "1" }))
+                  }
+                >
+                  Locker
+                </ChipToggle>
+              ) : null}
+            </div>
+          </div>
+        );
+
+      case "sales_stage":
+        return (
+          <Field label="Sales stage" htmlFor="sheet-sales-stage">
             <Select
-              aria-label="Earliest occupancy year"
-              value={draft.occupancyYearMin}
-              onChange={(event) =>
-                setDraft((d) => ({ ...d, occupancyYearMin: event.target.value }))
-              }
+              id="sheet-sales-stage"
+              value={draft.salesStage}
+              onChange={(event) => setDraft((d) => ({ ...d, salesStage: event.target.value }))}
             >
-              <option value="">No min</option>
-              {withCurrent(occupancyYears, draft.occupancyYearMin).map((year) => (
-                <option key={year} value={year}>
-                  {year}
+              <option value="">Any</option>
+              {draft.salesStage &&
+              !salesStageOptions.some((option) => option.value === draft.salesStage) ? (
+                <option value={draft.salesStage}>{draft.salesStage}</option>
+              ) : null}
+              {salesStageOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </Select>
+          </Field>
+        );
+
+      case "developer_name":
+        return facets?.developers.length ? (
+          <FacetSelect
+            id="sheet-developer"
+            label="Developer"
+            value={draft.developerName}
+            buckets={facets.developers}
+            onChange={(developerName) => setDraft((d) => ({ ...d, developerName }))}
+          />
+        ) : (
+          <Field label="Developer" htmlFor="sheet-developer">
+            <Input
+              id="sheet-developer"
+              placeholder="Builder or developer name"
+              value={draft.developerName}
+              onChange={(event) => setDraft((d) => ({ ...d, developerName: event.target.value }))}
+            />
+          </Field>
+        );
+
+      case "builder_name":
+        return facets?.builders.length ? (
+          <FacetSelect
+            id="sheet-builder"
+            label="Builder"
+            value={draft.builderName}
+            buckets={facets.builders}
+            onChange={(builderName) => setDraft((d) => ({ ...d, builderName }))}
+          />
+        ) : (
+          <Field label="Builder" htmlFor="sheet-builder">
+            <Input
+              id="sheet-builder"
+              placeholder="Builder name"
+              value={draft.builderName}
+              onChange={(event) => setDraft((d) => ({ ...d, builderName: event.target.value }))}
+            />
+          </Field>
+        );
+
+      case "precon_property":
+        return (
+          <Field label="Project ID" htmlFor="sheet-precon-property">
+            <NumericInput
+              id="sheet-precon-property"
+              min={1}
+              max={9_999_999}
+              placeholder="Linked precon project id"
+              value={draft.preconProperty}
+              onChange={(event) => setDraft((d) => ({ ...d, preconProperty: event.target.value }))}
+            />
+          </Field>
+        );
+
+      case "occupancy_year":
+        return (
+          <fieldset>
+            <legend className="text-small font-medium text-ink">Occupancy year</legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
+              <Select
+                aria-label="Earliest occupancy year"
+                value={draft.occupancyYearMin}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, occupancyYearMin: event.target.value }))
+                }
+              >
+                <option value="">No min</option>
+                {withCurrent(occupancyYears, draft.occupancyYearMin).map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Latest occupancy year"
+                value={draft.occupancyYearMax}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, occupancyYearMax: event.target.value }))
+                }
+              >
+                <option value="">No max</option>
+                {withCurrent(occupancyYears, draft.occupancyYearMax).map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </fieldset>
+        );
+
+      case "listed_since":
+        return (
+          <Field label="Listed since" htmlFor="sheet-listed-since">
+            <Input
+              id="sheet-listed-since"
+              type="date"
+              value={draft.listedSince}
+              onChange={(event) => setDraft((d) => ({ ...d, listedSince: event.target.value }))}
+            />
+          </Field>
+        );
+
+      case "sold_within_days":
+        return (
+          <Field label="Sold in last" htmlFor="sheet-sold-within">
             <Select
-              aria-label="Latest occupancy year"
-              value={draft.occupancyYearMax}
-              onChange={(event) =>
-                setDraft((d) => ({ ...d, occupancyYearMax: event.target.value }))
-              }
+              id="sheet-sold-within"
+              value={draft.soldWithinDays}
+              onChange={(event) => setDraft((d) => ({ ...d, soldWithinDays: event.target.value }))}
             >
-              <option value="">No max</option>
-              {withCurrent(occupancyYears, draft.occupancyYearMax).map((year) => (
-                <option key={year} value={year}>
-                  {year}
+              <option value="">Any time</option>
+              {schema.option_sets.sold_within_days.map((days) => (
+                <option key={days} value={String(days)}>
+                  {days} days
                 </option>
               ))}
             </Select>
-          </div>
-        </fieldset>
-      ) : null}
+          </Field>
+        );
 
-      {show("has_parking") || show("has_locker") ? (
-        <div className="space-y-1.5">
-          <span className="block text-small font-medium text-ink">Includes</span>
-          <div className="flex flex-wrap gap-2">
-            {show("has_parking") ? (
-              <ChipToggle
-                active={draft.hasParking === "1"}
-                onClick={() =>
-                  setDraft((d) => ({ ...d, hasParking: d.hasParking ? "" : "1" }))
-                }
-              >
-                Parking
-              </ChipToggle>
-            ) : null}
-            {show("has_locker") ? (
-              <ChipToggle
-                active={draft.hasLocker === "1"}
-                onClick={() =>
-                  setDraft((d) => ({ ...d, hasLocker: d.hasLocker ? "" : "1" }))
-                }
-              >
-                Locker
-              </ChipToggle>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {show("maintenance") ? (
-        <fieldset>
-          <legend className="text-small font-medium text-ink">
-            {transaction === "rent" ? "Rent extras / fees (monthly)" : "Maintenance fees (monthly)"}
-          </legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-3">
-            <NumericInput
-              aria-label="Minimum monthly maintenance fee"
-              min={0}
-              max={100000}
-              placeholder={rangePlaceholder("No min", ranges?.maintenanceFee?.min)}
-              value={draft.feeMin}
-              onChange={(event) => setDraft((d) => ({ ...d, feeMin: event.target.value }))}
-            />
-            <NumericInput
-              aria-label="Maximum monthly maintenance fee"
-              min={0}
-              max={100000}
-              placeholder={rangePlaceholder("No max", ranges?.maintenanceFee?.max)}
-              value={draft.feeMax}
-              onChange={(event) => setDraft((d) => ({ ...d, feeMax: event.target.value }))}
-            />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {show("listed_since") ||
-      show("sold_within_days") ||
-      show("building_type") ||
-      show("ownership") ||
-      show("keywords") ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {show("listed_since") ? (
-            <Field label="Listed since" htmlFor="sheet-listed-since">
-              <Input
-                id="sheet-listed-since"
-                type="date"
-                value={draft.listedSince}
-                onChange={(event) => setDraft((d) => ({ ...d, listedSince: event.target.value }))}
-              />
-            </Field>
-          ) : null}
-
-          {show("sold_within_days") ? (
-            <Field label="Sold in last" htmlFor="sheet-sold-within">
-              <Select
-                id="sheet-sold-within"
-                value={draft.soldWithinDays}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, soldWithinDays: event.target.value }))
-                }
-              >
-                <option value="">Any time</option>
-                {schema.option_sets.sold_within_days.map((days) => (
-                  <option key={days} value={String(days)}>
-                    {days} days
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-
-          {show("building_type") ? (
-            <Field label="Building type" htmlFor="sheet-building">
-              <Select
-                id="sheet-building"
-                value={draft.building}
-                onChange={(event) => setDraft((d) => ({ ...d, building: event.target.value }))}
-              >
-                <option value="">Any</option>
-                {BUILDING_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-
-          {show("ownership") ? (
-            <Field label="Ownership / title" htmlFor="sheet-ownership">
-              <Select
-                id="sheet-ownership"
-                value={draft.ownership}
-                onChange={(event) => setDraft((d) => ({ ...d, ownership: event.target.value }))}
-              >
-                <option value="">Any</option>
-                {withCurrent(ownershipOptions, draft.ownership).map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-
-          {show("keywords") ? (
-            <Field
-              label="Keywords"
-              htmlFor="sheet-keywords"
-              hint="Matches the description, address, features and appliances — listings with any selected keyword. Pick presets and/or type your own."
-              className="sm:col-span-2"
+      case "open_houses":
+        return (
+          <Field label="Events" htmlFor="sheet-events">
+            <Select
+              id="sheet-events"
+              value={draft.event}
+              onChange={(event) => setDraft((d) => ({ ...d, event: event.target.value }))}
             >
-              <KeywordPicker
-                id="sheet-keywords"
-                value={draft.keywords}
-                onChange={(next) => setDraft((d) => ({ ...d, keywords: next }))}
-              />
-            </Field>
-          ) : null}
-        </div>
-      ) : null}
+              {EVENT_OPTIONS.map((option) => (
+                <option key={option.value || "any"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        );
 
-      {!isSold && show("open_houses") ? (
-        <Field label="Events" htmlFor="sheet-events">
-          <Select
-            id="sheet-events"
-            value={draft.event}
-            onChange={(event) => setDraft((d) => ({ ...d, event: event.target.value }))}
+      case "keywords":
+        return (
+          <Field
+            label="Keywords"
+            htmlFor="sheet-keywords"
+            hint="Matches the description, address, features and appliances — listings with any selected keyword. Pick presets and/or type your own."
           >
-            {EVENT_OPTIONS.map((option) => (
-              <option key={option.value || "any"} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : null}
+            <KeywordPicker
+              id="sheet-keywords"
+              value={draft.keywords}
+              onChange={(next) => setDraft((d) => ({ ...d, keywords: next }))}
+            />
+          </Field>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  /** One-line value for a field when it is set (group header summary). */
+  const summarize = (field: SheetFieldKey): string | null => {
+    switch (field) {
+      case "city":
+        return draft.city.trim() || null;
+      case "neighbourhood":
+        return draft.neighbourhood.trim() || null;
+      case "postal_code":
+        return draft.postal.trim() ? formatPostalSummary(draft.postal) : null;
+      case "sqft":
+        return rangeSummary(draft.sqftMin, draft.sqftMax, formatNumber, " sq ft");
+      case "land":
+        return withPrefix("Lot ", rangeSummary(draft.lotSizeMin, draft.lotSizeMax, formatNumber, " sq ft"));
+      case "garages":
+        return draft.garages ? `${draft.garages}+ garages` : null;
+      case "storeys":
+        return rangeSummary(draft.floors, draft.floorsMax, String, " floors");
+      case "basement": {
+        if (!draft.basement) return null;
+        const label =
+          basementOptions.find((option) => option.value === draft.basement)?.label ??
+          draft.basement;
+        return `Basement: ${label}`;
+      }
+      case "year_built": {
+        const min = draft.yearBuiltMin ? Number(draft.yearBuiltMin) : null;
+        const max = draft.yearBuiltMax ? Number(draft.yearBuiltMax) : null;
+        const preset = matchPropertyAgePreset(min, max);
+        if (preset) return `Age ${preset.label}`;
+        if (max !== null) return `Built ${max} or earlier`;
+        if (min !== null) return `Built ${min} or later`;
+        return null;
+      }
+      case "building_type":
+        return draft.building || null;
+      case "ownership":
+        return draft.ownership || null;
+      case "maintenance":
+        return withPrefix("Fees ", rangeSummary(draft.feeMin, draft.feeMax, (n) => formatPrice(n), ""));
+      case "has_parking":
+        return draft.hasParking ? "Parking" : null;
+      case "has_locker":
+        return draft.hasLocker ? "Locker" : null;
+      case "sales_stage":
+        return draft.salesStage
+          ? (SALES_STAGE_OPTIONS.find(
+              (option) => option.value.toLowerCase() === draft.salesStage.toLowerCase(),
+            )?.label ?? draft.salesStage)
+          : null;
+      case "developer_name":
+        return draft.developerName.trim() || null;
+      case "builder_name":
+        return draft.builderName.trim() || null;
+      case "precon_property":
+        return draft.preconProperty ? `Project #${draft.preconProperty}` : null;
+      case "occupancy_year":
+        return withPrefix(
+          "Occupancy ",
+          rangeSummary(draft.occupancyYearMin, draft.occupancyYearMax, String, ""),
+        );
+      case "listed_since":
+        return draft.listedSince ? `Listed since ${draft.listedSince}` : null;
+      case "sold_within_days":
+        return draft.soldWithinDays ? `Sold in last ${draft.soldWithinDays} days` : null;
+      case "open_houses":
+        return draft.event
+          ? (EVENT_OPTIONS.find((option) => option.value === draft.event)?.label ?? null)
+          : null;
+      case "keywords":
+        return keywordSummary(draft.keywords);
+      default:
+        return null;
+    }
+  };
+
+  // Groups follow whatever the schema made visible for this transaction +
+  // home types; a group with no visible field is not rendered at all.
+  const groups = FILTER_GROUPS.map((group) => {
+    const fields = group.fields.filter(
+      (field) => show(field) && !(field === "open_houses" && isSold),
+    );
+    const summaries = fields
+      .map(summarize)
+      .filter((value): value is string => Boolean(value));
+    return {
+      ...group,
+      title:
+        group.id === "project" && transaction === "assignment" ? "Assignment" : group.title,
+      fields,
+      summaries,
+    };
+  }).filter((group) => group.fields.length > 0);
+
+  // Open the first group plus any group that already has a value.
+  const [openGroups, setOpenGroups] = useState<Set<FilterGroupId>>(
+    () =>
+      new Set(
+        groups
+          .filter((group, index) => index === 0 || group.summaries.length > 0)
+          .map((group) => group.id),
+      ),
+  );
+  const toggleGroup = (id: FilterGroupId) =>
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <div className="divide-y divide-line overflow-hidden rounded-control border border-line">
+      {groups.map((group) => {
+        const open = openGroups.has(group.id);
+        const panelId = `filter-group-${group.id}`;
+        // Parking + locker share one block; render it once.
+        const blocks = group.fields.filter(
+          (field) => !(field === "has_locker" && group.fields.includes("has_parking")),
+        );
+        return (
+          <section key={group.id} className="bg-surface">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => toggleGroup(group.id)}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-alt focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-navy/40"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="text-small font-semibold text-ink">{group.title}</span>
+                  {group.summaries.length > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-caption font-medium text-white">
+                      {group.summaries.length}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block truncate text-caption text-ink-muted">
+                  {group.summaries.length > 0
+                    ? group.summaries.join(" · ")
+                    : group.fields
+                        .filter((field) => field !== "has_locker" || !group.fields.includes("has_parking"))
+                        .map((field) => FIELD_SHORT_LABELS[field])
+                        .join(", ")}
+                </span>
+              </span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                className={cn(
+                  "h-4 w-4 shrink-0 text-ink-muted transition-transform",
+                  open && "rotate-180",
+                )}
+              >
+                <path
+                  d="M5 7.5 10 12.5 15 7.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            {open ? (
+              <div id={panelId} className="grid grid-cols-1 gap-4 px-4 pb-5 pt-1 sm:grid-cols-2">
+                {blocks.map((field) => (
+                  <div
+                    key={field}
+                    className={WIDE_FIELDS.has(field) ? "sm:col-span-2" : undefined}
+                  >
+                    {renderField(field)}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
+}
+
+type FilterGroupId = "location" | "size" | "building" | "project" | "listing" | "keywords";
+
+/**
+ * Filter-sheet groups, in display order. Membership is fixed; which fields
+ * (and therefore which groups) show is decided per transaction + home type by
+ * the schema, so these work for every transaction without per-case lists.
+ */
+const FILTER_GROUPS: ReadonlyArray<{
+  id: FilterGroupId;
+  title: string;
+  fields: readonly SheetFieldKey[];
+}> = [
+  { id: "location", title: "Location", fields: ["city", "neighbourhood", "postal_code"] },
+  {
+    id: "size",
+    title: "Size & layout",
+    fields: ["sqft", "land", "storeys", "garages", "basement"],
+  },
+  {
+    id: "building",
+    title: "Building & fees",
+    fields: ["building_type", "ownership", "year_built", "maintenance", "has_parking", "has_locker"],
+  },
+  {
+    id: "project",
+    title: "Project",
+    fields: ["sales_stage", "occupancy_year", "developer_name", "builder_name", "precon_property"],
+  },
+  {
+    id: "listing",
+    title: "Listing activity",
+    fields: ["listed_since", "sold_within_days", "open_houses"],
+  },
+  { id: "keywords", title: "Keywords", fields: ["keywords"] },
+];
+
+/** Fields that take the full row inside a group (ranges, chip rows, pickers). */
+const WIDE_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFieldKey>([
+  "sqft",
+  "land",
+  "storeys",
+  "basement",
+  "year_built",
+  "maintenance",
+  "occupancy_year",
+  "has_parking",
+  "has_locker",
+  "keywords",
+]);
+
+/** Collapsed-group hint: what the group contains when nothing is set yet. */
+const FIELD_SHORT_LABELS: Record<SheetFieldKey, string> = {
+  property_type: "Home type",
+  city: "City",
+  neighbourhood: "Neighbourhood",
+  postal_code: "Postal code",
+  sqft: "Size",
+  land: "Lot size",
+  storeys: "Floors",
+  garages: "Garages",
+  basement: "Basement",
+  building_type: "Building type",
+  ownership: "Ownership",
+  year_built: "Age",
+  maintenance: "Fees",
+  has_parking: "Parking",
+  has_locker: "Locker",
+  tax: "Tax",
+  sales_stage: "Sales stage",
+  occupancy_year: "Occupancy",
+  developer_name: "Developer",
+  builder_name: "Builder",
+  precon_property: "Project ID",
+  listed_since: "Listed since",
+  sold_within_days: "Sold in last",
+  open_houses: "Events",
+  keywords: "Keywords",
+};
+
+function rangeSummary(
+  min: string,
+  max: string,
+  format: (value: number) => string,
+  unit: string,
+): string | null {
+  const lo = min ? Number(min) : null;
+  const hi = max ? Number(max) : null;
+  if (lo !== null && hi !== null) return `${format(lo)}–${format(hi)}${unit}`;
+  if (lo !== null) return `${format(lo)}+${unit}`;
+  if (hi !== null) return `Up to ${format(hi)}${unit}`;
+  return null;
+}
+
+function withPrefix(prefix: string, value: string | null): string | null {
+  return value ? `${prefix}${value}` : null;
+}
+
+function formatPostalSummary(value: string): string {
+  const codes = splitKeywords(value);
+  return codes.length > 2 ? `${codes.slice(0, 2).join(", ")} +${codes.length - 2}` : codes.join(", ");
+}
+
+/** Preset labels + custom words, matching what KeywordPicker shows as selected. */
+function keywordSummary(value: string): string | null {
+  const tokens = splitKeywords(value);
+  if (!tokens.length) return null;
+  const lower = new Set(tokens.map((token) => token.toLowerCase()));
+  const presets = KEYWORD_OPTIONS.filter((option) =>
+    presetTokens(option).every((token) => lower.has(token)),
+  );
+  const covered = new Set(presets.flatMap(presetTokens));
+  const labels = [
+    ...presets.map((option) => option.label),
+    ...tokens.filter((token) => !covered.has(token.toLowerCase())),
+  ];
+  return labels.length > 3 ? `${labels.slice(0, 3).join(", ")} +${labels.length - 3}` : labels.join(", ");
 }
 
 /** Facets for precon / assignment (null for MLS or on failure). */
