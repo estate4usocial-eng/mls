@@ -6,6 +6,7 @@ import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
+import { PinFinder } from "@/components/studio/PinFinder";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton } from "@/components/studio/StudioButton";
@@ -431,6 +432,15 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 />
               </Field>
             </div>
+            <PinFinder
+              address={form.address}
+              city={form.city}
+              latitude={form.numbers.latitude}
+              longitude={form.numbers.longitude}
+              onFound={(lat, lng) =>
+                setForm((f) => ({ ...f, numbers: { ...f.numbers, latitude: lat, longitude: lng } }))
+              }
+            />
           </StudioFormSection>
 
           <StudioFormSection title="Pricing" description="Asking price and how it should read on the card.">

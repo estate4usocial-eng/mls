@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   SellEnquiryDialog,
   type SellEnquiryKind,
@@ -89,18 +89,41 @@ const HOW_STEPS = [
   },
 ] as const;
 
+/*
+ * Deep links: /sell#cma opens the Realtor market analysis form and
+ * /sell#enquiry the selling enquiry (used by the homepage seller showcase).
+ */
+const HASH_ENQUIRY: Record<string, SellEnquiryKind> = { "#cma": "cma", "#enquiry": "general" };
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+const readHash = () => window.location.hash;
+const noHash = () => "";
+
 /**
  * Seller conversion landing: four paths (evaluation, CMA, combined enquiry,
  * combined listing) plus below-fold promotion.
  */
 export function SellPageClient() {
-  const [activeEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
+  const [chosenEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
+  const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
+  const [dismissedHash, setDismissedHash] = useState<string | null>(null);
+  const hashEnquiry = hash !== dismissedHash ? (HASH_ENQUIRY[hash] ?? null) : null;
+  const activeEnquiry = chosenEnquiry ?? hashEnquiry;
+
+  const closeEnquiry = () => {
+    setActiveEnquiry(null);
+    if (HASH_ENQUIRY[window.location.hash]) {
+      setDismissedHash(window.location.hash);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  };
 
   return (
     <>
-      {activeEnquiry && (
-        <SellEnquiryDialog kind={activeEnquiry} onClose={() => setActiveEnquiry(null)} />
-      )}
+      {activeEnquiry && <SellEnquiryDialog kind={activeEnquiry} onClose={closeEnquiry} />}
 
       <section className="relative isolate overflow-hidden bg-navy">
         <Image

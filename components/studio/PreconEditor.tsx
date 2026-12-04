@@ -32,6 +32,8 @@ import type { PreconSalesStage } from "@/lib/api/preconstruction";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useDeletePrecon, useSavePrecon, useUploadPreconAsset } from "@/lib/queries/studioAdmin";
 import { preconPath } from "@/lib/seo/urls";
+import { PinFinder } from "@/components/studio/PinFinder";
+import { preconCity } from "@/lib/precon/geocode";
 
 const NUMBER_FIELDS = [
   { key: "price", label: "Starting price ($)", step: "1000" },
@@ -198,6 +200,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const setNumber = (key: NumberKey, value: string) => setForm((f) => ({ ...f, numbers: { ...f.numbers, [key]: value } }));
   const setMeta = (key: string, value: string) => setForm((f) => ({ ...f, meta: { ...f.meta, [key]: value } }));
 
+
   async function submit(statusOverride?: PreconStatus) {
     setNotice(null);
     const next = statusOverride ? { ...form, status: statusOverride } : form;
@@ -354,6 +357,15 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 <Input id={fid("lng")} inputMode="decimal" value={form.numbers.longitude} onChange={(e) => setNumber("longitude", e.target.value)} />
               </Field>
             </div>
+            <PinFinder
+              address={form.address}
+              city={preconCity(form.meta.city, form.title)}
+              latitude={form.numbers.latitude}
+              longitude={form.numbers.longitude}
+              onFound={(lat, lng) =>
+                setForm((f) => ({ ...f, numbers: { ...f.numbers, latitude: lat, longitude: lng } }))
+              }
+            />
           </StudioFormSection>
 
           <StudioFormSection title="Homes and pricing" description="Unit mix and asking price.">

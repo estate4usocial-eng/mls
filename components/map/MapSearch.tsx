@@ -299,13 +299,6 @@ export function MapSearch() {
 
   const query = useMemo(() => parseListingSearch(params), [params]);
 
-  // Assignments rarely have coordinates — prefer the list experience.
-  useEffect(() => {
-    if (query.transaction !== "assignment") return;
-    const qs = buildListingQueryString({ ...query, view: undefined, page: undefined });
-    router.replace(qs ? `/listings?${qs}` : "/listings?transaction_type=assignment");
-  }, [query, router]);
-
   const polygon = query.polygon ?? null;
   const polyKey = serializePolygonParam(polygon);
   const filterQuery = useMemo(
