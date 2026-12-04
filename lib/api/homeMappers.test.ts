@@ -377,3 +377,42 @@ describe("formatDay", () => {
     expect(formatDay(null)).toBe("—");
   });
 });
+
+describe("listing brokerage on feed rows", () => {
+  it("maps listing_brokerage on investor, sold-below and profitable rows", () => {
+    const picks = mapInvestorPicks({
+      results: [{ listing_key: "k1", list_price: 800000, listing_brokerage: "RE/MAX Realty" }],
+    });
+    expect(picks.picks[0]?.listingBrokerage).toBe("RE/MAX Realty");
+
+    const sold = {
+      listing_key: "k2",
+      address: "1 Main St",
+      city: "Toronto",
+      close_date: "2026-01-01",
+      previous_close_date: "2020-01-01",
+      close_price: 700000,
+      previous_close_price: 800000,
+      loss_amount: 100000,
+      listing_brokerage: "Royal LePage",
+    };
+    expect(mapSoldBelow({ count: 1, results: [sold] }).rows[0]?.listingBrokerage).toBe(
+      "Royal LePage",
+    );
+
+    const gain = {
+      ...sold,
+      close_price: 900000,
+      previous_close_price: 800000,
+      gain_amount: 100000,
+    };
+    expect(
+      mapProfitableInvestments({ count: 1, results: [gain] }).rows[0]?.listingBrokerage,
+    ).toBe("Royal LePage");
+  });
+
+  it("is null when the feed has none", () => {
+    const picks = mapInvestorPicks({ results: [{ listing_key: "k1", list_price: 800000 }] });
+    expect(picks.picks[0]?.listingBrokerage).toBeNull();
+  });
+});

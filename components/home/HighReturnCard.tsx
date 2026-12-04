@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import type { InvestorPick } from "@/lib/api/homeMappers";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
@@ -89,6 +90,12 @@ export function HighReturnCard({
         >
           {facts.join(" · ") || "—"}
         </p>
+        <ListingBrokerage
+          name={pick.listingBrokerage}
+          reserveSpace
+          tone={dark ? "inverse" : "default"}
+          className="mt-0.5"
+        />
 
         <dl className="mt-auto grid grid-cols-3 gap-2 pt-4">
           {stats.map((s) => (

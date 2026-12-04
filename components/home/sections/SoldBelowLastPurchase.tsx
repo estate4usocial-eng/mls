@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/Badge";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { Section } from "@/components/ui/Section";
 import { EmptyState, PropertyGridSkeleton } from "@/components/ui/States";
 import { SoldLockedEmptyState, SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
@@ -160,6 +161,7 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
                 ? facts.join(" · ")
                 : `Sold ${compactLoss(row.lossAmount)} below previous purchase`}
           </p>
+          <ListingBrokerage name={row.listingBrokerage} reserveSpace className="mt-0.5" />
         </div>
       </div>
     </Link>

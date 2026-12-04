@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import type { ProfitableInvestmentRow } from "@/lib/api/homeMappers";
 import { formatPrice } from "@/lib/utils/format";
@@ -79,6 +80,7 @@ export function ProfitableInvestmentCard({
           {row.city ? `${row.city} · ` : ""}
           {bottomLine}
         </p>
+        <ListingBrokerage name={row.listingBrokerage} reserveSpace className="mt-0.5" />
       </div>
     </Link>
   );

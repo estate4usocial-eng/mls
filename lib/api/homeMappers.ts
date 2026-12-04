@@ -99,6 +99,8 @@ export interface InvestorPick {
   grossYieldPct: number | null;
   capRatePct: number | null;
   compsUsed: number | null;
+  /** Listing office, from the backend feed. */
+  listingBrokerage: string | null;
 }
 
 export interface InvestorPicksFeed {
@@ -125,6 +127,7 @@ export function mapInvestorPicks(payload: unknown): InvestorPicksFeed {
         bathrooms: int(r.bathrooms),
         listPrice,
         imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
         estimatedMonthlyRent: toNumber(r.estimated_monthly_rent),
         grossYieldPct: toNumber(r.gross_yield_pct),
         capRatePct: toNumber(r.cap_rate_pct),
@@ -223,6 +226,8 @@ export interface SoldBelowRow {
   lossAmount: number;
   imageUrl: string | null;
   soldLocked: boolean;
+  /** Listing office, from the backend feed. */
+  listingBrokerage: string | null;
 }
 
 export type SoldBelowFeed = {
@@ -281,6 +286,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
           previousCloseDate: previousCloseDate || "",
           lossAmount: 0,
           imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
           soldLocked: true,
         },
       ];
@@ -315,6 +321,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
         previousCloseDate,
         lossAmount,
         imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
         soldLocked: false,
       },
     ];
@@ -339,6 +346,8 @@ export interface ProfitableInvestmentRow {
   gainAmount: number;
   imageUrl: string | null;
   soldLocked: boolean;
+  /** Listing office, from the backend feed. */
+  listingBrokerage: string | null;
 }
 
 export type ProfitableInvestmentsFeed = {
@@ -395,6 +404,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
           previousCloseDate: previousCloseDate || "",
           gainAmount: 0,
           imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
           soldLocked: true,
         },
       ];
@@ -429,6 +439,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
         previousCloseDate,
         gainAmount,
         imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
         soldLocked: false,
       },
     ];

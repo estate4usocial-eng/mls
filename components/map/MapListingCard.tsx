@@ -7,6 +7,7 @@ import { PropertyBadgePill } from "@/components/ui/Badge";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { Skeleton } from "@/components/ui/States";
 import { CompareButton } from "@/components/property/CompareButton";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { SaveButton } from "@/components/property/SaveButton";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
@@ -142,6 +143,9 @@ export const MapListingCard = forwardRef<
         </h3>
         <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
         {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
+        {isMls ? (
+          <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />
+        ) : null}
       </div>
 
       {/* z-10 lifts these above the stretched link covering the row. */}
@@ -231,6 +235,9 @@ export function MapPreviewCard({
           </h3>
           <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
           {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
+          {property.inventoryKind === "mls" ? (
+            <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />
+          ) : null}
           {!ephemeral && (
             <div className="relative z-10 mt-2 flex flex-wrap items-center gap-2">
               <p className="text-caption font-medium text-navy">View details →</p>

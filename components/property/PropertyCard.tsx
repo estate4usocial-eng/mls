@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils/cn";
 import { PropertyBadgePill } from "@/components/ui/Badge";
 import { SaveButton } from "@/components/property/SaveButton";
 import { CompareButton } from "@/components/property/CompareButton";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { rememberListingsScroll } from "@/lib/hooks/useListingsScrollRestore";
@@ -239,6 +240,9 @@ export function PropertyCard({
         <p className="mt-2 text-caption text-ink-muted">
           {isMls ? `MLS® ${mls}` : mls}
         </p>
+        {isMls ? (
+          <ListingBrokerage name={property.listingBrokerage} reserveSpace className="mt-0.5" />
+        ) : null}
       </div>
     </motion.article>
   );
