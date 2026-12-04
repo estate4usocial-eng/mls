@@ -202,7 +202,12 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     items.forEach((item, index) => card(errors, `${path}.items.${index}`, item, QUICK));
     return;
   }
-  if (id === "trendingCommunities" || id === "newPrecon" || id === "todaysNew") {
+  if (
+    id === "trendingCommunities" ||
+    id === "newPrecon" ||
+    id === "newAssignments" ||
+    id === "todaysNew"
+  ) {
     rail();
     return;
   }

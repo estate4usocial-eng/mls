@@ -1,7 +1,14 @@
 import { defaultCuratedDocument, type CuratedDocument } from "@/lib/seo/curatedPages";
 import defaults from "@/lib/site/defaults.json";
 import { withUnifiedListingsLink } from "@/lib/site/navLinks";
-import type { ChromeDocument, HomepageDocument, SeoDocument, SiteKey } from "@/lib/site/types";
+import {
+  SECTION_IDS,
+  type ChromeDocument,
+  type HomepageDocument,
+  type SectionId,
+  type SeoDocument,
+  type SiteKey,
+} from "@/lib/site/types";
 
 /**
  * Fill keys that exist in the shipped defaults but are missing from a saved
@@ -32,11 +39,44 @@ function fillMissing(target: unknown, source: unknown): unknown {
   return target === undefined || target === null ? structuredClone(source) : target;
 }
 
+/**
+ * Add sections that shipped after this document was saved, each placed after
+ * the nearest earlier section in SECTION_IDS order (mirrors the backend's
+ * inject_missing_homepage_sections). Existing order and content are kept.
+ */
+export function withMissingSections<T extends { id: SectionId }>(
+  sections: T[],
+  make: (id: SectionId) => T | null,
+): T[] {
+  const out = sections.slice();
+  for (const id of SECTION_IDS) {
+    if (out.some((section) => section.id === id)) continue;
+    const added = make(id);
+    if (!added) continue;
+    const earlier = SECTION_IDS.slice(0, SECTION_IDS.indexOf(id)).reverse();
+    let insertAt = out.length;
+    for (const prev of earlier) {
+      const at = out.findIndex((section) => section.id === prev);
+      if (at >= 0) {
+        insertAt = at + 1;
+        break;
+      }
+    }
+    out.splice(insertAt, 0, added);
+  }
+  return out;
+}
+
 export function fillHomepageDefaults(draft: unknown): HomepageDocument {
   const saved = (draft && typeof draft === "object" ? draft : {}) as Partial<HomepageDocument>;
   const base = defaults.homepage as HomepageDocument;
   const byId = new Map(base.sections.map((section) => [section.id, section]));
-  const sections = Array.isArray(saved.sections) ? saved.sections : base.sections;
+  const sections = Array.isArray(saved.sections)
+    ? withMissingSections(saved.sections, (id) => {
+        const fallback = byId.get(id);
+        return fallback ? structuredClone(fallback) : null;
+      })
+    : base.sections;
   return {
     sections: sections.map((section) => {
       const fallback = byId.get(section.id);

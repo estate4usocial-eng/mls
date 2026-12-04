@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { withMissingSections } from "@/lib/site/fillDefaults";
 import {
   navLinkTransaction,
+  transactionActionHref,
   withTransactionSectionLinks,
   withUnifiedListingsLink,
 } from "@/lib/site/navLinks";
@@ -9,6 +11,7 @@ import {
   isRedundantStatus,
   parseListingSearch,
 } from "@/lib/utils/searchParams";
+import type { SectionId } from "@/lib/site/types";
 
 describe("nav links", () => {
   it("points Preconstruction / Assignments at /listings with the transaction", () => {
@@ -67,5 +70,38 @@ describe("sold URLs use transaction_type only", () => {
     expect(buildListingQueryString({ transaction: "sold", status: "Sold" })).toBe(
       "transaction_type=sold",
     );
+  });
+});
+
+describe("homepage rail View all links", () => {
+  it("maps empty and legacy index links to Homes with the transaction", () => {
+    expect(transactionActionHref("", "precon")).toBe("/listings?transaction_type=precon");
+    expect(transactionActionHref("/preconstruction", "precon")).toBe(
+      "/listings?transaction_type=precon",
+    );
+    expect(transactionActionHref("/assignments", "assignment")).toBe(
+      "/listings?transaction_type=assignment",
+    );
+  });
+
+  it("keeps a custom Studio link", () => {
+    expect(transactionActionHref("/listings?transaction_type=precon&city=Toronto", "precon")).toBe(
+      "/listings?transaction_type=precon&city=Toronto",
+    );
+  });
+});
+
+describe("withMissingSections", () => {
+  it("inserts a new section after the nearest earlier one", () => {
+    const saved = [{ id: "hero" }, { id: "newPrecon" }, { id: "todaysNew" }] as { id: SectionId }[];
+    const filled = withMissingSections(saved, (id) =>
+      id === "newAssignments" ? { id } : null,
+    );
+    expect(filled.map((section) => section.id)).toEqual([
+      "hero",
+      "newPrecon",
+      "newAssignments",
+      "todaysNew",
+    ]);
   });
 });

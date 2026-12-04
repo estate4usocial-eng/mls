@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { Field, Input, Textarea } from "@/components/ui/Field";
+import { Switch } from "@/components/ui/Switch";
 import {
   DECISION_LABELS,
   NOTE_REQUIRED,
@@ -11,7 +12,12 @@ import {
   type ReviewSubmission,
   type StudioPreconSummary,
 } from "@/lib/api/studioAdmin";
-import { searchStudioPrecon, useDecideSubmission, useLinkSubmissionPrecon } from "@/lib/queries/studioAdmin";
+import {
+  searchStudioPrecon,
+  useDecideSubmission,
+  useFeatureSubmission,
+  useLinkSubmissionPrecon,
+} from "@/lib/queries/studioAdmin";
 
 const DECISION_VARIANT: Record<ReviewDecision, "primary" | "secondary" | "danger"> = {
   approved: "primary",
@@ -69,6 +75,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
 
   return (
     <div className="space-y-6">
+      {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
       {submission.purpose === "assignment" && <PreconLink submission={submission} />}
 
       <section className="space-y-4 border border-line bg-surface p-5">
@@ -116,6 +123,80 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
         </div>
       </section>
     </div>
+  );
+}
+
+/** Pin to the homepage "New assignments" rail; pinned rows lead by position. */
+function HomepagePin({ submission }: { submission: ReviewSubmission }) {
+  const id = useId();
+  const feedback = useStudioFeedback();
+  const feature = useFeatureSubmission(submission.id);
+  const [order, setOrder] = useState(
+    submission.featuredOrder === null ? "" : String(submission.featuredOrder),
+  );
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const live = submission.status === "approved";
+
+  function save(isFeatured: boolean) {
+    setOrderError(null);
+    const raw = order.trim();
+    const position = raw ? Number(raw) : null;
+    if (isFeatured && position !== null && (!Number.isInteger(position) || position < 1 || position > 999)) {
+      setOrderError("Use a whole number from 1 to 999, or leave blank.");
+      return;
+    }
+    feature.mutate(
+      { isFeatured, featuredOrder: isFeatured ? position : null },
+      {
+        onSuccess: () =>
+          feedback.toast(isFeatured ? "Pinned to the homepage." : "Removed from the homepage pins."),
+        onError: (error) =>
+          feedback.toast(error instanceof Error ? error.message : "Could not update the pin.", { error: true }),
+      },
+    );
+  }
+
+  return (
+    <section className="space-y-3 border border-line bg-surface p-5">
+      <div>
+        <h2 className="text-h3 text-ink">Homepage</h2>
+        <p className="mt-1 text-caption text-ink-muted">
+          Pinned assignments lead the &ldquo;New Assignments&rdquo; rail. The newest approved ones fill the rest.
+          {!live && " It only shows once approved."}
+        </p>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span id={`${id}-pin`} className="text-small text-ink">
+          Feature on the homepage
+        </span>
+        <Switch
+          aria-labelledby={`${id}-pin`}
+          checked={submission.isFeatured}
+          disabled={feature.isPending}
+          onCheckedChange={(checked) => save(checked)}
+        />
+      </div>
+      {submission.isFeatured && (
+        <div className="flex items-end gap-2">
+          <Field
+            label="Position"
+            htmlFor={`${id}-order`}
+            hint="1 shows first. Leave blank to sort by newest."
+            error={orderError ?? undefined}
+          >
+            <Input
+              id={`${id}-order`}
+              inputMode="numeric"
+              value={order}
+              onChange={(event) => setOrder(event.target.value)}
+            />
+          </Field>
+          <StudioButton size="sm" variant="secondary" onClick={() => save(true)} loading={feature.isPending}>
+            Save
+          </StudioButton>
+        </div>
+      )}
+    </section>
   );
 }
 

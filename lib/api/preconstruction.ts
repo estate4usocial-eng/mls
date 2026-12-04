@@ -196,9 +196,14 @@ export async function getPreconDeals(
     fill?: boolean;
     /** Search-history filters only. Omit entirely when the visitor has none. */
     deals?: PreconDealsQuery;
+    /**
+     * false = Studio pins, then newest published (no search-history / IP
+     * stages). The homepage "New pre-construction projects" rail uses this.
+     */
+    personalize?: boolean;
   } = {},
 ): Promise<PreconDealsFeed> {
-  const { limit = 8, fill = true, deals, ...rest } = options;
+  const { limit = 8, fill = true, deals, personalize = true, ...rest } = options;
   const history = deals ?? {};
   const personalized = Boolean(
     history.cities?.length ||
@@ -222,6 +227,7 @@ export async function getPreconDeals(
     ...rest,
     params: {
       ...toPreconDealsApiParams(history, { limit, fill }),
+      ...(personalize ? {} : { personalize: 0 }),
       ...rest.params,
     },
   });

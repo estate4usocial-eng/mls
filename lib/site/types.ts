@@ -10,6 +10,7 @@ export const SECTION_IDS = [
   "featuredListings",
   "propertyTypes",
   "newPrecon",
+  "newAssignments",
   "todaysNew",
   "highReturn",
   "marketDeals",
@@ -118,9 +119,15 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     canHide: true,
   },
   newPrecon: {
-    label: "Pre-construction deals",
+    label: "New pre-construction projects",
     summary:
-      "Heading only. Featured precon rail (pinned first); with search history, scopes by remembered cities and beds/baths/price. Never uses IP city.",
+      "Heading and View all link (8 cards). Projects pinned under Pre-con (Feature on the homepage) lead by position; the newest published projects fill the rest. View all opens Homes with Preconstruction selected.",
+    canHide: true,
+  },
+  newAssignments: {
+    label: "New assignments",
+    summary:
+      "Heading and View all link (8 cards). Assignments pinned on their review page lead by position; the newest approved assignments fill the rest. View all opens Homes with Assignments selected.",
     canHide: true,
   },
   todaysNew: {

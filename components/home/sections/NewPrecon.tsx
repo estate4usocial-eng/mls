@@ -2,99 +2,48 @@
 
 import { PreconCard } from "@/components/precon/PreconCard";
 import { Section } from "@/components/ui/Section";
-import {
-  buildPreconDealsHref,
-  getPreconDeals,
-  type PreconDealsQuery,
-  type PreconProject,
-} from "@/lib/api/preconstruction";
-import { schoolSearchHistoryCities } from "@/lib/api/schools";
-import { readClientVisitor } from "@/lib/personalize/clientVisitor";
+import { getPreconDeals, type PreconProject } from "@/lib/api/preconstruction";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { transactionActionHref } from "@/lib/site/navLinks";
 import { textOf } from "@/lib/site/read";
 
-// 8 cards max; request one extra slot so the deals cache key differs from a
-// stale Redis entry that still holds the empty "test-precon" snapshot (300s TTL).
-const PRECON_DEALS_LIMIT = 8;
-const PRECON_DEALS_FETCH_LIMIT = 9;
-
-type PreconPayload = {
-  items: PreconProject[];
-  description?: string;
-  viewAllHref: string;
-};
+const RAIL_LIMIT = 8;
 
 /**
- * Homepage Pre-construction deals rail.
- * Live staged feed: GET /api/mls/precon-properties/deals/ (pins → history/IP → newest).
- * Never invents IP city — only forwards real search-history filters.
+ * Homepage "New pre-construction projects" rail.
+ * GET /api/mls/precon-properties/deals/?personalize=0: projects pinned in
+ * Studio (Feature on the homepage, by position) lead, then the newest
+ * published projects. View all opens Homes with Preconstruction selected.
  */
 export function NewPrecon({ content }: { content?: Record<string, unknown> }) {
-  const { data, isPending } = useMlsQuery<PreconPayload | null>(
-    ["home", "precon-deals"],
+  const { data, isPending } = useMlsQuery<PreconProject[] | null>(
+    ["home", "precon-new"],
     async () => {
-      const visitor = readClientVisitor();
-      const historyCities = schoolSearchHistoryCities(
-        visitor.searchHistoryCities,
-        visitor.lastSearch.city,
-      );
-      const last = visitor.lastSearch;
-      const hasHistory =
-        historyCities.length > 0 ||
-        Boolean(last.bedsMin || last.bathsMin || last.priceMin || last.priceMax);
-
-      // History filters only. No history → call with limit/fill so backend can IP-fill.
-      const deals: PreconDealsQuery = hasHistory
-        ? {
-            cities: historyCities.length > 0 ? historyCities : undefined,
-            bedsMin: last.bedsMin,
-            bathsMin: last.bathsMin,
-            priceMin: last.priceMin,
-            priceMax: last.priceMax,
-          }
-        : {};
-
       const feed = await getPreconDeals({
-        limit: PRECON_DEALS_FETCH_LIMIT,
+        limit: RAIL_LIMIT,
         fill: true,
-        deals: hasHistory ? deals : undefined,
+        personalize: false,
         cache: "no-store",
       }).catch(() => null);
-
-      if (!feed || feed.items.length === 0) return null;
-
-      const citiesLabel = (feed.cities.length > 0 ? feed.cities : historyCities).join(", ");
-      const description =
-        feed.hasSearchHistory && citiesLabel
-          ? `Featured projects matching your search in ${citiesLabel}.`
-          : feed.hasSearchHistory
-            ? "Featured projects matching what you’ve been searching for."
-            : undefined;
-
-      return {
-        items: feed.items,
-        description,
-        viewAllHref: buildPreconDealsHref(deals),
-      };
+      return feed?.items.length ? feed.items : null;
     },
     null,
   );
 
   if (isPending && data === undefined) return null;
-  if (!data || data.items.length === 0) return null;
+  if (!data || data.length === 0) return null;
 
   return (
     <Section
       eyebrow={textOf(content, "eyebrow", "Invest ahead")}
-      title={textOf(content, "title", "Pre-construction deals")}
-      description={data.description}
+      title={textOf(content, "title", "New Preconstruction Projects")}
       action={{
-        label: "View all",
-        href: data.viewAllHref,
+        label: textOf(content, "actionLabel", "View all"),
+        href: transactionActionHref(textOf(content, "actionHref", ""), "precon"),
       }}
     >
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {data.items.slice(0, PRECON_DEALS_LIMIT).map((project) => (
+        {data.slice(0, RAIL_LIMIT).map((project) => (
           <li key={project.id} className="h-full">
             <PreconCard project={project} headingLevel="h3" />
           </li>

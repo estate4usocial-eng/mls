@@ -29,6 +29,17 @@ export function withTransactionSectionLinks(links: NavLinkItem[]): NavLinkItem[]
   });
 }
 
+/**
+ * "View all" for a homepage rail of one transaction: the Studio link when it
+ * is a real target, else Homes with that transaction selected. Legacy
+ * /preconstruction and /assignments index links map to the unified search.
+ */
+export function transactionActionHref(href: string | undefined, transaction: string): string {
+  const value = href?.trim();
+  if (!value) return listingsHrefForTransaction(transaction);
+  return withTransactionSectionLinks([{ label: "", href: value }])[0].href;
+}
+
 /** The transaction a nav href selects on /listings, or null for plain Homes. */
 export function navLinkTransaction(href: string): string | null {
   const [path, query = ""] = href.split("?");

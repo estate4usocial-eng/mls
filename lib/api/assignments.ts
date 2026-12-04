@@ -57,6 +57,8 @@ export interface AssignmentQuery {
   preconProjectId?: number;
   page?: number;
   pageSize?: number;
+  /** "featured": Studio pins first (by position), then newest approved. */
+  ordering?: "featured";
 }
 
 /** Local-storage media comes back as a path; Cloudinary as an absolute URL. */
@@ -152,6 +154,7 @@ export async function getPublicAssignments(
       precon_property: query.preconProjectId,
       page: query.page,
       page_size: query.pageSize,
+      ordering: query.ordering,
     },
   });
   return {

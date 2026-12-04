@@ -376,6 +376,10 @@ export interface ReviewSubmissionSummary {
   preconTitle: string | null;
   coverUrl: string | null;
   photoCount: number;
+  /** Pinned to the homepage "New assignments" rail. */
+  isFeatured: boolean;
+  /** 1 shows first; null sorts pinned rows by newest. */
+  featuredOrder: number | null;
 }
 
 export interface ReviewMedia {
@@ -447,6 +451,8 @@ export function mapReviewSummary(raw: RawSubmission): ReviewSubmissionSummary {
     preconTitle: orNull(raw.precon_title),
     coverUrl: orNull(raw.cover_url),
     photoCount: typeof raw.photo_count === "number" ? raw.photo_count : 0,
+    isFeatured: raw.is_featured === true,
+    featuredOrder: typeof raw.featured_order === "number" ? raw.featured_order : null,
   };
 }
 
@@ -546,6 +552,23 @@ export async function decideSubmission(
     body: input,
   });
   return { ...mapReviewSubmission(raw), emailed: Boolean(raw.emailed) };
+}
+
+export async function featureSubmission(
+  token: string,
+  id: number,
+  input: { isFeatured: boolean; featuredOrder: number | null },
+): Promise<ReviewSubmission> {
+  return mapReviewSubmission(
+    await apiFetch<RawSubmission>(`${STUDIO}/submissions/${id}/feature/`, {
+      method: "PATCH",
+      token,
+      body: {
+        is_featured: input.isFeatured,
+        featured_order: input.isFeatured ? input.featuredOrder : null,
+      },
+    }),
+  );
 }
 
 export async function linkSubmissionPrecon(token: string, id: number, preconId: number | null): Promise<ReviewSubmission> {

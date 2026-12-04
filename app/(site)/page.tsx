@@ -10,6 +10,7 @@ import { HighReturnProperties } from "@/components/home/sections/HighReturnPrope
 import { HowItWorks } from "@/components/home/sections/HowItWorks";
 import { MarketIntelligence } from "@/components/home/sections/MarketIntelligence";
 import { NeighbourAlerts } from "@/components/home/sections/NeighbourAlerts";
+import { NewAssignments } from "@/components/home/sections/NewAssignments";
 import { NewPrecon } from "@/components/home/sections/NewPrecon";
 import { PropertyTypes } from "@/components/home/sections/PropertyTypes";
 import { QuickActions } from "@/components/home/sections/QuickActions";
@@ -97,8 +98,14 @@ function HomeBlock({ section }: { section: SiteSection }) {
       );
     case "newPrecon":
       return (
-        <Live fallback={<RailFallback title="Pre-construction deals" />}>
+        <Live fallback={<RailFallback title="New Preconstruction Projects" />}>
           <NewPrecon content={content} />
+        </Live>
+      );
+    case "newAssignments":
+      return (
+        <Live fallback={<RailFallback title="New Assignments" />}>
+          <NewAssignments content={content} />
         </Live>
       );
     case "todaysNew":

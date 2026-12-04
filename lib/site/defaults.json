@@ -168,9 +168,19 @@
         "visible": true,
         "content": {
           "eyebrow": "Invest ahead",
-          "title": "Pre-construction deals",
+          "title": "New Preconstruction Projects",
           "actionLabel": "View all",
-          "actionHref": "/preconstruction"
+          "actionHref": "/listings?transaction_type=precon"
+        }
+      },
+      {
+        "id": "newAssignments",
+        "visible": true,
+        "content": {
+          "eyebrow": "Exclusive",
+          "title": "New Assignments",
+          "actionLabel": "View all",
+          "actionHref": "/listings?transaction_type=assignment"
         }
       },
       {

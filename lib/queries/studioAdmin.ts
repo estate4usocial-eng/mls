@@ -97,6 +97,21 @@ export function useDecideSubmission(id: number) {
   });
 }
 
+export function useFeatureSubmission(id: number) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (input: { isFeatured: boolean; featuredOrder: number | null }) => {
+      const data = await fetchJson<{ submission: ReviewSubmission }>(`/api/studio/submissions/${id}/feature`, {
+        method: "PATCH",
+        body: { is_featured: input.isFeatured, featured_order: input.featuredOrder },
+        fallback: "Could not update the homepage pin.",
+      });
+      return data.submission;
+    },
+    onSuccess: () => router.refresh(),
+  });
+}
+
 export function useLinkSubmissionPrecon(id: number) {
   const router = useRouter();
   return useMutation({

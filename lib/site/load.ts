@@ -7,7 +7,8 @@ import {
   mergeCuratedPages,
   type CuratedPage,
 } from "@/lib/seo/curatedPages";
-import { fillChromeDefaults } from "@/lib/site/fillDefaults";
+import defaults from "@/lib/site/defaults.json";
+import { fillChromeDefaults, withMissingSections } from "@/lib/site/fillDefaults";
 import {
   SECTION_IDS,
   type ChromeDocument,
@@ -53,7 +54,15 @@ export async function getHomepageDocument(): Promise<HomepageDocument | null> {
       content: isRecord(raw.content) ? raw.content : {},
     });
   }
-  return sections.length ? { sections } : null;
+  if (!sections.length) return null;
+  // Sections shipped after the last publish (e.g. New assignments) still render.
+  const shipped = (defaults.homepage.sections as SiteSection[]).filter(Boolean);
+  return {
+    sections: withMissingSections(sections, (id) => {
+      const fallback = shipped.find((section) => section.id === id);
+      return fallback ? { id, visible: fallback.visible !== false, content: { ...fallback.content } } : null;
+    }),
+  };
 }
 
 export async function getChromeDocument(): Promise<ChromeDocument | null> {
