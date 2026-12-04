@@ -56,7 +56,7 @@ export const marketDeals: MarketDeal[] = [
     badge: "Recent",
     badgeTone: "gold",
     count: "189 sold",
-    href: "/listings?status=Sold",
+    href: "/listings?transaction_type=sold",
   },
 ];
 

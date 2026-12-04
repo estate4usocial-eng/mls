@@ -36,7 +36,7 @@ export function EstateListingBody({ id }: { id: number }) {
         <EmptyState
           title="Listing not found"
           description="This brokerage listing may have been removed or is no longer published."
-          action={{ label: "Browse listings", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings" }}
         />
       </div>
     );

@@ -7,7 +7,8 @@ import { SEARCH_PROPERTY_TYPES } from "@/lib/types/domain";
 
 export type HeroOption = { value: string; label: string };
 
-export const HERO_INTENT_VALUES = ["buy", "rent", "sold"] as const;
+/** Hero "Transaction type" values — each maps to one /listings transaction. */
+export const HERO_INTENT_VALUES = ["buy", "rent", "sold", "precon", "assignment"] as const;
 export type HeroIntentValue = (typeof HERO_INTENT_VALUES)[number];
 
 const PROPERTY_TYPE_SET = new Set<string>(SEARCH_PROPERTY_TYPES);

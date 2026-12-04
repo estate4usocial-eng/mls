@@ -287,7 +287,7 @@ export function MapResultsPanel({
                   strokeWidth="1.5"
                 />
               </svg>
-              <span className="hidden sm:inline">Listings</span>
+              <span className="hidden sm:inline">Homes</span>
             </Link>
           </div>
         </div>

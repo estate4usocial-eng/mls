@@ -46,7 +46,7 @@ function EntriesPanel({
             ? "Homes you mark as toured will appear here."
             : "Listings you open will appear here."
         }
-        action={{ label: "Browse listings", href: "/listings" }}
+        action={{ label: "Browse homes", href: "/listings" }}
       />
     );
   }

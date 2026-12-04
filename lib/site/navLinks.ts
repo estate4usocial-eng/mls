@@ -1,6 +1,41 @@
 export type NavLinkItem = { label: string; href: string };
 
-export const LISTINGS_NAV_LINK: NavLinkItem = { label: "Listings", href: "/listings" };
+/** One browse entry for every inventory kind (resale, rentals, sold, precon, assignments). */
+export const LISTINGS_NAV_LINK: NavLinkItem = { label: "Homes", href: "/listings" };
+
+/**
+ * Nav sections that are a transaction of the unified search. Clicking them
+ * opens /listings with that Transaction type selected; their own detail pages
+ * (e.g. /preconstruction/<slug>) still light the same nav item.
+ */
+export const TRANSACTION_NAV_SECTIONS = [
+  { transaction: "precon", path: "/preconstruction" },
+  { transaction: "assignment", path: "/assignments" },
+] as const;
+
+export function listingsHrefForTransaction(transaction: string): string {
+  return `/listings?transaction_type=${transaction}`;
+}
+
+/**
+ * Point Preconstruction / Assignments nav entries (Studio or defaults) at the
+ * unified search with the matching Transaction type, keeping their labels.
+ */
+export function withTransactionSectionLinks(links: NavLinkItem[]): NavLinkItem[] {
+  return links.map((link) => {
+    const path = link.href.split("?")[0].replace(/\/+$/, "");
+    const section = TRANSACTION_NAV_SECTIONS.find((row) => row.path === path);
+    return section ? { ...link, href: listingsHrefForTransaction(section.transaction) } : link;
+  });
+}
+
+/** The transaction a nav href selects on /listings, or null for plain Homes. */
+export function navLinkTransaction(href: string): string | null {
+  const [path, query = ""] = href.split("?");
+  if (path !== "/listings") return null;
+  const tx = new URLSearchParams(query).get("transaction_type");
+  return TRANSACTION_NAV_SECTIONS.some((row) => row.transaction === tx) ? tx : null;
+}
 
 /** True for buy/rent/sale nav items that should collapse into Listings. */
 export function isListingsBrowseLink(link: NavLinkItem) {

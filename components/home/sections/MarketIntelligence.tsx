@@ -117,7 +117,7 @@ export function MarketIntelligence({ content }: { content?: Record<string, unkno
             ))}
           </dl>
           <Link
-            href={buildListingHref({ status: "Sold" })}
+            href={buildListingHref({ transaction: "sold" })}
             className="inline-flex items-center gap-1 text-small font-medium text-gold transition-all hover:gap-2"
           >
             Browse Sold Properties →

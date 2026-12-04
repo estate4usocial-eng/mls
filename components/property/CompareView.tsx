@@ -123,7 +123,7 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
         <EmptyState
           title="No homes to compare yet"
           description={`Tick "Compare" on any listing to build a shortlist of up to ${MAX_COMPARE} homes, then bring them here side by side.`}
-          action={{ label: "Browse listings", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings" }}
         />
         <div className="mt-4 flex justify-center">
           <Button variant="secondary" size="md" onClick={openPicker}>
@@ -160,7 +160,7 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
         <EmptyState
           title="Those listings are no longer available"
           description="They may have been sold or removed from the feed."
-          action={{ label: "Browse listings", href: "/listings" }}
+          action={{ label: "Browse homes", href: "/listings" }}
         />
       </Shell>
     );

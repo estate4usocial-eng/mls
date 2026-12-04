@@ -118,7 +118,7 @@ export function Footer({ footer }: { footer?: ChromeDocument["footer"] }) {
             size="lg"
             className="w-full shrink-0 sm:w-auto"
           >
-            {footer?.bannerLabel || "Browse all listings"} →
+            {footer?.bannerLabel || "Browse all homes"} →
           </LinkButton>
         </div>
       </div>

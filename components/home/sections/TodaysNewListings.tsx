@@ -75,7 +75,7 @@ export function TodaysNewListings({ content }: { content?: Record<string, unknow
           <EmptyState
             title="Listings are unavailable right now"
             description="We couldn't reach the listing service. Please try again shortly."
-            action={{ label: "Browse listings", href: "/listings" }}
+            action={{ label: "Browse homes", href: "/listings" }}
           />
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

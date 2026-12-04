@@ -2,6 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode, type FormEvent } from "react";
+import { getFilterSchema } from "@/lib/api/properties";
+import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import {
+  ALL_HOME_TYPES,
+  DEFAULT_FILTER_SCHEMA,
+  isMlsTransaction,
+  isPropertyTypeApplicable,
+  priceLabelForTransaction,
+  priceOptionsKeyForTransaction,
+  supportedPropertyTypesFor,
+  type FilterSchema,
+} from "@/lib/search/filterSchema";
+import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
 import { AiSearchBox, SparkleIcon } from "@/components/search/AiSearchBox";
 import { Button } from "@/components/ui/Button";
 import { SearchInput } from "@/components/ui/Field";
@@ -33,6 +46,8 @@ const DEFAULT_INTENTS: HeroOption[] = [
   { value: "buy", label: "For Sale" },
   { value: "rent", label: "Rent" },
   { value: "sold", label: "Sold" },
+  { value: "precon", label: "Preconstruction" },
+  { value: "assignment", label: "Assignments" },
 ];
 
 const DEFAULT_PROPERTY_TYPES: HeroOption[] = [
@@ -77,11 +92,76 @@ const DEFAULT_BATH_OPTIONS: HeroOption[] = [
   { value: "5", label: "5+ baths" },
 ];
 
-const INTENT_QUERY: Record<HeroIntentValue, { status?: string; tx?: string }> = {
-  buy: { status: "Active" },
+/** `transaction_type` per intent; For Sale is the /listings default. */
+const INTENT_QUERY: Record<HeroIntentValue, { tx?: string }> = {
+  buy: {},
   rent: { tx: "rent" },
-  sold: { status: "Sold", tx: "sold" },
+  sold: { tx: "sold" },
+  precon: { tx: "precon" },
+  assignment: { tx: "assignment" },
 };
+
+/** Hero intent -> the /listings transaction whose filter rules apply. */
+const INTENT_TRANSACTION: Record<HeroIntentValue, ListingTransaction> = {
+  buy: "sale",
+  rent: "rent",
+  sold: "sold",
+  precon: "precon",
+  assignment: "assignment",
+};
+
+/** Hero property-type option value -> `home_type` URL value. */
+const HOME_TYPE_FOR: Record<string, HomeTypeKey> = {
+  Detached: "detached",
+  "Semi-Detached": "semi",
+  Townhome: "townhouse",
+  Condo: "condo",
+};
+
+/** Built-in labels win for MLS intents (older Studio saves used "Buy"). */
+const INTENT_LABEL: Partial<Record<HeroIntentValue, string>> = {
+  buy: "For Sale",
+  rent: "Rent",
+  sold: "Sold",
+};
+
+const INTENT_HINT: Record<ListingTransaction, string> = {
+  sale: "Filter live MLS® data by location, price, beds and baths",
+  rent: "Filter live MLS® rentals by location, rent, beds and baths",
+  sold: "Recent MLS® sales by location, price, beds and baths",
+  precon: "New-construction projects by location, price, beds and baths",
+  assignment: "Assignment sales by location, asking price, beds and baths",
+};
+
+/**
+ * Studio's saved intents (its order and labels), then any built-in intent the
+ * save predates, so Preconstruction / Assignments show up without a re-save.
+ */
+function withAllIntents(saved: HeroOption[]): HeroOption[] {
+  const seen = new Set(saved.map((row) => row.value));
+  return [...saved, ...DEFAULT_INTENTS.filter((row) => !seen.has(row.value))];
+}
+
+/**
+ * Property types the chosen transaction accepts, from the same filter schema
+ * as /listings: MLS keeps every structure type; precon / assignment follow
+ * `property_type_applicable` + `supported_property_types`.
+ */
+function typeOptionsFor(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  options: HeroOption[],
+): HeroOption[] {
+  const mls = isMlsTransaction(transaction);
+  if (!mls && !isPropertyTypeApplicable(schema, transaction)) return [];
+  const supported = new Set<HomeTypeKey>(
+    mls ? ALL_HOME_TYPES : supportedPropertyTypesFor(schema, transaction),
+  );
+  return options.filter((row) => {
+    const homeType = HOME_TYPE_FOR[row.value];
+    return homeType ? supported.has(homeType) : mls;
+  });
+}
 
 type HeroMode = "ai" | "filters";
 
@@ -163,7 +243,14 @@ export function HeroSearch({ content }: { content?: Record<string, unknown> } = 
  */
 function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const router = useRouter();
-  const intents = readHeroOptions(content, "intents", DEFAULT_INTENTS, isHeroIntentValue);
+  const intents = withAllIntents(
+    readHeroOptions(content, "intents", DEFAULT_INTENTS, isHeroIntentValue),
+  );
+  const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
+    ["listings", "filter-schema"],
+    () => getFilterSchema(),
+    DEFAULT_FILTER_SCHEMA,
+  );
   const propertyTypes = readHeroOptions(
     content,
     "propertyTypes",
@@ -186,7 +273,26 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const [beds, setBeds] = useState("");
   const [baths, setBaths] = useState("");
 
-  function buildHref() {
+  const transaction = INTENT_TRANSACTION[intent] ?? "sale";
+  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes);
+  const priceKey = priceOptionsKeyForTransaction(schema, transaction);
+  const prices = priceKey === "price_rent" ? rentPrices : salePrices;
+  const priceLabel = priceLabelForTransaction(schema, transaction);
+  // Stale picks (e.g. a type the new transaction doesn't support) never reach the URL.
+  const activeType = typeOptions.some((row) => row.value === type) ? type : "";
+  const activePrice = prices.some((row) => row.value === price) ? price : "";
+
+  function changeIntent(value: string) {
+    if (!isHeroIntentValue(value)) return;
+    const next = INTENT_TRANSACTION[value];
+    if (priceOptionsKeyForTransaction(schema, next) !== priceKey) setPrice("");
+    if (!typeOptionsFor(schema, next, propertyTypes).some((row) => row.value === type)) {
+      setType("");
+    }
+    setIntent(value);
+  }
+
+  function buildHref({ openFilters = false }: { openFilters?: boolean } = {}) {
     const params = new URLSearchParams();
     const active = INTENT_QUERY[intent] ?? INTENT_QUERY.buy;
 
@@ -198,26 +304,22 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
       if (city) params.set("city", city);
       else params.set("search", term);
     }
-    if (active.status) params.set("status", active.status);
     if (active.tx) params.set("transaction_type", active.tx);
-    if (type) {
-      const homeType: Record<string, string> = {
-        Detached: "detached",
-        "Semi-Detached": "semi",
-        Townhome: "townhouse",
-        Condo: "condo",
-      };
-      if (homeType[type]) params.set("home_type", homeType[type]);
-      else params.set("type", type);
+    if (activeType) {
+      const homeType = HOME_TYPE_FOR[activeType];
+      if (homeType) params.set("home_type", homeType);
+      else params.set("type", activeType);
     }
 
-    if (price) {
-      const [min, max] = price.split("-");
+    if (activePrice) {
+      const [min, max] = activePrice.split("-");
       if (min) params.set("price_min", min);
       if (max) params.set("price_max", max);
     }
     if (beds) params.set("beds_min", beds);
     if (baths) params.set("baths_min", baths);
+    // /listings opens its Filters panel for this flag, then removes it.
+    if (openFilters) params.set("filters", "open");
 
     const qs = params.toString();
     return qs ? `/listings?${qs}` : "/listings";
@@ -239,57 +341,51 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   return (
     <form onSubmit={handleSubmit}>
       <div className="mb-4">
-        <p className="text-small font-semibold text-ink">Search listings</p>
-        <p className="text-caption text-ink-muted">
-          Filter live MLS® data by location, price, beds and baths
-        </p>
+        <p className="text-small font-semibold text-ink">Search homes</p>
+        <p className="text-caption text-ink-muted">{INTENT_HINT[transaction]}</p>
       </div>
 
       <SearchInput
         size="lg"
-        label="Search by city, neighbourhood, postal code or MLS® number"
+        label={
+          isMlsTransaction(transaction)
+            ? "Search by city, neighbourhood, postal code or MLS® number"
+            : "Search by city, neighbourhood, postal code or project"
+        }
         value={query}
         onValueChange={setQuery}
-        placeholder="City, neighbourhood, postal code (L7A) or MLS®"
+        placeholder={
+          isMlsTransaction(transaction)
+            ? "City, neighbourhood, postal code (L7A) or MLS®"
+            : "City, neighbourhood, postal code or project name"
+        }
         className="mb-4"
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <HeroSelect
-          label="Transaction type"
-          value={intent}
-          onChange={(value) => {
-            if (!isHeroIntentValue(value)) return;
-            if ((value === "rent") !== (intent === "rent")) setPrice("");
-            setIntent(value);
-          }}
-        >
+        <HeroSelect label="Transaction type" value={intent} onChange={changeIntent}>
           {intents.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.value === "buy"
-                ? "For Sale"
-                : item.value === "rent"
-                  ? "Rent"
-                  : item.value === "sold"
-                    ? "Sold"
-                    : item.label}
+              {INTENT_LABEL[item.value as HeroIntentValue] ?? item.label}
             </option>
           ))}
         </HeroSelect>
 
-        <HeroSelect label="Property type" value={type} onChange={setType}>
-          <option value="">Property Type</option>
-          {propertyTypes.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </HeroSelect>
+        {typeOptions.length > 0 && (
+          <HeroSelect label="Property type" value={activeType} onChange={setType}>
+            <option value="">Property Type</option>
+            {typeOptions.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </HeroSelect>
+        )}
 
-        <HeroSelect label="Price range" value={price} onChange={setPrice}>
-          {(intent === "rent" ? rentPrices : salePrices).map((item) => (
+        <HeroSelect label={priceLabel} value={activePrice} onChange={setPrice}>
+          {prices.map((item) => (
             <option key={`${item.value}-${item.label}`} value={item.value}>
-              {item.label}
+              {item.value === "" ? priceLabel : item.label}
             </option>
           ))}
         </HeroSelect>
@@ -315,9 +411,13 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
           variant="secondary"
           onClick={() => {
             rememberHeroSearch();
-            router.push(buildHref());
+            router.push(buildHref({ openFilters: true }));
           }}
-          className="h-11 justify-between rounded-control px-3.5 text-small font-normal"
+          className={cn(
+            "h-11 justify-between rounded-control px-3.5 text-small font-normal",
+            // Keeps rows full when the transaction has no property-type step.
+            typeOptions.length === 0 && "col-span-2",
+          )}
         >
           More Filters
           <Chevron />

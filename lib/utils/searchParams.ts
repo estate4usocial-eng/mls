@@ -93,6 +93,22 @@ function parseHomeTypes(value: string | string[] | undefined): string[] | undefi
  * `transaction_type=sale|rent|sold|precon|assignment` (aliases `tx=`).
  * `type=Rental` is the pre-`tx` spelling and still means Rent.
  */
+/**
+ * True when `status` only repeats the transaction (Sold for sold, Active for
+ * sale / rent). Such a status is dropped so URLs carry `transaction_type` only.
+ */
+export function isRedundantStatus(
+  transaction: ListingTransaction | undefined,
+  status: string | undefined,
+): boolean {
+  const value = status?.trim().toLowerCase();
+  if (!value) return false;
+  const tx = transaction ?? "sale";
+  if (tx === "sold") return value === "sold";
+  if (tx === "sale" || tx === "rent") return value === "active";
+  return false;
+}
+
 function parseTransaction(params: RawParams): {
   transaction: ListingTransaction;
   type: string | undefined;
@@ -108,7 +124,10 @@ function parseTransaction(params: RawParams): {
   const type = legacyRent
     ? undefined
     : typeRaw || mappedHomeType;
-  if (raw === "sold") return { transaction: "sold", type };
+  // Legacy links (`?status=Sold` without transaction_type) still open Sold.
+  const legacySold =
+    !raw && pick(params, "status_group", "status")?.trim().toLowerCase() === "sold";
+  if (raw === "sold" || legacySold) return { transaction: "sold", type };
   if (raw === "rent" || legacyRent) return { transaction: "rent", type };
   if (raw === "precon") return { transaction: "precon", type };
   if (raw === "assignment") return { transaction: "assignment", type };
@@ -154,7 +173,10 @@ export function parseListingParams(params: RawParams): ListingQuery {
     search: pick(params, "search", "q") || undefined,
     city: pick(params, "city") || undefined,
     neighbourhood: pick(params, "neighbourhood") || undefined,
-    status: pick(params, "status_group", "status") || undefined,
+    status: (() => {
+      const status = pick(params, "status_group", "status") || undefined;
+      return isRedundantStatus(transaction, status) ? undefined : status;
+    })(),
     transaction,
     type,
     homeTypes,
@@ -232,7 +254,7 @@ export function buildListingQueryString(
   if (query.search) params.set("search", query.search);
   if (query.city) params.set("city", query.city);
   if (query.neighbourhood) params.set("neighbourhood", query.neighbourhood);
-  if (query.status) {
+  if (query.status && !isRedundantStatus(query.transaction, query.status)) {
     // Readers accept `status` and `status_group`. Transaction Type is the
     // primary sale/rent/sold control; status remains for staff / deep links.
     params.set("status", query.status);

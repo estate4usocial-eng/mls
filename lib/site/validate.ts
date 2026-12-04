@@ -143,14 +143,14 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     // Filter dropdowns under the Filters tab — values are locked to shapes the
     // /listings URL parser understands so a bad edit cannot crash search.
     if (content.intents !== undefined) {
-      const intents = count(errors, `${path}.intents`, content.intents, 1, 3);
+      const intents = count(errors, `${path}.intents`, content.intents, 1, 5);
       const seen = new Set<string>();
       intents.forEach((item, index) => {
         const row = isRecord(item) ? item : {};
         const value = typeof row.value === "string" ? row.value.trim() : "";
         text(errors, `${path}.intents.${index}.label`, row.label, 16);
         if (!isHeroIntentValue(value)) {
-          errors[`${path}.intents.${index}.value`] = "Value must be buy, rent, or sold.";
+          errors[`${path}.intents.${index}.value`] = "Value must be buy, rent, sold, precon, or assignment.";
         } else if (seen.has(value)) {
           errors[`${path}.intents.${index}.value`] = "Each intent can only appear once.";
         } else {

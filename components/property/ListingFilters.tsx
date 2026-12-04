@@ -527,6 +527,21 @@ export function ListingFilters({
     setPostalError(null);
   }
 
+  // Homepage "More Filters" lands with ?filters=open: open the panel once,
+  // then drop the flag so refresh / back don't reopen it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("filters") !== "open") return;
+    const frame = window.requestAnimationFrame(() => {
+      setDraft(draftFromParams(new URLSearchParams(window.location.search)));
+      setPanelTab("filters");
+      setSheetOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("filters");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
   const baseline = draftFromParams(params);
   const dirty = !sameDraft(draft, baseline);
 
@@ -732,9 +747,10 @@ export function ListingFilters({
     const years = orderedYears(draft.yearBuiltMin, draft.yearBuiltMax);
     update({
       transaction_type: draft.transaction === "sale" ? null : draft.transaction,
+      // transaction_type carries Sold; only a non-default status is written.
       status:
         draft.transaction === "sold"
-          ? "Sold"
+          ? null
           : draft.status && draft.status.toLowerCase() !== "active"
             ? draft.status
             : null,
@@ -891,7 +907,7 @@ export function ListingFilters({
       })(),
       price_min: keepMin ? priceMin || null : null,
       price_max: keepMax ? priceMax || null : null,
-      status: next === "sold" ? "Sold" : null,
+      status: null,
       has_open_house:
         !isMlsTransaction(next) || next === "sold" || paramGet(params, "has_livestream")
           ? null

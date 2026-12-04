@@ -10,7 +10,13 @@ import { Menu, MenuItem } from "@/components/ui/Menu";
 import { WatchedMenu } from "@/components/layout/WatchedMenu";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useWatched } from "@/components/providers/WatchedProvider";
-import { withUnifiedListingsLink } from "@/lib/site/navLinks";
+import {
+  listingsHrefForTransaction,
+  navLinkTransaction,
+  TRANSACTION_NAV_SECTIONS,
+  withTransactionSectionLinks,
+  withUnifiedListingsLink,
+} from "@/lib/site/navLinks";
 
 interface NavLinkItem {
   label: string;
@@ -23,10 +29,10 @@ interface NavLinkItem {
 }
 
 const NAV_LINKS: NavLinkItem[] = [
-  { label: "Listings", href: "/listings" },
+  { label: "Homes", href: "/listings" },
+  { label: "Preconstruction", href: listingsHrefForTransaction("precon") },
+  { label: "Assignments", href: listingsHrefForTransaction("assignment") },
   { label: "Map Search", href: "/map-search" },
-  { label: "Preconstruction", href: "/preconstruction" },
-  { label: "Assignments", href: "/assignments" },
   { label: "Sell", href: "/sell" },
   { label: "Market Insights", href: "/market-trends" },
   { label: "Communities", href: "/communities" },
@@ -57,6 +63,20 @@ function isLinkActive(
   params: URLSearchParams | null,
 ): boolean {
   const base = link.href.split("?")[0];
+  if (base === "/listings") {
+    // Homes / Preconstruction / Assignments share /listings: the selected
+    // Transaction type decides which one is lit.
+    const tx = navLinkTransaction(link.href);
+    const section = TRANSACTION_NAV_SECTIONS.find((row) => row.transaction === tx);
+    if (section && pathname.startsWith(section.path)) return true;
+    if (!pathname.startsWith("/listings")) return false;
+    if (!params) return false;
+    const current = (params.get("transaction_type") ?? params.get("tx") ?? "").toLowerCase();
+    const currentSection = TRANSACTION_NAV_SECTIONS.some((row) => row.transaction === current)
+      ? current
+      : null;
+    return tx === currentSection;
+  }
   const onPath = base === "/" ? pathname === "/" : pathname.startsWith(base);
   if (!onPath || !link.match) return onPath;
   // Before the query is known (prerender fallback), a query-dependent link
@@ -173,20 +193,18 @@ function splitNavLinks(links: NavLinkItem[]) {
     else if (MORE_PATHS.has(path)) more.push(link);
     else more.push(link);
   }
-  // Keep Sell after the browse links even if CMS order drifts.
-  primary.sort((a, b) => {
-    const rank = (path: string) =>
-      path === "/listings"
-        ? 0
-        : path === "/map-search"
-          ? 1
-          : path === "/preconstruction"
-            ? 2
-            : path === "/sell"
-              ? 3
-              : 4;
-    return rank(pathOf(a)) - rank(pathOf(b));
-  });
+  // Homes, Preconstruction, Assignments, Map Search, then Sell, whatever the CMS order.
+  const rank = (link: NavLinkItem) => {
+    const path = pathOf(link);
+    if (path === "/listings") {
+      const tx = navLinkTransaction(link.href);
+      return tx === "precon" ? 1 : tx === "assignment" ? 2 : 0;
+    }
+    if (path === "/map-search") return 3;
+    if (path === "/sell") return 4;
+    return 5;
+  };
+  primary.sort((a, b) => rank(a) - rank(b));
   return { primary, more };
 }
 
@@ -201,7 +219,9 @@ export function Navbar({
 }) {
   const navLinks = withoutContactLink(
     withMapSearchLink(
-      withBlogLink(withUnifiedListingsLink(links?.length ? links : NAV_LINKS)),
+      withBlogLink(
+        withTransactionSectionLinks(withUnifiedListingsLink(links?.length ? links : NAV_LINKS)),
+      ),
     ),
   );
   const { primary, more } = splitNavLinks(navLinks);

@@ -8,19 +8,53 @@ import { ListingsScrollRestore } from "@/components/property/ListingsScrollResto
 import { PropertyGridSkeleton } from "@/components/ui/States";
 import { getCurrentUser } from "@/lib/auth/session";
 import { matchKnownCity } from "@/lib/constants/cities";
-import type { ListingQuery } from "@/lib/types/domain";
+import type { ListingQuery, ListingTransaction } from "@/lib/types/domain";
 import { backendStatusGroup } from "@/lib/utils/status";
 import {
   buildListingHref,
   parseListingParams,
 } from "@/lib/utils/searchParams";
 
-export const metadata: Metadata = {
-  title: "Property listings",
-  description:
-    "Browse active MLS® listings across the Greater Toronto Area with live filters for price, type and bedrooms.",
-  alternates: { canonical: "/listings" },
+const PAGE_META: Record<ListingTransaction, { title: string; description: string }> = {
+  sale: {
+    title: "Homes for sale",
+    description:
+      "Browse active MLS® listings across the Greater Toronto Area with live filters for price, type and bedrooms.",
+  },
+  rent: {
+    title: "Homes for rent",
+    description: "Browse MLS® rentals across the Greater Toronto Area by rent, type and bedrooms.",
+  },
+  sold: {
+    title: "Sold homes",
+    description: "Recent MLS® sales across the Greater Toronto Area by price, type and bedrooms.",
+  },
+  precon: {
+    title: "Preconstruction homes",
+    description:
+      "New-construction projects across the Greater Toronto Area by price, home type, developer and occupancy.",
+  },
+  assignment: {
+    title: "Assignment sales",
+    description:
+      "Preconstruction assignments across the Greater Toronto Area by asking price, home type and occupancy.",
+  },
 };
+
+export async function generateMetadata({
+  searchParams,
+}: PageProps<"/listings">): Promise<Metadata> {
+  const { transaction } = parseListingParams(await searchParams);
+  const meta = PAGE_META[transaction ?? "sale"] ?? PAGE_META.sale;
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: {
+      canonical:
+        transaction === "sale" ? "/listings" : `/listings?transaction_type=${transaction}`,
+    },
+  };
+}
 
 export default async function ListingsPage({ searchParams }: PageProps<"/listings">) {
   const params = await searchParams;

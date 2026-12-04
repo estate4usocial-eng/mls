@@ -27,7 +27,9 @@
           "intents": [
             { "value": "buy", "label": "For Sale" },
             { "value": "rent", "label": "Rent" },
-            { "value": "sold", "label": "Sold" }
+            { "value": "sold", "label": "Sold" },
+            { "value": "precon", "label": "Preconstruction" },
+            { "value": "assignment", "label": "Assignments" }
           ],
           "propertyTypes": [
             { "value": "Detached", "label": "Detached" },
@@ -209,7 +211,7 @@
           "title": "Sold Below Last Purchase",
           "description": "Properties that recently sold below their previous purchase price \u2014 potential value opportunities",
           "actionLabel": "View All Sold Data",
-          "actionHref": "/listings?status=Sold"
+          "actionHref": "/listings?transaction_type=sold"
         }
       },
       {
@@ -533,7 +535,7 @@
     "nav": {
       "links": [
         {
-          "label": "Listings",
+          "label": "Homes",
           "href": "/listings"
         },
         {
@@ -571,7 +573,7 @@
     "footer": {
       "bannerEyebrow": "Still looking?",
       "bannerHeading": "Let our team find your perfect home.",
-      "bannerLabel": "Browse all listings",
+      "bannerLabel": "Browse all homes",
       "bannerHref": "/listings",
       "blurb": "HomeAtlas is a real estate intelligence platform providing GTA home valuations and market data.",
       "socials": [

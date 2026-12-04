@@ -55,7 +55,7 @@ export function SavedSearchPanel() {
       <EmptyState
         title="No saved search yet"
         description="Set up filters on the listings page, then choose Save search to keep them here."
-        action={{ label: "Browse listings", href: "/listings" }}
+        action={{ label: "Browse homes", href: "/listings" }}
       />
     );
   }
