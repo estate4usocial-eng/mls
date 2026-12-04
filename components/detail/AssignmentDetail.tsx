@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { SimilarAssignments } from "@/components/assignments/SimilarAssignments";
 import { Gallery } from "@/components/property/Gallery";
-import { assignmentLeadKey, InquiryForm } from "@/components/property/InquiryForm";
+import { InquiryForm } from "@/components/property/InquiryForm";
 import { absoluteUrl, breadcrumbJsonLd, JsonLd } from "@/components/seo/JsonLd";
 import { Badge } from "@/components/ui/Badge";
 import { KeyFacts, SectionCard } from "@/components/ui/SectionCard";
 import {
+  assignmentLeadKey,
   assignmentPath,
   assignmentTitle,
   getPublicAssignment,
@@ -18,11 +19,9 @@ import { ApiError } from "@/lib/api/client";
 import { preconPath } from "@/lib/seo/urls";
 import { formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
 
-export const revalidate = 300;
-
 /** Null for missing/invalid ids and upstream failures — never crash the whole page. */
 async function load(segment: string): Promise<PublicListing | null> {
-  const id = Number(segment);
+  const id = Number(/^(\d+)(?:-|$)/.exec(segment)?.[1]);
   if (!Number.isInteger(id) || id <= 0) return null;
   try {
     return await getPublicAssignment(id);
@@ -44,8 +43,8 @@ function describe(listing: PublicListing): string {
   return `${parts.join(", ")}.`;
 }
 
-export async function generateMetadata({ params }: PageProps<"/assignments/[id]">): Promise<Metadata> {
-  const { id } = await params;
+/** `id` is the part of /property/assignment-{id} after the prefix. */
+export async function assignmentMetadata(id: string): Promise<Metadata> {
   let listing: PublicListing | null = null;
   try {
     listing = await load(id);
@@ -68,10 +67,12 @@ export async function generateMetadata({ params }: PageProps<"/assignments/[id]"
   };
 }
 
-export default async function AssignmentPage({ params }: PageProps<"/assignments/[id]">) {
-  const { id } = await params;
-  const listing = await load(id);
+export async function AssignmentDetail({ segment }: { segment: string }) {
+  const listing = await load(segment);
   if (!listing) notFound();
+  // Bare ids and stale slugs 308 to the canonical slug.
+  const canonical = assignmentPath(listing);
+  if (`/property/assignment-${segment}` !== canonical) permanentRedirect(canonical);
 
   const title = assignmentTitle(listing);
   const address = [listing.addressLine1, listing.addressLine2, listing.city].filter(Boolean).join(", ");
@@ -94,14 +95,14 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
-            { name: "Assignments", path: "/assignments" },
+            { name: "Assignments", path: "/listings?transaction_type=assignment" },
             { name: title, path: assignmentPath(listing) },
           ]),
         ]}
       />
 
       <nav aria-label="Breadcrumb" className="mb-5">
-        <Link href="/assignments" className="text-small text-ink-muted transition-colors hover:text-ink">
+        <Link href="/listings?transaction_type=assignment" className="text-small text-ink-muted transition-colors hover:text-ink">
           ← Back to assignments
         </Link>
       </nav>

@@ -1,20 +1,19 @@
 import { revalidatePath } from "next/cache";
 
 /**
- * Drop cached public pre-con pages after a Studio change. The list and detail
- * pages are ISR'd (5 min); the home page carries the featured pre-con rail.
- * The detail route is revalidated as a route pattern because its URL carries
- * the slug, which may have just changed.
+ * Drop cached public pages after a Studio pre-con / assignment change. Their
+ * details live under /property/ (pre-con and assignments share it with MLS
+ * listings); the home page carries the pre-con and assignment rails, and
+ * /listings browses both.
  */
 export function revalidatePreconPages() {
-  revalidatePath("/preconstruction");
-  revalidatePath("/preconstruction/[id]", "page");
+  revalidatePath("/property/[listingKey]", "page");
+  revalidatePath("/listings");
   revalidatePath("/");
 }
 
 /** Assignment pages read approved submissions and their project links. */
 export function revalidateAssignmentPages() {
-  revalidatePath("/assignments");
-  revalidatePath("/assignments/[id]", "page");
-  revalidatePath("/preconstruction/[id]", "page");
+  revalidatePath("/property/[listingKey]", "page");
+  revalidatePath("/listings");
 }

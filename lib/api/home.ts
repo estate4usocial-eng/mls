@@ -121,7 +121,7 @@ export function getSoldBelowPurchase(
   );
 }
 
-/** Homes that sold again above their previous close (last 12 months). */
+/** Homes that sold again above their previous close (last 24 months). */
 export function getProfitableInvestments(
   limit = 3,
   options: { headers?: Record<string, string>; cache?: RequestCache } = {},

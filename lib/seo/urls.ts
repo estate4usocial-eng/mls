@@ -21,22 +21,55 @@ export function slugify(value: string): string {
 }
 
 /**
- * `/preconstruction/{id}-{slug}`. The detail route resolves by the leading id;
- * the slug is for readers and search engines. Accepts either a backend slug or
- * a title (slugified here), and falls back to the bare id when neither yields
- * anything.
+ * Every listing kind opens under /property/: MLS by listing key, pre-con as
+ * `precon-{id}-{slug}`, assignments as `assignment-{id}-{slug}`. The detail
+ * route resolves by the prefix and leading id; the slug is for readers and
+ * search engines. Old /preconstruction/{id} and /assignments/{id} URLs 308
+ * here (next.config.ts).
  */
-export function preconPath(id: number | string, slugOrTitle?: string | null): string {
+export const PRECON_KEY_PREFIX = "precon-";
+export const ASSIGNMENT_KEY_PREFIX = "assignment-";
+
+function keyedPath(prefix: string, id: number | string, slugOrTitle?: string | null): string {
   const slug = slugOrTitle ? slugify(slugOrTitle) : "";
-  return `/preconstruction/${id}${slug ? `-${slug}` : ""}`;
+  return `/property/${prefix}${id}${slug ? `-${slug}` : ""}`;
+}
+
+export function preconPath(id: number | string, slugOrTitle?: string | null): string {
+  return keyedPath(PRECON_KEY_PREFIX, id, slugOrTitle);
+}
+
+export function assignmentKeyPath(id: number | string, slugOrTitle?: string | null): string {
+  return keyedPath(ASSIGNMENT_KEY_PREFIX, id, slugOrTitle);
+}
+
+/** Which detail a /property/{key} segment is, and the part after its prefix. */
+export function detailKind(key: string): {
+  kind: "mls" | "precon" | "assignment";
+  segment: string;
+} {
+  let value = key;
+  try {
+    value = decodeURIComponent(key);
+  } catch {
+    // Malformed escape: treat as-is.
+  }
+  const lower = value.toLowerCase();
+  if (lower.startsWith(PRECON_KEY_PREFIX)) {
+    return { kind: "precon", segment: value.slice(PRECON_KEY_PREFIX.length) };
+  }
+  if (lower.startsWith(ASSIGNMENT_KEY_PREFIX)) {
+    return { kind: "assignment", segment: value.slice(ASSIGNMENT_KEY_PREFIX.length) };
+  }
+  return { kind: "mls", segment: value };
 }
 
 export function propertyPath(listingKey: string): string {
   return `/property/${encodeURIComponent(listingKey)}`;
 }
 
-export function assignmentDetailPath(id: number | string): string {
-  return `/assignments/${encodeURIComponent(String(id))}`;
+export function assignmentDetailPath(id: number | string, slugOrTitle?: string | null): string {
+  return assignmentKeyPath(id, slugOrTitle);
 }
 
 /**
@@ -62,7 +95,7 @@ export function propertySummaryHref(
   }
   if (kind === "assignment") {
     const id = property.entityId ?? property.id.replace(/^assignment-/i, "");
-    return assignmentDetailPath(id);
+    return assignmentDetailPath(id, property.title || property.projectName || property.address);
   }
   return propertyPath(property.id);
 }

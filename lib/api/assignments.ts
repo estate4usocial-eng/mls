@@ -8,6 +8,7 @@
  * price, deposit or assignment fee.
  */
 
+import { assignmentKeyPath } from "@/lib/seo/urls";
 import { API_BASE_URL, apiFetch, type RequestOptions } from "@/lib/api/client";
 import { toNumber } from "@/lib/utils/format";
 
@@ -107,8 +108,14 @@ export function assignmentTitle(listing: PublicListing): string {
   return listing.addressLine1 || `${listing.propertyType} in ${listing.city}`;
 }
 
-export function assignmentPath(listing: Pick<PublicListing, "id">): string {
-  return `/assignments/${listing.id}`;
+/** `/property/assignment-{id}-{slug}`, like every other listing. */
+export function assignmentPath(listing: PublicListing): string {
+  return assignmentKeyPath(listing.id, `${assignmentTitle(listing)} ${listing.city}`);
+}
+
+/** Inquiry key for an assignment. Server-safe (the detail page renders it). */
+export function assignmentLeadKey(id: number): string {
+  return `ASSIGNMENT-${id}`;
 }
 
 function parseAvailableCities(raw: unknown): string[] {

@@ -23,7 +23,7 @@ const ACTIONS: Array<{
 }> = [
   { label: "Buy", desc: "Browse MLS® listings", href: "/listings?transaction_type=sale", Icon: IconBuy },
   { label: "Rent", desc: "Find rental homes", href: "/listings?transaction_type=rent", Icon: IconRent },
-  { label: "Preconstruction", desc: "Invest early", href: "/preconstruction", Icon: IconPrecon },
+  { label: "Preconstruction", desc: "Invest early", href: "/listings?transaction_type=precon", Icon: IconPrecon },
   { label: "Sell", desc: "List a home or get support", href: "/sell", Icon: IconSell },
 ];
 

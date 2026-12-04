@@ -45,8 +45,6 @@ const CONTACT_HREF = "/contact";
 const PRIMARY_PATHS = new Set([
   "/listings",
   "/map-search",
-  "/preconstruction",
-  "/assignments",
   "/sell",
 ]);
 
@@ -68,7 +66,12 @@ function isLinkActive(
     // Transaction type decides which one is lit.
     const tx = navLinkTransaction(link.href);
     const section = TRANSACTION_NAV_SECTIONS.find((row) => row.transaction === tx);
-    if (section && pathname.startsWith(section.path)) return true;
+    if (
+      section &&
+      (pathname.startsWith(section.path) || pathname.toLowerCase().startsWith(section.detailPrefix))
+    ) {
+      return true;
+    }
     if (!pathname.startsWith("/listings")) return false;
     if (!params) return false;
     const current = (params.get("transaction_type") ?? params.get("tx") ?? "").toLowerCase();

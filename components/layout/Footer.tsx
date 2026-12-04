@@ -15,8 +15,8 @@ const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: stri
     links: [
       { label: "Buy a home", href: "/listings?transaction_type=sale" },
       { label: "Rentals", href: "/listings?transaction_type=rent" },
-      { label: "Preconstruction", href: "/preconstruction" },
-      { label: "Assignments", href: "/assignments" },
+      { label: "Preconstruction", href: "/listings?transaction_type=precon" },
+      { label: "Assignments", href: "/listings?transaction_type=assignment" },
       { label: "Map search", href: "/map-search" },
       { label: "Recently sold", href: "/recently-sold" },
       { label: "Communities", href: "/communities" },

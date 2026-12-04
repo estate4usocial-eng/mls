@@ -8,7 +8,7 @@ export function preconCanonical(project: { id: number; slug: string | null; titl
 }
 
 /**
- * Leading integer of a `/preconstruction/{id}-{slug}` segment, or null.
+ * Leading integer of a `precon-{id}-{slug}` key (after the prefix), or null.
  * A bare "123" (the old URL shape) is accepted and redirected by the page.
  */
 export function parsePreconSegment(segment: string): number | null {
@@ -88,7 +88,7 @@ export function preconJsonLd(project: PreconProjectDetail) {
     ...(offer ? [offer] : []),
     breadcrumbJsonLd([
       { name: "Home", path: "/" },
-      { name: "Preconstruction", path: "/preconstruction" },
+      { name: "Preconstruction", path: "/listings?transaction_type=precon" },
       { name: project.title, path: preconCanonical(project) },
     ]),
   ];

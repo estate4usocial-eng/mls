@@ -10,9 +10,9 @@ describe("pre-con URLs", () => {
     expect(parsePreconSegment("0-x")).toBeNull();
   });
   it("prefers the backend slug, falls back to the title", () => {
-    expect(preconCanonical({ id: 7, slug: "skyline", title: "Ignored" })).toBe("/preconstruction/7-skyline");
+    expect(preconCanonical({ id: 7, slug: "skyline", title: "Ignored" })).toBe("/property/precon-7-skyline");
     expect(preconCanonical({ id: 7, slug: null, title: "Skyline Condos — Tower 1" })).toBe(
-      "/preconstruction/7-skyline-condos-tower-1",
+      "/property/precon-7-skyline-condos-tower-1",
     );
   });
 });

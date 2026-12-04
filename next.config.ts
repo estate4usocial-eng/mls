@@ -36,6 +36,15 @@ const nextConfig: NextConfig = {
       // without these they 404 on this site.
       { source: "/listing/rental/:key", destination: "/property/:key", permanent: true },
       { source: "/listing/:key", destination: "/property/:key", permanent: true },
+      // Pre-con and assignment details moved under /property/ like every other
+      // listing; the detail page then 308s to its canonical slug.
+      { source: "/preconstruction/:id(\\d+.*)", destination: "/property/precon-:id", permanent: true },
+      { source: "/assignments/:id(\\d+.*)", destination: "/property/assignment-:id", permanent: true },
+      // The pre-con and assignment index pages were removed: Homes with the
+      // matching Transaction type is the one place to browse them.
+      { source: "/preconstruction", destination: "/listings?transaction_type=precon", permanent: true },
+      { source: "/preconstruction/map", destination: "/map-search?transaction_type=precon", permanent: true },
+      { source: "/assignments", destination: "/listings?transaction_type=assignment", permanent: true },
     ];
   },
 };

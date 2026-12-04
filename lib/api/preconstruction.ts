@@ -162,18 +162,6 @@ export function toPreconDealsApiParams(
   };
 }
 
-/** /preconstruction?… with the same filters as the homepage deals rail. */
-export function buildPreconDealsHref(query: PreconDealsQuery = {}): string {
-  const params = toPreconDealsParams(query);
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null || value === "") continue;
-    search.set(key, String(value));
-  }
-  const qs = search.toString();
-  return qs ? `/preconstruction?${qs}` : "/preconstruction";
-}
-
 export type PreconDealsFeed = {
   items: PreconProject[];
   total: number;

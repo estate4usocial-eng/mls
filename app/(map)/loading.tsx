@@ -1,6 +1,6 @@
 import { MapSearchSkeleton } from "@/components/map/MapSearchSkeleton";
 
-/** Shared by `/map-search` and `/preconstruction/map` under the map layout. */
+/** Shared by the map layout's routes (`/map-search`). */
 export default function MapLoading() {
   return <MapSearchSkeleton />;
 }

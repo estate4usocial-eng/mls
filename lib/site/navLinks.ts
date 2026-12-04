@@ -11,8 +11,8 @@ export const LISTINGS_NAV_LINK: NavLinkItem = { label: "Homes", href: "/listings
  * (e.g. /preconstruction/<slug>) still light the same nav item.
  */
 export const TRANSACTION_NAV_SECTIONS = [
-  { transaction: "precon", path: "/preconstruction" },
-  { transaction: "assignment", path: "/assignments" },
+  { transaction: "precon", path: "/preconstruction", detailPrefix: "/property/precon-" },
+  { transaction: "assignment", path: "/assignments", detailPrefix: "/property/assignment-" },
 ] as const;
 
 export function listingsHrefForTransaction(transaction: string): string {

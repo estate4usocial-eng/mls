@@ -37,8 +37,8 @@ export default async function HtmlSitemapPage() {
     { label: "Homes for rent", href: "/listings?transaction_type=rent" },
     { label: "Map search", href: "/map-search" },
     { label: "Recently sold homes", href: "/recently-sold" },
-    { label: "Pre-construction projects", href: "/preconstruction" },
-    { label: "Pre-construction assignments", href: "/assignments" },
+    { label: "Pre-construction projects", href: "/listings?transaction_type=precon" },
+    { label: "Pre-construction assignments", href: "/listings?transaction_type=assignment" },
     { label: "Communities", href: "/communities" },
     { label: "Compare homes", href: "/compare" },
   ];

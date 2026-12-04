@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildPreconDealsHref,
   toPreconDealsApiParams,
   toPreconDealsParams,
 } from "@/lib/api/preconstruction";
@@ -59,12 +58,4 @@ describe("precon deals params", () => {
     });
   });
 
-  it("builds View all href with the same filters", () => {
-    expect(buildPreconDealsHref({})).toBe(
-      "/preconstruction?ordering=featured&exclude_stage=sold_out",
-    );
-    expect(buildPreconDealsHref({ cities: ["Brampton"], bedsMin: 3 })).toBe(
-      "/preconstruction?ordering=featured&exclude_stage=sold_out&city=Brampton&beds_min=3",
-    );
-  });
 });

@@ -1,3 +1,6 @@
+import { AssignmentDetail, assignmentMetadata } from "@/components/detail/AssignmentDetail";
+import { PreconDetail, preconMetadata } from "@/components/detail/PreconDetail";
+import { detailKind } from "@/lib/seo/urls";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,6 +85,9 @@ export async function generateMetadata({
   params,
 }: PageProps<"/property/[listingKey]">): Promise<Metadata> {
   const { listingKey } = await params;
+  const detail = detailKind(listingKey);
+  if (detail.kind === "precon") return preconMetadata(detail.segment);
+  if (detail.kind === "assignment") return assignmentMetadata(detail.segment);
 
   /*
    * Metadata generation must not decide the route's fate. Swallowing every
@@ -120,6 +126,10 @@ export default async function PropertyPage({
   params,
 }: PageProps<"/property/[listingKey]">) {
   const { listingKey } = await params;
+  // Pre-con and assignments share the /property/ URL shape with MLS listings.
+  const detail = detailKind(listingKey);
+  if (detail.kind === "precon") return <PreconDetail segment={detail.segment} />;
+  if (detail.kind === "assignment") return <AssignmentDetail segment={detail.segment} />;
   const property = await load(listingKey);
   if (!property) notFound();
 
@@ -281,7 +291,7 @@ export default async function PropertyPage({
             </span>
           )}
           <Link
-            href="/preconstruction"
+            href="/listings?transaction_type=precon"
             className="inline-flex max-w-full items-center gap-2 rounded-xl bg-gold px-3.5 py-2.5 text-[13px] font-bold text-navy hover:bg-gold-deep sm:px-5"
           >
             <span className="sm:hidden">Similar preconstruction</span>

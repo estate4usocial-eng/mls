@@ -30,7 +30,7 @@ export function ProfitableInvestments({ content }: { content?: Record<string, un
   const description = textOf(
     content,
     "description",
-    "Homes that sold again for more than their previous sale price in the last 12 months.",
+    "Homes that sold again for more than their previous sale price in the last 24 months.",
   );
   const action = {
     label: textOf(content, "actionLabel", "View All"),

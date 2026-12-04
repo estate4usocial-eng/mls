@@ -56,9 +56,6 @@ const COPY = {
 } as const;
 
 /** listing_key used for assignment leads, so they stay distinguishable from MLS® keys. */
-export function assignmentLeadKey(id: number): string {
-  return `ASSIGNMENT-${id}`;
-}
 
 export function InquiryForm({
   listingKey,

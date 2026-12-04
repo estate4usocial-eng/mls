@@ -36,8 +36,6 @@ import {
 } from "@/lib/precon/seo";
 import { formatDate, formatNumber, formatPrice, formatSqft } from "@/lib/utils/format";
 
-export const revalidate = 300;
-
 /**
  * Mirrors the property detail route's error handling: null only when the
  * backend genuinely reports the project is missing. A network or 5xx failure
@@ -55,11 +53,8 @@ async function load(segment: string): Promise<PreconProjectDetail | null> {
   }
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/preconstruction/[id]">): Promise<Metadata> {
-  const { id } = await params;
-
+/** `id` is the part of /property/precon-{id} after the prefix. */
+export async function preconMetadata(id: string): Promise<Metadata> {
   let project: PreconProjectDetail | null = null;
   try {
     project = await load(id);
@@ -83,17 +78,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function PreconProjectPage({
-  params,
-}: PageProps<"/preconstruction/[id]">) {
-  const { id: segment } = await params;
+export async function PreconDetail({ segment }: { segment: string }) {
   const project = await load(segment);
   if (!project) notFound();
 
-  // `/preconstruction/{id}-{slug}` is canonical; the bare id (old links) or a
+  // `/property/precon-{id}-{slug}` is canonical; the bare id (old links) or a
   // stale slug 308s to it so ranking signals collect on one URL.
   const canonical = preconCanonical(project);
-  if (`/preconstruction/${segment}` !== canonical) permanentRedirect(canonical);
+  if (`/property/precon-${segment}` !== canonical) permanentRedirect(canonical);
 
   const stage = salesStageLabel(project.salesStage);
   const price = project.priceDisplay ?? (project.price ? formatPrice(project.price) : null);
@@ -141,7 +133,7 @@ export default async function PreconProjectPage({
 
       <nav aria-label="Breadcrumb" className="mb-5">
         <Link
-          href="/preconstruction"
+          href="/listings?transaction_type=precon"
           className="inline-flex items-center gap-1.5 text-small text-ink-muted transition-colors hover:text-ink"
         >
           <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
