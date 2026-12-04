@@ -255,3 +255,17 @@ describe("curated pages: precon / assignment filters", () => {
     );
   });
 });
+
+describe("curated pages: year built range", () => {
+  const page = (query: Record<string, unknown>) => ({
+    pages: [{ slug: "x", label: "X", h1: "X", description: "Test search.", group: "Deals", query }],
+  });
+
+  it("accepts a from–to range and rejects one entered backwards", () => {
+    expect(validateCurated(page({ yearBuiltMin: 1990, yearBuiltMax: 2005 }))).toEqual({});
+    expect(validateCurated(page({ yearBuiltMin: 2005, yearBuiltMax: 1990 }))).toHaveProperty(
+      "pages.0.query.yearBuiltMax",
+    );
+    expect(validateCurated(page({ yearBuiltMin: 15 }))).toHaveProperty("pages.0.query.yearBuiltMin");
+  });
+});

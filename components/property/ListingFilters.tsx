@@ -40,11 +40,8 @@ import {
   GARAGE_OPTIONS,
   KEYWORD_OPTIONS,
   OWNERSHIP_OPTIONS,
-  PROPERTY_AGE_OPTIONS,
   matchKeywordOption,
   matchPropertyAgePreset,
-  propertyAgeToYears,
-  type PropertyAgeId,
 } from "@/lib/search/listingFilterOptions";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -66,6 +63,7 @@ import {
 } from "@/lib/search/filterSchema";
 import { getTransactionFacets } from "@/lib/api/properties";
 import { FilterGroups } from "@/components/search/FilterGroups";
+import { YearBuiltFields, orderedYears } from "@/components/search/YearBuiltFields";
 import { KeywordPicker, presetTokens, splitKeywords } from "@/components/search/KeywordPicker";
 import {
   EVENT_OPTIONS,
@@ -731,6 +729,7 @@ export function ListingFilters({
 
     const nextCity = draft.city.trim() || null;
     rememberPlace(nextCity);
+    const years = orderedYears(draft.yearBuiltMin, draft.yearBuiltMax);
     update({
       transaction_type: draft.transaction === "sale" ? null : draft.transaction,
       status:
@@ -763,8 +762,8 @@ export function ListingFilters({
       garages_min: draft.garages || null,
       stories_min: draft.floors || null,
       basement: draft.basement || null,
-      year_built_min: draft.yearBuiltMin || null,
-      year_built_max: draft.yearBuiltMax || null,
+      year_built_min: years.yearBuiltMin || null,
+      year_built_max: years.yearBuiltMax || null,
       stories_max: draft.floorsMax || null,
       maintenance_fee_min: draft.feeMin || null,
       maintenance_fee_max: draft.feeMax || null,
@@ -1850,22 +1849,7 @@ function FilterFields({
           <YearBuiltFields
             yearBuiltMin={draft.yearBuiltMin}
             yearBuiltMax={draft.yearBuiltMax}
-            onAgeChange={(age) => {
-              const years = propertyAgeToYears(age);
-              setDraft((d) => ({
-                ...d,
-                yearBuiltMin: years.min != null ? String(years.min) : "",
-                yearBuiltMax: years.max != null ? String(years.max) : "",
-              }));
-            }}
-            onYearMaxChange={(yearBuiltMax) =>
-              setDraft((d) => ({
-                ...d,
-                // Age and “built before” are either/or — a typed year clears the age range.
-                yearBuiltMin: "",
-                yearBuiltMax,
-              }))
-            }
+            onChange={(years) => setDraft((d) => ({ ...d, ...years }))}
           />
         );
 
@@ -2241,69 +2225,6 @@ function FacetSelect({
         ))}
       </Select>
     </Field>
-  );
-}
-
-/** Property age dropdown + optional “built in or before” — mutually exclusive. */
-function YearBuiltFields({
-  yearBuiltMin,
-  yearBuiltMax,
-  onAgeChange,
-  onYearMaxChange,
-  ageId = "sheet-property-age",
-  yearId = "sheet-year-max",
-}: {
-  yearBuiltMin: string;
-  yearBuiltMax: string;
-  onAgeChange: (age: PropertyAgeId | "") => void;
-  onYearMaxChange: (year: string) => void;
-  ageId?: string;
-  yearId?: string;
-}) {
-  const min = yearBuiltMin ? Number(yearBuiltMin) : null;
-  const max = yearBuiltMax ? Number(yearBuiltMax) : null;
-  const age = matchPropertyAgePreset(min, max);
-  const ageValue = age?.id ?? "";
-  // When an age range owns max, keep the free-form field empty so the UI reads either/or.
-  const yearMaxDisplay = age ? "" : yearBuiltMax;
-
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
-      <Field label="Property age" htmlFor={ageId}>
-        <Select
-          id={ageId}
-          value={ageValue}
-          onChange={(event) => onAgeChange(event.target.value as PropertyAgeId | "")}
-        >
-          <option value="">Any</option>
-          {PROPERTY_AGE_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-
-      <Field
-        label="Built in or before"
-        htmlFor={yearId}
-        hint={
-          age
-            ? "Clear property age to set a specific year."
-            : "Few listings publish a year built."
-        }
-      >
-        <NumericInput
-          id={yearId}
-          min={1800}
-          max={2100}
-          placeholder="Any year"
-          value={yearMaxDisplay}
-          disabled={Boolean(age)}
-          onChange={(event) => onYearMaxChange(event.target.value)}
-        />
-      </Field>
-    </div>
   );
 }
 

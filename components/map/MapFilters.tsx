@@ -41,6 +41,7 @@ import {
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
 import { FilterGroups } from "@/components/search/FilterGroups";
+import { YearBuiltFields, orderedYears } from "@/components/search/YearBuiltFields";
 import { KeywordPicker, splitKeywords } from "@/components/search/KeywordPicker";
 import { HOME_TYPE_PARAM } from "@/lib/api/properties";
 import {
@@ -56,13 +57,7 @@ import {
   type ListingSort,
   type ListingTransaction,
 } from "@/lib/types/domain";
-import {
-  OWNERSHIP_OPTIONS,
-  PROPERTY_AGE_OPTIONS,
-  matchPropertyAgePreset,
-  propertyAgeToYears,
-  type PropertyAgeId,
-} from "@/lib/search/listingFilterOptions";
+import { OWNERSHIP_OPTIONS } from "@/lib/search/listingFilterOptions";
 import { formatPrice } from "@/lib/utils/format";
 import { formatPostal, looksLikePostal, parsePostalList } from "@/lib/utils/postal";
 
@@ -464,6 +459,7 @@ export function MapFilters({
     );
     const [feeMin, feeMax] = orderedRange(draft.feeMin, draft.feeMax);
     const keywords = splitKeywords(draft.keywords);
+    const years = orderedYears(draft.yearBuiltMin, draft.yearBuiltMax);
     const typeIsHomeType = homeTypesFromQuery({ type: query.type }).length > 0;
     const isSold = draft.transaction === "sold";
     setPostalError(null);
@@ -493,8 +489,8 @@ export function MapFilters({
       basement: on("basement")
         ? ((draft.basement || undefined) as ListingQuery["basement"] | undefined)
         : undefined,
-      yearBuiltMin: on("year_built") ? num(draft.yearBuiltMin) : undefined,
-      yearBuiltMax: on("year_built") ? num(draft.yearBuiltMax) : undefined,
+      yearBuiltMin: on("year_built") ? num(years.yearBuiltMin) : undefined,
+      yearBuiltMax: on("year_built") ? num(years.yearBuiltMax) : undefined,
       feeMin: on("maintenance") ? feeMin : undefined,
       feeMax: on("maintenance") ? feeMax : undefined,
       ownership: on("ownership") ? draft.ownership || undefined : undefined,
@@ -1155,7 +1151,14 @@ function FilterFields({
           </div>
         );
       case "year_built":
-        return <MapYearBuiltFields draft={draft} setDraft={setDraft} />;
+        return (
+          <YearBuiltFields
+            idPrefix="map"
+            yearBuiltMin={draft.yearBuiltMin}
+            yearBuiltMax={draft.yearBuiltMax}
+            onChange={(years) => setDraft((d) => ({ ...d, ...years }))}
+          />
+        );
       case "sales_stage":
         return (
           <Field label="Sales stage" htmlFor="map-sales-stage">
@@ -1291,72 +1294,6 @@ function withCurrent(options: readonly string[], current: string): string[] {
   return options.some((option) => option.toLowerCase() === lower)
     ? [...options]
     : [current, ...options];
-}
-
-function MapYearBuiltFields({
-  draft,
-  setDraft,
-}: {
-  draft: Draft;
-  setDraft: Dispatch<SetStateAction<Draft>>;
-}) {
-  const min = draft.yearBuiltMin ? Number(draft.yearBuiltMin) : null;
-  const max = draft.yearBuiltMax ? Number(draft.yearBuiltMax) : null;
-  const age = matchPropertyAgePreset(min, max);
-  const ageValue = age?.id ?? "";
-  const yearMaxDisplay = age ? "" : draft.yearBuiltMax;
-
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
-      <Field label="Property age" htmlFor="map-property-age">
-        <Select
-          id="map-property-age"
-          value={ageValue}
-          onChange={(event) => {
-            const years = propertyAgeToYears(event.target.value as PropertyAgeId | "");
-            setDraft((d) => ({
-              ...d,
-              yearBuiltMin: years.min != null ? String(years.min) : "",
-              yearBuiltMax: years.max != null ? String(years.max) : "",
-            }));
-          }}
-        >
-          <option value="">Any</option>
-          {PROPERTY_AGE_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-
-      <Field
-        label="Built in or before"
-        htmlFor="map-year-max"
-        hint={
-          age
-            ? "Clear property age to set a specific year."
-            : "Few listings publish a year built."
-        }
-      >
-        <NumericInput
-          id="map-year-max"
-          min={1800}
-          max={2100}
-          placeholder="Any year"
-          value={yearMaxDisplay}
-          disabled={Boolean(age)}
-          onChange={(event) =>
-            setDraft((d) => ({
-              ...d,
-              yearBuiltMin: "",
-              yearBuiltMax: event.target.value,
-            }))
-          }
-        />
-      </Field>
-    </div>
-  );
 }
 
 function ChipField({

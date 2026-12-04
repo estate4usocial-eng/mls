@@ -5,7 +5,7 @@
  * listings filter sheet (transaction-aware visibility + option sets).
  */
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FilterGroups } from "@/components/search/FilterGroups";
 import { KeywordPicker, splitKeywords } from "@/components/search/KeywordPicker";
 import { TextControl } from "@/components/studio/site/fields";
@@ -174,6 +174,7 @@ const ERROR_KEY_TO_FIELD: Record<string, SheetFieldKey> = {
   sqftMin: "sqft",
   sqftMax: "sqft",
   basement: "basement",
+  yearBuiltMin: "year_built",
   yearBuiltMax: "year_built",
   feeMin: "maintenance",
   feeMax: "maintenance",
@@ -271,6 +272,10 @@ export function KeywordsListingFilters({
   const floorsMinNum = query.storiesMin ?? null;
   const floorsMaxNum = query.storiesMax ?? null;
   const age = matchPropertyAgePreset(query.yearBuiltMin, query.yearBuiltMax);
+  // Which control owns the years, so a typed range equal to a preset
+  // (e.g. 2021 → 0-5) doesn't flip to the age dropdown mid-typing.
+  const [yearMode, setYearMode] = useState<"age" | "range">(age ? "age" : "range");
+  const ageActive = yearMode === "age" && age !== null;
   const eventValue = query.livestream ? "livestream" : query.openHouse ? "openHouse" : "";
 
   function setTransaction(next: ListingTransaction) {
@@ -439,9 +444,11 @@ export function KeywordsListingFilters({
             <label className="block space-y-1.5">
               <span className="block text-caption text-ink-muted">Property age</span>
               <StudioSelect
-                value={age?.id ?? ""}
+                value={ageActive && age ? age.id : ""}
                 onChange={(event) => {
-                  const years = propertyAgeToYears(event.target.value as PropertyAgeId | "");
+                  const id = event.target.value as PropertyAgeId | "";
+                  const years = propertyAgeToYears(id);
+                  setYearMode(id ? "age" : "range");
                   onChange({
                     yearBuiltMin: years.min,
                     yearBuiltMax: years.max,
@@ -456,23 +463,34 @@ export function KeywordsListingFilters({
                 ))}
               </StudioSelect>
             </label>
-            <TextControl
-              label="Built in or before"
-              value={age ? "" : query.yearBuiltMax != null ? String(query.yearBuiltMax) : ""}
-              max={4}
-              hint={
-                age
-                  ? "Clear property age to set a specific year."
-                  : "Few listings publish a year built."
-              }
-              error={errors[`${errorPrefix}.yearBuiltMax`]}
-              onChange={(value) =>
-                onChange({
-                  yearBuiltMin: undefined,
-                  yearBuiltMax: positiveOrUndefined(value),
-                })
-              }
-            />
+            {ageActive ? (
+              <p className="self-end text-caption text-ink-muted sm:pb-2.5">
+                Set property age to Any to enter a year-built range.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <TextControl
+                  label="Built from (year)"
+                  value={query.yearBuiltMin != null ? String(query.yearBuiltMin) : ""}
+                  max={4}
+                  error={errors[`${errorPrefix}.yearBuiltMin`]}
+                  onChange={(value) => {
+                    setYearMode("range");
+                    onChange({ yearBuiltMin: positiveOrUndefined(value) });
+                  }}
+                />
+                <TextControl
+                  label="Built to (year)"
+                  value={query.yearBuiltMax != null ? String(query.yearBuiltMax) : ""}
+                  max={4}
+                  error={errors[`${errorPrefix}.yearBuiltMax`]}
+                  onChange={(value) => {
+                    setYearMode("range");
+                    onChange({ yearBuiltMax: positiveOrUndefined(value) });
+                  }}
+                />
+              </div>
+            )}
           </div>
         );
       case "maintenance":

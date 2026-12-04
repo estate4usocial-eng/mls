@@ -234,6 +234,7 @@ export function summarizeFilterField(
       const max = toNum(v.yearBuiltMax);
       const preset = matchPropertyAgePreset(min, max);
       if (preset) return `Age ${preset.label}`;
+      if (min !== null && max !== null) return `Built ${Math.min(min, max)}–${Math.max(min, max)}`;
       if (max !== null) return `Built ${max} or earlier`;
       if (min !== null) return `Built ${min} or later`;
       return null;

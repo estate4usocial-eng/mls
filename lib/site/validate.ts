@@ -581,6 +581,26 @@ export function validateCurated(document: unknown): FieldErrors {
         errors[`${path}.query.${key}`] = "Enter a whole number.";
       }
     }
+    // Year-built range: four-digit years, From not after To.
+    for (const key of ["yearBuiltMin", "yearBuiltMax"] as const) {
+      const value = query[key];
+      if (value == null || value === "" || errors[`${path}.query.${key}`]) continue;
+      const year = Number(value);
+      if (year < 1800 || year > 2100) {
+        errors[`${path}.query.${key}`] = "Enter a year between 1800 and 2100.";
+      }
+    }
+    if (
+      query.yearBuiltMin != null &&
+      query.yearBuiltMin !== "" &&
+      query.yearBuiltMax != null &&
+      query.yearBuiltMax !== "" &&
+      !errors[`${path}.query.yearBuiltMin`] &&
+      !errors[`${path}.query.yearBuiltMax`] &&
+      Number(query.yearBuiltMin) > Number(query.yearBuiltMax)
+    ) {
+      errors[`${path}.query.yearBuiltMax`] = "Must be the same as or after the From year.";
+    }
     if (
       query.basement != null &&
       query.basement !== "" &&
