@@ -113,13 +113,12 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
       tileKeys(tile)
         .map((key) => customByIcon.get(key))
         .find(Boolean) ?? undefined;
-    // Luxury must stay for-sale ≥3500 sq ft regardless of CMS href.
-    const href =
-      tile.uiType === "Luxury" ? tile.href : override?.href || tile.href;
+    // Studio's href wins for every tile (Luxury included); the code default
+    // is only the fallback when the admin leaves it blank.
     return {
       ...tile,
-      label: override?.label || tile.label,
-      href,
+      label: override?.label?.trim() || tile.label,
+      href: override?.href?.trim() || tile.href,
     };
   });
 
