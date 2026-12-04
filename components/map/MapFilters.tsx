@@ -721,28 +721,31 @@ export function MapFilters({
 
   return (
     <>
-      <SaveSearchButton
-        query={query}
-        variant="quiet"
-        className="h-10 w-10 shrink-0 sm:h-10 sm:w-10 sm:px-0 [&>span]:hidden"
-      />
-      <Button
-        variant="secondary"
-        size="md"
+      <button
+        type="button"
         aria-label={sheetFilterCount > 0 ? `Filters, ${sheetFilterCount} active` : "Filters"}
         aria-expanded={sheetOpen}
         aria-controls="map-filter-sheet"
         onClick={openSheet}
-        className="relative h-10 shrink-0 gap-1.5 px-2.5 text-ink sm:px-3"
+        className={
+          sheetFilterCount > 0
+            ? "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-navy px-3.5 text-caption font-semibold text-white transition-colors hover:bg-navy-deep"
+            : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-caption font-semibold text-ink transition-colors hover:border-navy hover:text-navy"
+        }
       >
         <FilterIcon />
-        <span className="text-caption font-medium">Filters</span>
+        Filters
         {sheetFilterCount > 0 && (
-          <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-navy px-1.5 text-[10px] font-semibold text-white">
+          <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1.5 text-[10px] font-bold text-navy">
             {sheetFilterCount}
           </span>
         )}
-      </Button>
+      </button>
+      <SaveSearchButton
+        query={query}
+        variant="quiet"
+        className="h-9 w-auto shrink-0 gap-1.5 px-3.5 text-caption sm:h-9 sm:w-auto sm:px-3.5 sm:text-caption"
+      />
 
       {useDialog ? (
         <Modal

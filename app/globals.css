@@ -478,6 +478,103 @@
   background: var(--color-surface-alt);
 }
 
+/* ── Map price tags & clusters (components/map/MapSearch.tsx) ───────────── */
+.map-pin-host {
+  background: none;
+  border: 0;
+}
+/*
+ * A pill with a pointer whose tip sits on the home's coordinate. The white
+ * outline is a real 2px border on the pill plus a white triangle behind the
+ * coloured one, so pill and pointer read as one shape with an unbroken edge.
+ * drop-shadow (not box-shadow) so the pointer is shadowed too.
+ */
+.map-pin {
+  --pin-bg: var(--color-navy);
+  --pin-fg: #fff;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--pin-bg);
+  background-clip: padding-box;
+  color: var(--pin-fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgb(21 35 56 / 0.3));
+  /* Pointer tip = 7px below the pill's outer edge. */
+  transform: translate(-50%, calc(-100% - 7px));
+  transform-origin: 50% calc(100% + 7px);
+  transition:
+    transform 140ms ease,
+    filter 140ms ease;
+}
+.map-pin::before,
+.map-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-color: transparent;
+  transform: translateX(-50%);
+}
+/* White outline of the pointer (starts on the border, ends at the tip). */
+.map-pin::before {
+  top: calc(100% + 1px);
+  border-width: 8px 7px 0;
+  border-top-color: #fff;
+}
+/* Coloured pointer; overlaps the bottom border so the seam disappears. */
+.map-pin::after {
+  top: calc(100% - 1px);
+  border-width: 6px 5px 0;
+  border-top-color: var(--pin-bg);
+}
+.map-pin-host:hover .map-pin,
+.map-pin.is-active {
+  transform: translate(-50%, calc(-100% - 7px)) scale(1.1);
+  filter: drop-shadow(0 5px 8px rgb(21 35 56 / 0.35));
+}
+.map-cluster {
+  --cluster-bg: var(--color-navy-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--cluster-bg);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 7px rgb(199 164 90 / 0.35),
+    0 4px 12px rgb(21 35 56 / 0.25);
+  transition: transform 140ms ease;
+}
+.map-pin-host:hover .map-cluster {
+  transform: scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-pin,
+  .map-cluster {
+    transition: none;
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);

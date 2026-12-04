@@ -49,7 +49,7 @@ import {
   writeMapUiPrefs,
   type MapUiPrefs,
 } from "@/lib/map/mapPrefs";
-import { pinFillColor } from "@/lib/map/pinStyles";
+import { pinFillColor, pinTextColor } from "@/lib/map/pinStyles";
 import { useMapDrawing, type DrawMode } from "@/lib/map/useMapDrawing";
 import { useUserLocation } from "@/lib/map/useUserLocation";
 import {
@@ -107,11 +107,13 @@ function priceIcon(
       ? { ...property, closePrice: null }
       : property;
   const bg = pinFillColor(forColor, pinMode, active);
+  // Tag with a pointer tip; the tip sits on the home's coordinate (styles in
+  // globals.css `.map-pin`, which also handle hover / selected).
   return L.divIcon({
-    className: "",
-    html: `<span style="background:${bg};border:2px solid #fff;border-radius:7px;min-width:58px;height:25px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:500;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.25);white-space:nowrap">${label}</span>`,
+    className: "map-pin-host",
+    html: `<span class="map-pin${active ? " is-active" : ""}" style="--pin-bg:${bg};--pin-fg:${pinTextColor(bg)}">${label}</span>`,
     iconSize: [0, 0],
-    iconAnchor: [29, 14],
+    iconAnchor: [0, 0],
   });
 }
 
@@ -121,13 +123,13 @@ function clusterFocusZoom(currentZoom: number, count: number) {
   return Math.min(16, Math.max(currentZoom + bump, 12));
 }
 
-/** Cluster bubble — orange, white stroke, count in white. */
+/** Cluster bubble: navy disc with a soft halo; size grows with the count. */
 function clusterIcon(count: number) {
-  const size = count > 500 ? 52 : count > 100 ? 44 : count > 25 ? 38 : 35;
-  const label = count > 999 ? `${Math.round(count / 1000)}k` : String(count);
+  const size = count > 500 ? 54 : count > 100 ? 46 : count > 25 ? 40 : 36;
+  const label = count > 999 ? `${(count / 1000).toFixed(count > 9999 ? 0 : 1)}k` : String(count);
   return L.divIcon({
-    className: "",
-    html: `<span style="width:${size}px;height:${size}px;background:${MAP_CLUSTER_ORANGE};border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:${size >= 44 ? 15 : 13}px;font-weight:500;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.2)">${label}</span>`,
+    className: "map-pin-host",
+    html: `<span class="map-cluster" style="--cluster-bg:${MAP_CLUSTER_ORANGE};width:${size}px;height:${size}px;font-size:${size >= 46 ? 14 : 12.5}px">${label}</span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });

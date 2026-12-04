@@ -242,17 +242,29 @@ export function MapResultsPanel({
           </div>
         )}
 
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1 pt-0.5">
-            <h1 className="truncate text-small font-semibold tracking-tight text-ink sm:text-h3">
+        {/* Title row: what is on the map, plus list view / hide list. */}
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-deep">
               Map search
-            </h1>
-            <p className="mt-0.5 truncate text-caption text-ink-muted" aria-live="polite">
-              {countLabel}
             </p>
+            <h1
+              className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-ink sm:text-[17px]"
+              aria-live="polite"
+            >
+              {countLabel}
+            </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <Link
+              href={listingsHref}
+              title="Show these homes as a list"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-caption font-semibold text-ink-soft transition-colors hover:bg-surface-alt hover:text-navy"
+            >
+              <ListIcon />
+              <span className="hidden sm:inline">List view</span>
+            </Link>
             {!mobile && (
               <button
                 type="button"
@@ -260,59 +272,49 @@ export function MapResultsPanel({
                 aria-pressed={listCollapsed}
                 aria-label="Hide results list"
                 title="Hide list"
-                className="flex h-10 w-10 items-center justify-center rounded-control border border-line bg-surface text-ink transition-colors hover:border-navy hover:text-navy"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-alt hover:text-navy"
               >
                 <CollapseIcon collapsed={false} />
               </button>
             )}
-            <MapFilters
-              query={query}
-              onChange={onChange}
-              onOpenChange={(open) => {
-                // Filters portal above the list; tuck the list away so they
-                // don't stack as two competing bottom sheets.
-                if (mobile && open) onSheetSnap("peek");
-              }}
-            />
-            <Link
-              href={listingsHref}
-              className="flex h-10 items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-caption font-medium text-ink transition-colors hover:border-navy hover:text-navy sm:px-3"
-            >
-              <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <path
-                  d="M14.25 9H3.75M9 14.25 3.75 9 9 3.75"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="1.5"
-                />
-              </svg>
-              <span className="hidden sm:inline">Homes</span>
-            </Link>
           </div>
         </div>
 
-        {(!mobile || sheetSnap !== "peek") && (
-          <div className="mt-2.5 flex items-center gap-2">
-            <label className="sr-only" htmlFor="map-list-sort">
-              Sort by
-            </label>
-            <select
-              id="map-list-sort"
-              value={query.sort ?? (query.semantic ? "relevance" : "newest")}
-              onChange={(event) =>
-                onChange({ ...query, sort: event.target.value as ListingSort })
-              }
-              className="h-9 min-w-0 flex-1 rounded-control border border-line bg-surface px-2.5 text-caption text-ink outline-none focus:border-navy/35 focus:ring-2 focus:ring-navy/10"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        {/* Toolbar: one row of matching pills. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <MapFilters
+            query={query}
+            onChange={onChange}
+            onOpenChange={(open) => {
+              // Filters portal above the list; tuck the list away so they
+              // don't stack as two competing bottom sheets.
+              if (mobile && open) onSheetSnap("peek");
+            }}
+          />
+          {(!mobile || sheetSnap !== "peek") && (
+            <div className="relative ml-auto min-w-0">
+              <label className="sr-only" htmlFor="map-list-sort">
+                Sort by
+              </label>
+              <SortIcon />
+              <select
+                id="map-list-sort"
+                value={query.sort ?? (query.semantic ? "relevance" : "newest")}
+                onChange={(event) =>
+                  onChange({ ...query, sort: event.target.value as ListingSort })
+                }
+                className="h-9 max-w-[13rem] cursor-pointer appearance-none truncate rounded-full border border-line bg-surface pl-8 pr-8 text-caption font-semibold text-ink outline-none transition-colors hover:border-navy focus:border-navy focus:ring-2 focus:ring-navy/10"
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronIcon />
+            </div>
+          )}
+        </div>
       </header>
 
       <ul
@@ -628,6 +630,61 @@ function ListFoot({
         <>That&apos;s all {loaded.toLocaleString("en-CA")} homes.</>
       ) : null}
     </li>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M5.5 4h7M5.5 8h7M5.5 12h7M3 4h.01M3 8h.01M3 12h.01"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function SortIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+    >
+      <path
+        d="M5 3v10m0 0-2.5-2.5M5 13l2.5-2.5M11 13V3m0 0L8.5 5.5M11 3l2.5 2.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted"
+    >
+      <path
+        d="m3 4.5 3 3 3-3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

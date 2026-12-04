@@ -40,7 +40,40 @@ export function MapControls({
   onPinMode?: (next: PinColorMode) => void;
 }) {
   const [layersOpen, setLayersOpen] = useState(false);
+  /*
+   * Where the style panel opens. It sits beside the last control, near the
+   * bottom of short screens, so it flips upward when there is not room below
+   * and is capped to the space it has (scrolling past that).
+   */
+  const [layersPlacement, setLayersPlacement] = useState<{
+    up: boolean;
+    maxHeight: number;
+  }>({ up: false, maxHeight: 520 });
   const layersRef = useRef<HTMLDivElement>(null);
+
+  const toggleLayers = () => {
+    if (!layersOpen && layersRef.current) {
+      const rect = layersRef.current.getBoundingClientRect();
+      // Measure against the map's clipping box (it sits under the site
+      // header), not the whole window.
+      let bounds = { top: 0, bottom: window.innerHeight };
+      for (let node = layersRef.current.parentElement; node; node = node.parentElement) {
+        const { overflow, overflowY } = getComputedStyle(node);
+        if (/(hidden|clip|auto|scroll)/.test(`${overflow} ${overflowY}`)) {
+          const box = node.getBoundingClientRect();
+          bounds = { top: Math.max(0, box.top), bottom: Math.min(window.innerHeight, box.bottom) };
+          break;
+        }
+      }
+      const margin = 12;
+      const below = bounds.bottom - rect.top - margin;
+      const above = rect.bottom - bounds.top - margin;
+      const wanted = 470;
+      const up = below < wanted && above > below;
+      setLayersPlacement({ up, maxHeight: Math.max(220, Math.floor(up ? above : below)) });
+    }
+    setLayersOpen((open) => !open);
+  };
   const layersEnabled = Boolean(onBasemap && onPinMode);
 
   useEffect(() => {
@@ -132,7 +165,7 @@ export function MapControls({
           <ControlButton
             label="Map style and pin colors"
             active={layersOpen}
-            onClick={() => setLayersOpen((v) => !v)}
+            onClick={toggleLayers}
           >
             <path
               d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
@@ -148,7 +181,11 @@ export function MapControls({
             <div
               role="dialog"
               aria-label="Map style"
-              className="absolute right-full top-0 z-[1200] mr-2 max-h-[min(22rem,70vh)] overflow-y-auto rounded-control border border-line bg-surface shadow-pop"
+              style={{ maxHeight: layersPlacement.maxHeight }}
+              className={cn(
+                "absolute right-full z-[1200] mr-2 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-pop",
+                layersPlacement.up ? "bottom-0" : "top-0",
+              )}
             >
               <MapLayersPanel
                 basemap={basemap}

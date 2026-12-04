@@ -34,17 +34,17 @@ export const MAP_TILE_URL = MAP_BASEMAPS.streets.url;
 /** @deprecated Prefer MAP_BASEMAPS.streets.attribution */
 export const MAP_TILE_ATTRIBUTION = MAP_BASEMAPS.streets.attribution;
 
-/** HouseSigma cluster orange (`cluster-ff5f05`). */
-export const MAP_CLUSTER_ORANGE = "#ff5f05";
+/** Cluster bubble: brand navy (soft), so groups read apart from price tags. */
+export const MAP_CLUSTER_ORANGE = "#2a4570";
 
-/** HouseSigma active listing pin teal. */
-export const MAP_PIN_TEAL = "#28a3b3";
+/** Active listing tag: brand navy. (Name kept for existing imports.) */
+export const MAP_PIN_TEAL = "#1b2e4b";
 
-/** Sold / closed pin — muted so active homes stay dominant. */
+/** Sold / closed tag: muted so active homes stay dominant. */
 export const MAP_PIN_SOLD = "#8b95a5";
 
-/** HouseSigma featured / selected pin orange. */
-export const MAP_PIN_ACTIVE = "#ee802b";
+/** Selected / hovered tag: brand gold. */
+export const MAP_PIN_ACTIVE = "#c7a45a";
 
 /** Price-mode ramp (low → high). */
 export const MAP_PIN_PRICE_RAMP = ["#2a9d8f", "#e9c46a", "#f4a261", "#e76f51", "#9b2226"] as const;
