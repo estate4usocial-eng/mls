@@ -18,6 +18,7 @@ import { useSiteDocument, useSiteRevisions, type SiteRecordBody } from "@/lib/qu
 import { fillSiteDefaults } from "@/lib/site/fillDefaults";
 import type { SiteKey } from "@/lib/site/types";
 import type { FieldErrors } from "@/lib/site/validate";
+import { describeDropped, droppedFields } from "@/lib/site/droppedFields";
 
 export function DocumentEditor({
   siteKey,
@@ -155,7 +156,13 @@ export function DocumentEditor({
         fallback: "Could not save the draft.",
       });
       queryClient.setQueryData(cacheKeys.siteDocument(siteKey), next);
-      if (!options.quiet) flash("Draft saved.");
+      const dropped = droppedFields(draft, next.draft);
+      if (dropped.length) {
+        const list = dropped.slice(0, 4).map((path) => describeDropped(draft, path)).join(", ");
+        const message = `The server did not keep: ${list}. The backend on the server is older than this Studio, so these settings cannot be saved until the latest backend is deployed.`;
+        setError(message);
+        feedback.toast(message, { error: true });
+      } else if (!options.quiet) flash("Draft saved.");
       return next;
     } catch (caught) {
       if (caught instanceof HttpError) {
