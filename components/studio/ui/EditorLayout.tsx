@@ -46,9 +46,14 @@ export function EditorLayout({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      {back ? <div className="mb-3">{back}</div> : null}
-
-      <div data-studio-sticky-header className="studio-no-print sticky top-0 z-20 -mx-4 -mt-4 mb-5 border-b border-transparent bg-studio-paper/95 px-4 pb-4 pt-4 backdrop-blur-md sm:-mx-[34px] sm:-mt-7 sm:px-[34px] sm:pt-7">
+      {/* Sticky header absorbs the shell's top padding (-mt) and uses a tighter
+          one of its own, so the title sits close to the top bar. The back link
+          lives inside it — outside, the header slid over and blurred it. */}
+      <div
+        data-studio-sticky-header
+        className="studio-no-print sticky top-0 z-20 -mx-4 -mt-4 mb-4 border-b border-studio-line/70 bg-studio-paper/95 px-4 pb-4 pt-3 backdrop-blur-md sm:-mx-[34px] sm:-mt-7 sm:px-[34px] sm:pt-4"
+      >
+        {back ? <div className="mb-2">{back}</div> : null}
         <PageHeader eyebrow={eyebrow} title={title} description={description} meta={meta} actions={actions} />
       </div>
 
