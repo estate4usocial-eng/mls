@@ -288,7 +288,7 @@ export const PasswordInput = forwardRef<
       <input
         ref={ref}
         type={visible ? "text" : "password"}
-        className={cn(CONTROL_BASE, CONTROL_STATE, "h-11 pr-11", className)}
+        className={cn(CONTROL_BASE, CONTROL_STATE, "h-11 pl-3.5 pr-11", className)}
         {...props}
       />
       <button
