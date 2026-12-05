@@ -130,7 +130,7 @@ export function ProjectDetailsTable({ project, price, sizeLabel }: { project: Pr
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.map((row, index) => (
+            {rows.map((row) => (
               <tr key={row.key}>
                 <th scope="row" className={cn(TH, "whitespace-nowrap pl-5 font-medium text-ink-muted sm:pl-6")}>
                   {row.label}
@@ -198,7 +198,7 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {milestones.map((milestone, index) => (
+              {milestones.map((milestone) => (
                 <tr key={milestone}>
                   <th scope="row" className={cn(TH, "pl-5 font-medium text-ink-muted sm:pl-6")}>
                     {milestone}
