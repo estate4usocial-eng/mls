@@ -32,6 +32,7 @@ import { SideSheet } from "@/components/ui/SideSheet";
 import { Tabs } from "@/components/ui/Tabs";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { parseTransactionParam, withTransactionType } from "@/lib/queries/listingsSearch";
 import { cn } from "@/lib/utils/cn";
 import {
   BASEMENT_OPTIONS,
@@ -347,14 +348,6 @@ function draftFromParams(params: URLSearchParams): Draft {
   };
 }
 
-function parseTransactionParam(params: URLSearchParams): ListingTransaction {
-  const raw = paramGet(params, "transaction_type", "tx").toLowerCase();
-  if (raw === "rent" || params.get("type") === "Rental") return "rent";
-  if (raw === "sold") return "sold";
-  if (raw === "precon") return "precon";
-  if (raw === "assignment") return "assignment";
-  return "sale";
-}
 
 /** Sheet field → URL keys it owns (used to strip stale params). */
 const SHEET_FIELD_URL_KEYS: Partial<Record<SheetFieldKey, string[]>> = {
@@ -530,14 +523,11 @@ export function ListingFilters({
   // A bare /listings (old links, typed URL) shows For sale as the selected
   // Transaction type in the address bar too.
   useEffect(() => {
+    // Same rule as the listings cache key (withTransactionType), so the results
+    // already on screen stay matched to the rewritten URL.
     const url = new URL(window.location.href);
     if (url.pathname !== "/listings" || url.searchParams.get("transaction_type")) return;
-    const legacy = url.searchParams.get("tx");
-    url.searchParams.delete("tx");
-    url.searchParams.set("transaction_type", parseTransactionParam(new URLSearchParams(
-      legacy ? `transaction_type=${legacy}&${url.searchParams}` : url.searchParams,
-    )));
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+    window.history.replaceState(window.history.state, "", `${url.pathname}?${withTransactionType(url.searchParams)}`);
   }, []);
 
   // Homepage "More Filters" lands with ?filters=open: open the panel once,

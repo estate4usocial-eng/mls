@@ -1,5 +1,5 @@
 import { matchKnownCity } from "@/lib/constants/cities";
-import type { ListingQuery } from "@/lib/types/domain";
+import type { ListingQuery, ListingTransaction } from "@/lib/types/domain";
 import { parseListingSearch } from "@/lib/utils/searchParams";
 
 /*
@@ -8,15 +8,41 @@ import { parseListingSearch } from "@/lib/utils/searchParams";
  * Server Component gets the real functions and builds the same cache key.
  */
 
+/** Transaction type a listings URL means (`transaction_type`, legacy `tx`, `type=Rental`). */
+export function parseTransactionParam(params: URLSearchParams): ListingTransaction {
+  const raw = (params.get("transaction_type") || params.get("tx") || "").toLowerCase();
+  if (raw === "rent" || params.get("type") === "Rental") return "rent";
+  if (raw === "sold") return "sold";
+  if (raw === "precon") return "precon";
+  if (raw === "assignment") return "assignment";
+  return "sale";
+}
+
+/**
+ * The canonical form of a listings URL's params: `transaction_type` always
+ * set (a bare /listings means For sale), legacy `tx` dropped. The filters bar
+ * rewrites the address bar to this on load, and the search cache key uses it
+ * too, so `/listings` and `/listings?transaction_type=sale` share one entry.
+ * Without that, the rewrite made the results the server sent look like a
+ * different search: the browser fetched them again, and going back to the
+ * list from a home waited on the backend.
+ */
+export function withTransactionType(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (!next.get("transaction_type")) next.set("transaction_type", parseTransactionParam(params));
+  next.delete("tx");
+  return next;
+}
+
 /** Stable cache key from a listings URL (or relative search string). */
 export function listingsSearchKey(search: string | URLSearchParams): string {
-  const params = new URLSearchParams(
+  const params = withTransactionType(new URLSearchParams(
     typeof search === "string"
       ? search.startsWith("?")
         ? search.slice(1)
         : search
       : search,
-  );
+  ));
   // Presentation-only — must not bust the search cache or refetch.
   params.delete("view");
   params.sort();
