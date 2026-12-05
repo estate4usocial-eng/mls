@@ -12,14 +12,20 @@ import { cn } from "@/lib/utils/cn";
 /** Fields every MLS® pin row shares (featured and high-return). */
 export interface BoardListing {
   listing_key: string;
+  /** Board MLS® number (what the listing page shows). The pin itself is keyed by listing_key. */
+  mls_number?: string;
   address: string;
   city: string;
   list_price: string | null;
   standard_status: string;
 }
 
+export function mlsNumber(listing: BoardListing) {
+  return listing.mls_number?.trim() || listing.listing_key;
+}
+
 export function listingLabel(listing: BoardListing) {
-  return listing.address || listing.listing_key;
+  return listing.address || mlsNumber(listing);
 }
 
 function priceText(listing: BoardListing) {
@@ -28,7 +34,7 @@ function priceText(listing: BoardListing) {
 }
 
 function listingMeta(listing: BoardListing) {
-  return [listing.city || null, priceText(listing), listing.standard_status || null, `MLS® ${listing.listing_key}`]
+  return [listing.city || null, priceText(listing), listing.standard_status || null, `MLS® ${mlsNumber(listing)}`]
     .filter(Boolean)
     .join(" · ");
 }
@@ -315,7 +321,7 @@ function PinCard({
           {listingLabel(row)}
         </h3>
         <p className="mt-1 line-clamp-2 text-caption text-studio-muted">
-          {[row.city || null, `MLS® ${row.listing_key}`].filter(Boolean).join(" · ")}
+          {[row.city || null, `MLS® ${mlsNumber(row)}`].filter(Boolean).join(" · ")}
         </p>
         <div className="mt-auto flex items-center gap-1 pt-3">{children}</div>
       </div>

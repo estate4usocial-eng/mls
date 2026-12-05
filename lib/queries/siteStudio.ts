@@ -24,6 +24,8 @@ export interface SiteRevisionRow {
 export interface FeaturedBody {
   pins: Array<{
     listing_key: string;
+    /** Board MLS® number shown on the listing page; falls back to listing_key. */
+    mls_number?: string;
     address: string;
     city: string;
     list_price: string | null;
@@ -38,6 +40,8 @@ export interface FeaturedBody {
 export interface HighReturnBody {
   pins: Array<{
     listing_key: string;
+    /** Board MLS® number shown on the listing page; falls back to listing_key. */
+    mls_number?: string;
     address: string;
     city: string;
     list_price: string | null;
