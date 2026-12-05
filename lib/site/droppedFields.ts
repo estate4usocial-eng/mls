@@ -35,3 +35,25 @@ export function describeDropped(document: unknown, path: string[]): string {
   }
   return path.join(".");
 }
+
+function valueAt(document: unknown, path: string[]): unknown {
+  let current: unknown = document;
+  for (const key of path) {
+    if (Array.isArray(current)) current = current[Number(key)];
+    else if (isRecord(current)) current = current[key];
+    else return undefined;
+  }
+  return current;
+}
+
+/**
+ * Dropped fields the editor actually changed: the value sent differs from the
+ * baseline the form started from. Fields the form fills from built-in
+ * defaults (and the backend never stores) are left out, so the warning only
+ * fires for a setting the editor really tried to save.
+ */
+export function droppedChanges(sent: unknown, saved: unknown, baseline: unknown): string[][] {
+  return droppedFields(sent, saved).filter(
+    (path) => JSON.stringify(valueAt(sent, path)) !== JSON.stringify(valueAt(baseline, path)),
+  );
+}

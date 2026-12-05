@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeDropped, droppedFields } from "@/lib/site/droppedFields";
+import { describeDropped, droppedChanges, droppedFields } from "@/lib/site/droppedFields";
 
 describe("droppedFields", () => {
   const sent = {
@@ -23,5 +23,12 @@ describe("droppedFields", () => {
 
   it("ignores values the server changed but kept, and unset fields", () => {
     expect(droppedFields({ a: "x ", b: undefined }, { a: "x" })).toEqual([]);
+  });
+
+  it("only reports dropped fields the editor changed", () => {
+    const baseline = { hero: { title: "a", tryPrompts: ["x"] } };
+    const saved = { hero: { title: "b" } };
+    expect(droppedChanges({ hero: { title: "b", tryPrompts: ["x"] } }, saved, baseline)).toEqual([]);
+    expect(droppedChanges({ hero: { title: "b", tryPrompts: ["y"] } }, saved, baseline)).toEqual([["hero", "tryPrompts"]]);
   });
 });
