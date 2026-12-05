@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { Plus } from "lucide-react";
 import { PostListTable } from "@/components/studio/PostListTable";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
+import { Banner } from "@/components/studio/ui/Banner";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
 import { requireStudioAccess } from "@/lib/auth/session";
 
@@ -25,12 +27,19 @@ export default async function StudioPostsPage() {
   }
 
   return (
-    <StudioPage
-      title="Blog posts"
-      description="Drafts stay private until you publish."
-      toolbar={<StudioLinkButton href="/studio/posts/new">+ New post</StudioLinkButton>}
-    >
-      {error ? <StudioAlert>{error}</StudioAlert> : <PostListTable posts={posts} />}
-    </StudioPage>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Editorial"
+        title="Blog posts"
+        description="Write, schedule and publish articles. Drafts stay private until you publish."
+        actions={
+          <StudioLinkButton href="/studio/posts/new" size="md">
+            <Plus className="h-4 w-4" aria-hidden />
+            New post
+          </StudioLinkButton>
+        }
+      />
+      {error ? <Banner tone="critical">{error}</Banner> : <PostListTable posts={posts} />}
+    </div>
   );
 }

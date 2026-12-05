@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CommunityPhotosManager } from "@/components/studio/site/CommunityPhotosManager";
-import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { Banner, PageHeader } from "@/components/studio/ui";
 import { apiFetch } from "@/lib/api/client";
 import { requireStudioAccess } from "@/lib/auth/session";
 
@@ -21,9 +21,16 @@ export default async function CommunitiesPage() {
     rows = body.results ?? [];
   } catch {
     return (
-      <StudioPage kicker="Editorial" title="Community photos" description="Photos for community tiles.">
-        <StudioAlert>Could not load saved community photos. Refresh to try again.</StudioAlert>
-      </StudioPage>
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Editorial"
+          title="Community photos"
+          description="Photos for the community tiles on the homepage and /communities."
+        />
+        <Banner tone="critical" title="Could not load saved community photos">
+          Refresh to try again.
+        </Banner>
+      </div>
     );
   }
 

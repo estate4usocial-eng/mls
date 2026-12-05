@@ -1,23 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ImageOff, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  StudioAlert,
-  StudioEmpty,
-  StudioFilterChip,
-  StudioPage,
-  StudioSegment,
-  segmentItem,
-  studioSearch,
-  studioTable,
-  studioTableWrap,
-  studioTd,
-  studioTh,
-  studioTr,
-} from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioButton } from "@/components/studio/StudioButton";
+import { Banner, PageHeader, StatusBadge, type StudioTone } from "@/components/studio/ui";
+import { UploadZone } from "@/components/studio/ui/UploadZone";
+import { Spinner } from "@/components/ui/Button";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Input } from "@/components/ui/Field";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -26,6 +16,21 @@ import { communities as sampleCommunities } from "@/lib/home/sampleData";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
 import { cn } from "@/lib/utils/cn";
+
+type StatusFilter = "all" | "saved" | "default" | "dirty";
+
+const STATUS_FILTERS: Array<[StatusFilter, string]> = [
+  ["all", "All"],
+  ["saved", "Saved"],
+  ["default", "Default"],
+  ["dirty", "Unsaved"],
+];
+
+function rowStatus(row: { dirty: boolean; exists: boolean }): { label: string; tone: StudioTone } {
+  if (row.dirty) return { label: "Unsaved", tone: "warning" };
+  if (row.exists) return { label: "Saved", tone: "success" };
+  return { label: "Default", tone: "neutral" };
+}
 
 type PhotoRow = {
   cityKey: string;
@@ -116,7 +121,7 @@ export function CommunityPhotosManager({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [discardClose, setDiscardClose] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "saved" | "default" | "dirty">("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
 
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
@@ -151,6 +156,16 @@ export function CommunityPhotosManager({
       );
     });
   }, [items, search, status]);
+
+  const counts = useMemo(
+    () => ({
+      all: items.length,
+      saved: items.filter((row) => row.exists).length,
+      default: items.filter((row) => !row.exists).length,
+      dirty: items.filter((row) => row.dirty).length,
+    }),
+    [items],
+  );
 
   function patch(cityKey: string, next: Partial<Pick<PhotoRow, "imageUrl" | "credit" | "cityLabel">>) {
     setItems((current) =>
@@ -289,131 +304,196 @@ export function CommunityPhotosManager({
     }
   }
 
+  const filtered = status !== "all" || search.trim() !== "";
+
   return (
-    <StudioPage
-      title="Community photos"
-      description="Photos for community tiles on the homepage and /communities. Quick-edit a city without leaving the list."
-      filters={
-        <>
-          <StudioSegment label="Photo status">
-            {(
-              [
-                ["all", "All"],
-                ["saved", "Saved"],
-                ["default", "Default"],
-                ["dirty", "Unsaved"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={segmentItem(status === value)}
-                aria-pressed={status === value}
-                onClick={() => setStatus(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </StudioSegment>
-          {status !== "all" ? (
-            <StudioFilterChip
-              label="Status"
-              value={status === "saved" ? "Saved" : status === "default" ? "Default" : "Unsaved"}
-              onClear={() => setStatus("all")}
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Editorial"
+        title="Community photos"
+        description="Photos for the community tiles on the homepage and /communities. Edit a city without leaving the grid."
+        meta={
+          <StatusBadge tone={counts.saved ? "accent" : "neutral"}>
+            {counts.saved} of {counts.all} curated
+          </StatusBadge>
+        }
+      >
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div
+            role="group"
+            aria-label="Photo status"
+            className="inline-flex h-10 max-w-full items-center gap-0.5 self-start overflow-x-auto rounded-lg border border-studio-input bg-white p-0.5"
+          >
+            {STATUS_FILTERS.map(([value, label]) => {
+              const active = status === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStatus(value)}
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-caption font-semibold transition-colors",
+                    active ? "bg-studio-ink text-white" : "text-studio-ink-soft hover:bg-studio-hover",
+                  )}
+                >
+                  {label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-[0.6875rem] tabular-nums",
+                      active ? "bg-white/20 text-white" : "bg-studio-chip text-studio-muted",
+                    )}
+                  >
+                    {counts[value]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div role="search" className="relative flex min-w-0 items-center md:ml-auto md:w-72">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-studio-subtle" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search communities…"
+              aria-label="Search communities"
+              autoComplete="off"
+              className="h-10 w-full rounded-lg border border-studio-input bg-white pl-9 pr-9 text-small text-studio-ink outline-none placeholder:text-studio-subtle focus:border-studio-ink-soft [&::-webkit-search-cancel-button]:hidden"
             />
-          ) : null}
-          {search.trim() ? (
-            <StudioFilterChip label="Search" value={search.trim()} onClear={() => setSearch("")} />
-          ) : null}
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search communities…"
-            aria-label="Search communities"
-            className={cn(studioSearch, "ml-auto")}
-          />
-        </>
-      }
-    >
-      {error ? <StudioAlert>{error}</StudioAlert> : null}
+            {search ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2 grid h-6 w-6 place-items-center rounded-md text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </PageHeader>
+
+      {error && !openRow ? <Banner tone="critical">{error}</Banner> : null}
+
       {visible.length === 0 ? (
-        <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
+        <div className="rounded-studio-card border border-dashed border-studio-input bg-studio-soft px-4 py-12 text-center">
+          <ImageOff className="mx-auto h-6 w-6 text-studio-subtle" aria-hidden />
+          <p className="mt-2 text-small font-semibold text-studio-ink">
+            {items.length === 0 ? "No communities yet" : "No matches"}
+          </p>
+          <p className="mt-0.5 text-caption text-studio-muted">
+            {items.length === 0
+              ? "Communities appear here once cities are configured."
+              : "Clear the filters or try another search."}
+          </p>
+          {filtered ? (
+            <StudioButton
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                setSearch("");
+                setStatus("all");
+              }}
+            >
+              Clear filters
+            </StudioButton>
+          ) : null}
+        </div>
       ) : (
         <>
-          <p className="text-caption text-studio-muted">
-            {visible.length.toLocaleString("en-CA")}{" "}
-            {visible.length === 1 ? "community" : "communities"}
+          <p className="text-caption text-studio-muted" aria-live="polite">
+            {visible.length.toLocaleString("en-CA")} {visible.length === 1 ? "community" : "communities"}
+            {filtered ? ` of ${items.length.toLocaleString("en-CA")}` : null}
           </p>
-          <div className={studioTableWrap}>
-            <table className={cn(studioTable, "min-w-[40rem]")}>
-              <thead>
-                <tr>
-                  <th scope="col" className={studioTh}>
-                    Community
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Photo
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Status
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => (
-                  <tr key={row.cityKey} className={studioTr}>
-                    <td className={studioTd}>
-                      <button type="button" className="min-w-0 text-left" onClick={() => setOpenKey(row.cityKey)}>
-                        <span className="studio-cell-title hover:text-navy">{row.cityLabel}</span>
-                        <span className="studio-cell-meta">{row.cityKey}</span>
-                      </button>
-                    </td>
-                    <td className={studioTd}>
-                      <div className="h-12 w-18 overflow-hidden rounded-md bg-studio-hover">
-                        {row.imageUrl || row.fallbackUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.imageUrl || row.fallbackUrl}
-                            alt=""
-                            className="h-12 w-[4.5rem] object-cover"
-                          />
-                        ) : (
-                          <div className="grid h-12 w-[4.5rem] place-items-center text-caption text-studio-subtle">—</div>
-                        )}
+          <ul className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {visible.map((row) => {
+              const src = row.imageUrl || row.fallbackUrl;
+              const badge = rowStatus(row);
+              const rowBusy = busyKey === row.cityKey;
+              return (
+                <li key={row.cityKey} className="min-w-0">
+                  <article
+                    className={cn(
+                      "flex h-full flex-col overflow-hidden rounded-studio-card border border-studio-line bg-white shadow-studio transition-opacity",
+                      rowBusy && "opacity-60",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenKey(row.cityKey)}
+                      aria-label={`Edit photo for ${row.cityLabel}`}
+                      className="group relative block aspect-[16/10] w-full overflow-hidden bg-studio-soft"
+                    >
+                      {src ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <span className="grid h-full w-full place-items-center text-studio-subtle">
+                          <span className="flex flex-col items-center gap-1 text-caption">
+                            <ImageOff className="h-5 w-5" aria-hidden />
+                            No photo
+                          </span>
+                        </span>
+                      )}
+                      <span className="absolute left-2.5 top-2.5">
+                        <StatusBadge tone={badge.tone} className="shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+                          {badge.label}
+                        </StatusBadge>
+                      </span>
+                    </button>
+                    <div className="flex flex-1 flex-col p-3.5">
+                      <h2 className="truncate text-small font-semibold text-studio-ink">{row.cityLabel}</h2>
+                      <p className="mt-0.5 truncate text-caption text-studio-muted">
+                        {row.credit ? `Photo: ${row.credit}` : row.exists ? "No credit" : "Using the default image"}
+                      </p>
+                      <div className="mt-auto flex items-center gap-2 pt-3">
+                        <StudioButton
+                          variant="secondary"
+                          size="xs"
+                          disabled={rowBusy}
+                          onClick={() => setOpenKey(row.cityKey)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          Replace
+                        </StudioButton>
+                        {row.exists ? (
+                          <StudioButton
+                            variant="danger-outline"
+                            size="xs"
+                            className="ml-auto"
+                            loading={rowBusy}
+                            onClick={() => void remove(row)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                            Remove
+                          </StudioButton>
+                        ) : row.dirty ? (
+                          <StudioButton
+                            variant="ghost"
+                            size="xs"
+                            className="ml-auto"
+                            disabled={rowBusy}
+                            onClick={() => void remove(row)}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                            Reset
+                          </StudioButton>
+                        ) : null}
                       </div>
-                    </td>
-                    <td className={studioTd}>
-                      <StudioMetaTag>
-                        {row.dirty ? "Unsaved" : row.exists ? "Saved" : "Default"}
-                      </StudioMetaTag>
-                    </td>
-                    <td className={studioTd}>
-                      <StudioRowMenu
-                        label={`Actions for ${row.cityLabel}`}
-                        actions={[
-                          {
-                            type: "button",
-                            label: "Quick edit",
-                            onClick: () => setOpenKey(row.cityKey),
-                          },
-                          {
-                            type: "button",
-                            label: row.exists ? "Remove" : "Reset",
-                            tone: "danger",
-                            onClick: () => void remove(row),
-                          },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
         </>
       )}
 
@@ -439,7 +519,7 @@ export function CommunityPhotosManager({
       >
         {openRow ? (
           <>
-            <div className="overflow-hidden rounded-lg bg-studio-hover">
+            <div className="relative overflow-hidden rounded-[10px] border border-studio-line bg-studio-soft">
               {openRow.imageUrl || openRow.fallbackUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -448,38 +528,62 @@ export function CommunityPhotosManager({
                   className="aspect-[16/10] w-full object-cover"
                 />
               ) : (
-                <div className="grid aspect-[16/10] place-items-center text-caption text-studio-subtle">No photo</div>
+                <div className="grid aspect-[16/10] place-items-center text-caption text-studio-subtle">
+                  <span className="flex flex-col items-center gap-1">
+                    <ImageOff className="h-5 w-5" aria-hidden />
+                    No photo
+                  </span>
+                </div>
               )}
-            </div>
-            <Input
-              className="h-9 font-normal"
-              value={openRow.imageUrl}
-              placeholder="Photo URL"
-              aria-label={`Photo link for ${openRow.cityLabel}`}
-              onChange={(event) => patch(openRow.cityKey, { imageUrl: event.target.value })}
-            />
-            <Input
-              className="h-9 font-normal"
-              value={openRow.credit}
-              placeholder="Photo credit"
-              aria-label={`Photo credit for ${openRow.cityLabel}`}
-              onChange={(event) => patch(openRow.cityKey, { credit: event.target.value })}
-            />
-            <div>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="block text-caption text-studio-muted"
-                disabled={busyKey === openRow.cityKey || uploadingKey === openRow.cityKey}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void upload(openRow, file);
-                }}
-              />
               {uploadingKey === openRow.cityKey ? (
-                <p className="mt-1 text-caption text-studio-muted">Uploading…</p>
+                <div
+                  role="status"
+                  className="absolute inset-0 grid place-items-center bg-white/70 text-small font-semibold text-studio-ink backdrop-blur-[1px]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Spinner className="h-4 w-4" />
+                    Uploading…
+                  </span>
+                </div>
               ) : null}
+              <span className="absolute left-2.5 top-2.5">
+                <StatusBadge tone={rowStatus(openRow).tone}>{rowStatus(openRow).label}</StatusBadge>
+              </span>
+            </div>
+            <UploadZone
+              compact
+              multiple={false}
+              accept="image/jpeg,image/png,image/webp"
+              title="Drop a new photo here"
+              description="JPEG, PNG, or WebP · at least 800×450 · up to 8 MB"
+              buttonLabel="Choose photo"
+              busy={uploadingKey === openRow.cityKey}
+              onFiles={(files) => {
+                const file = files[0];
+                if (file && busyKey !== openRow.cityKey) void upload(openRow, file);
+              }}
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block min-w-0 space-y-1.5">
+                <span className="block text-caption font-semibold text-studio-ink-soft">Photo link</span>
+                <Input
+                  className="h-9 font-normal"
+                  value={openRow.imageUrl}
+                  placeholder="https://…"
+                  aria-label={`Photo link for ${openRow.cityLabel}`}
+                  onChange={(event) => patch(openRow.cityKey, { imageUrl: event.target.value })}
+                />
+              </label>
+              <label className="block min-w-0 space-y-1.5">
+                <span className="block text-caption font-semibold text-studio-ink-soft">Photo credit</span>
+                <Input
+                  className="h-9 font-normal"
+                  value={openRow.credit}
+                  placeholder="Optional"
+                  aria-label={`Photo credit for ${openRow.cityLabel}`}
+                  onChange={(event) => patch(openRow.cityKey, { credit: event.target.value })}
+                />
+              </label>
             </div>
           </>
         ) : null}
@@ -518,6 +622,6 @@ export function CommunityPhotosManager({
       >
         <p>Unsaved photo or credit edits for this community will be lost.</p>
       </ConfirmDialog>
-    </StudioPage>
+    </div>
   );
 }

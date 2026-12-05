@@ -194,6 +194,40 @@ export function buildListingPayload(form: FormState): StudioListingInput {
   };
 }
 
+const SECTIONS = [
+  { id: "basics", label: "Basics" },
+  { id: "location", label: "Location" },
+  { id: "pricing", label: "Pricing" },
+  { id: "details", label: "Home details" },
+  { id: "photos", label: "Photos" },
+  { id: "publishing", label: "Publishing" },
+];
+
+/** Numeric home facts, in the original order and with the original labels. */
+const DETAIL_NUMBERS = [
+  ["bedrooms", "Bedrooms"],
+  ["bathrooms", "Bathrooms"],
+  ["rooms", "Total rooms"],
+  ["garages", "Garages / parking"],
+  ["kitchens", "Kitchens"],
+  ["yearBuilt", "Year built"],
+  ["buildingArea", "Living area"],
+  ["landArea", "Land area"],
+  ["taxAnnualAmount", "Annual taxes ($)"],
+  ["taxYear", "Tax year"],
+] as const satisfies ReadonlyArray<readonly [NumberKey, string]>;
+
+/** The publish checklist; also drives the progress bar. */
+function checklist(form: FormState) {
+  return [
+    { label: "Title", ok: Boolean(form.title.trim()) },
+    { label: "Address or city", ok: Boolean(form.address.trim() || form.city.trim()) },
+    { label: "Price or placeholder", ok: Boolean(form.numbers.listPrice.trim()) || form.enablePricePlaceholder },
+    { label: "At least one photo", ok: form.images.length > 0 },
+    { label: "Description", ok: Boolean(form.description.replace(/<[^>]+>/g, "").trim()) },
+  ];
+}
+
 export function ListingEditor({ listing }: { listing: StudioListing | null }) {
   const id = useId();
   const router = useRouter();
@@ -201,7 +235,6 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
   const save = useSaveListing();
   const remove = useDeleteListing();
   const upload = useUploadListingMedia();
-  const photoInput = useRef<HTMLInputElement>(null);
 
   const [saved, setSaved] = useState<StudioListing | null>(listing);
   const [form, setForm] = useState<FormState>(() => initialState(listing));
@@ -216,6 +249,8 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
     () => JSON.stringify(buildListingPayload(form)) !== JSON.stringify(buildListingPayload(initialState(saved))),
     [form, saved],
   );
+  const checks = checklist(form);
+  const progress = checks.filter((c) => c.ok).length / checks.length;
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -234,6 +269,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
     if (statusOverride) setForm(next);
     if (!next.title.trim()) {
       setErrors({ title: "Add a title so buyers know what this home is." });
+      document.getElementById(fid("title"))?.focus();
       return;
     }
     try {
@@ -297,216 +333,220 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
 
   const fid = (name: string) => `${id}-${name}`;
   const isLive = saved?.publishStatus === "publish";
+  const titleOk = Boolean(form.title.trim());
 
   return (
     <form
-      className="space-y-6"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <div className="rounded-studio-card border border-studio-line bg-white px-4 py-4 shadow-studio sm:px-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <StudioBack href="/studio/listings">All brokerage listings</StudioBack>
-            <p className="mt-3 text-caption font-semibold uppercase tracking-wide text-studio-muted">Listings</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h1 className="truncate text-h1 text-studio-ink">{saved ? saved.title : "New brokerage listing"}</h1>
-              {saved && <ListingStatusPill status={saved.publishStatus} />}
-            </div>
-            <p className="mt-1.5 max-w-2xl text-small text-studio-muted">
-              Homes your team adds here — not from the MLS® feed. Open each section as needed, then save or publish.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {isLive && saved && (
-              <Link
-                href={estateListingPath(saved.id)}
-                target="_blank"
-                className="text-caption font-medium text-studio-muted hover:text-navy"
-              >
-                View on site ↗
-              </Link>
-            )}
-            {saved && (
-              <StudioButton variant="ghost" size="sm" onClick={() => setConfirmDelete(true)}>
-                Delete
-              </StudioButton>
-            )}
-            <StudioButton type="submit" variant="secondary" size="sm" loading={save.isPending} disabled={!form.title.trim()}>
+      <EditorLayout
+        back={<StudioBack href="/studio/listings">All brokerage listings</StudioBack>}
+        eyebrow="Listings · Brokerage inventory"
+        title={saved ? saved.title || "Untitled listing" : "New brokerage listing"}
+        meta={saved ? <ListingStatusPill status={saved.publishStatus} /> : null}
+        description={
+          saved
+            ? `Listing #${saved.id}${saved.listingKey ? ` · ${saved.listingKey}` : ""}${dirty ? " · unsaved changes" : ""}`
+            : "Homes your team adds here — not from the MLS® feed. Only the title is required."
+        }
+        actions={
+          <>
+            {isLive && saved ? (
+              <StudioLinkButton href={estateListingPath(saved.id)} target="_blank" rel="noopener" variant="secondary" size="md">
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                View on site
+              </StudioLinkButton>
+            ) : null}
+            <StudioButton
+              type="submit"
+              variant={form.publishStatus === "publish" ? "primary" : "secondary"}
+              size="md"
+              loading={save.isPending}
+              disabled={!titleOk}
+            >
               Save
             </StudioButton>
-            {form.publishStatus !== "publish" && (
-              <StudioButton
-                size="sm"
-                onClick={() => setConfirmPublish(true)}
-                disabled={save.isPending || !form.title.trim()}
-              >
+            {form.publishStatus !== "publish" ? (
+              <StudioButton size="md" onClick={() => setConfirmPublish(true)} disabled={save.isPending || !titleOk}>
                 Save and publish
               </StudioButton>
-            )}
-          </div>
+            ) : null}
+          </>
+        }
+        sections={SECTIONS}
+        sectionsTitle="Listing sections"
+        sectionsNote={
+          <>
+            <strong className="font-semibold text-studio-ink-soft">Tip:</strong> only the title is required. Only Published
+            listings appear on the public site.
+          </>
+        }
+        progress={progress}
+      >
+        <div aria-live="polite" className="space-y-3 empty:hidden">
+          {save.error ? (
+            <Banner tone="critical" title="Not saved">
+              {Object.keys(errors).length ? "Fix the highlighted fields and save again." : save.error.message}
+            </Banner>
+          ) : null}
+          {notice && !dirty ? <Banner tone="success">{notice}</Banner> : null}
         </div>
-      </div>
 
-      <div aria-live="polite">
-        {save.error && (
-          <p role="alert" className="rounded-control border border-negative/30 bg-negative-soft/40 px-3 py-2 text-small text-ink">
-            {Object.keys(errors).length ? "Fix the highlighted fields and save again." : save.error.message}
-          </p>
-        )}
-        {notice && !dirty && <p className="rounded-control bg-positive-soft px-3 py-2 text-small text-positive">{notice}</p>}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-6">
-          <StudioFormSection title="Basics" description="What buyers see first — the name, ID, and story of the home.">
-            <Field label="Listing title" htmlFor={fid("title")} required error={errors.title || errors.property_title}>
+        {/* 01 Basics ----------------------------------------------------- */}
+        <CardSection id="basics" number={1} title="Basics" description="What buyers see first — the name, ID, and story of the home.">
+          <FieldGrid columns={2}>
+            <FieldCell span="full">
+              <Field label="Listing title" htmlFor={fid("title")} required error={errors.title || errors.property_title}>
+                <Input
+                  id={fid("title")}
+                  value={form.title}
+                  onChange={(e) => set("title", e.target.value)}
+                  placeholder="e.g. Bright 3-bed freehold in Milton"
+                  maxLength={500}
+                  required
+                />
+              </Field>
+            </FieldCell>
+            <Field
+              label="Listing key"
+              htmlFor={fid("key")}
+              hint="Unique ID. Leave blank on a new listing and we generate one."
+              error={errors.listing_key}
+            >
               <Input
-                id={fid("title")}
-                value={form.title}
-                onChange={(e) => set("title", e.target.value)}
-                placeholder="e.g. Bright 3-bed freehold in Milton"
-                maxLength={500}
-                required
+                id={fid("key")}
+                value={form.listingKey}
+                onChange={(e) => set("listingKey", e.target.value)}
+                placeholder="Auto on save"
+                disabled={Boolean(saved)}
               />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Listing key"
-                htmlFor={fid("key")}
-                hint="Unique ID. Leave blank on a new listing and we generate one."
-                error={errors.listing_key}
-              >
-                <Input
-                  id={fid("key")}
-                  value={form.listingKey}
-                  onChange={(e) => set("listingKey", e.target.value)}
-                  placeholder="Auto on save"
-                  disabled={Boolean(saved)}
-                />
-              </Field>
-              <Field label="Your reference / board ID" htmlFor={fid("listingId")} hint="Optional internal or board number.">
-                <Input id={fid("listingId")} value={form.listingId} onChange={(e) => set("listingId", e.target.value)} />
-              </Field>
-            </div>
-            <Field label="URL slug" htmlFor={fid("slug")} hint="Leave blank to generate from the title.">
-              <Input id={fid("slug")} value={form.slug} onChange={(e) => set("slug", e.target.value)} maxLength={255} />
+            <Field label="Your reference / board ID" htmlFor={fid("listingId")} hint="Optional internal or board number.">
+              <Input id={fid("listingId")} value={form.listingId} onChange={(e) => set("listingId", e.target.value)} />
             </Field>
-            <div className="space-y-1.5">
-              <p className="text-small font-medium text-ink">Description</p>
-              <p className="text-caption text-ink-muted">Tell the story of the home — rooms, finishes, neighbourhood.</p>
-              <RichTextEditor value={form.description} onChange={(html) => set("description", html)} onUploadError={setUploadError} />
-            </div>
-          </StudioFormSection>
-
-          <StudioFormSection title="Location" description="Street address and map pin.">
-            <Field label="Street address" htmlFor={fid("address")} error={errors.unparsed_address}>
-              <Input
-                id={fid("address")}
-                value={form.address}
-                onChange={(e) => set("address", e.target.value)}
-                placeholder="123 Main St"
-              />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="City" htmlFor={fid("city")}>
-                <Input id={fid("city")} value={form.city} onChange={(e) => set("city", e.target.value)} />
+            <FieldCell span="full">
+              <Field label="URL slug" htmlFor={fid("slug")} hint="Leave blank to generate from the title.">
+                <Input id={fid("slug")} value={form.slug} onChange={(e) => set("slug", e.target.value)} maxLength={255} />
               </Field>
-              <Field label="Province / state" htmlFor={fid("province")}>
-                <Input id={fid("province")} value={form.stateOrProvince} onChange={(e) => set("stateOrProvince", e.target.value)} />
-              </Field>
-              <Field label="Postal code" htmlFor={fid("postal")}>
-                <Input id={fid("postal")} value={form.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
-              </Field>
-              <Field label="Country" htmlFor={fid("country")}>
-                <Input id={fid("country")} value={form.country} onChange={(e) => set("country", e.target.value)} />
-              </Field>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Latitude" htmlFor={fid("lat")} hint="Places the home on the map.">
-                <Input
-                  id={fid("lat")}
-                  inputMode="decimal"
-                  value={form.numbers.latitude}
-                  onChange={(e) => setNumber("latitude", e.target.value)}
-                />
-              </Field>
-              <Field label="Longitude" htmlFor={fid("lng")}>
-                <Input
-                  id={fid("lng")}
-                  inputMode="decimal"
-                  value={form.numbers.longitude}
-                  onChange={(e) => setNumber("longitude", e.target.value)}
-                />
-              </Field>
-            </div>
-            <PinFinder
-              address={form.address}
-              city={form.city}
-              latitude={form.numbers.latitude}
-              longitude={form.numbers.longitude}
-              onFound={(lat, lng) =>
-                setForm((f) => ({ ...f, numbers: { ...f.numbers, latitude: lat, longitude: lng } }))
-              }
-            />
-          </StudioFormSection>
-
-          <StudioFormSection title="Pricing" description="Asking price and how it should read on the card.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="List price ($)" htmlFor={fid("price")} error={errors.list_price}>
-                <Input
-                  id={fid("price")}
-                  inputMode="decimal"
-                  value={form.numbers.listPrice}
-                  onChange={(e) => setNumber("listPrice", e.target.value)}
-                  placeholder="899000"
-                />
-              </Field>
-              <Field label="Second price ($)" htmlFor={fid("second")} hint="Optional — e.g. lease amount.">
-                <Input
-                  id={fid("second")}
-                  inputMode="decimal"
-                  value={form.numbers.secondPrice}
-                  onChange={(e) => setNumber("secondPrice", e.target.value)}
-                />
-              </Field>
-              <Field label="Price prefix" htmlFor={fid("prefix")} hint='e.g. "From" or "Asking".'>
-                <Input id={fid("prefix")} value={form.pricePrefix} onChange={(e) => set("pricePrefix", e.target.value)} />
-              </Field>
-              <Field label="After price" htmlFor={fid("after")} hint='e.g. "/mo" or "+ HST".'>
-                <Input id={fid("after")} value={form.afterPrice} onChange={(e) => set("afterPrice", e.target.value)} />
-              </Field>
-            </div>
-            <div className="flex items-center justify-between gap-4 rounded-control border border-line px-4 py-3">
-              <div>
-                <p className="text-small font-medium text-ink">Use a price placeholder instead</p>
-                <p className="text-caption text-ink-muted">Shows custom text like “Contact for price” instead of a number.</p>
+            </FieldCell>
+            <FieldCell span="full">
+              <div className="space-y-1.5">
+                <p className="text-small font-medium text-studio-ink">Description</p>
+                <p className="text-caption text-studio-muted">Tell the story of the home — rooms, finishes, neighbourhood.</p>
+                <RichTextEditor value={form.description} onChange={(html) => set("description", html)} onUploadError={setUploadError} />
               </div>
-              <Switch
-                checked={form.enablePricePlaceholder}
-                onCheckedChange={(checked) => set("enablePricePlaceholder", checked)}
-                aria-label="Use price placeholder"
-              />
-            </div>
-            {form.enablePricePlaceholder && (
-              <Field label="Placeholder text" htmlFor={fid("placeholder")}>
+            </FieldCell>
+          </FieldGrid>
+        </CardSection>
+
+        {/* 02 Location --------------------------------------------------- */}
+        <CardSection id="location" number={2} title="Location" description="Street address and map pin.">
+          <FieldGrid>
+            <FieldCell span="full">
+              <Field label="Street address" htmlFor={fid("address")} error={errors.unparsed_address}>
                 <Input
-                  id={fid("placeholder")}
-                  value={form.pricePlaceholder}
-                  onChange={(e) => set("pricePlaceholder", e.target.value)}
-                  placeholder="Contact for price"
+                  id={fid("address")}
+                  value={form.address}
+                  onChange={(e) => set("address", e.target.value)}
+                  placeholder="123 Main St"
                 />
               </Field>
-            )}
-          </StudioFormSection>
+            </FieldCell>
+            <Field label="City" htmlFor={fid("city")}>
+              <Input id={fid("city")} value={form.city} onChange={(e) => set("city", e.target.value)} />
+            </Field>
+            <Field label="Province / state" htmlFor={fid("province")}>
+              <Input id={fid("province")} value={form.stateOrProvince} onChange={(e) => set("stateOrProvince", e.target.value)} />
+            </Field>
+            <Field label="Postal code" htmlFor={fid("postal")}>
+              <Input id={fid("postal")} value={form.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+            </Field>
+            <Field label="Country" htmlFor={fid("country")}>
+              <Input id={fid("country")} value={form.country} onChange={(e) => set("country", e.target.value)} />
+            </Field>
+            <Field label="Latitude" htmlFor={fid("lat")} hint="Places the home on the map.">
+              <Input
+                id={fid("lat")}
+                inputMode="decimal"
+                value={form.numbers.latitude}
+                onChange={(e) => setNumber("latitude", e.target.value)}
+              />
+            </Field>
+            <Field label="Longitude" htmlFor={fid("lng")}>
+              <Input
+                id={fid("lng")}
+                inputMode="decimal"
+                value={form.numbers.longitude}
+                onChange={(e) => setNumber("longitude", e.target.value)}
+              />
+            </Field>
+            <FieldCell span="full">
+              <PinFinder
+                address={form.address}
+                city={form.city}
+                latitude={form.numbers.latitude}
+                longitude={form.numbers.longitude}
+                onFound={(lat, lng) =>
+                  setForm((f) => ({ ...f, numbers: { ...f.numbers, latitude: lat, longitude: lng } }))
+                }
+              />
+            </FieldCell>
+          </FieldGrid>
+        </CardSection>
 
-          <StudioFormSection
-            title="Home details"
-            description="Beds, baths, size, and the facts that belong on the listing card."
-            defaultOpen={false}
-          >
+        {/* 03 Pricing ---------------------------------------------------- */}
+        <CardSection id="pricing" number={3} title="Pricing" description="Asking price and how it should read on the card.">
+          <FieldGrid columns={2}>
+            <Field label="List price ($)" htmlFor={fid("price")} error={errors.list_price}>
+              <Input
+                id={fid("price")}
+                inputMode="decimal"
+                value={form.numbers.listPrice}
+                onChange={(e) => setNumber("listPrice", e.target.value)}
+                placeholder="899000"
+              />
+            </Field>
+            <Field label="Second price ($)" htmlFor={fid("second")} hint="Optional — e.g. lease amount.">
+              <Input
+                id={fid("second")}
+                inputMode="decimal"
+                value={form.numbers.secondPrice}
+                onChange={(e) => setNumber("secondPrice", e.target.value)}
+              />
+            </Field>
+            <Field label="Price prefix" htmlFor={fid("prefix")} hint='e.g. "From" or "Asking".'>
+              <Input id={fid("prefix")} value={form.pricePrefix} onChange={(e) => set("pricePrefix", e.target.value)} />
+            </Field>
+            <Field label="After price" htmlFor={fid("after")} hint='e.g. "/mo" or "+ HST".'>
+              <Input id={fid("after")} value={form.afterPrice} onChange={(e) => set("afterPrice", e.target.value)} />
+            </Field>
+          </FieldGrid>
+          <ToggleRow
+            labelId={fid("placeholder-label")}
+            title="Use a price placeholder instead"
+            description="Shows custom text like “Contact for price” instead of a number."
+            checked={form.enablePricePlaceholder}
+            onChange={(checked) => set("enablePricePlaceholder", checked)}
+          />
+          {form.enablePricePlaceholder ? (
+            <Field label="Placeholder text" htmlFor={fid("placeholder")}>
+              <Input
+                id={fid("placeholder")}
+                value={form.pricePlaceholder}
+                onChange={(e) => set("pricePlaceholder", e.target.value)}
+                placeholder="Contact for price"
+              />
+            </Field>
+          ) : null}
+        </CardSection>
+
+        {/* 04 Home details ----------------------------------------------- */}
+        <CardSection id="details" number={4} title="Home details" description="Beds, baths, size, and the facts that belong on the listing card.">
+          <FieldGrid>
             <Field label="Property type" htmlFor={fid("type")}>
               <StudioSelect id={fid("type")} value={form.propertyType} onChange={(e) => set("propertyType", e.target.value)}>
                 <option value="">Select type</option>
@@ -517,134 +557,127 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 ))}
               </StudioSelect>
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(
-                [
-                  ["bedrooms", "Bedrooms"],
-                  ["bathrooms", "Bathrooms"],
-                  ["rooms", "Total rooms"],
-                  ["garages", "Garages / parking"],
-                  ["kitchens", "Kitchens"],
-                  ["yearBuilt", "Year built"],
-                  ["buildingArea", "Living area"],
-                  ["landArea", "Land area"],
-                  ["taxAnnualAmount", "Annual taxes ($)"],
-                  ["taxYear", "Tax year"],
-                ] as const
-              ).map(([key, label]) => (
-                <Field key={key} label={label} htmlFor={fid(key)}>
-                  <Input
-                    id={fid(key)}
-                    inputMode="decimal"
-                    value={form.numbers[key]}
-                    onChange={(e) => setNumber(key, e.target.value)}
-                  />
-                </Field>
-              ))}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Size unit" htmlFor={fid("sizeUnit")} hint="Shown after living area.">
-                <Input id={fid("sizeUnit")} value={form.sizePostfix} onChange={(e) => set("sizePostfix", e.target.value)} />
-              </Field>
-              <Field label="Lot size (text)" htmlFor={fid("lot")}>
+            {DETAIL_NUMBERS.map(([key, label]) => (
+              <Field key={key} label={label} htmlFor={fid(key)}>
                 <Input
-                  id={fid("lot")}
-                  value={form.lotSize}
-                  onChange={(e) => set("lotSize", e.target.value)}
-                  placeholder="e.g. 40 x 100 ft"
+                  id={fid(key)}
+                  inputMode="decimal"
+                  value={form.numbers[key]}
+                  onChange={(e) => setNumber(key, e.target.value)}
                 />
               </Field>
-              <Field label="Garage size" htmlFor={fid("garageSize")}>
-                <Input id={fid("garageSize")} value={form.garageSize} onChange={(e) => set("garageSize", e.target.value)} />
-              </Field>
-              <Field label="Basement" htmlFor={fid("basement")}>
-                <Input
-                  id={fid("basement")}
-                  value={form.basement}
-                  onChange={(e) => set("basement", e.target.value)}
-                  placeholder="Finished, walk-out…"
-                />
-              </Field>
-            </div>
-            <Field label="Exterior features" htmlFor={fid("exterior")} hint="Comma-separated is fine.">
-              <Textarea
-                id={fid("exterior")}
-                value={form.exteriorFeatures}
-                onChange={(e) => set("exteriorFeatures", e.target.value)}
-                className="min-h-20"
+            ))}
+            <Field label="Size unit" htmlFor={fid("sizeUnit")} hint="Shown after living area.">
+              <Input id={fid("sizeUnit")} value={form.sizePostfix} onChange={(e) => set("sizePostfix", e.target.value)} />
+            </Field>
+          </FieldGrid>
+          <FieldGrid>
+            <Field label="Lot size (text)" htmlFor={fid("lot")}>
+              <Input
+                id={fid("lot")}
+                value={form.lotSize}
+                onChange={(e) => set("lotSize", e.target.value)}
+                placeholder="e.g. 40 x 100 ft"
               />
             </Field>
+            <Field label="Garage size" htmlFor={fid("garageSize")}>
+              <Input id={fid("garageSize")} value={form.garageSize} onChange={(e) => set("garageSize", e.target.value)} />
+            </Field>
+            <Field label="Basement" htmlFor={fid("basement")}>
+              <Input
+                id={fid("basement")}
+                value={form.basement}
+                onChange={(e) => set("basement", e.target.value)}
+                placeholder="Finished, walk-out…"
+              />
+            </Field>
+            <FieldCell span="full">
+              <Field label="Exterior features" htmlFor={fid("exterior")} hint="Comma-separated is fine.">
+                <Textarea
+                  id={fid("exterior")}
+                  value={form.exteriorFeatures}
+                  onChange={(e) => set("exteriorFeatures", e.target.value)}
+                  className="min-h-20"
+                />
+              </Field>
+            </FieldCell>
             <Field label="Builder / developer" htmlFor={fid("developer")}>
               <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} />
             </Field>
-            <Field label="Tags" htmlFor={fid("tags")} hint="Comma-separated labels, e.g. Waterfront, Luxury.">
-              <Input id={fid("tags")} value={form.customTags} onChange={(e) => set("customTags", e.target.value)} />
-            </Field>
-          </StudioFormSection>
+            <FieldCell span="half">
+              <Field label="Tags" htmlFor={fid("tags")} hint="Comma-separated labels, e.g. Waterfront, Luxury.">
+                <Input id={fid("tags")} value={form.customTags} onChange={(e) => set("customTags", e.target.value)} />
+              </Field>
+            </FieldCell>
+          </FieldGrid>
+        </CardSection>
 
-          <StudioFormSection
-            title="Photos"
-            description="The first photo is the cover on cards and the listing page. Use the arrows to reorder."
-          >
-            {form.images.length === 0 ? (
-              <p className="rounded-control bg-surface-alt px-4 py-3 text-small text-ink-muted">
-                No photos yet. Upload clear exterior and interior shots.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {form.images.map((url, index) => (
-                  <li key={`${url}-${index}`} className="flex items-center gap-3 rounded-control border border-line p-2">
+        {/* 05 Photos ----------------------------------------------------- */}
+        <CardSection
+          id="photos"
+          number={5}
+          title="Photos"
+          description="The first photo is the cover on cards and the listing page. Use the arrows to reorder."
+          actions={
+            form.images.length ? (
+              <StatusBadge tone="neutral" dot={false}>
+                {form.images.length} photo{form.images.length === 1 ? "" : "s"}
+              </StatusBadge>
+            ) : null
+          }
+        >
+          <UploadZone
+            title="Upload listing photos"
+            description="JPG, PNG, WebP, or GIF. Clear exterior and interior shots work best."
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onFiles={(files) => void uploadFiles(files)}
+            busy={upload.isPending}
+            buttonLabel="Upload photos"
+          />
+          {uploadError ? <Banner tone="critical">{uploadError}</Banner> : null}
+          {form.images.length === 0 ? (
+            <p className="text-center text-caption text-studio-muted">No photos yet.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 min-[900px]:grid-cols-3 2xl:grid-cols-4">
+              {form.images.map((url, index) => (
+                <li key={`${url}-${index}`} className="overflow-hidden rounded-[10px] border border-studio-line bg-white">
+                  <div className="relative aspect-[4/3] bg-studio-soft">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-14 w-20 shrink-0 rounded-control object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-caption text-ink-muted">{url}</p>
-                      {index === 0 && <span className="text-caption font-medium text-navy">Cover</span>}
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <IconAction label="Move up" onClick={() => moveImage(index, -1)} disabled={index === 0}>
-                        ↑
-                      </IconAction>
-                      <IconAction
-                        label="Move down"
-                        onClick={() => moveImage(index, 1)}
-                        disabled={index === form.images.length - 1}
-                      >
-                        ↓
-                      </IconAction>
-                      <IconAction
-                        label="Remove"
-                        onClick={() => set("images", form.images.filter((_, i) => i !== index))}
-                      >
-                        ×
-                      </IconAction>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                ref={photoInput}
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="sr-only"
-                aria-label="Upload photos"
-                onChange={(e) => {
-                  void uploadFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <StudioButton size="sm" variant="secondary" onClick={() => photoInput.current?.click()} loading={upload.isPending}>
-                Upload photos
-              </StudioButton>
-              {uploadError && <p className="text-caption text-negative">{uploadError}</p>}
-            </div>
-          </StudioFormSection>
-        </div>
+                    <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <span className="absolute left-2 top-2 flex gap-1.5">
+                      <span className="grid h-6 min-w-6 place-items-center rounded-full bg-studio-ink/80 px-1.5 text-[0.6875rem] font-semibold tabular-nums text-white">
+                        {index + 1}
+                      </span>
+                      {index === 0 ? (
+                        <span className="inline-flex h-6 items-center rounded-full bg-studio-accent px-2 text-[0.6875rem] font-semibold text-studio-ink">
+                          Cover
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 p-2">
+                    <p className="min-w-0 flex-1 truncate text-[0.6875rem] text-studio-muted" title={url}>
+                      {fileNameOf(url)}
+                    </p>
+                    <IconAction label="Move earlier" onClick={() => moveImage(index, -1)} disabled={index === 0}>
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </IconAction>
+                    <IconAction label="Move later" onClick={() => moveImage(index, 1)} disabled={index === form.images.length - 1}>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </IconAction>
+                    <IconAction label="Remove" danger onClick={() => set("images", form.images.filter((_, i) => i !== index))}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconAction>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardSection>
 
-        <aside className="space-y-6 lg:sticky lg:top-0 lg:h-fit">
-          <StudioFormSection title="Publishing">
+        {/* 06 Publishing ------------------------------------------------- */}
+        <CardSection id="publishing" number={6} title="Publishing" description="Visibility, market status, expiry, and featuring.">
+          <FieldGrid>
             <Field label="Visibility" htmlFor={fid("publish")} hint="Only Published listings appear on the public site.">
               <StudioSelect
                 id={fid("publish")}
@@ -675,37 +708,48 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
                 onChange={(e) => set("expiresAt", e.target.value)}
               />
             </Field>
-            <div className="flex items-center justify-between gap-4 rounded-control border border-line px-4 py-3">
-              <div>
-                <p className="text-small font-medium text-ink">Featured</p>
-                <p className="text-caption text-ink-muted">Highlight this home in brokerage rails.</p>
-              </div>
-              <Switch
-                checked={form.isFeatured}
-                onCheckedChange={(checked) => set("isFeatured", checked)}
-                aria-label="Featured listing"
-              />
-            </div>
-          </StudioFormSection>
+          </FieldGrid>
 
-          <StudioFormSection title="Checklist" defaultOpen>
-            <ul className="space-y-2 text-small text-studio-muted">
-              <Check ok={Boolean(form.title.trim())}>Title</Check>
-              <Check ok={Boolean(form.address.trim() || form.city.trim())}>Address or city</Check>
-              <Check ok={Boolean(form.numbers.listPrice.trim()) || form.enablePricePlaceholder}>Price or placeholder</Check>
-              <Check ok={form.images.length > 0}>At least one photo</Check>
-              <Check ok={Boolean(form.description.replace(/<[^>]+>/g, "").trim())}>Description</Check>
+          <ToggleRow
+            labelId={fid("featured-label")}
+            title="Featured"
+            description="Highlight this home in brokerage rails."
+            checked={form.isFeatured}
+            onChange={(checked) => set("isFeatured", checked)}
+          />
+
+          <InsetBlock title="Checklist" description="Recommended before publishing — none of these block saving.">
+            <ul className="grid grid-cols-1 gap-2 min-[600px]:grid-cols-2 min-[900px]:grid-cols-3">
+              {checks.map((check) => (
+                <Check key={check.label} ok={check.ok}>
+                  {check.label}
+                </Check>
+              ))}
             </ul>
-          </StudioFormSection>
+          </InsetBlock>
 
-          {saved && (
-            <p className="text-caption text-ink-subtle">
+          {saved ? (
+            <div className="flex flex-col gap-3 rounded-[10px] border border-studio-danger-line bg-studio-danger-soft/50 p-[13px] sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-small font-semibold text-studio-danger">Delete this listing</p>
+                <p className="text-caption text-studio-muted">
+                  Permanent. To hide it without deleting, set visibility to Draft or Private.
+                </p>
+              </div>
+              <StudioButton variant="danger-outline" size="sm" onClick={() => setConfirmDelete(true)}>
+                Delete listing
+              </StudioButton>
+            </div>
+          ) : null}
+
+          {saved ? (
+            <p className="text-caption text-studio-subtle">
               Listing #{saved.id}
               {saved.listingKey ? ` · ${saved.listingKey}` : ""}
             </p>
-          )}
-        </aside>
-      </div>
+          ) : null}
+        </CardSection>
+      </EditorLayout>
 
       <ConfirmDialog
         open={confirmPublish}
@@ -719,7 +763,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
         busy={save.isPending}
       >
         <p>
-          <strong className="text-ink">{form.title || "This listing"}</strong> will appear on the public site
+          <strong className="text-studio-ink">{form.title || "This listing"}</strong> will appear on the public site
           for anyone to find.
         </p>
       </ConfirmDialog>
@@ -738,7 +782,7 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
         error={deleteError}
       >
         <p>
-          <strong className="text-ink">{saved?.title}</strong> and its photos will be permanently deleted.
+          <strong className="text-studio-ink">{saved?.title}</strong> and its photos will be permanently deleted.
           {isLive && " It is live now, so its public page will stop working."} To hide it without deleting, set visibility
           to Draft or Private.
         </p>
@@ -747,20 +791,50 @@ export function ListingEditor({ listing }: { listing: StudioListing | null }) {
   );
 }
 
+const fileNameOf = (url: string) => decodeURIComponent(url.split("?")[0].split("/").pop() || "") || url;
+
+function ToggleRow({
+  labelId,
+  title,
+  description,
+  checked,
+  onChange,
+}: {
+  labelId: string;
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-[10px] border border-studio-line p-[13px]">
+      <div className="min-w-0">
+        <p id={labelId} className="text-small font-semibold text-studio-ink">
+          {title}
+        </p>
+        <p className="text-caption text-studio-muted">{description}</p>
+      </div>
+      <Switch aria-labelledby={labelId} checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <li className="flex items-center gap-2">
+    <li className="flex items-center gap-2 text-small">
       <span
         aria-hidden="true"
-        className={
-          ok
-            ? "flex h-5 w-5 items-center justify-center rounded-full bg-positive-soft text-caption font-semibold text-positive"
-            : "flex h-5 w-5 items-center justify-center rounded-full bg-surface-alt text-caption text-ink-subtle"
-        }
+        className={cn(
+          "grid h-5 w-5 shrink-0 place-items-center rounded-full",
+          ok ? "bg-studio-success-soft text-studio-success" : "border border-studio-line bg-white text-studio-subtle",
+        )}
       >
-        {ok ? "✓" : "·"}
+        {ok ? <CheckIcon className="h-3 w-3" strokeWidth={3} /> : <span className="h-1 w-1 rounded-full bg-current" />}
       </span>
-      <span className={ok ? "text-ink" : undefined}>{children}</span>
+      <span className={ok ? "text-studio-ink" : "text-studio-muted"}>
+        {children}
+        <span className="sr-only">{ok ? " — done" : " — missing"}</span>
+      </span>
     </li>
   );
 }
@@ -769,11 +843,13 @@ function IconAction({
   label,
   onClick,
   disabled,
+  danger,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  danger?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -783,7 +859,10 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-md border border-studio-input text-studio-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className={cn(
+        "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-studio-line text-studio-muted transition-colors disabled:pointer-events-none disabled:opacity-35",
+        danger ? "hover:border-studio-danger-line hover:bg-studio-danger-soft hover:text-studio-danger" : "hover:bg-studio-hover hover:text-studio-ink",
+      )}
     >
       {children}
     </button>
