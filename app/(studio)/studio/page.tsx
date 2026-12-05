@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowRight,
+  BadgeDollarSign,
   Building2,
   ClipboardCheck,
   Home,
@@ -11,8 +12,12 @@ import {
   PanelBottom,
   PanelTop,
   PenLine,
+  Repeat,
   Search,
   Share2,
+  Star,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import { Card, CardHeader, LinkButton, PageHeader, StatCard, StatGrid, StatusBadge } from "@/components/studio/ui";
 import { listStudioListings } from "@/lib/api/estateListings";
@@ -56,6 +61,14 @@ function relativeTime(iso: string | null | undefined) {
   const days = Math.round(hours / 24);
   return days < 30 ? `${days}d ago` : new Date(iso).toLocaleDateString("en-CA");
 }
+
+const PIN_SHORTCUTS = [
+  { href: "/studio/featured", label: "Featured homes", icon: Star },
+  { href: "/studio/pins/new-assignments", label: "New assignments", icon: Repeat },
+  { href: "/studio/high-return", label: "High return", icon: TrendingUp },
+  { href: "/studio/pins/sold-below", label: "Sold below last purchase", icon: TrendingDown },
+  { href: "/studio/pins/profitable", label: "Profitable investments", icon: BadgeDollarSign },
+];
 
 const SITE_SHORTCUTS = [
   { href: "/studio/site", label: "Homepage", icon: LayoutTemplate },
@@ -261,7 +274,7 @@ export default async function StudioOverviewPage() {
                 staff && { href: "/studio/precon/new", label: "New pre-con project" },
                 staff && { href: "/studio/listings/new", label: "New brokerage listing" },
                 { href: "/studio/posts/new", label: "Write a blog post" },
-                staff && { href: "/studio/featured", label: "Pick featured homes" },
+                staff && { href: "/studio/featured", label: "Pin homepage cards" },
                 staff && { href: "/studio/team/new", label: "Invite a teammate" },
               ]
                 .filter((item): item is { href: string; label: string } => Boolean(item))
@@ -277,6 +290,29 @@ export default async function StudioOverviewPage() {
                 ))}
             </div>
           </Card>
+
+          {staff ? (
+            <Card>
+              <CardHeader
+                title="Homepage pins"
+                description="Pinned cards lead each rail, ahead of the automatic ranking."
+                headingLevel={3}
+              />
+              <ul className="mt-3 space-y-0.5">
+                {PIN_SHORTCUTS.map(({ href, label, icon: Icon }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="-mx-1 flex min-h-10 items-center gap-2.5 rounded-lg px-2 py-2 text-small text-studio-ink-soft hover:bg-studio-accent-soft hover:text-studio-ink"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-studio-accent-dark" aria-hidden />
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {staff ? (
             <Card>
