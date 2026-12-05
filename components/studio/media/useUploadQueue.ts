@@ -55,6 +55,8 @@ export function useUploadQueue({
   const controllers = useRef(new Map<string, AbortController>());
   const onUploadedRef = useRef(onUploaded);
   const optimizeRef = useRef(optimize);
+  /** Self-reference so a finished upload can start the next one. */
+  const pumpRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     onUploadedRef.current = onUploaded;
@@ -113,10 +115,14 @@ export function useUploadQueue({
         })
         .finally(() => {
           controllers.current.delete(item.id);
-          pump();
+          pumpRef.current();
         });
     }
   }, [commit, patch]);
+
+  useEffect(() => {
+    pumpRef.current = pump;
+  }, [pump]);
 
   const prepare = useCallback(
     async (id: string, original: File) => {
