@@ -285,7 +285,7 @@ export function PreviewSkeleton() {
       <div className="space-y-6">
         <Skeleton className="h-12 w-full rounded-surface" />
         <div className="rounded-surface border border-line bg-surface px-5 py-8 sm:px-10">
-          <div className="mx-auto max-w-3xl space-y-3">
+          <div className="space-y-3">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-2/3" />

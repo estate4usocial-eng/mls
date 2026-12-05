@@ -451,7 +451,7 @@ export function StudioShell({
         </header>
 
         <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio-paper">
-          <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-4 sm:px-[34px] sm:pt-7">{children}</div>
+          <div className="w-full px-4 pb-16 pt-4 sm:px-[34px] sm:pt-7">{children}</div>
         </main>
       </div>
     </div>

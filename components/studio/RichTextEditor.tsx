@@ -25,6 +25,8 @@ interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   onUploadError?: (message: string) => void;
+  /** No outer box: for editors that sit inside their own writing canvas. */
+  bare?: boolean;
 }
 
 type ToolbarAction =
@@ -71,7 +73,7 @@ function findImageInSelection(editor: HTMLDivElement | null): HTMLImageElement |
   return img instanceof HTMLImageElement && editor.contains(img) ? img : null;
 }
 
-export function RichTextEditor({ value, onChange, onUploadError }: RichTextEditorProps) {
+export function RichTextEditor({ value, onChange, onUploadError, bare = false }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -253,12 +255,16 @@ export function RichTextEditor({ value, onChange, onUploadError }: RichTextEdito
   );
 
   return (
-    <div className="rounded-surface border border-line bg-surface">
+    <div className={cn(!bare && "rounded-surface border border-line bg-surface")}>
       <div
         role="toolbar"
         aria-label="Formatting"
-        // Sticks under the editor's action bar (lg:h-14) while writing long posts.
-        className="z-10 flex flex-wrap items-center gap-1 rounded-t-surface border-b border-line bg-surface px-2 py-1.5 lg:sticky lg:top-14"
+        // Sticks under the page's sticky header (its height is published as
+        // --studio-header-h by the editor layouts) while writing long posts.
+        className={cn(
+          "z-10 flex flex-wrap items-center gap-1 border-b px-2 py-1.5 lg:sticky lg:top-[var(--studio-header-h,3.5rem)]",
+          bare ? "border-y border-studio-line-soft bg-white/95 px-3 backdrop-blur sm:px-6" : "rounded-t-surface border-line bg-surface",
+        )}
       >
         {TOOLBAR.map((action) => (
           <button

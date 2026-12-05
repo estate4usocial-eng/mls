@@ -66,7 +66,9 @@ function jumpTo(id: string) {
   const root = scrollRoot();
   if (!el || !root) return;
   const header = root.querySelector<HTMLElement>("[data-studio-sticky-header]");
-  const offset = (header?.offsetHeight ?? 0) + 16;
+  const chips = root.querySelector<HTMLElement>("[data-studio-chip-nav]");
+  const chipsH = chips && chips.offsetParent ? chips.offsetHeight : 0;
+  const offset = (header?.offsetHeight ?? 0) + chipsH + 16;
   const top = el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - offset;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
@@ -103,7 +105,7 @@ export function SectionNav({
       <nav
         aria-label={title}
         className={cn(
-          "sticky top-[18px] hidden rounded-studio-card border border-studio-line bg-white p-[17px] shadow-studio lg:block",
+          "sticky top-[calc(var(--studio-header-h,0px)+18px)] hidden max-h-[calc(100dvh-var(--studio-header-h,0px)-7rem)] overflow-y-auto rounded-studio-card border border-studio-line bg-white p-[17px] shadow-studio lg:block",
           className,
         )}
       >
@@ -142,7 +144,7 @@ export function SectionNav({
       </nav>
 
       {/* Tablet / phone: scrolling chip strip */}
-      <nav aria-label={title} className="studio-no-print -mx-1 overflow-x-auto pb-1 lg:hidden">
+      <nav data-studio-chip-nav aria-label={title} className="studio-no-print sticky top-[var(--studio-header-h,0px)] z-10 -mx-4 overflow-x-auto border-b border-studio-line/60 bg-studio-paper/95 px-3 py-2 backdrop-blur-md sm:-mx-[34px] sm:px-[30px] lg:hidden">
         <ul className="flex w-max gap-1.5 px-1">
           {items.map((item, index) => {
             const isActive = item.id === active;
