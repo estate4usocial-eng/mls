@@ -292,9 +292,9 @@ function Header({ project, stage, price }: { project: PreconProjectDetail; stage
         )}
       </div>
 
-      <div className="shrink-0 rounded-surface border border-gold/40 bg-gold-soft px-5 py-4 md:text-right">
-        <p className="text-display font-semibold leading-none text-ink">{price ?? "TBA"}</p>
-        <p className="mt-1 text-caption font-medium uppercase tracking-wide text-ink-muted">Starting from</p>
+      <div className="shrink-0 md:text-right">
+        <p className="text-caption text-ink-muted">Starting from</p>
+        <p className="text-h2 text-ink">{price ?? "TBA"}</p>
       </div>
     </header>
   );

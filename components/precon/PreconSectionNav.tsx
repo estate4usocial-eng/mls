@@ -66,6 +66,11 @@ export function PreconSectionNav({
         items={sections}
         value={active}
         hrefFor={(id) => `#${id}`}
+        // The tabs' -mb-px underline overlaps the track's hairline, which made
+        // the scrolling strip overflow vertically and show a scrollbar. Clip
+        // the y-axis (pb-px keeps the underline inside the clip) and hide the
+        // horizontal bar; the strip still scrolls by touch / trackpad.
+        className="overflow-y-hidden pb-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       />
     </div>
   );

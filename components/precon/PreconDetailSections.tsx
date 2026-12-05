@@ -114,16 +114,16 @@ export function ProjectDetailsTable({ project, price, sizeLabel }: { project: Pr
   if (rows.length <= 1) return null;
 
   return (
-    <SectionCard id="details" title="Project details" description="Compare the home types, sizes and starting prices available in this community.">
-      <div className="-mx-5 overflow-x-auto sm:mx-0 sm:rounded-control sm:border sm:border-line">
+    <SectionCard id="details" title="Project details" description="Compare the home types, sizes and starting prices available in this community." bodyClassName="p-0 sm:p-0">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[28rem] border-collapse">
-          <thead className="bg-navy text-white">
+          <thead className="border-b border-line">
             <tr>
-              <th scope="col" className="px-4 py-3 text-left text-caption font-semibold uppercase tracking-wide">
+              <th scope="col" className="px-5 py-3 text-left text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
                 Property details
               </th>
               {columns.map((column) => (
-                <th key={column.heading} scope="col" className="px-4 py-3 text-left text-caption font-semibold">
+                <th key={column.heading} scope="col" className="px-4 py-3 text-left text-small font-semibold text-ink">
                   {column.heading}
                 </th>
               ))}
@@ -131,8 +131,8 @@ export function ProjectDetailsTable({ project, price, sizeLabel }: { project: Pr
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((row, index) => (
-              <tr key={row.key} className={index % 2 ? "bg-surface-alt/60" : undefined}>
-                <th scope="row" className={cn(TH, "whitespace-nowrap")}>
+              <tr key={row.key}>
+                <th scope="row" className={cn(TH, "whitespace-nowrap pl-5 font-medium text-ink-muted sm:pl-6")}>
                   {row.label}
                 </th>
                 {columns.map((column) => (
@@ -178,19 +178,20 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
   return (
     <SectionCard
       id="deposit"
+      bodyClassName={structured ? "p-0 sm:p-0" : undefined}
       title="Deposit / payment schedule"
       description={total ? `${total} total deposit` : "Prices and deposit structures are subject to change without prior notice."}
     >
       {structured ? (
-        <div className="-mx-5 overflow-x-auto sm:mx-0 sm:rounded-control sm:border sm:border-line">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[24rem] border-collapse">
-            <thead className="bg-navy text-white">
+            <thead className="border-b border-line">
               <tr>
-                <th scope="col" className="px-4 py-3 text-left text-caption font-semibold uppercase tracking-wide">
+                <th scope="col" className="px-5 py-3 text-left text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
                   When
                 </th>
                 {plans.map((plan, index) => (
-                  <th key={`${plan.title}-${index}`} scope="col" className="px-4 py-3 text-right text-caption font-semibold">
+                  <th key={`${plan.title}-${index}`} scope="col" className="px-4 py-3 text-right text-small font-semibold text-ink sm:px-6">
                     {plan.title}
                   </th>
                 ))}
@@ -198,8 +199,8 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
             </thead>
             <tbody className="divide-y divide-line">
               {milestones.map((milestone, index) => (
-                <tr key={milestone} className={index % 2 ? "bg-surface-alt/60" : undefined}>
-                  <th scope="row" className={TH}>
+                <tr key={milestone}>
+                  <th scope="row" className={cn(TH, "pl-5 font-medium text-ink-muted sm:pl-6")}>
                     {milestone}
                   </th>
                   {plans.map((plan, p) => {
@@ -225,7 +226,7 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
           ))}
         </ol>
       )}
-      {total ? <p className="mt-3 text-caption text-ink-muted">Prices and deposit structures are subject to change without prior notice.</p> : null}
+      {total ? <p className={cn("text-caption text-ink-muted", structured ? "border-t border-line px-5 py-3 sm:px-6" : "mt-3")}>Prices and deposit structures are subject to change without prior notice.</p> : null}
     </SectionCard>
   );
 }
