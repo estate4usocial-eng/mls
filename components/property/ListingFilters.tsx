@@ -32,6 +32,7 @@ import { SideSheet } from "@/components/ui/SideSheet";
 import { Tabs } from "@/components/ui/Tabs";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { useIsClient } from "@/lib/hooks/useIsClient";
 import { parseTransactionParam, withTransactionType } from "@/lib/queries/listingsSearch";
 import { cn } from "@/lib/utils/cn";
 import {
@@ -497,6 +498,7 @@ export function ListingFilters({
   const { navigate } = usePendingNavigation();
   const params = usePendingSearchParams();
   const { user, openAuth } = useAuth();
+  const isClient = useIsClient();
 
   const urlQuery = paramGet(params, "search", "q");
   const [search, setSearch] = useState(urlQuery);
@@ -1488,7 +1490,7 @@ export function ListingFilters({
       )}
 
       {/* Portal out of sticky/blur so position:fixed binds to the viewport. */}
-      {typeof document !== "undefined" &&
+      {isClient &&
         createPortal(
           <div
             className={cn(
