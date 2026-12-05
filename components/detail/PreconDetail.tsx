@@ -5,15 +5,18 @@ import { Suspense } from "react";
 import { ListingActionBar } from "@/components/listing/ListingActionBar";
 import { PreconActivityTracker } from "@/components/precon/PreconActivityTracker";
 import { PreconSectionNav } from "@/components/precon/PreconSectionNav";
+import { BuyerInfoSection } from "@/components/precon/PreconSections";
 import {
-  AmenitiesSection,
-  BuyerInfoSection,
-  DepositSection,
-  FeaturesSection,
-  HomeCollectionsSection,
-  IncentivesSection,
-  NearbySection,
-} from "@/components/precon/PreconSections";
+  AmenityCards,
+  CheckSection,
+  ClosingCta,
+  DepositSchedule,
+  EnquiryBand,
+  PreconStats,
+  ProjectDetailsTable,
+  type SiteContact,
+} from "@/components/precon/PreconDetailSections";
+import { PreconDocumentCards } from "@/components/precon/PreconDocumentCards";
 import { SimilarPrecon } from "@/components/precon/SimilarPrecon";
 import { PreconLocationMap } from "@/components/precon/PreconLocationMap";
 import { ProjectAssignments } from "@/components/assignments/ProjectAssignments";
@@ -21,7 +24,7 @@ import { Gallery } from "@/components/property/Gallery";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ArticleBody } from "@/components/studio/ArticleBody";
 import { Badge } from "@/components/ui/Badge";
-import { KeyFacts, SectionCard } from "@/components/ui/SectionCard";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { ApiError } from "@/lib/api/client";
 import {
   getPreconProject,
@@ -34,7 +37,8 @@ import {
   preconDescription,
   preconJsonLd,
 } from "@/lib/precon/seo";
-import { formatDate, formatNumber, formatPrice, formatSqft } from "@/lib/utils/format";
+import { getChromeDocument } from "@/lib/site/load";
+import { formatDate, formatPrice, formatSqft } from "@/lib/utils/format";
 
 /**
  * Mirrors the property detail route's error handling: null only when the
@@ -78,8 +82,17 @@ export async function preconMetadata(id: string): Promise<Metadata> {
   };
 }
 
+/** Brokerage phone / email for the call-to-action buttons; the page works without them. */
+async function loadContact(): Promise<SiteContact | null> {
+  try {
+    return (await getChromeDocument())?.contact ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function PreconDetail({ segment }: { segment: string }) {
-  const project = await load(segment);
+  const [project, contact] = await Promise.all([load(segment), loadContact()]);
   if (!project) notFound();
 
   // `/property/precon-{id}-{slug}` is canonical; the bare id (old links) or a
@@ -90,38 +103,22 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const stage = salesStageLabel(project.salesStage);
   const price = project.priceDisplay ?? (project.price ? formatPrice(project.price) : null);
   const unit = project.areaUnit;
-
   const hasMap = project.latitude !== null && project.longitude !== null;
-  const sizeLabel =
-    project.areaRange
-      ? `${project.areaRange} ${unit}`
-      : project.area !== null
-        ? formatSqft(project.area)
-        : null;
+  const sizeLabel = project.areaRange ? `${project.areaRange} ${unit}` : project.area ? formatSqft(project.area) : null;
+  const features = project.interiorFeatures.length > 0 || project.exteriorFeatures.length > 0;
+  const amenities = project.amenities.length > 0 || project.communityHighlights.length > 0 || project.nearbyPlaces.length > 0;
+  const hasDocuments = Object.values(project.documents).some(Boolean) || project.attachmentsDocuments.length > 0;
 
   const sections = [
-    { id: "facts", label: "Key facts", show: true },
-    { id: "about", label: "About", show: Boolean(project.overviewHtml || project.excerpt) },
-    { id: "location", label: "Location", show: hasMap },
+    { id: "about", label: "Description", show: Boolean(project.overviewHtml || project.excerpt) },
+    { id: "details", label: "Project details", show: true },
     { id: "deposit", label: "Deposits", show: project.depositPlans.length > 0 },
     { id: "incentives", label: "Incentives", show: project.incentives.length > 0 },
-    { id: "collections", label: "Home collections", show: project.homeCollections.length > 0 },
-    {
-      id: "amenities",
-      label: "Amenities",
-      show: project.amenities.length > 0 || project.communityHighlights.length > 0,
-    },
-    {
-      id: "features",
-      label: "Features",
-      show: project.interiorFeatures.length > 0 || project.exteriorFeatures.length > 0,
-    },
-    { id: "nearby", label: "Nearby", show: project.nearbyPlaces.length > 0 },
-    {
-      id: "buyer",
-      label: "Buyer info",
-      show: project.buyerInformation.length > 0 || project.purchaseNotes.length > 0,
-    },
+    { id: "features", label: "Key features", show: features },
+    { id: "amenities", label: "Amenities", show: amenities },
+    { id: "location", label: "Location", show: hasMap },
+    { id: "documents", label: "Documents", show: hasDocuments },
+    { id: "buyer", label: "Buyer info", show: project.buyerInformation.length > 0 || project.purchaseNotes.length > 0 },
   ]
     .filter((section) => section.show)
     .map(({ id, label }) => ({ id, label }));
@@ -132,21 +129,23 @@ export async function PreconDetail({ segment }: { segment: string }) {
       <PreconActivityTracker projectId={project.id} />
 
       <nav aria-label="Breadcrumb" className="mb-5">
-        <Link
-          href="/listings?transaction_type=precon"
-          className="inline-flex items-center gap-1.5 text-small text-ink-muted transition-colors hover:text-ink"
-        >
-          <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path
-              d="M14.25 9H3.75M9 14.25 3.75 9 9 3.75"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Back to preconstruction
-        </Link>
+        <ol className="flex flex-wrap items-center gap-1.5 text-small text-ink-muted">
+          <li>
+            <Link href="/" className="hover:text-ink">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link href="/listings?transaction_type=precon" className="hover:text-ink">
+              Pre-construction
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="max-w-[16rem] truncate text-ink">
+            {project.title}
+          </li>
+        </ol>
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
@@ -161,56 +160,55 @@ export async function PreconDetail({ segment }: { segment: string }) {
           </div>
 
           <div className="mt-6">
+            <PreconStats
+              items={[
+                { label: "Bedrooms", value: project.bedroomRange },
+                { label: "Bathrooms", value: project.bathroomRange },
+                { label: unit === "sq ft" ? "Sq. ft." : unit, value: project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null) },
+                { label: "Garage / parking", value: project.garageCount },
+              ]}
+            />
+          </div>
+
+          <div className="mt-6">
             <PreconSectionNav sections={sections} />
           </div>
 
           <div className="mt-6 space-y-6">
-            <SectionCard id="facts" title="Key facts">
-              <KeyFacts
-                items={[
-                  { label: "Developer", value: project.developer },
-                  { label: "Address", value: project.address },
-                  { label: "City", value: project.city },
-                  { label: "Neighbourhood / Community", value: project.neighbourhood },
-                  { label: "Size (sq. ft.)", value: sizeLabel },
-                  { label: "Maintenance fees", value: project.maintenanceFees },
-                  { label: "Signing amount", value: project.signingAmount },
-                  { label: "Estimated occupancy / completion", value: project.occupancy },
-                  { label: "Ownership type", value: project.ownershipType },
-                  { label: "Home types", value: project.propertyTypes.join(", ") || null },
-                  { label: "Stories", value: project.stories },
-                  { label: "Basement", value: project.basement },
-                  { label: "Sales stage", value: stage },
-                  { label: "Style", value: project.propertyStyle },
-                  { label: "Starting price", value: price },
-                  { label: "Bedrooms", value: project.bedroomRange },
-                  { label: "Bathrooms", value: project.bathroomRange },
-                  { label: "Parking", value: project.garageCount },
-                  {
-                    label: "Lot size",
-                    value: project.lotSize !== null ? formatNumber(project.lotSize) : null,
-                  },
-                  { label: "Total deposit", value: project.depositTotal },
-                  { label: "Location", value: project.location },
-                ]}
-              />
-            </SectionCard>
-
             {(project.overviewHtml || project.excerpt) && (
-              <SectionCard id="about" title="About this project">
+              <SectionCard id="about" title="Project description">
                 {project.overviewHtml ? (
                   // WordPress HTML: sanitized in ArticleBody, never rendered raw.
                   <ArticleBody html={project.overviewHtml} emptyMessage="" />
                 ) : (
-                  <p className="whitespace-pre-line text-body leading-relaxed text-ink-soft">
-                    {project.excerpt}
-                  </p>
+                  <p className="whitespace-pre-line text-body leading-relaxed text-ink-soft">{project.excerpt}</p>
                 )}
               </SectionCard>
             )}
 
+            <EnquiryBand contact={contact} title={project.title} />
+
+            <ProjectDetailsTable project={project} price={price} sizeLabel={sizeLabel} />
+            <DepositSchedule plans={project.depositPlans} total={project.depositTotal} />
+            <CheckSection
+              id="incentives"
+              title="Included incentives"
+              description="Offered by the developer for this release."
+              tone="gold"
+              groups={[{ items: project.incentives }]}
+            />
+            <CheckSection
+              id="features"
+              title="Key features"
+              groups={[
+                { heading: "Interior", items: project.interiorFeatures },
+                { heading: "Exterior", items: project.exteriorFeatures },
+              ]}
+            />
+            <AmenityCards amenities={project.amenities} highlights={project.communityHighlights} nearby={project.nearbyPlaces} />
+
             {hasMap && (
-              <SectionCard id="location" title="Location">
+              <SectionCard id="location" title="Location" description={project.location ?? undefined}>
                 <PreconLocationMap
                   latitude={project.latitude}
                   longitude={project.longitude}
@@ -220,43 +218,18 @@ export async function PreconDetail({ segment }: { segment: string }) {
               </SectionCard>
             )}
 
-            <DepositSection plans={project.depositPlans} total={project.depositTotal} />
-            <IncentivesSection incentives={project.incentives} />
-            <HomeCollectionsSection
-              collections={project.homeCollections}
-              projectId={project.id}
-              hasFloorPlan={project.documents.floorPlan}
-            />
-            <AmenitiesSection
-              amenities={project.amenities}
-              highlights={project.communityHighlights}
-            />
-            <FeaturesSection
-              interior={project.interiorFeatures}
-              exterior={project.exteriorFeatures}
-            />
-            <NearbySection places={project.nearbyPlaces} />
+            <PreconDocumentCards projectId={project.id} documents={project.documents} files={project.attachmentsDocuments} />
             <BuyerInfoSection info={project.buyerInformation} notes={project.purchaseNotes} />
           </div>
 
           <p className="mt-10 text-caption text-ink-subtle">
-            Preconstruction details, pricing and availability are provided by the
-            developer and are subject to change without notice.
-            {project.updatedAt ? (
-              <>
-                {" "}
-                Last listing updated {formatDate(project.updatedAt)}.
-              </>
-            ) : null}
+            Preconstruction details, pricing and availability are provided by the developer and are subject to change without notice.
+            {project.updatedAt ? <> Last listing updated {formatDate(project.updatedAt)}.</> : null}
           </p>
         </div>
 
         <aside className="lg:sticky lg:top-28 lg:h-fit">
-          <ListingActionBar
-            projectId={project.id}
-            title={project.title}
-            documents={project.documents}
-          />
+          <ListingActionBar projectId={project.id} title={project.title} documents={project.documents} />
         </aside>
       </div>
 
@@ -266,59 +239,63 @@ export async function PreconDetail({ segment }: { segment: string }) {
       <Suspense fallback={null}>
         <SimilarPrecon projectId={project.id} />
       </Suspense>
+
+      <ClosingCta contact={contact} />
     </article>
   );
 }
 
-function Header({
-  project,
-  stage,
-  price,
-}: {
-  project: PreconProjectDetail;
-  stage: string | null;
-  price: string | null;
-}) {
-  // Stat chips (HomeAtlasUI PropertyDetailPage L247-259); missing ranges drop out.
-  const chips = [
-    project.bedroomRange && `${project.bedroomRange} bed`,
-    project.bathroomRange && `${project.bathroomRange} bath`,
-    project.areaRange && `${project.areaRange} ${project.areaUnit}`,
-    project.occupancy && `Occupancy ${project.occupancy}`,
-  ].filter((chip): chip is string => Boolean(chip));
+function Header({ project, stage, price }: { project: PreconProjectDetail; stage: string | null; price: string | null }) {
+  const community = project.neighbourhood;
+  const showCommunityInTitle = community && !project.title.toLowerCase().includes(community.toLowerCase());
+  const address = [project.address, project.address?.includes(project.city ?? "\u0000") ? null : project.city].filter(Boolean).join(", ") || project.location;
+  const meta = [
+    { label: "Closing", value: project.occupancy },
+    { label: "Community", value: community },
+    { label: "Ownership", value: project.ownershipType },
+    { label: "Developer", value: project.developer },
+  ].filter((item): item is { label: string; value: string } => Boolean(item.value));
 
   return (
-    <header>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          {stage && <Badge tone="navy">{stage}</Badge>}
-          <h1 className="mt-3 text-h1 text-ink">{project.title}</h1>
-          {project.developer && (
-            <p className="mt-1 text-small font-medium text-ink-soft">By {project.developer}</p>
-          )}
-          {(project.address || project.location) && (
-            <p className="mt-1 text-small text-ink-muted">{project.address ?? project.location}</p>
-          )}
+    <header className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          {stage && <Badge tone="positive">{stage}</Badge>}
+          {project.propertyTypes.slice(0, 3).map((type) => (
+            <Badge key={type} tone="neutral">
+              {type}
+            </Badge>
+          ))}
         </div>
-
-        <div className="text-left sm:text-right">
-          <p className="text-caption text-ink-muted">Starting from</p>
-          <p className="text-display text-ink">{price ?? "TBA"}</p>
-        </div>
+        <h1 className="mt-3 text-h1 text-ink">
+          {project.title}
+          {showCommunityInTitle ? <span className="text-ink-muted">, {community}</span> : null}
+        </h1>
+        {address && (
+          <p className="mt-1.5 flex items-start gap-1.5 text-small text-ink-muted">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="mt-0.5 shrink-0">
+              <path d="M12 21s-7-6.2-7-11.5a7 7 0 1 1 14 0C19 14.8 12 21 12 21Z" stroke="currentColor" strokeWidth="1.6" />
+              <circle cx="12" cy="9.5" r="2.5" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+            {address}
+          </p>
+        )}
+        {meta.length > 0 && (
+          <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-small">
+            {meta.map((item) => (
+              <div key={item.label} className="flex gap-1.5">
+                <dt className="text-ink-muted">{item.label}:</dt>
+                <dd className="font-medium text-ink">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
 
-      {chips.length > 0 && (
-        <ul className="mt-5 flex flex-wrap gap-2">
-          {chips.map((chip) => (
-            <li
-              key={chip}
-              className="rounded-control border border-line bg-surface-alt px-3 py-1.5 text-caption font-medium text-ink"
-            >
-              {chip}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="shrink-0 rounded-surface border border-gold/40 bg-gold-soft px-5 py-4 md:text-right">
+        <p className="text-display font-semibold leading-none text-ink">{price ?? "TBA"}</p>
+        <p className="mt-1 text-caption font-medium uppercase tracking-wide text-ink-muted">Starting from</p>
+      </div>
     </header>
   );
 }

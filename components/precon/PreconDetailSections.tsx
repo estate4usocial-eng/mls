@@ -1,0 +1,402 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { SectionCard } from "@/components/ui/SectionCard";
+import type { PreconProjectDetail } from "@/lib/api/preconstruction";
+import type { DepositPlan, NearbyPlace } from "@/lib/precon/parse";
+import { cn } from "@/lib/utils/cn";
+import { formatNumber } from "@/lib/utils/format";
+
+/*
+ * Sections of the pre-con detail page, laid out like the project sheet the
+ * team sends buyers: stats strip, home-type comparison table, deposit
+ * schedule, check-lists, amenity cards and calls to action. Every value comes
+ * from the project record (the Studio pre-con form or the importer's meta);
+ * a row or section with nothing to show is dropped, never filled with "—".
+ */
+
+const TH = "px-4 py-3 text-left text-caption font-semibold text-ink";
+const TD = "px-4 py-3 text-small text-ink-soft";
+
+/* -------------------------------------------------------------------------- */
+/* Stats strip                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function PreconStats({ items }: { items: Array<{ label: string; value: string | null }> }) {
+  const shown = items.filter((item): item is { label: string; value: string } => Boolean(item.value));
+  if (shown.length === 0) return null;
+  return (
+    <dl
+      className={cn(
+        "grid divide-line overflow-hidden rounded-surface border border-line bg-surface",
+        shown.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : shown.length === 3 ? "grid-cols-3" : "grid-cols-2",
+        "divide-x [&>*:nth-child(n+3)]:border-t sm:[&>*:nth-child(n+3)]:border-t-0",
+      )}
+    >
+      {shown.map((item) => (
+        <div key={item.label} className="px-4 py-4 text-center">
+          <dd className="text-h3 font-semibold tabular-nums text-ink">{item.value}</dd>
+          <dt className="mt-0.5 text-caption text-ink-muted">{item.label}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Project details: home-type comparison table                                 */
+/* -------------------------------------------------------------------------- */
+
+interface Column {
+  heading: string;
+  values: Record<string, string | null>;
+}
+
+/**
+ * One column per home collection (when the project has them), else a single
+ * column for the project. Project-wide facts (signing amount, ownership…)
+ * repeat in every column, as on the developer's sheet.
+ */
+export function ProjectDetailsTable({ project, price, sizeLabel }: { project: PreconProjectDetail; price: string | null; sizeLabel: string | null }) {
+  const shared: Record<string, string | null> = {
+    signing: project.signingAmount,
+    lot: project.lotSize !== null ? formatNumber(project.lotSize) : null,
+    garage: project.garageCount,
+    ownership: project.ownershipType,
+    floors: project.stories,
+    basement: project.basement,
+    style: project.propertyStyle,
+    maintenance: project.maintenanceFees,
+  };
+
+  const columns: Column[] = project.homeCollections.length
+    ? project.homeCollections.map((collection) => ({
+        heading: collection.name,
+        values: {
+          type: collection.homeType,
+          size: collection.area ? `${collection.area}${/[a-z]/i.test(collection.area) ? "" : ` ${project.areaUnit}`}` : null,
+          beds: collection.bedrooms,
+          baths: collection.bathrooms,
+          price: collection.startingPrice ?? "Contact for price",
+          ...shared,
+        },
+      }))
+    : [
+        {
+          heading: project.propertyTypes.join(" · ") || project.title,
+          values: {
+            type: project.propertyTypes.join(", ") || null,
+            size: sizeLabel,
+            beds: project.bedroomRange,
+            baths: project.bathroomRange,
+            price: price ?? "Contact for price",
+            ...shared,
+          },
+        },
+      ];
+
+  const rows = [
+    { key: "type", label: "Home type" },
+    { key: "size", label: `Size (${project.areaUnit})` },
+    { key: "beds", label: "Bedrooms" },
+    { key: "baths", label: "Bathrooms" },
+    { key: "price", label: "Starting price" },
+    { key: "signing", label: "Signing amount" },
+    { key: "lot", label: "Lot size" },
+    { key: "garage", label: "Garage / parking" },
+    { key: "ownership", label: "Ownership" },
+    { key: "floors", label: "Floors" },
+    { key: "basement", label: "Basement" },
+    { key: "style", label: "Style" },
+    { key: "maintenance", label: "Maintenance fee" },
+  ].filter((row) => columns.some((column) => column.values[row.key]));
+
+  // Only a price row means there is nothing to compare.
+  if (rows.length <= 1) return null;
+
+  return (
+    <SectionCard id="details" title="Project details" description="Compare the home types, sizes and starting prices available in this community.">
+      <div className="-mx-5 overflow-x-auto sm:mx-0 sm:rounded-control sm:border sm:border-line">
+        <table className="w-full min-w-[28rem] border-collapse">
+          <thead className="bg-navy text-white">
+            <tr>
+              <th scope="col" className="px-4 py-3 text-left text-caption font-semibold uppercase tracking-wide">
+                Property details
+              </th>
+              {columns.map((column) => (
+                <th key={column.heading} scope="col" className="px-4 py-3 text-left text-caption font-semibold">
+                  {column.heading}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((row, index) => (
+              <tr key={row.key} className={index % 2 ? "bg-surface-alt/60" : undefined}>
+                <th scope="row" className={cn(TH, "whitespace-nowrap")}>
+                  {row.label}
+                </th>
+                {columns.map((column) => (
+                  <td key={column.heading} className={cn(TD, row.key === "price" && "font-semibold text-ink")}>
+                    {column.values[row.key] ?? <span className="text-ink-subtle">To be confirmed</span>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Deposit / payment schedule                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Plans with amounts become one table: rows are milestones (in order of first
+ * appearance), columns are plans — "With offer · 30 days · 60 days…" across
+ * "30' / 38' / 45' detached". Text-only steps (the `deposit_structure`
+ * fallback) are listed as numbered steps instead.
+ */
+export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total: string | null }) {
+  if (plans.length === 0) return null;
+  const structured = plans.some((plan) => plan.installments.some((step) => step.amount || step.percentage));
+
+  const milestones: string[] = [];
+  for (const plan of plans) {
+    for (const step of plan.installments) {
+      if (!milestones.some((m) => m.toLowerCase() === step.milestone.toLowerCase())) milestones.push(step.milestone);
+    }
+  }
+  const cell = (plan: DepositPlan, milestone: string) => {
+    const step = plan.installments.find((s) => s.milestone.toLowerCase() === milestone.toLowerCase());
+    if (!step) return null;
+    return [step.amount, step.percentage].filter(Boolean).join(" · ") || null;
+  };
+
+  return (
+    <SectionCard
+      id="deposit"
+      title="Deposit / payment schedule"
+      description={total ? `${total} total deposit` : "Prices and deposit structures are subject to change without prior notice."}
+    >
+      {structured ? (
+        <div className="-mx-5 overflow-x-auto sm:mx-0 sm:rounded-control sm:border sm:border-line">
+          <table className="w-full min-w-[24rem] border-collapse">
+            <thead className="bg-navy text-white">
+              <tr>
+                <th scope="col" className="px-4 py-3 text-left text-caption font-semibold uppercase tracking-wide">
+                  When
+                </th>
+                {plans.map((plan, index) => (
+                  <th key={`${plan.title}-${index}`} scope="col" className="px-4 py-3 text-right text-caption font-semibold">
+                    {plan.title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {milestones.map((milestone, index) => (
+                <tr key={milestone} className={index % 2 ? "bg-surface-alt/60" : undefined}>
+                  <th scope="row" className={TH}>
+                    {milestone}
+                  </th>
+                  {plans.map((plan, p) => {
+                    const value = cell(plan, milestone);
+                    return (
+                      <td key={p} className={cn(TD, "text-right tabular-nums", value ? "font-semibold text-ink" : "text-ink-subtle")}>
+                        {value ?? "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ol className="space-y-2">
+          {plans.flatMap((plan) => plan.installments).map((step, index) => (
+            <li key={`${step.milestone}-${index}`} className="flex items-start gap-3 rounded-control border border-line px-4 py-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-navy text-caption font-semibold text-white">{index + 1}</span>
+              <span className="text-small text-ink">{step.milestone}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {total ? <p className="mt-3 text-caption text-ink-muted">Prices and deposit structures are subject to change without prior notice.</p> : null}
+    </SectionCard>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Check-lists: incentives, key features                                       */
+/* -------------------------------------------------------------------------- */
+
+export function CheckSection({
+  id,
+  title,
+  description,
+  groups,
+  tone = "default",
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  groups: Array<{ heading?: string; items: string[] }>;
+  tone?: "default" | "gold";
+}) {
+  const shown = groups.filter((group) => group.items.length > 0);
+  if (shown.length === 0) return null;
+  return (
+    <SectionCard id={id} title={title} description={description}>
+      <div className="space-y-5">
+        {shown.map((group, index) => (
+          <div key={group.heading ?? index}>
+            {group.heading && shown.length > 1 ? <h3 className="mb-2.5 text-small font-semibold text-ink">{group.heading}</h3> : null}
+            <ul className="grid gap-2.5 sm:grid-cols-2">
+              {group.items.map((item) => (
+                <li
+                  key={item}
+                  className={cn(
+                    "flex items-start gap-3 rounded-control px-3.5 py-3 text-small text-ink",
+                    tone === "gold" ? "bg-gold-soft" : "border border-line bg-surface",
+                  )}
+                >
+                  <Tick />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Amenities                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export function AmenityCards({ amenities, highlights, nearby }: { amenities: string[]; highlights: string[]; nearby: NearbyPlace[] }) {
+  const cards: Array<{ title: string; description: string | null }> = [
+    ...amenities.map((title) => ({ title, description: null })),
+    ...highlights.filter((h) => !amenities.includes(h)).map((title) => ({ title, description: null })),
+    ...nearby.map((place) => ({
+      title: place.name,
+      description: [place.category, place.travelTime].filter(Boolean).join(" · ") || null,
+    })),
+  ];
+  if (cards.length === 0) return null;
+  return (
+    <SectionCard id="amenities" title="Amenities" description="What's in and around the community.">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((card, index) => (
+          <li key={`${card.title}-${index}`} className="flex items-start gap-3 rounded-control border border-line bg-surface p-4">
+            <Tick />
+            <div className="min-w-0">
+              <p className="text-small font-semibold text-ink">{card.title}</p>
+              {card.description ? <p className="mt-0.5 text-caption text-ink-muted">{card.description}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Calls to action                                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface SiteContact {
+  email?: string;
+  phones?: Array<{ label: string; display: string }>;
+}
+
+const telHref = (display: string) => `tel:${display.replace(/[^\d+]/g, "")}`;
+
+export function EnquiryBand({ contact, title }: { contact: SiteContact | null; title: string }) {
+  const phone = contact?.phones?.[0];
+  const email = contact?.email;
+  return (
+    <section aria-labelledby="enquiry-heading" className="rounded-surface bg-navy px-5 py-6 text-white sm:px-7">
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="max-w-xl">
+          <h2 id="enquiry-heading" className="text-h3 text-white">
+            Interested in this property?
+          </h2>
+          <p className="mt-1 text-small text-white/75">Get current availability, floor plans, pricing and project details from our team.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <CtaLink href="#documents" variant="gold">
+            Get floor plans &amp; pricing
+          </CtaLink>
+          {phone ? (
+            <CtaLink href={telHref(phone.display)} variant="outline">
+              Call {phone.display}
+            </CtaLink>
+          ) : null}
+          {email ? (
+            <CtaLink href={`mailto:${email}?subject=${encodeURIComponent(`Project enquiry: ${title}`)}`} variant="outline">
+              Email us
+            </CtaLink>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ClosingCta({ contact }: { contact: SiteContact | null }) {
+  const phone = contact?.phones?.[0];
+  return (
+    <section aria-labelledby="closing-cta-heading" className="mt-12 rounded-surface border border-line bg-surface-alt px-5 py-8 text-center sm:px-8">
+      <h2 id="closing-cta-heading" className="text-h2 text-ink">
+        Interested in another location?
+      </h2>
+      <p className="mx-auto mt-1 max-w-lg text-small text-ink-muted">Browse every pre-construction project we represent, or talk to our team about what&rsquo;s coming next.</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <CtaLink href="/listings?transaction_type=precon" variant="navy">
+          Browse pre-construction
+        </CtaLink>
+        {phone ? (
+          <CtaLink href={telHref(phone.display)} variant="plain">
+            Call us now · {phone.display}
+          </CtaLink>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function CtaLink({ href, variant, children }: { href: string; variant: "gold" | "outline" | "navy" | "plain"; children: ReactNode }) {
+  const className = cn(
+    "inline-flex h-11 items-center justify-center rounded-control px-4 text-small font-semibold transition-colors",
+    variant === "gold" && "bg-gold text-ink hover:bg-gold-deep",
+    variant === "outline" && "border border-white/40 text-white hover:bg-white/10",
+    variant === "navy" && "bg-navy text-white hover:bg-navy-deep",
+    variant === "plain" && "border border-line bg-surface text-ink hover:border-navy",
+  );
+  return href.startsWith("/") ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  );
+}
+
+function Tick() {
+  return (
+    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-positive text-white" aria-hidden="true">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+        <path d="M2.5 6.2 4.9 8.5 9.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
