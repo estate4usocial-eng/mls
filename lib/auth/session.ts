@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { mapUser } from "@/lib/api/mappers";
+import { isTokenExpiring, tokenExpiresAt } from "@/lib/auth/jwt";
 import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
 import type { AuthUser } from "@/lib/types/domain";
 
@@ -132,25 +133,64 @@ export async function refreshAccessToken(): Promise<string | null> {
  */
 export const getCurrentUser = cache(loadCurrentUser);
 
+/*
+ * Short-lived profile memo, shared across requests on this server instance.
+ *
+ * Every Studio navigation and every /api/studio/* call resolves the user, and
+ * without this each one paid a full backend round trip to /api/auth/profile/
+ * before it could start on its real data. Keyed by the access token itself, so
+ * one person can never be served another's profile, and an entry never
+ * outlives its token. The trade-off: a role change made on the Team page can
+ * take up to PROFILE_TTL_MS to reach a session that is already signed in.
+ * Backend endpoints still check permissions on every call regardless.
+ */
+const PROFILE_TTL_MS = 60_000;
+const PROFILE_CACHE_MAX = 500;
+const profileCache = new Map<string, { user: AuthUser; until: number }>();
+
+function cachedProfile(token: string): AuthUser | null {
+  const hit = profileCache.get(token);
+  if (!hit) return null;
+  if (hit.until > Date.now()) return hit.user;
+  profileCache.delete(token);
+  return null;
+}
+
+function rememberProfile(token: string, user: AuthUser) {
+  if (profileCache.size >= PROFILE_CACHE_MAX) {
+    const oldest = profileCache.keys().next().value;
+    if (oldest !== undefined) profileCache.delete(oldest);
+  }
+  const expires = tokenExpiresAt(token) ?? Number.POSITIVE_INFINITY;
+  profileCache.set(token, { user, until: Math.min(Date.now() + PROFILE_TTL_MS, expires) });
+}
+
+async function fetchProfile(token: string): Promise<AuthUser> {
+  const cached = cachedProfile(token);
+  if (cached) return cached;
+  const user = mapUser(await apiFetch<BackendUserProfile>("/api/auth/profile/", { token }));
+  rememberProfile(token, user);
+  return user;
+}
+
 async function loadCurrentUser(): Promise<AuthUser | null> {
   let token = await getAccessToken();
-  if (!token) {
-    token = await refreshAccessToken();
+  // An expired access token would only earn a 401 and a second round trip;
+  // its `exp` says so up front, so refresh first. (proxy.ts normally does this
+  // before the render even starts, where the new cookie can be saved.)
+  if (!token || isTokenExpiring(token)) {
+    token = (await refreshAccessToken()) ?? null;
     if (!token) return null;
   }
 
   try {
-    const profile = await apiFetch<BackendUserProfile>("/api/auth/profile/", { token });
-    return mapUser(profile);
+    return await fetchProfile(token);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       const refreshed = await refreshAccessToken();
       if (!refreshed) return null;
       try {
-        const profile = await apiFetch<BackendUserProfile>("/api/auth/profile/", {
-          token: refreshed,
-        });
-        return mapUser(profile);
+        return await fetchProfile(refreshed);
       } catch {
         return null;
       }
