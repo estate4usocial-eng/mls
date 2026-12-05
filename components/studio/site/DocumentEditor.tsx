@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { StudioAlert, studioStickyTop } from "@/components/studio/chrome";
+import { StatusBadge } from "@/components/studio/ui/Badge";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
+import { cn } from "@/lib/utils/cn";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
@@ -56,6 +59,34 @@ export function DocumentEditor({
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [previewExtra, setPreviewExtra] = useState<Record<string, unknown>>({});
   const [previewOpen, setPreviewOpen] = useState(false);
+  const loaded = record !== null && draft !== null;
+  const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const saveRef = useRef<() => void>(() => {});
+
+  // Publish the sticky bar's height (list panels stick below it) and wire
+  // Ctrl/⌘+S to "Save draft".
+  useEffect(() => {
+    const el = bar.current;
+    const host = root.current;
+    if (!el || !host) return;
+    const sync = () => host.style.setProperty("--studio-header-h", `${el.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+    // The bar only exists once the document has loaded (skeleton before).
+  }, [loaded]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function flash(message: string) {
     setNotice(message);
@@ -190,6 +221,12 @@ export function DocumentEditor({
     );
   }
 
+  useEffect(() => {
+    saveRef.current = () => {
+      if (!busy && unsaved) void save();
+    };
+  });
+
   if (documentQuery.isPending || (record && draft === null)) {
     return <SiteEditorSkeleton homepage={skeleton === "homepage"} />;
   }
@@ -206,52 +243,51 @@ export function DocumentEditor({
     : record.dirty
       ? "Draft saved. Visitors still see the last published version."
       : "This matches what visitors see right now.";
+  const badge = unsaved ? (
+    <StatusBadge tone="warning">Unsaved changes</StatusBadge>
+  ) : record.dirty ? (
+    <StatusBadge tone="info">Draft — not published</StatusBadge>
+  ) : (
+    <StatusBadge tone="success">Published</StatusBadge>
+  );
 
   return (
-    <div className="space-y-6">
-      <StudioPage
-        title={title}
-        description={lede}
-        toolbar={
-          <>
-            {busyLabel ? (
-              <span className="text-caption text-ink-muted" aria-live="polite">
-                {busyLabel}
-              </span>
-            ) : null}
-            <StudioButton type="button" variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={previewOpen} disabled={busy} onClick={() => setPreviewOpen(true)}>
-              Open preview
-            </StudioButton>
-            <StudioButton type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()}>
-              {busyLabel === "Saving draft…" ? "Saving…" : "Save draft"}
-            </StudioButton>
-            <StudioButton type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
-              {busyLabel === "Publishing…" ? "Publishing…" : "Publish to the site"}
-            </StudioButton>
-          </>
-        }
-        note={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={`flex items-center gap-2 text-small ${unsaved ? "font-medium text-ink" : "text-ink-muted"}`}>
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${unsaved ? "bg-gold-deep" : record.dirty ? "bg-navy" : "bg-positive"}`}
-              aria-hidden="true"
-            />
-            {status}
-            {invalid ? " Fix the notes in red before you publish." : ""}
-          </p>
-          <StudioButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy || (!unsaved && !record.dirty)}
-            onClick={() => void discardDraft()}
-          >
-            Discard draft
-          </StudioButton>
-        </div>
-        }
-      />
+    <div ref={root} className="min-w-0 space-y-5">
+      <div ref={bar} data-studio-sticky-header className={cn(studioStickyTop, "studio-no-print py-3")}>
+        <PageHeader
+          title={title}
+          meta={badge}
+          actions={
+            <>
+              {busyLabel ? (
+                <span className="text-caption text-studio-muted" aria-live="polite">
+                  {busyLabel}
+                </span>
+              ) : null}
+              <StudioButton type="button" variant="ghost" size="sm" disabled={busy || (!unsaved && !record.dirty)} onClick={() => void discardDraft()}>
+                Discard draft
+              </StudioButton>
+              <StudioButton type="button" variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={previewOpen} disabled={busy} onClick={() => setPreviewOpen(true)}>
+                Preview
+              </StudioButton>
+              <StudioButton type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()} title="Save draft (Ctrl+S)">
+                {busyLabel === "Saving draft…" ? "Saving…" : "Save draft"}
+              </StudioButton>
+              <StudioButton type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
+                {busyLabel === "Publishing…" ? "Publishing…" : "Publish to the site"}
+              </StudioButton>
+            </>
+          }
+        />
+      </div>
+      <div className="-mt-1 space-y-1">
+        <p className="max-w-3xl text-small text-studio-muted">{lede}</p>
+        <p className={cn("flex items-center gap-2 text-caption", unsaved ? "font-medium text-studio-ink" : "text-studio-muted")}>
+          <span className={cn("h-1.5 w-1.5 rounded-full", unsaved ? "bg-studio-warning" : record.dirty ? "bg-[#4a7aa6]" : "bg-studio-success")} aria-hidden />
+          {status}
+          {invalid ? <span className="text-studio-danger"> Fix the notes in red before you publish.</span> : null}
+        </p>
+      </div>
       <div aria-live="polite" className="space-y-3">
         {notice ? (
           <p className="rounded-control border border-positive/30 bg-positive-soft px-3.5 py-2.5 text-small text-positive">
