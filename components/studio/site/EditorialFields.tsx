@@ -1,6 +1,7 @@
 "use client";
 
-import { StudioSelect } from "@/components/studio/StudioSelect";
+import { useId } from "react";
+import { IncentiveGlyph } from "@/components/studio/editorial/incentiveIcons";
 import {
   FIELD_HINTS,
   FIELD_LABELS,
@@ -8,8 +9,39 @@ import {
   INCENTIVE_ICONS,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { Input } from "@/components/ui/Field";
+import { NumberBadge } from "@/components/studio/ui/Badge";
+import { UploadZone } from "@/components/studio/ui/UploadZone";
 import { Switch } from "@/components/ui/Switch";
+import { cn } from "@/lib/utils/cn";
+
+const inputClass =
+  "h-10 w-full rounded-lg border border-studio-input bg-white px-3 text-small text-studio-ink outline-none transition-colors placeholder:text-studio-subtle hover:border-studio-subtle focus:border-studio-accent-dark disabled:cursor-not-allowed disabled:bg-studio-soft disabled:text-studio-subtle";
+
+const LINK_FIELDS = new Set(["source_url", "website_url", "url", "image_url", "logo_url"]);
+const VISIBILITY_FIELDS = new Set(["is_active", "is_hidden", "display_order"]);
+const WIDE_FIELDS = new Set(["description", "source_url", "website_url", "url"]);
+
+type Group = { key: string; title: string; description: string; fields: string[] };
+
+function isToggle(field: string, values: Record<string, unknown>) {
+  return typeof values[field] === "boolean" || field === "is_active" || field === "is_hidden";
+}
+
+function groupFields(fields: string[], values: Record<string, unknown>): Group[] {
+  const content: string[] = [];
+  const links: string[] = [];
+  const visibility: string[] = [];
+  for (const field of fields) {
+    if (VISIBILITY_FIELDS.has(field) || isToggle(field, values)) visibility.push(field);
+    else if (LINK_FIELDS.has(field)) links.push(field);
+    else content.push(field);
+  }
+  return [
+    { key: "content", title: "Content", description: "What visitors read on the homepage card.", fields: content },
+    { key: "links", title: "Links & media", description: "Where the card points, and the picture it shows.", fields: links },
+    { key: "visibility", title: "Visibility & order", description: "Whether it shows, and where it sits in the list.", fields: visibility },
+  ].filter((group) => group.fields.length > 0);
+}
 
 export function EditorialFields({
   resource,
@@ -28,105 +60,173 @@ export function EditorialFields({
   onChange: (field: string, value: unknown) => void;
   onUpload?: (field: string, file: File) => void;
 }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {fields.map((field) => {
-        const label = FIELD_LABELS[field] || field;
-        if (typeof values[field] === "boolean" || field === "is_active" || field === "is_hidden") {
-          return (
-            <label
-              key={field}
-              className="flex items-center justify-between gap-4 rounded-control border border-line px-4 py-3 sm:col-span-2"
-            >
-              <span>
-                <span className="block text-small font-medium text-ink">{label}</span>
-                {FIELD_HINTS[field] ? (
-                  <span className="mt-0.5 block text-caption text-ink-muted">{FIELD_HINTS[field]}</span>
-                ) : null}
-              </span>
-              <Switch
-                aria-label={label}
-                checked={Boolean(values[field])}
-                disabled={disabled}
-                onCheckedChange={(checked) => onChange(field, checked)}
-              />
-            </label>
-          );
-        }
-        if (field === "icon" && resource === "incentives") {
-          return (
-            <label key={field} className="block text-small font-medium text-ink">
+  const baseId = useId();
+  const groups = groupFields(fields, values);
+
+  function renderField(field: string) {
+    const label = FIELD_LABELS[field] || field;
+    const hint = FIELD_HINTS[field];
+    const id = `${baseId}-${field}`;
+
+    if (isToggle(field, values)) {
+      const on = Boolean(values[field]);
+      return (
+        <div
+          key={field}
+          className={cn(
+            "col-span-full flex items-center justify-between gap-4 rounded-[10px] border px-3.5 py-3 transition-colors",
+            on ? "border-studio-line bg-studio-soft" : "border-studio-line-soft bg-white",
+          )}
+        >
+          <span className="min-w-0">
+            <span id={`${id}-label`} className="block text-small font-semibold text-studio-ink">
               {label}
-              <StudioSelect
-                className="mt-1.5"
-                value={values[field] == null ? "home" : String(values[field])}
+            </span>
+            {hint ? <span className="mt-0.5 block text-caption text-studio-muted">{hint}</span> : null}
+          </span>
+          <Switch
+            aria-labelledby={`${id}-label`}
+            checked={on}
+            disabled={disabled}
+            onCheckedChange={(checked) => onChange(field, checked)}
+          />
+        </div>
+      );
+    }
+
+    if (field === "icon" && resource === "incentives") {
+      const current = values[field] == null ? "home" : String(values[field]);
+      return (
+        <div key={field} className="col-span-full">
+          <p id={`${id}-label`} className="mb-1.5 text-caption font-semibold text-studio-ink">
+            {label}
+          </p>
+          <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid grid-cols-3 gap-2 min-[520px]:grid-cols-6">
+            {INCENTIVE_ICONS.map((icon) => {
+              const active = current === icon.value;
+              return (
+                <button
+                  key={icon.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={disabled}
+                  onClick={() => onChange(field, icon.value)}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 rounded-[10px] border px-2 py-2.5 text-caption font-semibold transition-colors disabled:opacity-60",
+                    active
+                      ? "border-studio-ink bg-studio-accent-soft text-studio-ink"
+                      : "border-studio-line bg-white text-studio-ink-soft hover:bg-studio-hover",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid h-8 w-8 place-items-center rounded-lg",
+                      active ? "bg-studio-ink text-white" : "bg-studio-chip text-studio-ink-soft",
+                    )}
+                    aria-hidden
+                  >
+                    <IncentiveGlyph value={icon.value} className="h-4 w-4" />
+                  </span>
+                  {icon.label}
+                </button>
+              );
+            })}
+          </div>
+          {hint ? <p className="mt-1 text-caption text-studio-muted">{hint}</p> : null}
+        </div>
+      );
+    }
+
+    if (IMAGE_FIELDS.has(field)) {
+      const url = values[field] == null ? "" : String(values[field]);
+      const logo = field === "logo_url";
+      return (
+        <div key={field} className="col-span-full">
+          <label htmlFor={id} className="mb-1.5 block text-caption font-semibold text-studio-ink">
+            {label}
+          </label>
+          <div className="grid gap-3 min-[600px]:grid-cols-[minmax(0,1fr)_11rem]">
+            <div className="min-w-0 space-y-2">
+              <input
+                id={id}
+                className={inputClass}
+                value={url}
+                placeholder="https://…"
                 disabled={disabled}
                 onChange={(event) => onChange(field, event.target.value)}
-              >
-                {INCENTIVE_ICONS.map((icon) => (
-                  <option key={icon.value} value={icon.value}>
-                    {icon.label}
-                  </option>
-                ))}
-              </StudioSelect>
-              {FIELD_HINTS[field] ? (
-                <span className="mt-1 block font-normal text-caption text-ink-muted">{FIELD_HINTS[field]}</span>
-              ) : null}
-            </label>
-          );
-        }
-        if (IMAGE_FIELDS.has(field)) {
-          const url = values[field] == null ? "" : String(values[field]);
-          return (
-            <div key={field} className="space-y-2 sm:col-span-2">
-              <label className="block text-small font-medium text-ink">
-                {label}
-                <Input
-                  className="mt-1.5 font-normal"
-                  value={url}
-                  placeholder="https://…"
-                  disabled={disabled}
-                  onChange={(event) => onChange(field, event.target.value)}
-                />
-              </label>
+              />
               {onUpload ? (
-                <input
-                  type="file"
+                <UploadZone
+                  compact
+                  multiple={false}
                   accept="image/jpeg,image/png,image/webp"
-                  className="block text-caption text-ink-muted"
-                  disabled={disabled || uploading}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) onUpload(field, file);
+                  title={url ? "Replace image" : "Drop an image here"}
+                  description="JPEG, PNG or WebP · up to 8 MB"
+                  buttonLabel="Choose image"
+                  busy={uploading}
+                  onFiles={(files) => {
+                    const file = files[0];
+                    if (file && !disabled) onUpload(field, file);
                   }}
                 />
               ) : null}
-              {FIELD_HINTS[field] ? <p className="text-caption text-ink-muted">{FIELD_HINTS[field]}</p> : null}
-              {uploading ? <p className="text-caption text-ink-muted">Uploading…</p> : null}
+              {hint ? <p className="text-caption text-studio-muted">{hint}</p> : null}
+            </div>
+            <div
+              className={cn(
+                "grid aspect-[16/10] place-items-center overflow-hidden rounded-[10px] border border-studio-line bg-studio-soft",
+                Boolean(uploading) && "animate-pulse",
+              )}
+            >
               {url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- admin preview of arbitrary CMS URLs
-                <img src={url} alt="" className="mt-1 h-28 w-full max-w-xs rounded-control object-cover" />
-              ) : null}
+                <img src={url} alt="" className={cn("h-full w-full", logo ? "object-contain p-3" : "object-cover")} />
+              ) : (
+                <span className="px-3 text-center text-caption text-studio-subtle">
+                  {uploading ? "Uploading…" : "No image yet"}
+                </span>
+              )}
             </div>
-          );
-        }
-        const wide = field === "description" || field === "source_url" || field === "website_url" || field === "url";
-        return (
-          <label key={field} className={`block text-small font-medium text-ink ${wide ? "sm:col-span-2" : ""}`}>
-            {label}
-            <Input
-              className="mt-1.5 font-normal"
-              value={values[field] == null ? "" : String(values[field])}
-              disabled={disabled}
-              onChange={(event) => onChange(field, event.target.value)}
-            />
-            {FIELD_HINTS[field] ? (
-              <span className="mt-1 block font-normal text-caption text-ink-muted">{FIELD_HINTS[field]}</span>
-            ) : null}
-          </label>
-        );
-      })}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div key={field} className={cn("min-w-0", WIDE_FIELDS.has(field) && "col-span-full")}>
+        <label htmlFor={id} className="mb-1.5 block text-caption font-semibold text-studio-ink">
+          {label}
+        </label>
+        <input
+          id={id}
+          className={inputClass}
+          value={values[field] == null ? "" : String(values[field])}
+          disabled={disabled}
+          inputMode={field === "display_order" ? "numeric" : undefined}
+          onChange={(event) => onChange(field, event.target.value)}
+        />
+        {hint ? <p className="mt-1 text-caption text-studio-muted">{hint}</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="divide-y divide-studio-line-soft">
+      {groups.map((group, index) => (
+        <section key={group.key} aria-labelledby={`${baseId}-${group.key}`} className="py-4 first:pt-0 last:pb-0">
+          <div className="mb-3 flex items-start gap-2.5">
+            <NumberBadge value={index + 1} className="mt-px" />
+            <div className="min-w-0">
+              <h3 id={`${baseId}-${group.key}`} className="text-small font-semibold text-studio-ink">
+                {group.title}
+              </h3>
+              <p className="text-caption text-studio-muted">{group.description}</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">{group.fields.map(renderField)}</div>
+        </section>
+      ))}
     </div>
   );
 }

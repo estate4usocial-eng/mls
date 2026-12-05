@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { StudioAlert, StudioBack, StudioPage } from "@/components/studio/chrome";
+import { ArrowLeft, Plus } from "lucide-react";
 import { EditorialFields } from "@/components/studio/site/EditorialFields";
 import {
   buildSaveBody,
@@ -12,6 +13,9 @@ import {
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { Banner } from "@/components/studio/ui/Banner";
+import { Card } from "@/components/studio/ui/Card";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 
 function errorMessage(caught: unknown, fallback: string): string {
@@ -100,38 +104,45 @@ export function EditorialCreateForm({ resource }: { resource: EditorialResource 
   }
 
   return (
-    <div className="space-y-4">
-      <StudioBack href={config.listHref}>Back to {config.title.toLowerCase()}</StudioBack>
-      <StudioPage
+    <div className="space-y-5">
+      <Link
+        href={config.listHref}
+        className="inline-flex items-center gap-1.5 text-caption font-semibold text-studio-muted hover:text-studio-ink"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+        Back to {config.title.toLowerCase()}
+      </Link>
+      <PageHeader
+        eyebrow="Editorial"
         title={config.createTitle}
         description={config.createLede}
-        toolbar={
-          <StudioButton type="button" variant="primary" size="sm" disabled={busy || uploading} onClick={() => void submit()}>
+        actions={
+          <StudioButton type="button" variant="primary" size="md" loading={busy} disabled={uploading} onClick={() => void submit()}>
+            {busy ? null : <Plus className="h-4 w-4" aria-hidden />}
             {busy ? "Creating…" : "Create"}
           </StudioButton>
         }
-      >
-        {error ? <StudioAlert>{error}</StudioAlert> : null}
-        <div className="border border-line bg-surface p-5 sm:p-6">
-          <EditorialFields
-            resource={resource}
-            fields={config.fields}
-            values={values}
-            disabled={busy}
-            uploading={uploading}
-            onChange={patch}
-            onUpload={(field, file) => void uploadImage(field, file)}
-          />
-          <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-            <StudioButton type="button" variant="primary" disabled={busy || uploading} onClick={() => void submit()}>
-              {busy ? "Creating…" : "Create"}
-            </StudioButton>
-            <StudioButton type="button" variant="ghost" disabled={busy} onClick={() => router.push(config.listHref)}>
-              Cancel
-            </StudioButton>
-          </div>
+      />
+      {error ? <Banner tone="critical">{error}</Banner> : null}
+      <Card className="max-w-4xl">
+        <EditorialFields
+          resource={resource}
+          fields={config.fields}
+          values={values}
+          disabled={busy}
+          uploading={uploading}
+          onChange={patch}
+          onUpload={(field, file) => void uploadImage(field, file)}
+        />
+        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-studio-line-soft pt-4">
+          <StudioButton type="button" variant="primary" loading={busy} disabled={uploading} onClick={() => void submit()}>
+            {busy ? "Creating…" : "Create"}
+          </StudioButton>
+          <StudioButton type="button" variant="ghost" disabled={busy} onClick={() => router.push(config.listHref)}>
+            Cancel
+          </StudioButton>
         </div>
-      </StudioPage>
+      </Card>
     </div>
   );
 }

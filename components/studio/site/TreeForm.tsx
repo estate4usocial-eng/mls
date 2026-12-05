@@ -182,62 +182,61 @@ export function TreeForm({
       ...preferred.filter((key) => key in record && key !== "id"),
       ...Object.keys(record).filter((key) => key !== "id" && !preferred.includes(key)),
     ];
+    const renderField = (key: string): ReactNode => {
+      const child = path ? `${path}.${key}` : key;
+      if (key === "imageUrl" && typeof record.imageAlt === "string") {
+        return (
+          <ImageControl
+            key={key}
+            label={labelFor(key)}
+            url={String(record.imageUrl ?? "")}
+            alt={String(record.imageAlt ?? "")}
+            role={path.endsWith("hero") ? "hero" : "section"}
+            error={errors[child]}
+            altError={errors[`${path}.imageAlt`]}
+            onChange={(next) => onChange({ ...record, imageUrl: next.url, imageAlt: next.alt })}
+          />
+        );
+      }
+      if (key === "shareImageUrl") {
+        return (
+          <ImageControl
+            key={key}
+            label="Share image"
+            url={String(record.shareImageUrl ?? "")}
+            alt={String(record.shareImageAlt ?? "")}
+            role="section"
+            error={errors.shareImageUrl}
+            altError={errors.shareImageAlt}
+            onChange={(next) => onChange({ ...record, shareImageUrl: next.url, shareImageAlt: next.alt })}
+          />
+        );
+      }
+      return (
+        <FieldEditor
+          key={key}
+          name={key}
+          value={record[key]}
+          path={child}
+          errors={errors}
+          onChange={(next) => onChange({ ...record, [key]: next })}
+        />
+      );
+    };
     return (
       <div className="@container">
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 @lg:grid-cols-2">
-        {keys.map((key) => {
-          const child = path ? `${path}.${key}` : key;
-          if (key === "imageAlt" || key === "shareImageAlt") return null;
-          return (
-            <div key={key} className={cn("min-w-0", isWide(key, record[key]) && "@lg:col-span-2")}>
-              {renderField(key, child)}
-            </div>
-          );
-        })}
+          {keys.map((key) => {
+            if (key === "imageAlt" || key === "shareImageAlt") return null;
+            return (
+              <div key={key} className={cn("min-w-0", isWide(key, record[key]) && "@lg:col-span-2")}>
+                {renderField(key)}
+              </div>
+            );
+          })}
         </div>
       </div>
     );
-
-    function renderField(key: string, child: string): ReactNode {
-          if (key === "imageUrl" && typeof record.imageAlt === "string") {
-            return (
-              <ImageControl
-                key={key}
-                label={labelFor(key)}
-                url={String(record.imageUrl ?? "")}
-                alt={String(record.imageAlt ?? "")}
-                role={path.endsWith("hero") ? "hero" : "section"}
-                error={errors[child]}
-                altError={errors[`${path}.imageAlt`]}
-                onChange={(next) => onChange({ ...record, imageUrl: next.url, imageAlt: next.alt })}
-              />
-            );
-          }
-          if (key === "shareImageUrl") {
-            return (
-              <ImageControl
-                key={key}
-                label="Share image"
-                url={String(record.shareImageUrl ?? "")}
-                alt={String(record.shareImageAlt ?? "")}
-                role="section"
-                error={errors.shareImageUrl}
-                altError={errors.shareImageAlt}
-                onChange={(next) => onChange({ ...record, shareImageUrl: next.url, shareImageAlt: next.alt })}
-              />
-            );
-          }
-          return (
-            <FieldEditor
-              key={key}
-              name={key}
-              value={record[key]}
-              path={child}
-              errors={errors}
-              onChange={(next) => onChange({ ...record, [key]: next })}
-            />
-          );
-    }
   }
   return null;
 }
@@ -456,7 +455,8 @@ function ListEditor({
 }
 
 const iconButton =
-  "grid h-8 w-8 place-items-center rounded-lg text-studio-muted transition-colors hover:bg-white hover:text-studio-ink disabled:pointer-events-none disabled:opacity-30";
+  "grid h-8 w-8 place-items-center rounded-lg text-studio-muted transition-colors disabled:pointer-events-none disabled:opacity-30";
+const iconButtonNeutral = `${iconButton} hover:bg-white hover:text-studio-ink`;
 
 function RowControls({
   label,
@@ -475,10 +475,10 @@ function RowControls({
 }) {
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <button type="button" className={iconButton} disabled={first} onClick={onUp} aria-label={`Move ${label} up`} title="Move up">
+      <button type="button" className={iconButtonNeutral} disabled={first} onClick={onUp} aria-label={`Move ${label} up`} title="Move up">
         <ArrowUp className="h-4 w-4" aria-hidden />
       </button>
-      <button type="button" className={iconButton} disabled={last} onClick={onDown} aria-label={`Move ${label} down`} title="Move down">
+      <button type="button" className={iconButtonNeutral} disabled={last} onClick={onDown} aria-label={`Move ${label} down`} title="Move down">
         <ArrowDown className="h-4 w-4" aria-hidden />
       </button>
       <button

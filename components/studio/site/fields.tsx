@@ -1,7 +1,9 @@
 "use client";
 
+import { ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { Field, Input, Textarea } from "@/components/ui/Field";
+import { cn } from "@/lib/utils/cn";
 
 export function TextControl({
   label,
@@ -105,24 +107,51 @@ export function ImageControl({
     }
   }
 
+  const hasImage = Boolean(url.trim());
+
   return (
-    <div className="space-y-3">
-      <Field label={label} htmlFor={`${label}-file`} hint={`At least ${min[0]}×${min[1]} pixels, 8 MB max.`} error={error || uploadError}>
-        <Input id={`${label}-url`} value={url} onChange={(event) => onChange({ url: event.target.value, alt })} />
-        <input
-          id={`${label}-file`}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="mt-2 block text-caption text-ink-muted"
-          disabled={uploading}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-          }}
-        />
-      </Field>
+    <div className="space-y-4 rounded-[10px] border border-studio-line bg-studio-soft p-3 sm:p-4">
+      <div className="flex flex-col gap-4 min-[600px]:flex-row min-[600px]:items-start">
+        <div
+          className={cn(
+            "relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-lg border bg-white min-[600px]:w-44",
+            hasImage ? "border-studio-line" : "border-dashed border-studio-input",
+          )}
+        >
+          {hasImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex flex-col items-center gap-1 text-caption text-studio-subtle">
+              <ImageIcon className="h-5 w-5" aria-hidden />
+              No image yet
+            </span>
+          )}
+          {uploading ? (
+            <span className="absolute inset-0 grid place-items-center bg-white/75 text-caption font-medium text-studio-ink">
+              Uploading…
+            </span>
+          ) : null}
+        </div>
+        <div className="min-w-0 flex-1">
+          <Field label={label} htmlFor={`${label}-file`} hint={`At least ${min[0]}×${min[1]} pixels, 8 MB max.`} error={error || uploadError}>
+            <Input id={`${label}-url`} value={url} placeholder="https://…" onChange={(event) => onChange({ url: event.target.value, alt })} />
+            <input
+              id={`${label}-file`}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="mt-2 block w-full text-caption text-studio-muted file:mr-3 file:cursor-pointer file:rounded-studio-control file:border file:border-solid file:border-studio-line file:bg-white file:px-3 file:py-1.5 file:text-caption file:font-semibold file:text-studio-ink hover:file:bg-studio-hover disabled:opacity-60"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+          </Field>
+        </div>
+      </div>
       <TextControl label="Alt text" value={alt} max={140} error={altError} onChange={(next) => onChange({ url, alt: next })} hint="Required. Describe the photo for people who cannot see it." />
-      {uploading && <p className="text-caption text-ink-muted">Uploading…</p>}
+      {uploading && <p className="sr-only" role="status">Uploading…</p>}
     </div>
   );
 }

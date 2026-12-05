@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  StudioAlert,
-  StudioEmpty,
-  StudioFilterChip,
-  StudioPage,
-  StudioSegment,
-  segmentItem,
-  studioSearch,
-  studioTable,
-  studioTableWrap,
-  studioTd,
-  studioTh,
-  studioTr,
-} from "@/components/studio/chrome";
+  BadgePercent,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  Handshake,
+  Layers,
+  Pencil,
+  PenLine,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
+import { FilterTabs, ListEmpty, ListSearch, Thumb } from "@/components/studio/editorial/ListParts";
+import { IncentiveGlyph } from "@/components/studio/editorial/incentiveIcons";
 import { EditorialFields } from "@/components/studio/site/EditorialFields";
 import {
   buildSaveBody,
@@ -29,11 +30,32 @@ import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { Banner } from "@/components/studio/ui/Banner";
+import { StatusBadge } from "@/components/studio/ui/Badge";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
+import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
 import { cn } from "@/lib/utils/cn";
+
+type Visibility = "all" | "visible" | "hidden";
+
+const RESOURCE_ICON: Record<string, LucideIcon> = {
+  incentives: BadgePercent,
+  partners: Handshake,
+};
+
+function isHidden(resource: string, row: Record<string, unknown>) {
+  return resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
+}
+
+/** The public link a row points at, if any. */
+function externalUrl(row: Record<string, unknown>): string | null {
+  const raw = row.website_url ?? row.source_url ?? row.url;
+  const value = raw == null ? "" : String(raw).trim();
+  return /^https?:\/\//i.test(value) ? value : null;
+}
 
 type EditorialRow = {
   /** Stable id used in PATCH/DELETE URLs — never changes while editing. */
@@ -105,7 +127,10 @@ export function EditorialManager({
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => openCreateOnMount && allowCreate && config !== null);
+  // Open the create dialog when `?create=1` arrives (on mount, or on a later
+  // client navigation). Adjusting state during render instead of in an effect.
+  const [seenCreateFlag, setSeenCreateFlag] = useState(openCreateOnMount);
   const [createValues, setCreateValues] = useState<Record<string, unknown>>(() =>
     config ? { ...config.createDefaults } : {},
   );
@@ -116,16 +141,17 @@ export function EditorialManager({
   const [busy, setBusy] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [visibility, setVisibility] = useState<"all" | "visible" | "hidden">("all");
+  const [visibility, setVisibility] = useState<Visibility>("all");
 
-  useEffect(() => {
+  if (openCreateOnMount !== seenCreateFlag) {
+    setSeenCreateFlag(openCreateOnMount);
     if (openCreateOnMount && allowCreate && config) {
       setCreating(true);
       setCreateValues({ ...config.createDefaults });
       setCreateDirty(false);
       setDialogError(null);
     }
-  }, [openCreateOnMount, allowCreate, config]);
+  }
 
   if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
@@ -333,8 +359,7 @@ export function EditorialManager({
     const term = search.trim().toLowerCase();
     return items.filter((item) => {
       const row = item.data;
-      const hidden =
-        resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
+      const hidden = isHidden(resource, row);
       if (visibility === "visible" && hidden) return false;
       if (visibility === "hidden" && !hidden) return false;
       if (!term) return true;
@@ -351,157 +376,170 @@ export function EditorialManager({
     });
   }, [items, resource, search, visibility]);
 
+  const counts = useMemo(() => {
+    const hidden = items.filter((item) => isHidden(resource, item.data)).length;
+    return { all: items.length, visible: items.length - hidden, hidden };
+  }, [items, resource]);
+
   if (list.isPending && !list.data) return <EditorialListSkeleton />;
 
+  const ResourceIcon = RESOURCE_ICON[resource] ?? Layers;
+  const noun = title.toLowerCase();
+  const filtered = visibility !== "all" || Boolean(search.trim());
+
+  function confirmRemove(item: EditorialRow, heading: string) {
+    void feedback
+      .confirm({
+        title: "Remove this item?",
+        message: `Remove “${heading}”? It will leave the public page.`,
+        destructive: true,
+        confirmLabel: "Remove",
+      })
+      .then((accepted) => {
+        if (accepted) void remove(item);
+      });
+  }
+
   return (
-    <StudioPage
-      title={title}
-      description={lede}
-      toolbar={
-        allowCreate ? (
-          <StudioButton type="button" variant="primary" size="sm" onClick={openCreate}>
-            + Add new
-          </StudioButton>
-        ) : undefined
-      }
-      filters={
-        items.length > 0 ? (
-          <>
-            <StudioSegment label="Visibility">
-              {(
-                [
-                  ["all", "All"],
-                  ["visible", "Shown"],
-                  ["hidden", "Hidden"],
-                ] as const
-              ).map(([value, label]) => (
-                <StudioButton
-                  key={value}
-                  type="button"
-                  className={segmentItem(visibility === value)}
-                  aria-pressed={visibility === value}
-                  onClick={() => setVisibility(value)}
-                >
-                  {label}
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Editorial"
+        title={title}
+        description={lede}
+        actions={
+          allowCreate ? (
+            <StudioButton type="button" variant="primary" size="md" onClick={openCreate}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Add new
+            </StudioButton>
+          ) : undefined
+        }
+      />
+
+      {justCreated ? <Banner tone="success">Created. Open a card below if you want to refine it.</Banner> : null}
+      {error ? <Banner tone="critical">{error}</Banner> : null}
+
+      <StatGrid>
+        <StatCard label={`All ${noun}`} value={counts.all} icon={ResourceIcon} hint="In the order shown on the site" />
+        <StatCard
+          label="Shown"
+          value={counts.visible}
+          icon={Eye}
+          tone="accent"
+          hint={counts.all ? `${Math.round((counts.visible / counts.all) * 100)}% visible to visitors` : "Visible to visitors"}
+        />
+        <StatCard label="Hidden" value={counts.hidden} icon={EyeOff} tone="warning" hint="Kept here, not on the site" />
+        <StatCard
+          label="Unsaved edits"
+          value={dirtyIds.size}
+          icon={PenLine}
+          hint={dirtyIds.size ? "Open the card and save" : "Everything is saved"}
+        />
+      </StatGrid>
+
+      <section className="rounded-studio-card border border-studio-line bg-white shadow-studio">
+        <div className="border-b border-studio-line px-2 sm:px-3">
+          <FilterTabs<Visibility>
+            label="Filter by visibility"
+            value={visibility}
+            onChange={setVisibility}
+            items={[
+              { value: "all", label: "All", count: counts.all },
+              { value: "visible", label: "Shown", count: counts.visible },
+              { value: "hidden", label: "Hidden", count: counts.hidden },
+            ]}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 p-3 sm:px-4">
+          <ListSearch
+            value={search}
+            onChange={setSearch}
+            placeholder={resource === "partners" ? "Search name or category" : "Search title, tag or amount"}
+            label={`Search ${title}`}
+            className="min-w-[14rem] flex-1 sm:max-w-md"
+          />
+          {filtered ? (
+            <StudioButton
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={() => {
+                setVisibility("all");
+                setSearch("");
+              }}
+            >
+              Clear filters
+            </StudioButton>
+          ) : null}
+        </div>
+
+        {items.length === 0 ? (
+          <ListEmpty
+            icon={ResourceIcon}
+            title={`No ${noun} yet`}
+            className="border-t border-studio-line-soft"
+            actions={
+              allowCreate ? (
+                <StudioButton onClick={openCreate}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  Add the first one
                 </StudioButton>
-              ))}
-            </StudioSegment>
-            {visibility !== "all" ? (
-              <StudioFilterChip
-                label="Visibility"
-                value={visibility === "visible" ? "Shown" : "Hidden"}
-                onClear={() => setVisibility("all")}
+              ) : undefined
+            }
+          >
+            {allowCreate ? "Add one and it appears on the homepage once it is shown." : "Nothing to show right now."}
+          </ListEmpty>
+        ) : visibleItems.length === 0 ? (
+          <ListEmpty
+            icon={ResourceIcon}
+            title={`No matching ${noun}`}
+            className="border-t border-studio-line-soft"
+            actions={
+              <StudioButton
+                variant="secondary"
+                onClick={() => {
+                  setVisibility("all");
+                  setSearch("");
+                }}
+              >
+                Clear filters
+              </StudioButton>
+            }
+          >
+            Try another search or clear the filters.
+          </ListEmpty>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 border-t border-studio-line-soft p-3 min-[600px]:grid-cols-2 sm:gap-4 sm:p-4 xl:grid-cols-3 2xl:grid-cols-4">
+            {visibleItems.map((item) => (
+              <EditorialCard
+                key={item.saveId || editorialHeading(item.data)}
+                resource={resource}
+                item={item}
+                dirty={dirtyIds.has(item.saveId)}
+                busy={busy}
+                onEdit={() => setOpenId(item.saveId)}
+                onRemove={resource !== "news" ? () => confirmRemove(item, editorialHeading(item.data)) : undefined}
               />
+            ))}
+          </ul>
+        )}
+
+        {items.length > 0 && visibleItems.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-3 border-t border-studio-line-soft px-4 py-3">
+            <p className="text-caption text-studio-muted">
+              Showing <span className="font-semibold tabular-nums text-studio-ink">{visibleItems.length}</span> of{" "}
+              <span className="font-semibold tabular-nums text-studio-ink">{items.length}</span>{" "}
+              {items.length === 1 ? "item" : "items"}
+            </p>
+            {"display_order" in (items[0]?.data ?? {}) ? (
+              <p className="ml-auto text-caption text-studio-subtle">
+                Change “{FIELD_LABELS.display_order}” on a card to reorder.
+              </p>
             ) : null}
-            {search.trim() ? (
-              <StudioFilterChip label="Search" value={search.trim()} onClear={() => setSearch("")} />
-            ) : null}
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search items…"
-              aria-label={`Search ${title}`}
-              className={cn(studioSearch, "ml-auto")}
-            />
-          </>
-        ) : undefined
-      }
-    >
-      {justCreated ? <StudioAlert>Created. Open a row below if you want to refine it.</StudioAlert> : null}
-      {error ? <StudioAlert>{error}</StudioAlert> : null}
-      {items.length === 0 ? (
-        <StudioEmpty title={`No ${title.toLowerCase()} yet`}>
-          {allowCreate ? "Use + Add new above to create the first one." : "Nothing to show right now."}
-        </StudioEmpty>
-      ) : visibleItems.length === 0 ? (
-        <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
-      ) : (
-        <>
-          <p className="text-caption text-studio-muted">
-            {visibleItems.length.toLocaleString("en-CA")}{" "}
-            {visibleItems.length === 1 ? "item" : "items"}
-          </p>
-          <div className={studioTableWrap}>
-            <table className={cn(studioTable, "min-w-[36rem]")}>
-              <thead>
-                <tr>
-                  <th scope="col" className={studioTh}>
-                    Item
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Details
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Visibility
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleItems.map((item) => {
-                  const row = item.data;
-                  const heading = editorialHeading(row);
-                  const dirty = dirtyIds.has(item.saveId);
-                  const hidden =
-                    resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
-                  return (
-                    <tr key={item.saveId || heading} className={studioTr}>
-                      <td className={studioTd}>
-                        <StudioButton type="button" className="min-w-0 text-left" onClick={() => setOpenId(item.saveId)}>
-                          <span className="studio-cell-title hover:text-navy">{heading}</span>
-                          {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
-                        </StudioButton>
-                      </td>
-                      <td className={cn(studioTd, "text-studio-muted")}>{summaryLine(resource, row)}</td>
-                      <td className={studioTd}>
-                        <StudioMetaTag className={hidden ? "border-studio-danger-line text-studio-danger" : undefined}>
-                          {hidden ? "Hidden" : "Shown"}
-                        </StudioMetaTag>
-                      </td>
-                      <td className={studioTd}>
-                        <StudioRowMenu
-                          label={`Actions for ${heading}`}
-                          actions={[
-                            {
-                              type: "button",
-                              label: "Edit",
-                              onClick: () => setOpenId(item.saveId),
-                            },
-                            ...(resource !== "news"
-                              ? [
-                                  {
-                                    type: "button" as const,
-                                    label: "Remove",
-                                    tone: "danger" as const,
-                                    onClick: () => {
-                                      void feedback
-                                        .confirm({
-                                          title: "Remove this item?",
-                                          message: `Remove “${heading}”? It will leave the public page.`,
-                                          destructive: true,
-                                          confirmLabel: "Remove",
-                                        })
-                                        .then((accepted) => {
-                                          if (accepted) void remove(item);
-                                        });
-                                    },
-                                  },
-                                ]
-                              : []),
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
-        </>
-      )}
+        ) : null}
+      </section>
 
       <FormDialog
         open={Boolean(openItem)}
@@ -605,6 +643,144 @@ export function EditorialManager({
       >
         <p>Your unsaved edits will be lost.</p>
       </ConfirmDialog>
-    </StudioPage>
+    </div>
+  );
+}
+
+function EditorialCard({
+  resource,
+  item,
+  dirty,
+  busy,
+  onEdit,
+  onRemove,
+}: {
+  resource: string;
+  item: EditorialRow;
+  dirty: boolean;
+  busy: boolean;
+  onEdit: () => void;
+  onRemove?: () => void;
+}) {
+  const row = item.data;
+  const heading = editorialHeading(row);
+  const hidden = isHidden(resource, row);
+  const link = externalUrl(row);
+  const image = row.image_url ?? row.logo_url;
+  const imageUrl = image == null || image === "" ? null : String(image);
+  const description = row.description == null ? "" : String(row.description).trim();
+  const order = row.display_order;
+  const tag = resource === "partners" ? row.category : resource === "news" ? row.source : row.label;
+  const amount = resource === "incentives" && row.amount_text ? String(row.amount_text) : null;
+  const FallbackIcon = RESOURCE_ICON[resource] ?? Layers;
+
+  return (
+    <li
+      className={cn(
+        "group relative flex min-w-0 flex-col rounded-[12px] border bg-white transition-[border-color,box-shadow] duration-150 hover:border-studio-input hover:shadow-studio",
+        dirty ? "border-studio-warning" : "border-studio-line",
+      )}
+    >
+      <div className="flex items-start gap-3 p-3.5">
+        {imageUrl || resource === "partners" ? (
+          <Thumb
+            src={imageUrl}
+            icon={FallbackIcon}
+            fit={resource === "partners" ? "contain" : "cover"}
+            className={cn("h-14 border border-studio-line-soft", resource === "partners" ? "w-14" : "w-20")}
+          />
+        ) : (
+          <span
+            className={cn(
+              "grid h-14 w-14 shrink-0 place-items-center rounded-lg",
+              hidden ? "bg-studio-soft text-studio-subtle" : "bg-studio-accent-soft text-studio-accent-dark",
+            )}
+            aria-hidden
+          >
+            {resource === "incentives" ? <IncentiveGlyph value={row.icon} className="h-5 w-5" /> : <FallbackIcon className="h-5 w-5" />}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
+            <button
+              type="button"
+              onClick={onEdit}
+              className={cn(
+                "min-w-0 flex-1 text-left text-small font-semibold leading-snug after:absolute after:inset-0 after:rounded-[12px] hover:underline",
+                hidden ? "text-studio-muted" : "text-studio-ink",
+              )}
+            >
+              <span className="line-clamp-2">{heading}</span>
+            </button>
+            {order !== undefined && order !== null && order !== "" ? (
+              <span
+                title="Order on the page"
+                className="shrink-0 rounded-md bg-studio-chip px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums text-studio-ink-soft"
+              >
+                #{String(order)}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            {tag ? (
+              <span className="max-w-full truncate rounded-full bg-studio-chip px-2 py-0.5 text-[0.6875rem] font-medium text-studio-ink-soft">
+                {String(tag)}
+              </span>
+            ) : null}
+            {amount ? <span className="truncate text-caption font-semibold text-studio-ink">{amount}</span> : null}
+          </div>
+        </div>
+      </div>
+
+      {description ? (
+        <p className="line-clamp-2 px-3.5 text-caption text-studio-muted">{description}</p>
+      ) : (
+        <p className="px-3.5 text-caption italic text-studio-subtle">{summaryLine(resource, row)}</p>
+      )}
+
+      <div className="mt-auto flex items-center gap-1.5 px-3.5 pb-3 pt-3">
+        <StatusBadge tone={hidden ? "warning" : "success"}>{hidden ? "Hidden" : "Shown"}</StatusBadge>
+        {dirty ? (
+          <StatusBadge tone="warning" dot={false}>
+            Unsaved
+          </StatusBadge>
+        ) : null}
+        <div className="relative z-[1] ml-auto flex items-center gap-0.5">
+          {link ? (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open the link for ${heading}`}
+              title={link}
+              className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${heading}`}
+            title="Edit"
+            className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          {onRemove ? (
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={busy}
+              aria-label={`Remove ${heading}`}
+              title="Remove"
+              className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-danger-soft hover:text-studio-danger disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </li>
   );
 }
