@@ -9,6 +9,7 @@ import { getCommunityImages } from "@/lib/api/home";
 import { getBulkCatalogStats } from "@/lib/api/market";
 import type { CityCatalogStat } from "@/lib/types/domain";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { orderCommunities, readCityOrder } from "@/lib/home/communityOrder";
 import { textOf } from "@/lib/site/read";
 import { formatNumber, formatPrice } from "@/lib/utils/format";
 
@@ -46,10 +47,8 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
     return <TrendingCommunitiesSkeleton />;
   }
 
-  const trending = rows
-    .filter((row) => row.city && row.activeCount > 0)
-    .sort((a, b) => b.activeCount - a.activeCount)
-    .slice(0, 8);
+  // Studio order leads; the rest stay most-active-first.
+  const trending = orderCommunities(rows, readCityOrder(content));
 
   if (trending.length === 0) return null;
 

@@ -7,6 +7,7 @@ import {
   CURATED_LISTING_KEYS_MAX,
   normalizeListingKeys,
 } from "@/lib/seo/curatedPages";
+import { TRENDING_COMMUNITIES_MAX } from "@/lib/home/communityOrder";
 import { DEFAULT_FILTER_SCHEMA } from "@/lib/search/filterSchema";
 import {
   CURATED_BASEMENT_VALUES,
@@ -202,8 +203,20 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     items.forEach((item, index) => card(errors, `${path}.items.${index}`, item, QUICK));
     return;
   }
+  if (id === "trendingCommunities") {
+    rail();
+    if (content.cityOrder !== undefined) {
+      if (!Array.isArray(content.cityOrder)) {
+        errors[`${path}.cityOrder`] = "Choose the communities as a list.";
+      } else if (content.cityOrder.length > TRENDING_COMMUNITIES_MAX) {
+        errors[`${path}.cityOrder`] = `Order at most ${TRENDING_COMMUNITIES_MAX} communities; the homepage shows ${TRENDING_COMMUNITIES_MAX}.`;
+      } else {
+        content.cityOrder.forEach((city, index) => text(errors, `${path}.cityOrder.${index}`, city, 60));
+      }
+    }
+    return;
+  }
   if (
-    id === "trendingCommunities" ||
     id === "newPrecon" ||
     id === "newAssignments" ||
     id === "todaysNew"

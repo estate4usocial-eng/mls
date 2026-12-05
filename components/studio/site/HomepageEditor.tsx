@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
 import { StudioSegment, segmentItem } from "@/components/studio/chrome";
 import { Banner, Card, CardHeader, NumberBadge, StatusBadge } from "@/components/studio/ui";
+import { CommunityOrderPanel } from "@/components/studio/site/CommunityOrderPanel";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TreeForm } from "@/components/studio/site/TreeForm";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
@@ -216,18 +217,45 @@ function HomepageForm({
           </Banner>
         ) : null}
 
+        {section.id === "trendingCommunities" ? (
+          <CommunityOrderPanel
+            content={section.content}
+            error={Object.entries(errors).find(([key]) => key.startsWith(`sections.${section.id}.cityOrder`))?.[1]}
+            onChange={(cityOrder) =>
+              setSection({ ...section, content: { ...section.content, cityOrder: cityOrder.length ? cityOrder : undefined } })
+            }
+          />
+        ) : null}
+
         <Card>
           <CardHeader title="Content" headingLevel={3} description="Words, links, and images for this section. Changes show in the preview." />
           <div className="mt-5">
             <TreeForm
-              value={section.content}
+              value={withoutOwnPanels(section.content)}
               path={`sections.${section.id}`}
               errors={errors}
-              onChange={(content) => setSection({ ...section, content: content as Record<string, unknown> })}
+              onChange={(content) =>
+                setSection({ ...section, content: { ...(content as Record<string, unknown>), ...ownPanelValues(section.content) } })
+              }
             />
           </div>
         </Card>
       </div>
     </div>
   );
+}
+
+/** Keys edited by a dedicated panel above the generic form (not shown twice). */
+const OWN_PANEL_KEYS = ["cityOrder"];
+
+function withoutOwnPanels(content: Record<string, unknown>) {
+  const rest = { ...content };
+  for (const key of OWN_PANEL_KEYS) delete rest[key];
+  return rest;
+}
+
+function ownPanelValues(content: Record<string, unknown>) {
+  const kept: Record<string, unknown> = {};
+  for (const key of OWN_PANEL_KEYS) if (content[key] !== undefined) kept[key] = content[key];
+  return kept;
 }

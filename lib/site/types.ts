@@ -105,7 +105,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     canHide: false,
   },
   quickActions: { label: "Quick actions", summary: "The Buy, Rent, Preconstruction, and Sell cards under the hero.", canHide: true },
-  trendingCommunities: { label: "Trending communities", summary: "Heading only. City tiles come from live inventory.", canHide: true },
+  trendingCommunities: { label: "Trending communities", summary: "Heading and the order of the 8 city tiles. Chosen cities lead in your order; the rest fill with the most active cities.", canHide: true },
   featuredListings: {
     label: "Featured listings",
     summary:
