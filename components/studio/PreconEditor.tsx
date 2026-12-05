@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, FileText, Plus, Printer, Trash2, UploadCloud } from "lucide-react";
+import { ExternalLink, Plus, Printer, Trash2, UploadCloud } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
