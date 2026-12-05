@@ -1,20 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  StudioAlert,
-  StudioBanner,
-  studioTable,
-  studioTableWrap,
-  studioTd,
-  studioTh,
-  studioTr,
-} from "@/components/studio/chrome";
+import { useState, useSyncExternalStore } from "react";
+import { PenLine, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { StudioAlert, StudioBanner, studioTd, studioTh, studioTr } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
+import { Field, Input } from "@/components/ui/Field";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { Card, CardHeader, InsetBlock, PageHeader, StatCard, StatGrid, StatusBadge } from "@/components/studio/ui";
 import { teamRoleOf, type TeamMember, type TeamRole } from "@/lib/api/studio";
 import {
   useGrantStudioAccess,
@@ -28,6 +23,51 @@ const ROLE_LABEL: Record<TeamRole, string> = {
   author: "Writer",
   admin: "Administrator",
 };
+
+const ROLE_OPTIONS = (
+  <>
+    <option value="author">Writer — blog only</option>
+    <option value="admin">Administrator — full Studio</option>
+  </>
+);
+
+const noopSubscribe = () => () => {};
+
+/** False during SSR and hydration, true afterwards — keeps portals out of the server HTML. */
+function useHydrated() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function initialsOf(member: TeamMember) {
+  const source = (member.name || member.email).trim();
+  if (!source) return "?";
+  const words = source.split(/[\s@._-]+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : source.slice(0, 2);
+  return letters.toUpperCase();
+}
+
+function MemberAvatar({ member, self }: { member: TeamMember; self: boolean }) {
+  return (
+    <span
+      className={cn(
+        "grid h-9 w-9 shrink-0 place-items-center rounded-full text-caption font-semibold tracking-wide",
+        self ? "bg-studio-ink text-white" : member.isStaff ? "bg-studio-accent-soft text-studio-accent-dark" : "bg-studio-chip text-studio-ink-soft",
+      )}
+      title={member.name || member.email}
+      aria-hidden="true"
+    >
+      {initialsOf(member)}
+    </span>
+  );
+}
+
+function RoleBadge({ role }: { role: TeamRole }) {
+  return <StatusBadge tone={role === "admin" ? "accent" : "neutral"}>{ROLE_LABEL[role]}</StatusBadge>;
+}
 
 export function TeamManager({
   members: initialMembers,
@@ -45,21 +85,22 @@ export function TeamManager({
   const revokeAccess = useRevokeStudioAccess();
   const grantAccess = useGrantStudioAccess();
   const busy = updateRole.isPending || revokeAccess.isPending || grantAccess.isPending;
+  const hydrated = useHydrated();
 
   const [members, setMembers] = useState(initialMembers);
   const [error, setError] = useState<string | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<TeamMember | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // `?invite=1` opens the dialog on arrival; the dialog only renders once hydrated.
+  const [inviteOpen, setInviteOpen] = useState(openInviteOnMount);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<TeamRole>("author");
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteDirty, setInviteDirty] = useState(false);
   const [discardInvite, setDiscardInvite] = useState(false);
 
-  useEffect(() => {
-    if (openInviteOnMount) setInviteOpen(true);
-  }, [openInviteOnMount]);
+  const adminCount = members.filter((member) => member.isStaff).length;
+  const writerCount = members.length - adminCount;
 
   function upsertMember(member: TeamMember) {
     setMembers((current) => {
@@ -139,13 +180,54 @@ export function TeamManager({
     }
   }
 
+  function requestRevoke(member: TeamMember) {
+    setRevokeError(null);
+    setPendingRevoke(member);
+  }
+
+  function roleControl(member: TeamMember, self: boolean, className?: string) {
+    const currentRole = teamRoleOf(member);
+    if (self) return <RoleBadge role={currentRole} />;
+    return (
+      <StudioSelect
+        aria-label={`Access level for ${member.email}`}
+        value={currentRole}
+        disabled={busy}
+        onChange={(event) => void changeRole(member, event.target.value as TeamRole)}
+        className={className}
+      >
+        {ROLE_OPTIONS}
+      </StudioSelect>
+    );
+  }
+
+  function rowMenu(member: TeamMember) {
+    return (
+      <StudioRowMenu
+        label={`Actions for ${member.email}`}
+        actions={[
+          { type: "button", label: "Remove access", tone: "danger", onClick: () => requestRevoke(member) },
+        ]}
+      />
+    );
+  }
+
+  const addButton = (
+    <StudioButton type="button" variant="primary" size="sm" onClick={openInvite}>
+      <UserPlus className="h-4 w-4" aria-hidden />
+      Add team member
+    </StudioButton>
+  );
+
   return (
-    <div className="space-y-3">
-      <div className="flex justify-end">
-        <StudioButton type="button" variant="primary" size="sm" onClick={openInvite}>
-          + Add team member
-        </StudioButton>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Team"
+        description="Writers manage blog posts. Administrators manage the full console."
+        meta={<StatusBadge dot={false}>{members.length} {members.length === 1 ? "member" : "members"}</StatusBadge>}
+        actions={addButton}
+      />
 
       {justAdded ? (
         <StudioBanner tone="success" title="Team member added">
@@ -154,101 +236,148 @@ export function TeamManager({
       ) : null}
       {error ? <StudioAlert>{error}</StudioAlert> : null}
 
-      <div className={studioTableWrap}>
-        <table className={cn(studioTable, "min-w-[40rem]")}>
-          <thead>
-            <tr>
-              <th scope="col" className={studioTh}>
-                Member
-              </th>
-              <th scope="col" className={studioTh}>
-                Access
-              </th>
-              <th scope="col" className={studioTh}>
-                Joined
-              </th>
-              <th scope="col" className={studioTh}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.length === 0 ? (
-              <tr>
-                <td colSpan={4} className={cn(studioTd, "py-10")}>
-                  <div className="mx-auto flex max-w-sm flex-col items-center text-center">
-                    <p className="text-small font-medium text-studio-ink">No team members yet</p>
-                    <p className="mt-1 text-caption text-studio-muted">Use + Add team member above to invite someone.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              members.map((member) => {
-                const self = member.id === currentUserId;
-                const currentRole = teamRoleOf(member);
-                return (
-                  <tr key={member.id} className={studioTr}>
-                    <td className={studioTd}>
-                      <div className="flex items-center gap-2.5">
-                        <StudioAvatar name={member.name || member.email} />
-                        <div className="min-w-0">
-                          <span className="studio-cell-title">
-                            {member.name}
-                            {self ? <span className="ml-1.5 text-caption font-normal text-ink-subtle">(you)</span> : null}
-                          </span>
-                          <p className="studio-cell-meta">{member.email}</p>
+      <StatGrid className="xl:grid-cols-3">
+        <StatCard label="Team members" value={members.length} icon={Users} hint="People with Studio access" />
+        <StatCard label="Administrators" value={adminCount} icon={ShieldCheck} tone="accent" hint="Full console and team management" />
+        <StatCard label="Writers" value={writerCount} icon={PenLine} hint="Blog posts only" className="min-[480px]:col-span-2 xl:col-span-1" />
+      </StatGrid>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <Card padded={false} className="overflow-hidden">
+          <div className="border-b border-studio-line px-[17px] py-4 sm:px-6">
+            <CardHeader
+              title="Members"
+              description="Change someone's access level inline. You can't change or remove your own access."
+            />
+          </div>
+
+          {members.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-14 text-center">
+              <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-studio-chip text-studio-muted" aria-hidden>
+                <Users className="h-5 w-5" />
+              </span>
+              <p className="text-[1rem] font-semibold text-studio-ink">No team members yet</p>
+              <p className="mt-1 max-w-sm text-small text-studio-muted">
+                Invite a writer or administrator. They need a site account first.
+              </p>
+              <div className="mt-4">{addButton}</div>
+            </div>
+          ) : (
+            <>
+              {/* Desktop / tablet: table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[40rem] border-collapse text-left text-small">
+                  <thead>
+                    <tr>
+                      <th scope="col" className={studioTh}>
+                        Member
+                      </th>
+                      <th scope="col" className={studioTh}>
+                        Role
+                      </th>
+                      <th scope="col" className={studioTh}>
+                        Access level
+                      </th>
+                      <th scope="col" className={studioTh}>
+                        Joined
+                      </th>
+                      <th scope="col" className={cn(studioTh, "w-12")}>
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((member) => {
+                      const self = member.id === currentUserId;
+                      return (
+                        <tr key={member.id} className={cn(studioTr, "last:[&>td]:border-b-0")}>
+                          <td className={studioTd}>
+                            <div className="flex items-center gap-3">
+                              <MemberAvatar member={member} self={self} />
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-studio-ink">
+                                  {member.name || member.email}
+                                  {self ? <span className="ml-1.5 text-caption font-normal text-studio-subtle">(you)</span> : null}
+                                </p>
+                                <p className="truncate text-caption text-studio-muted">{member.email}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className={studioTd}>
+                            <RoleBadge role={teamRoleOf(member)} />
+                          </td>
+                          <td className={studioTd}>
+                            {self ? (
+                              <span className="text-caption text-studio-subtle">Your own access</span>
+                            ) : (
+                              roleControl(member, false, "w-full max-w-[15rem]")
+                            )}
+                          </td>
+                          <td className={cn(studioTd, "whitespace-nowrap text-studio-muted")}>
+                            {formatRelativeTime(member.dateJoined)}
+                          </td>
+                          <td className={cn(studioTd, "text-right")}>
+                            {self ? <span className="text-caption text-studio-subtle">—</span> : rowMenu(member)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Phone: cards */}
+              <ul className="divide-y divide-studio-line-soft md:hidden">
+                {members.map((member) => {
+                  const self = member.id === currentUserId;
+                  return (
+                    <li key={member.id} className="space-y-3 px-[17px] py-4">
+                      <div className="flex items-start gap-3">
+                        <MemberAvatar member={member} self={self} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-small font-semibold text-studio-ink">
+                            {member.name || member.email}
+                            {self ? <span className="ml-1.5 text-caption font-normal text-studio-subtle">(you)</span> : null}
+                          </p>
+                          <p className="truncate text-caption text-studio-muted">{member.email}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <RoleBadge role={teamRoleOf(member)} />
+                            <span className="text-caption text-studio-subtle">Joined {formatRelativeTime(member.dateJoined)}</span>
+                          </div>
                         </div>
+                        {self ? null : <div className="shrink-0">{rowMenu(member)}</div>}
                       </div>
-                    </td>
-                    <td className={studioTd}>
-                      {self ? (
-                        <StudioMetaTag>{ROLE_LABEL[currentRole]}</StudioMetaTag>
-                      ) : (
-                        <StudioSelect
-                          aria-label={`Access level for ${member.email}`}
-                          value={currentRole}
-                          disabled={busy}
-                          onChange={(event) => void changeRole(member, event.target.value as TeamRole)}
-                          className="min-w-[12rem]"
-                        >
-                          <option value="author">Writer — blog only</option>
-                          <option value="admin">Administrator — full Studio</option>
-                        </StudioSelect>
-                      )}
-                    </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-ink-muted")}>
-                      {formatRelativeTime(member.dateJoined)}
-                    </td>
-                    <td className={studioTd}>
-                      {self ? (
-                        <span className="block text-right text-caption text-ink-subtle">—</span>
-                      ) : (
-                        <StudioRowMenu
-                          label={`Actions for ${member.email}`}
-                          actions={[
-                            {
-                              type: "button",
-                              label: "Remove access",
-                              tone: "danger",
-                              onClick: () => {
-                                setRevokeError(null);
-                                setPendingRevoke(member);
-                              },
-                            },
-                          ]}
-                        />
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                      {self ? null : roleControl(member, false, "w-full")}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </Card>
+
+        <Card as="aside" className="space-y-4">
+          <CardHeader title="Access levels" headingLevel={3} description="What each role can open in the Studio." />
+          <InsetBlock>
+            <div className="flex items-center gap-2">
+              <RoleBadge role="author" />
+            </div>
+            <p className="mt-2 text-caption text-studio-ink-soft">Blog posts only. No access to listings, site settings, or team management.</p>
+          </InsetBlock>
+          <InsetBlock>
+            <div className="flex items-center gap-2">
+              <RoleBadge role="admin" />
+            </div>
+            <p className="mt-2 text-caption text-studio-ink-soft">Full Studio access, including listings, site settings, and team management.</p>
+          </InsetBlock>
+          <p className="text-caption text-studio-muted">
+            New members need an account on the site first. Ask them to sign up, then add the same email here.
+          </p>
+        </Card>
       </div>
 
       <FormDialog
-        open={inviteOpen}
+        open={inviteOpen && hydrated}
         onClose={requestCloseInvite}
         title="Add team member"
         description="They need an account on the site first. Ask them to sign up, then enter the same email here."
@@ -259,9 +388,8 @@ export function TeamManager({
         error={inviteError}
         size="sm"
       >
-        <label htmlFor="team-invite-email" className="block text-small font-medium text-ink">
-          Email
-          <input
+        <Field label="Email" htmlFor="team-invite-email">
+          <Input
             id="team-invite-email"
             type="email"
             value={inviteEmail}
@@ -271,25 +399,21 @@ export function TeamManager({
               setInviteError(null);
             }}
             placeholder="name@example.com"
-            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 font-normal text-small text-ink"
             data-autofocus
           />
-        </label>
-        <label htmlFor="team-invite-role" className="block text-small font-medium text-ink">
-          Access level
+        </Field>
+        <Field label="Access level" htmlFor="team-invite-role">
           <StudioSelect
             id="team-invite-role"
-            className="mt-1.5"
             value={inviteRole}
             onChange={(event) => {
               setInviteRole(event.target.value as TeamRole);
               setInviteDirty(true);
             }}
           >
-            <option value="author">Writer — blog only</option>
-            <option value="admin">Administrator — full Studio</option>
+            {ROLE_OPTIONS}
           </StudioSelect>
-        </label>
+        </Field>
       </FormDialog>
 
       <ConfirmDialog
@@ -320,7 +444,7 @@ export function TeamManager({
       >
         {pendingRevoke && (
           <p>
-            <strong className="text-ink">{pendingRevoke.email}</strong> keeps their
+            <strong className="text-studio-ink">{pendingRevoke.email}</strong> keeps their
             account but can no longer open the Studio
             {pendingRevoke.isStaff ? " or use administrator tools" : ""}.
           </p>

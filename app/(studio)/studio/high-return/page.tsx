@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { HighReturnManager } from "@/components/studio/site/HighReturnManager";
 import { apiFetch } from "@/lib/api/client";
 import { requireStudioAccess } from "@/lib/auth/session";
-import { RailTabs } from "@/components/studio/pins/RailTabs";
 
 export const metadata: Metadata = { title: "High return homes" };
 export const dynamic = "force-dynamic";
@@ -17,10 +16,6 @@ export default async function HighReturnPage() {
   } catch {
     initial = { pins: [], results: [] };
   }
-  return (
-    <div className="space-y-4">
-      <RailTabs active="high-return" />
-      <HighReturnManager initial={initial} />
-    </div>
-  );
+  // Rail tabs live in the manager's page header, matching the generic pin board.
+  return <HighReturnManager initial={initial} />;
 }
