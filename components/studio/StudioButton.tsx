@@ -5,23 +5,29 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { Spinner } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md";
+export type StudioButtonVariant = "primary" | "secondary" | "accent" | "ghost" | "danger" | "danger-outline";
+type Variant = StudioButtonVariant;
+export type StudioButtonSize = "xs" | "sm" | "md";
+type Size = StudioButtonSize;
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors duration-150 whitespace-nowrap " +
-  "disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-studio-control font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 whitespace-nowrap " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-studio-accent-dark " +
+  "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-navy text-white hover:bg-navy-deep",
-  secondary: "border border-[#c9cccf] bg-white text-[#202223] hover:bg-[#f6f6f7]",
-  ghost: "bg-transparent text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
-  danger: "bg-[#d72c0d] text-white hover:brightness-110",
+  primary: "border border-studio-ink bg-studio-ink text-white hover:bg-black",
+  secondary: "border border-studio-line bg-white text-studio-ink hover:border-studio-input hover:bg-studio-hover",
+  accent: "border border-studio-accent bg-studio-accent text-[#1b1b1b] hover:bg-studio-accent-dark hover:border-studio-accent-dark",
+  ghost: "border border-transparent bg-transparent text-studio-muted hover:bg-studio-hover hover:text-studio-ink",
+  danger: "border border-studio-danger bg-studio-danger text-white hover:brightness-110",
+  "danger-outline": "border border-studio-danger-line bg-white text-studio-danger hover:bg-studio-danger-soft",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-9 px-3 text-caption font-semibold",
-  md: "h-10 px-4 text-small font-semibold",
+  xs: "h-8 px-2.5 text-caption",
+  sm: "h-9 px-3.5 text-caption",
+  md: "h-10 px-4 text-small",
 };
 
 type Common = {
@@ -34,7 +40,7 @@ type Common = {
   block?: boolean;
 };
 
-/** Boxy Studio button — use instead of public `Button` inside the admin console. */
+/** Admin console button — use instead of the public `Button` inside the Studio. */
 export function StudioButton({
   variant = "primary",
   size = "sm",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";

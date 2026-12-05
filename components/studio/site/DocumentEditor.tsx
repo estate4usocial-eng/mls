@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { StudioAlert, StudioPage } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { SiteEditorSkeleton } from "@/components/studio/StudioSkeletons";
 import { PreviewFrame } from "@/components/studio/site/PreviewFrame";
@@ -270,12 +270,12 @@ export function DocumentEditor({
           description="This copies that version into your draft. Visitors do not see it until you publish."
           defaultOpen={false}
         >
-          <ul className="divide-y divide-[#e3e3e3]">
+          <ul className="divide-y divide-studio-line">
             {revisions.map((revision) => (
               <li key={revision.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-small">
-                <span className="text-[#202223]">
+                <span className="text-studio-ink">
                   {new Date(revision.created_at).toLocaleString()}
-                  {revision.created_by ? <span className="text-[#6d7175]"> · {revision.created_by}</span> : null}
+                  {revision.created_by ? <span className="text-studio-muted"> · {revision.created_by}</span> : null}
                 </span>
                 <StudioButton
                   type="button"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Field, Input, PasswordInput, Textarea } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";

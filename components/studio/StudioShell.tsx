@@ -3,121 +3,25 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import {
-  Activity,
-  BadgePercent,
-  Building2,
-  ChevronDown,
-  ClipboardCheck,
-  ExternalLink,
-  Handshake,
-  Home,
-  Images,
-  KeyRound,
-  LayoutTemplate,
-  Newspaper,
-  PanelBottom,
-  PanelLeft,
-  PanelTop,
-  PenLine,
-  Plus,
-  Search,
-  Share2,
-  Star,
-  TrendingUp,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from "lucide-react";
+import { currentNavLink, navMatches, STUDIO_CREATE_LINKS, visibleNav } from "@/components/studio/nav";
 import { cn } from "@/lib/utils/cn";
 
-type Icon = LucideIcon;
+const SIDEBAR_KEY = "studio-sidebar";
 
-const GROUPS: Array<{
-  id: string;
-  label: string;
-  staff: boolean;
-  links: Array<{ href: string; label: string; icon: Icon; staff?: boolean }>;
-}> = [
-  {
-    id: "editorial",
-    label: "Editorial",
-    staff: false,
-    links: [
-      { href: "/studio", label: "Blog posts", icon: PenLine, staff: false },
-      { href: "/studio/news", label: "News", icon: Newspaper, staff: true },
-      { href: "/studio/incentives", label: "Buyer incentives", icon: BadgePercent, staff: true },
-      { href: "/studio/partners", label: "Partners", icon: Handshake, staff: true },
-      { href: "/studio/communities", label: "Community photos", icon: Images, staff: true },
-    ],
-  },
-  {
-    id: "listings",
-    label: "Listings",
-    staff: true,
-    links: [
-      { href: "/studio/listings", label: "Brokerage listings", icon: Home },
-      { href: "/studio/precon", label: "Pre-construction", icon: Building2 },
-      { href: "/studio/featured", label: "Featured homes", icon: Star },
-      { href: "/studio/high-return", label: "High return homes", icon: TrendingUp },
-      { href: "/studio/keywords", label: "Keyword searches", icon: Search },
-      { href: "/studio/assignments", label: "Review queue", icon: ClipboardCheck },
-    ],
-  },
-  {
-    id: "site",
-    label: "Public site",
-    staff: true,
-    links: [
-      { href: "/studio/site", label: "Homepage", icon: LayoutTemplate },
-      { href: "/studio/site/header", label: "Header and menu", icon: PanelTop },
-      { href: "/studio/site/footer", label: "Footer", icon: PanelBottom },
-      { href: "/studio/site/contact", label: "Socials and contact", icon: Share2 },
-      { href: "/studio/site/seo", label: "Search and sharing", icon: Search },
-    ],
-  },
-  {
-    id: "workspace",
-    label: "Workspace",
-    staff: true,
-    links: [
-      { href: "/studio/activity", label: "Activity", icon: Activity },
-      { href: "/studio/team", label: "Team", icon: Users },
-      { href: "/studio/connections", label: "Connections", icon: KeyRound },
-    ],
-  },
-];
-
-const CREATE_LINKS: Array<{ href: string; label: string; staff?: boolean }> = [
-  { href: "/studio/new", label: "New blog post" },
-  { href: "/studio/incentives/new", label: "New incentive", staff: true },
-  { href: "/studio/partners/new", label: "New partner", staff: true },
-  { href: "/studio/listings/new", label: "New listing", staff: true },
-  { href: "/studio/precon/new", label: "New pre-con project", staff: true },
-  { href: "/studio/keywords/new", label: "New keyword search", staff: true },
-  { href: "/studio/team/new", label: "Invite teammate", staff: true },
-];
-
-const RESERVED = new Set([
-  "site",
-  "connections",
-  "listings",
-  "precon",
-  "featured",
-  "high-return",
-  "keywords",
-  "incentives",
-  "partners",
-  "communities",
-  "news",
-  "assignments",
-  "activity",
-  "team",
-]);
+const SIDEBAR_EVENT = "studio-sidebar-change";
 
 function readSidebarCollapsed() {
-  if (typeof window === "undefined") return true;
-  return window.localStorage.getItem("studio-sidebar") !== "open";
+  return window.localStorage.getItem(SIDEBAR_KEY) === "collapsed";
+}
+
+function subscribeSidebar(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(SIDEBAR_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(SIDEBAR_EVENT, onStoreChange);
+  };
 }
 
 function subscribeNarrow(onStoreChange: () => void) {
@@ -130,33 +34,18 @@ function getNarrowSnapshot() {
   return !window.matchMedia("(min-width: 1024px)").matches;
 }
 
-function isPostPath(path: string) {
-  if (path === "/studio") return true;
-  const first = path.split("/")[2];
-  return !!first && !RESERVED.has(first);
-}
-
-function matches(path: string, href: string) {
-  return href === "/studio" ? isPostPath(path) : path === href || path.startsWith(`${href}/`);
-}
-
 function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
-      <rect width="28" height="28" rx="7" fill="currentColor" />
-      <path
-        d="M7 20V12L14 7L21 12V20"
-        stroke="#fff"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
+      <rect width="28" height="28" rx="8" fill="currentColor" />
+      <path d="M7 20V12L14 7L21 12V20" stroke="#c9a96a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <path d="M11 20V16H17V20" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="14" cy="11.5" r="1.5" fill="#fff" />
     </svg>
   );
 }
+
+const iconButton =
+  "grid h-9 w-9 shrink-0 place-items-center rounded-studio-control border border-studio-line bg-white text-studio-ink-soft transition-colors hover:bg-studio-hover hover:text-studio-ink";
 
 export function StudioShell({
   isStaff,
@@ -170,7 +59,7 @@ export function StudioShell({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [rail, setRail] = useState(readSidebarCollapsed);
+  const rail = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, getNarrowSnapshot, () => false);
   const [navQuery, setNavQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
@@ -179,7 +68,7 @@ export function StudioShell({
   const [activeHit, setActiveHit] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const createRef = useRef<HTMLDivElement>(null);
-  const resultsRef = useRef<HTMLUListElement>(null);
+  const closeDrawerRef = useRef<HTMLButtonElement>(null);
 
   if (pathname !== pathSeen) {
     setPathSeen(pathname);
@@ -190,6 +79,7 @@ export function StudioShell({
     setActiveHit(0);
   }
 
+  // The console owns the viewport; stop the document behind it from scrolling.
   useEffect(() => {
     const html = document.documentElement;
     const { body } = document;
@@ -202,6 +92,10 @@ export function StudioShell({
       body.style.overflow = prevBody;
     };
   }, []);
+
+  useEffect(() => {
+    if (open) closeDrawerRef.current?.focus();
+  }, [open]);
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -225,39 +119,23 @@ export function StudioShell({
   useEffect(() => {
     if (!createOpen) return;
     function onPointer(event: MouseEvent) {
-      if (createRef.current && !createRef.current.contains(event.target as Node)) {
-        setCreateOpen(false);
-      }
+      if (createRef.current && !createRef.current.contains(event.target as Node)) setCreateOpen(false);
     }
     window.addEventListener("mousedown", onPointer);
     return () => window.removeEventListener("mousedown", onPointer);
   }, [createOpen]);
 
-  function toggleNav() {
-    if (window.matchMedia("(min-width: 1024px)").matches) {
-      setRail((current) => {
-        const next = !current;
-        window.localStorage.setItem("studio-sidebar", next ? "collapsed" : "open");
-        return next;
-      });
-      return;
-    }
-    setOpen((current) => !current);
+  function toggleRail() {
+    window.localStorage.setItem(SIDEBAR_KEY, rail ? "open" : "collapsed");
+    window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }
 
-  const groups = GROUPS.filter((group) => !group.staff || isStaff)
-    .map((group) => ({
-      ...group,
-      links: group.links.filter((link) => isStaff || !link.staff),
-    }))
-    .filter((group) => group.links.length > 0);
-
+  const groups = visibleNav(isStaff);
   const links = groups.flatMap((group) => group.links.map((link) => ({ ...link, group: group.label })));
-  const current = links
-    .filter((link) => matches(pathname, link.href))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  const current = currentNavLink(pathname, groups);
   const initial = (email.trim()[0] || "A").toUpperCase();
-  const createLinks = CREATE_LINKS.filter((link) => isStaff || !link.staff);
+  const createLinks = STUDIO_CREATE_LINKS.filter((link) => isStaff || !link.staff);
+  const collapsed = rail && !narrow;
 
   const term = navQuery.trim().toLowerCase();
   const navHits = !term
@@ -276,36 +154,46 @@ export function StudioShell({
     router.push(href);
   }
 
+  const isSubPage = current && pathname !== current.href;
+
   return (
-    <div className="studio-console fixed inset-0 z-10 flex overflow-hidden text-ink">
+    <div className="studio-console fixed inset-0 z-10 flex overflow-hidden">
       {open ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#171717]/40 backdrop-blur-[2px] lg:hidden"
           aria-label="Close the menu"
+          tabIndex={-1}
           onClick={() => setOpen(false)}
         />
       ) : null}
 
+      {/* ---------------------------------------------------------------- Sidebar */}
       <aside
         inert={narrow && !open ? true : undefined}
+        aria-label="Admin navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[15.5rem] flex-col border-r border-[#e3e3e3] bg-[#f1f1f1] text-[#202223] transition-[width,transform] duration-200",
-          open ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-          rail ? "lg:w-[4.25rem]" : "lg:w-[15.5rem]",
+          "fixed inset-y-0 left-0 z-50 flex w-[17rem] max-w-[85vw] flex-col border-r border-studio-line bg-white transition-[width,transform] duration-200 lg:max-w-none",
+          open ? "translate-x-0 shadow-studio-pop" : "-translate-x-full lg:translate-x-0",
+          collapsed ? "lg:w-16" : "lg:w-[15.5rem]",
         )}
       >
-        <div className={cn("flex h-14 items-center gap-2.5 px-3", rail && "lg:justify-center lg:px-0")}>
-          <Link href="/studio" className="flex min-w-0 items-center gap-2.5" aria-label="Admin home">
-            <Mark className="h-7 w-7 shrink-0 text-[#1a1a1a]" />
-            <span className={cn("min-w-0", rail && "lg:sr-only")}>
-              <span className="block text-[0.875rem] font-semibold leading-none tracking-tight">HomeAtlas</span>
-              <span className="mt-1 block text-[0.6875rem] text-[#6d7175]">Admin</span>
+        <div className={cn("flex h-16 shrink-0 items-center gap-2.5 px-4", collapsed && "lg:justify-center lg:px-0")}>
+          <Link href="/studio" className="flex min-w-0 items-center gap-2.5" aria-label="Admin overview">
+            <Mark className="h-8 w-8 shrink-0 text-studio-ink" />
+            <span className={cn("min-w-0", collapsed && "lg:sr-only")}>
+              <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-studio-muted">
+                Listing management
+              </span>
+              <span className="mt-0.5 block text-[0.9375rem] font-[650] leading-none tracking-[-0.02em] text-studio-ink">
+                Admin console
+              </span>
             </span>
           </Link>
           <button
+            ref={closeDrawerRef}
             type="button"
-            className="ml-auto grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-white hover:text-[#202223] lg:hidden"
+            className={cn(iconButton, "ml-auto h-8 w-8 lg:hidden")}
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           >
@@ -313,36 +201,44 @@ export function StudioShell({
           </button>
         </div>
 
-        <nav aria-label="Admin console" className="studio-nav min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <nav aria-label="Admin console" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           {groups.map((group) => (
-            <div key={group.id} className="pt-3">
+            <div key={group.id} className="pt-4 first:pt-1">
               <p
                 className={cn(
-                  "px-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-[#8c9196]",
-                  rail && "lg:sr-only",
+                  "px-2 pb-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-studio-subtle",
+                  collapsed && "lg:sr-only",
                 )}
               >
                 {group.label}
               </p>
-              {rail ? <div className="mx-2.5 mb-1 hidden h-px bg-[#d9d9d9] lg:block" aria-hidden="true" /> : null}
+              {collapsed ? <div className="mx-2 mb-2 hidden h-px bg-studio-line lg:block" aria-hidden="true" /> : null}
               <ul className="space-y-0.5">
                 {group.links.map((link) => {
-                  const active = current?.href === link.href;
+                  const active = current?.href === link.href || (!current && navMatches(pathname, link));
                   const Icon = link.icon;
                   return (
                     <li key={link.href}>
                       <Link
                         href={link.href}
                         aria-current={active ? "page" : undefined}
-                        title={link.label}
+                        title={collapsed ? link.label : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] leading-snug text-[#4a4a4a] transition-colors hover:bg-white hover:text-[#202223]",
-                          active && "bg-white font-semibold text-[#202223] shadow-[inset_3px_0_0_0_var(--color-navy)]",
-                          rail && "lg:justify-center lg:px-0 lg:py-2.5",
+                          "group flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-small transition-colors",
+                          active
+                            ? "bg-studio-accent-soft font-bold text-studio-ink"
+                            : "text-[#555] hover:bg-studio-accent-soft hover:text-studio-ink",
+                          collapsed && "lg:justify-center lg:px-0",
                         )}
                       >
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                        <span className={cn(rail && "lg:sr-only")}>{link.label}</span>
+                        <Icon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            active ? "text-studio-accent-dark" : "text-studio-subtle group-hover:text-studio-ink-soft",
+                          )}
+                          aria-hidden
+                        />
+                        <span className={cn("min-w-0 truncate", collapsed && "lg:sr-only")}>{link.label}</span>
                       </Link>
                     </li>
                   );
@@ -352,40 +248,90 @@ export function StudioShell({
           ))}
         </nav>
 
-        <div className={cn("border-t border-[#e3e3e3] p-3", rail && "lg:hidden")}>
-          <div className="flex items-center gap-2.5 rounded-md bg-white px-2 py-1.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-navy text-caption font-semibold text-white">
+        <div className="shrink-0 border-t border-studio-line p-3">
+          <div className={cn("flex items-center gap-2.5", collapsed && "lg:justify-center")}>
+            <span
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-studio-ink text-caption font-semibold text-white"
+              title={collapsed ? email : undefined}
+            >
               {initial}
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-caption font-medium" title={email}>
+            <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
+              <span className="block truncate text-caption font-semibold text-studio-ink" title={email}>
                 {email}
               </span>
-              <span className="block text-[0.7rem] text-[#6d7175]">{isStaff ? "Staff" : "Writer"}</span>
+              <span className="block text-[0.6875rem] text-studio-muted">{isStaff ? "Staff" : "Writer"}</span>
             </span>
+            <button
+              type="button"
+              onClick={toggleRail}
+              className={cn(iconButton, "hidden h-8 w-8 border-transparent lg:grid", collapsed && "lg:hidden")}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+            >
+              <PanelLeftClose className="h-4 w-4" aria-hidden />
+            </button>
           </div>
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={toggleRail}
+              className={cn(iconButton, "mx-auto mt-2 hidden h-8 w-8 border-transparent lg:grid")}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden />
+            </button>
+          ) : null}
         </div>
       </aside>
 
+      {/* ------------------------------------------------------------ Main column */}
       <div
         className={cn(
           "flex h-full min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200",
-          rail ? "lg:pl-[4.25rem]" : "lg:pl-[15.5rem]",
+          collapsed ? "lg:pl-16" : "lg:pl-[15.5rem]",
         )}
       >
-        <header className="relative z-30 flex h-14 shrink-0 items-center gap-2.5 border-b border-[#e3e3e3] bg-white px-3 sm:px-4">
+        <header className="relative z-30 flex h-16 shrink-0 items-center gap-2.5 border-b border-studio-line bg-white/90 px-4 backdrop-blur-md sm:px-6">
           <button
             type="button"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#c9cccf] text-[#202223] hover:bg-[#f6f6f7]"
-            aria-expanded={narrow ? open : !rail}
-            aria-label={narrow ? (open ? "Close menu" : "Open menu") : rail ? "Expand menu" : "Collapse menu"}
-            onClick={toggleNav}
+            className={cn(iconButton, "lg:hidden")}
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((value) => !value)}
           >
-            <PanelLeft className="h-4 w-4" aria-hidden="true" />
+            <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="relative min-w-0 max-w-lg flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8c9196]" aria-hidden />
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-small md:flex">
+            {current ? (
+              <>
+                <span className="text-studio-muted">{current.group}</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-studio-subtle" aria-hidden />
+                {isSubPage ? (
+                  <>
+                    <Link href={current.href} className="truncate text-studio-muted hover:text-studio-ink">
+                      {current.label}
+                    </Link>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-studio-subtle" aria-hidden />
+                    <span className="truncate font-semibold text-studio-ink">
+                      {pathname.endsWith("/new") ? "New" : pathname.endsWith("/preview") ? "Preview" : "Edit"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate font-semibold text-studio-ink" aria-current="page">
+                    {current.label}
+                  </span>
+                )}
+              </>
+            ) : null}
+          </nav>
+
+          {/* Command search */}
+          <div className="relative min-w-0 flex-1 md:ml-4 md:max-w-sm lg:ml-auto">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-studio-subtle" aria-hidden />
             <input
               ref={searchRef}
               type="search"
@@ -415,22 +361,21 @@ export function StudioShell({
                   goTo(navHits[activeHit].href);
                 }
               }}
-              placeholder="Search admin…"
+              placeholder="Jump to…"
               aria-label="Search admin console"
               aria-autocomplete="list"
               aria-controls="studio-nav-results"
               aria-activedescendant={navOpen && navHits[activeHit] ? `studio-nav-hit-${activeHit}` : undefined}
-              className="h-9 w-full rounded-md border border-[#c9cccf] bg-[#f6f6f7] pl-9 pr-14 text-small text-[#202223] placeholder:text-[#8c9196] focus:border-navy focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/20"
+              className="h-9 w-full rounded-studio-control border border-studio-line bg-studio-paper pl-9 pr-12 text-small text-studio-ink placeholder:text-studio-subtle focus:border-studio-accent-dark focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-studio-accent/15"
             />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#c9cccf] bg-white px-1.5 py-0.5 text-[0.65rem] font-medium text-[#8c9196] sm:inline">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-studio-line bg-white px-1.5 py-0.5 text-[0.65rem] font-semibold text-studio-subtle sm:inline">
               ⌘K
             </kbd>
             {navOpen && navHits.length > 0 ? (
               <ul
                 id="studio-nav-results"
-                ref={resultsRef}
                 role="listbox"
-                className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-40 max-h-72 overflow-y-auto rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+                className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-40 max-h-80 overflow-y-auto rounded-studio-card border border-studio-line bg-white p-1.5 shadow-studio-pop"
               >
                 {navHits.map((link, index) => {
                   const Icon = link.icon;
@@ -440,16 +385,16 @@ export function StudioShell({
                       <button
                         type="button"
                         className={cn(
-                          "flex w-full items-center gap-2.5 px-3 py-2 text-left text-small",
-                          selected ? "bg-navy-tint" : "hover:bg-[#f6f6f7]",
+                          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small",
+                          selected ? "bg-studio-accent-soft" : "hover:bg-studio-hover",
                         )}
                         onMouseDown={(event) => event.preventDefault()}
                         onMouseEnter={() => setActiveHit(index)}
                         onClick={() => goTo(link.href)}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#6d7175]" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate font-medium text-[#202223]">{link.label}</span>
-                        <span className="shrink-0 text-caption text-[#8c9196]">{link.group}</span>
+                        <Icon className="h-4 w-4 shrink-0 text-studio-muted" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate font-semibold text-studio-ink">{link.label}</span>
+                        <span className="shrink-0 text-caption text-studio-subtle">{link.group}</span>
                       </button>
                     </li>
                   );
@@ -458,30 +403,31 @@ export function StudioShell({
             ) : null}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="relative" ref={createRef}>
               <button
                 type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-navy px-3 text-caption font-semibold text-white hover:bg-navy-deep"
+                className="inline-flex h-9 items-center gap-1.5 rounded-studio-control border border-studio-ink bg-studio-ink px-2.5 text-caption font-semibold text-white hover:bg-black sm:px-3.5"
                 aria-expanded={createOpen}
                 aria-haspopup="menu"
+                aria-label="Create"
                 onClick={() => setCreateOpen((value) => !value)}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Create
-                <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden />
+                <Plus className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Create</span>
+                <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 sm:block" aria-hidden />
               </button>
               {createOpen ? (
                 <ul
                   role="menu"
-                  className="absolute right-0 top-[calc(100%+0.35rem)] z-40 min-w-[13rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+                  className="absolute right-0 top-[calc(100%+0.4rem)] z-40 min-w-[14rem] rounded-studio-card border border-studio-line bg-white p-1.5 shadow-studio-pop"
                 >
                   {createLinks.map((link) => (
                     <li key={link.href} role="none">
                       <Link
                         role="menuitem"
                         href={link.href}
-                        className="block px-3 py-2 text-small text-[#202223] hover:bg-[#f6f6f7]"
+                        className="block rounded-lg px-2.5 py-2 text-small font-medium text-studio-ink hover:bg-studio-accent-soft"
                         onClick={() => setCreateOpen(false)}
                       >
                         {link.label}
@@ -494,26 +440,18 @@ export function StudioShell({
 
             <Link
               href="/"
-              className="hidden h-9 items-center gap-1.5 rounded-md border border-[#c9cccf] px-3 text-caption font-medium text-[#202223] hover:bg-[#f6f6f7] sm:inline-flex"
+              target="_blank"
+              rel="noopener"
+              className="hidden h-9 items-center gap-1.5 rounded-studio-control border border-studio-line bg-white px-3.5 text-caption font-semibold text-studio-ink hover:bg-studio-hover sm:inline-flex"
             >
               View site
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-
-            <div
-              className="hidden items-center gap-2 rounded-md border border-[#c9cccf] py-1 pl-1 pr-2.5 lg:flex"
-              title={`${email} · ${isStaff ? "Staff" : "Writer"}`}
-            >
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-navy text-[0.7rem] font-semibold text-white">
-                {initial}
-              </span>
-              <span className="max-w-[9rem] truncate text-caption font-medium">{email.split("@")[0] || "Account"}</span>
-            </div>
           </div>
         </header>
 
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#f6f6f7]">
-          <div className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-4 sm:py-6 lg:px-5 lg:py-6">{children}</div>
+        <main id="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio-paper">
+          <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-4 sm:px-[34px] sm:pt-7">{children}</div>
         </main>
       </div>
     </div>

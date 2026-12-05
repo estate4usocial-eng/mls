@@ -10,7 +10,7 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioAvatar, StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
@@ -177,8 +177,8 @@ export function TeamManager({
               <tr>
                 <td colSpan={4} className={cn(studioTd, "py-10")}>
                   <div className="mx-auto flex max-w-sm flex-col items-center text-center">
-                    <p className="text-small font-medium text-[#202223]">No team members yet</p>
-                    <p className="mt-1 text-caption text-[#6d7175]">Use + Add team member above to invite someone.</p>
+                    <p className="text-small font-medium text-studio-ink">No team members yet</p>
+                    <p className="mt-1 text-caption text-studio-muted">Use + Add team member above to invite someone.</p>
                   </div>
                 </td>
               </tr>

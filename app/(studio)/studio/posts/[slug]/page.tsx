@@ -9,12 +9,12 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
-}: PageProps<"/studio/[slug]">): Promise<Metadata> {
+}: PageProps<"/studio/posts/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   return { title: `Edit · ${slug}` };
 }
 
-export default async function EditPostPage({ params }: PageProps<"/studio/[slug]">) {
+export default async function EditPostPage({ params }: PageProps<"/studio/posts/[slug]">) {
   const session = await requireStudioAccess();
   if (!session) notFound();
 

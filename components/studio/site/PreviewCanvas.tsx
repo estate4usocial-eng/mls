@@ -74,7 +74,7 @@ export function PreviewCanvas() {
             {seo.description || "Add a default description for search snippets."}
           </p>
         </div>
-        <div className="max-w-md overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <div className="max-w-md overflow-hidden rounded-studio-card border border-line bg-surface shadow-studio">
           <p className="border-b border-line px-3 py-2 text-caption text-ink-muted">Social share card</p>
           {seo.shareImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

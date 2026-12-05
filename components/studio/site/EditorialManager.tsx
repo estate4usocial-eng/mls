@@ -28,7 +28,7 @@ import {
 import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
@@ -418,7 +418,7 @@ export function EditorialManager({
         <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
       ) : (
         <>
-          <p className="text-caption text-[#6d7175]">
+          <p className="text-caption text-studio-muted">
             {visibleItems.length.toLocaleString("en-CA")}{" "}
             {visibleItems.length === 1 ? "item" : "items"}
           </p>
@@ -455,9 +455,9 @@ export function EditorialManager({
                           {dirty ? <span className="studio-cell-meta">Unsaved changes</span> : null}
                         </StudioButton>
                       </td>
-                      <td className={cn(studioTd, "text-[#6d7175]")}>{summaryLine(resource, row)}</td>
+                      <td className={cn(studioTd, "text-studio-muted")}>{summaryLine(resource, row)}</td>
                       <td className={studioTd}>
-                        <StudioMetaTag className={hidden ? "border-[#fed3d1] text-[#d72c0d]" : undefined}>
+                        <StudioMetaTag className={hidden ? "border-studio-danger-line text-studio-danger" : undefined}>
                           {hidden ? "Hidden" : "Shown"}
                         </StudioMetaTag>
                       </td>

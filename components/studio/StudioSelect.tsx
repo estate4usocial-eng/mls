@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 function Chevron({ className }: { className?: string }) {
   return (
     <svg
-      className={cn("pointer-events-none h-3.5 w-3.5 shrink-0 text-[#6d7175]", className)}
+      className={cn("pointer-events-none h-3.5 w-3.5 shrink-0 text-studio-muted", className)}
       viewBox="0 0 16 16"
       fill="none"
       aria-hidden="true"
@@ -162,8 +162,8 @@ export function StudioToolbarSelect({
           }
         }}
       >
-        <span className="shrink-0 text-[#6d7175]">{label}</span>
-        <span className="min-w-0 truncate font-medium text-[#202223]">{selected?.label}</span>
+        <span className="shrink-0 text-studio-muted">{label}</span>
+        <span className="min-w-0 truncate font-medium text-studio-ink">{selected?.label}</span>
         <Chevron />
       </button>
       {open && coords
@@ -172,7 +172,7 @@ export function StudioToolbarSelect({
               id={menuId}
               role="listbox"
               aria-label={ariaLabel || label}
-              className="fixed z-[80] max-h-64 overflow-auto rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+              className="fixed z-[80] max-h-64 overflow-auto rounded-md border border-studio-input bg-white py-1 shadow-lg"
               style={{
                 top: coords.openUp ? undefined : coords.top,
                 bottom: coords.openUp ? window.innerHeight - coords.top : undefined,
@@ -204,7 +204,7 @@ export function StudioToolbarSelect({
                     <button
                       type="button"
                       className={cn(
-                        "flex w-full px-3 py-2 text-left text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
+                        "flex w-full px-3 py-2 text-left text-caption text-studio-ink hover:bg-studio-hover focus:bg-navy-tint focus:outline-none",
                         (active || index === activeIndex) && "bg-navy-tint",
                         active && "font-medium text-navy",
                       )}

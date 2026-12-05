@@ -18,7 +18,7 @@ import {
   studioTr,
 } from "@/components/studio/chrome";
 import { StudioButton } from "@/components/studio/StudioButton";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson } from "@/lib/queries/fetcher";
@@ -257,7 +257,7 @@ export function HighReturnManager({ initial }: { initial: HighReturnBody }) {
                     const isBusy = busyKey === listing.listing_key;
                     return (
                       <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
-                        <td className={cn(studioTd, "tabular-nums text-[#6d7175]")}>{index + 1}</td>
+                        <td className={cn(studioTd, "tabular-nums text-studio-muted")}>{index + 1}</td>
                         <td className={studioTd}>
                           <span className="studio-cell-title">{listingLabel(listing)}</span>
                           <span className="studio-cell-meta">{listingMeta(listing)}</span>
@@ -377,7 +377,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-studio-input text-studio-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>

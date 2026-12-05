@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, PromptDialog } from "@/components/ui/Dialogs";
 import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
@@ -173,7 +173,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
         // A new post gets a server-assigned slug; move to its real URL so a
         // refresh (or a second save) edits rather than creating a duplicate.
         if (isNew) {
-          router.replace(`/studio/${encodeURIComponent(saved.slug)}`);
+          router.replace(`/studio/posts/${encodeURIComponent(saved.slug)}`);
           router.refresh();
         }
         return saved;
@@ -281,7 +281,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
           flush under the Studio header (the negative margins cancel <main>'s
           padding); a fixed height on lg lets the toolbar stick right below it. */}
       <div className={cn(studioStickyTop, "flex min-h-14 flex-wrap items-center gap-3 py-2.5 lg:flex-nowrap")}>
-        <Link href="/studio" className="text-caption font-medium text-ink-muted hover:text-navy">
+        <Link href="/studio/posts" className="text-caption font-medium text-ink-muted hover:text-navy">
           ← Posts
         </Link>
 
@@ -313,7 +313,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
           </button>
           {slug && (
             <Link
-              href={`/studio/${encodeURIComponent(slug)}/preview`}
+              href={`/studio/posts/${encodeURIComponent(slug)}/preview`}
               className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink hover:border-navy hover:text-navy"
             >
               Preview

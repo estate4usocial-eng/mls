@@ -110,6 +110,35 @@
 
   /* Layout */
   --spacing-container: 1320px;
+
+  /* Admin console (Studio) palette — warm paper, ink, gold accent.
+     Global so portalled overlays (modals, sheets, toasts) can use them too. */
+  --color-studio-paper: #f7f7f5;
+  --color-studio-surface: #ffffff;
+  --color-studio-soft: #fbfaf8;
+  --color-studio-hover: #f7f6f3;
+  --color-studio-ink: #171717;
+  --color-studio-ink-soft: #3d3d3d;
+  --color-studio-muted: #737373;
+  --color-studio-subtle: #929292;
+  --color-studio-line: #e8e6e2;
+  --color-studio-line-soft: #f1f1ef;
+  --color-studio-input: #dededb;
+  --color-studio-accent: #c9a96a;
+  --color-studio-accent-dark: #a8874d;
+  --color-studio-accent-soft: #f5f1e9;
+  --color-studio-chip: #f3f1ed;
+  --color-studio-danger: #b44c42;
+  --color-studio-danger-line: #e6c4c0;
+  --color-studio-danger-soft: #fbefed;
+  --color-studio-success: #287a58;
+  --color-studio-success-soft: #eaf4ef;
+  --color-studio-warning: #9a6b12;
+  --color-studio-warning-soft: #fbf4e4;
+  --radius-studio-card: 14px;
+  --radius-studio-control: 9px;
+  --shadow-studio: 0 8px 28px #1919190d;
+  --shadow-studio-pop: 0 18px 48px #19191924;
 }
 
 /* ==========================================================================
@@ -687,34 +716,54 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* Admin type is fixed and smaller than the public marketing scale.
-   Shopify-inspired Studio tokens: dense, operational, low-noise. */
-.studio-console {
-  --studio-ink: #202223;
-  --studio-muted: #6d7175;
-  --studio-subtle: #8c9196;
-  --studio-line: #e3e3e3;
-  --studio-border: #c9cccf;
-  --studio-surface: #ffffff;
-  --studio-canvas: #f6f6f7;
-  --studio-sidebar: #f1f1f1;
-  --studio-accent: #1b2e4b;
-  --studio-accent-soft: #f0f4f9;
-  --text-display: 1.375rem;
-  --text-display--line-height: 1.25;
-  --text-display--letter-spacing: -0.011em;
-  --text-display--font-weight: 600;
-  --text-h1: 1.375rem;
-  --text-h1--line-height: 1.25;
-  --text-h1--letter-spacing: -0.011em;
-  --text-h1--font-weight: 600;
-  --text-h2: 1.0625rem;
+/* ==========================================================================
+   Admin console (Studio)
+   Warm paper canvas, ink actions, gold accent. While the console is mounted
+   we re-point the site's shared tokens at the studio palette, so every
+   `text-ink` / `border-line` / `bg-navy` utility (and shared components/ui
+   primitives, including portalled modals) adopts the admin look without
+   per-file edits. Scoped with :has() so the public site is untouched.
+   ========================================================================== */
+:root:has(.studio-console) {
+  --color-navy: var(--color-studio-ink);
+  --color-navy-deep: #000000;
+  --color-navy-soft: var(--color-studio-ink-soft);
+  --color-navy-tint: var(--color-studio-accent-soft);
+  --color-gold: var(--color-studio-accent);
+  --color-gold-deep: var(--color-studio-accent-dark);
+  --color-gold-soft: var(--color-studio-accent-soft);
+  --color-ink: var(--color-studio-ink);
+  --color-ink-soft: var(--color-studio-ink-soft);
+  --color-ink-muted: var(--color-studio-muted);
+  --color-ink-subtle: var(--color-studio-subtle);
+  --color-line: var(--color-studio-line);
+  --color-line-soft: var(--color-studio-line-soft);
+  --color-surface-alt: var(--color-studio-paper);
+  --color-positive: var(--color-studio-success);
+  --color-positive-soft: var(--color-studio-success-soft);
+  --color-negative: var(--color-studio-danger);
+  --color-negative-soft: var(--color-studio-danger-soft);
+  --radius-control: var(--radius-studio-control);
+  --radius-surface: var(--radius-studio-card);
+  --shadow-card: var(--shadow-studio);
+  --shadow-pop: var(--shadow-studio-pop);
+
+  /* Admin type is fixed and denser than the public marketing scale. */
+  --text-display: 1.6875rem;
+  --text-display--line-height: 1.2;
+  --text-display--letter-spacing: -0.04em;
+  --text-display--font-weight: 650;
+  --text-h1: 1.6875rem;
+  --text-h1--line-height: 1.2;
+  --text-h1--letter-spacing: -0.04em;
+  --text-h1--font-weight: 650;
+  --text-h2: 1.125rem;
   --text-h2--line-height: 1.35;
-  --text-h2--letter-spacing: 0;
-  --text-h2--font-weight: 600;
-  --text-h3: 0.875rem;
+  --text-h2--letter-spacing: -0.025em;
+  --text-h2--font-weight: 650;
+  --text-h3: 0.9375rem;
   --text-h3--line-height: 1.4;
-  --text-h3--font-weight: 600;
+  --text-h3--font-weight: 650;
   --text-body: 0.875rem;
   --text-body--line-height: 1.5;
   --text-small: 0.8125rem;
@@ -723,57 +772,64 @@
   --text-caption--line-height: 1.4;
   --text-eyebrow: 0.6875rem;
   --text-eyebrow--line-height: 1.3;
-  --text-eyebrow--letter-spacing: 0.04em;
-  --text-eyebrow--font-weight: 600;
-  background: var(--studio-canvas);
-  color: var(--studio-ink);
+  --text-eyebrow--letter-spacing: 0.14em;
+  --text-eyebrow--font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  :root:has(.studio-console) {
+    --text-h1: 1.4375rem;
+    --text-display: 1.4375rem;
+  }
+}
+
+.studio-console {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background: var(--color-studio-paper);
+  color: var(--color-studio-ink);
 }
 
 .studio-console,
 .studio-console * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(0 0 0 / 0.22) transparent;
+  scrollbar-color: rgb(0 0 0 / 0.2) transparent;
 }
 
 .studio-console ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
-.studio-console ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.studio-console ::-webkit-scrollbar-thumb {
-  background: rgb(0 0 0 / 0.18);
-  border-radius: 999px;
-}
-
-.studio-console ::-webkit-scrollbar-thumb:hover {
-  background: rgb(0 0 0 / 0.32);
-}
-
+.studio-console ::-webkit-scrollbar-track,
 .studio-console ::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-.studio-console aside :focus-visible,
-.studio-console header :focus-visible,
-.studio-console main :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--studio-accent) 55%, transparent);
+.studio-console ::-webkit-scrollbar-thumb {
+  background: rgb(0 0 0 / 0.16);
+  border-radius: 999px;
+}
+
+.studio-console ::-webkit-scrollbar-thumb:hover {
+  background: rgb(0 0 0 / 0.3);
+}
+
+.studio-console :focus-visible {
+  outline: 2px solid var(--color-studio-accent-dark);
   outline-offset: 2px;
 }
 
-/* Replace leftover Polaris Shopify-green focus with Studio navy. */
-.studio-console,
-.studio-polaris-root {
-  --p-color-border-focus: #1b2e4b;
-  --p-color-focused: #1b2e4b;
-  --p-color-bg-fill-brand: #1b2e4b;
-  --p-color-bg-fill-brand-hover: #152338;
-  --p-color-bg-fill-brand-active: #152338;
-  --p-color-text-brand: #1b2e4b;
-  --p-color-border-brand: #1b2e4b;
+/* Reference input treatment: 8px radius, warm border, gold focus halo. */
+.studio-console main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus {
+  border-color: var(--color-studio-accent-dark);
+  box-shadow: 0 0 0 3px #c9a96a24;
+  outline: none;
+}
+
+.studio-console main :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-studio-ink);
 }
 
 .studio-console main table thead tr {
@@ -790,7 +846,7 @@
 }
 
 .studio-console main table tbody tr:hover {
-  background-color: var(--studio-accent-soft);
+  background-color: var(--color-studio-hover);
 }
 
 .studio-console main table tbody tr:last-child td {
@@ -798,8 +854,8 @@
 }
 
 .studio-console .studio-cell-title {
-  font-weight: 500;
-  color: var(--studio-ink);
+  font-weight: 600;
+  color: var(--color-studio-ink);
   line-height: 1.3;
 }
 
@@ -807,18 +863,27 @@
   margin-top: 0.1rem;
   font-size: var(--text-caption);
   line-height: var(--text-caption--line-height);
-  color: var(--studio-subtle);
+  color: var(--color-studio-subtle);
 }
 
-/* Keep Polaris Frame from fighting the custom Studio shell layout. */
-.studio-polaris-root,
-.studio-polaris-root .Polaris-Frame,
-.studio-polaris-root .Polaris-Frame__Content {
-  height: 100%;
-  min-height: 0;
+@media (prefers-reduced-motion: reduce) {
+  .studio-console *,
+  .studio-console *::before,
+  .studio-console *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.studio-polaris-root .Polaris-Frame__Content {
-  padding: 0;
-  overflow: hidden;
+@media print {
+  .studio-console {
+    position: static !important;
+    overflow: visible !important;
+  }
+  .studio-console aside,
+  .studio-console > div > header,
+  .studio-no-print {
+    display: none !important;
+  }
 }

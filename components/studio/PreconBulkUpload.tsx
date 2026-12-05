@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import type { BulkUploadResult } from "@/lib/api/studioAdmin";
 import { useBulkUploadPrecon } from "@/lib/queries/studioAdmin";
@@ -54,7 +54,7 @@ export function PreconBulkUpload() {
   }
 
   return (
-    <section className="rounded-xl border border-[#e3e3e3] bg-white shadow-sm">
+    <section className="rounded-studio-card border border-studio-line bg-white shadow-studio">
       <button
         type="button"
         className="flex w-full items-center gap-2 px-4 py-3 text-left sm:px-5"
@@ -63,7 +63,7 @@ export function PreconBulkUpload() {
       >
         <span
           className={cn(
-            "grid h-5 w-5 shrink-0 place-items-center rounded-md text-[#6d7175] transition-transform",
+            "grid h-5 w-5 shrink-0 place-items-center rounded-md text-studio-muted transition-transform",
             open && "rotate-90",
           )}
           aria-hidden="true"
@@ -71,8 +71,8 @@ export function PreconBulkUpload() {
           ›
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[0.9375rem] font-semibold text-[#202223]">Import from spreadsheet</span>
-          <span className="mt-0.5 block text-caption text-[#6d7175]">
+          <span className="block text-[0.9375rem] font-semibold text-studio-ink">Import from spreadsheet</span>
+          <span className="mt-0.5 block text-caption text-studio-muted">
             Upsert by wp_id · CSV or Excel
           </span>
         </span>
@@ -80,10 +80,10 @@ export function PreconBulkUpload() {
       </button>
 
       {open ? (
-        <div className="space-y-3 border-t border-[#e3e3e3] px-4 py-4 sm:px-5">
-          <p className="text-caption text-[#6d7175]">
-            Columns: <code className="rounded bg-[#f6f6f7] px-1 py-0.5 text-[#202223]">{COLUMNS}</code>.{" "}
-            <code className="rounded bg-[#f6f6f7] px-1 py-0.5 text-[#202223]">wp_id</code> is required. Existing
+        <div className="space-y-3 border-t border-studio-line px-4 py-4 sm:px-5">
+          <p className="text-caption text-studio-muted">
+            Columns: <code className="rounded bg-studio-hover px-1 py-0.5 text-studio-ink">{COLUMNS}</code>.{" "}
+            <code className="rounded bg-studio-hover px-1 py-0.5 text-studio-ink">wp_id</code> is required. Existing
             ids update; photos and documents are added in the editor.
           </p>
           <div className="flex flex-wrap items-center gap-3">
@@ -93,7 +93,7 @@ export function PreconBulkUpload() {
               accept=".csv,.xlsx,.xls"
               aria-label="Spreadsheet to import"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="max-w-full text-caption text-[#6d7175] file:mr-3 file:rounded-md file:border file:border-[#c9cccf] file:bg-white file:px-3 file:py-1.5 file:text-caption file:font-medium file:text-[#202223] hover:file:bg-[#f6f6f7]"
+              className="max-w-full text-caption text-studio-muted file:mr-3 file:rounded-md file:border file:border-studio-input file:bg-white file:px-3 file:py-1.5 file:text-caption file:font-medium file:text-studio-ink hover:file:bg-studio-hover"
             />
             <StudioButton
               type="button"
@@ -108,7 +108,7 @@ export function PreconBulkUpload() {
             {file ? (
               <button
                 type="button"
-                className="inline-flex h-9 items-center rounded-md px-2.5 text-caption font-medium text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]"
+                className="inline-flex h-9 items-center rounded-md px-2.5 text-caption font-medium text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
                 onClick={() => {
                   setFile(null);
                   if (input.current) input.current.value = "";
@@ -119,20 +119,20 @@ export function PreconBulkUpload() {
             ) : null}
           </div>
           {upload.error ? (
-            <p role="alert" className="text-caption text-[#d72c0d]">
+            <p role="alert" className="text-caption text-studio-danger">
               {upload.error.message}
             </p>
           ) : null}
           {result ? (
             <div
               role="status"
-              className="rounded-lg border border-[#e3e3e3] bg-[#fafbfb] px-3 py-2.5 text-caption text-[#202223]"
+              className="rounded-lg border border-studio-line bg-studio-soft px-3 py-2.5 text-caption text-studio-ink"
             >
               <p>
                 {result.created} created · {result.updated} updated · {result.skipped} skipped
               </p>
               {result.errors.length > 0 ? (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[#d72c0d]">
+                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-studio-danger">
                   {result.errors.slice(0, 20).map((error) => (
                     <li key={`${error.row}-${error.wpId}`}>
                       Row {error.row}

@@ -167,7 +167,7 @@ export default async function StudioListingsPage({
                   <tr key={row.id} className={studioTr}>
                     <td className={studioTd}>
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-studio-hover">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={row.image} alt="" className="h-full w-full object-cover" />
@@ -185,7 +185,7 @@ export default async function StudioListingsPage({
                         </div>
                       </div>
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-[#202223]")}>
+                    <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-studio-ink")}>
                       {row.listPrice !== null ? formatPrice(row.listPrice) : "—"}
                     </td>
                     <td className={studioTd}>

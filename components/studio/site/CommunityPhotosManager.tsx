@@ -16,7 +16,7 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Input } from "@/components/ui/Field";
@@ -341,7 +341,7 @@ export function CommunityPhotosManager({
         <StudioEmpty title="No matches">Clear filters or try another search.</StudioEmpty>
       ) : (
         <>
-          <p className="text-caption text-[#6d7175]">
+          <p className="text-caption text-studio-muted">
             {visible.length.toLocaleString("en-CA")}{" "}
             {visible.length === 1 ? "community" : "communities"}
           </p>
@@ -373,7 +373,7 @@ export function CommunityPhotosManager({
                       </button>
                     </td>
                     <td className={studioTd}>
-                      <div className="h-12 w-18 overflow-hidden rounded-md bg-[#f6f6f7]">
+                      <div className="h-12 w-18 overflow-hidden rounded-md bg-studio-hover">
                         {row.imageUrl || row.fallbackUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -382,7 +382,7 @@ export function CommunityPhotosManager({
                             className="h-12 w-[4.5rem] object-cover"
                           />
                         ) : (
-                          <div className="grid h-12 w-[4.5rem] place-items-center text-caption text-[#8c9196]">—</div>
+                          <div className="grid h-12 w-[4.5rem] place-items-center text-caption text-studio-subtle">—</div>
                         )}
                       </div>
                     </td>
@@ -439,7 +439,7 @@ export function CommunityPhotosManager({
       >
         {openRow ? (
           <>
-            <div className="overflow-hidden rounded-lg bg-[#f6f6f7]">
+            <div className="overflow-hidden rounded-lg bg-studio-hover">
               {openRow.imageUrl || openRow.fallbackUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -448,7 +448,7 @@ export function CommunityPhotosManager({
                   className="aspect-[16/10] w-full object-cover"
                 />
               ) : (
-                <div className="grid aspect-[16/10] place-items-center text-caption text-[#8c9196]">No photo</div>
+                <div className="grid aspect-[16/10] place-items-center text-caption text-studio-subtle">No photo</div>
               )}
             </div>
             <Input
@@ -469,7 +469,7 @@ export function CommunityPhotosManager({
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                className="block text-caption text-[#6d7175]"
+                className="block text-caption text-studio-muted"
                 disabled={busyKey === openRow.cityKey || uploadingKey === openRow.cityKey}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -478,7 +478,7 @@ export function CommunityPhotosManager({
                 }}
               />
               {uploadingKey === openRow.cityKey ? (
-                <p className="mt-1 text-caption text-[#6d7175]">Uploading…</p>
+                <p className="mt-1 text-caption text-studio-muted">Uploading…</p>
               ) : null}
             </div>
           </>

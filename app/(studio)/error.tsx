@@ -20,8 +20,8 @@ export default function StudioError({
       title="Something went wrong"
       description="The admin page failed to load. Try again, or refresh if this keeps happening."
     >
-      <div className="rounded-xl border border-[#fed3d1] bg-[#fff4f4] p-4">
-        <p className="text-small text-[#202223]">{error.message || "Unexpected studio error."}</p>
+      <div className="rounded-studio-card border border-studio-danger-line bg-studio-danger-soft p-4">
+        <p className="text-small text-studio-ink">{error.message || "Unexpected studio error."}</p>
         <div className="mt-3">
           <StudioButton type="button" variant="secondary" onClick={reset}>
             Retry

@@ -6,7 +6,7 @@ import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
@@ -265,16 +265,16 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         void submit();
       }}
     >
-      <div className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-4 shadow-sm sm:px-5">
+      <div className="rounded-studio-card border border-studio-line bg-white px-4 py-4 shadow-studio sm:px-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <StudioBack href="/studio/precon">All projects</StudioBack>
-            <p className="mt-3 text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Pre-construction</p>
+            <p className="mt-3 text-caption font-semibold uppercase tracking-wide text-studio-muted">Pre-construction</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h1 className="truncate text-h1 text-[#202223]">{saved ? saved.title : "New project"}</h1>
+              <h1 className="truncate text-h1 text-studio-ink">{saved ? saved.title : "New project"}</h1>
               {saved && <PreconStatusPill status={saved.status} />}
             </div>
-            <p className="mt-1.5 max-w-2xl text-small text-[#6d7175]">
+            <p className="mt-1.5 max-w-2xl text-small text-studio-muted">
               Open each section as needed. Advanced fields stay collapsed until you need them.
             </p>
           </div>
@@ -283,7 +283,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               <Link
                 href={preconPath(saved.id, saved.slug || saved.title)}
                 target="_blank"
-                className="text-caption font-medium text-[#6d7175] hover:text-navy"
+                className="text-caption font-medium text-studio-muted hover:text-navy"
               >
                 View on site ↗
               </Link>
@@ -662,7 +662,7 @@ function IconAction({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-md border border-[#c9cccf] text-[#6d7175] transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-studio-input text-studio-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
     >
       {children}
     </button>

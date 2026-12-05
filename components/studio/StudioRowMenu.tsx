@@ -83,7 +83,7 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
             id={menuId}
             role="menu"
             aria-label={label}
-            className="fixed z-[80] min-w-[10rem] rounded-md border border-[#c9cccf] bg-white py-1 shadow-lg"
+            className="fixed z-[80] min-w-[10rem] rounded-md border border-studio-input bg-white py-1 shadow-lg"
             style={{
               top: coords.openUp ? undefined : coords.top,
               bottom: coords.openUp ? window.innerHeight - coords.top : undefined,
@@ -115,7 +115,7 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                     rel={action.external ? "noreferrer" : undefined}
                     tabIndex={index === activeIndex ? 0 : -1}
                     className={cn(
-                      "block px-3 py-2 text-caption text-[#202223] hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
+                      "block px-3 py-2 text-caption text-studio-ink hover:bg-studio-hover focus:bg-navy-tint focus:outline-none",
                       index === activeIndex && "bg-navy-tint",
                     )}
                     onClick={() => setOpen(false)}
@@ -129,8 +129,8 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
                     role="menuitem"
                     tabIndex={index === activeIndex ? 0 : -1}
                     className={cn(
-                      "block w-full px-3 py-2 text-left text-caption hover:bg-[#f6f6f7] focus:bg-navy-tint focus:outline-none",
-                      action.tone === "danger" ? "text-[#d72c0d]" : "text-[#202223]",
+                      "block w-full px-3 py-2 text-left text-caption hover:bg-studio-hover focus:bg-navy-tint focus:outline-none",
+                      action.tone === "danger" ? "text-studio-danger" : "text-studio-ink",
                       index === activeIndex && "bg-navy-tint",
                     )}
                     onClick={() => {
@@ -154,7 +154,7 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       <button
         ref={triggerRef}
         type="button"
-        className="grid h-8 w-8 place-items-center rounded-md text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+        className="grid h-8 w-8 place-items-center rounded-md text-studio-muted hover:bg-studio-hover hover:text-studio-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -195,7 +195,7 @@ export function StudioMetaTag({ children, className }: { children: ReactNode; cl
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border border-[#c9cccf] bg-white px-2 py-0.5 text-caption text-[#6d7175]",
+        "inline-flex items-center gap-1 rounded-md border border-studio-input bg-white px-2 py-0.5 text-caption text-studio-muted",
         className,
       )}
     >

@@ -146,7 +146,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
               >
                 {entry.label}
                 {counts ? (
-                  <span className={cn("ml-1 tabular-nums", queue === entry.key ? "text-white/80" : "text-[#8c9196]")}>
+                  <span className={cn("ml-1 tabular-nums", queue === entry.key ? "text-white/80" : "text-studio-subtle")}>
                     {counts[entry.key]}
                   </span>
                 ) : null}
@@ -243,7 +243,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                     <tr key={item.id} className={studioTr}>
                       <td className={studioTd}>
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-[#f6f6f7]">
+                          <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-studio-hover">
                             {item.coverUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -268,7 +268,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                             </p>
                             {needsLink ? (
                               <p className="mt-1">
-                                <StudioMetaTag className="border-[#e1b878] bg-[#fff5e8] text-[#916a00]">
+                                <StudioMetaTag className="border-studio-accent bg-studio-warning-soft text-studio-warning">
                                   Needs project link
                                 </StudioMetaTag>
                               </p>
@@ -281,10 +281,10 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                       <td className={studioTd}>
                         <SubmissionStatusPill status={item.status} label={item.statusLabel} />
                       </td>
-                      <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-[#202223]")}>
+                      <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-studio-ink")}>
                         {item.askingPrice ? formatPrice(item.askingPrice) : "—"}
                       </td>
-                      <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
+                      <td className={cn(studioTd, "whitespace-nowrap text-studio-muted")}>
                         {formatRelativeTime(item.submittedAt)}
                       </td>
                       <td className={studioTd}>

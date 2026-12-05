@@ -264,12 +264,12 @@ function SocialsContactForm({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <nav aria-label="Contact sections" className="flex flex-wrap gap-0.5 rounded-lg border border-[#c9cccf] bg-white p-0.5">
+        <nav aria-label="Contact sections" className="flex flex-wrap gap-0.5 rounded-lg border border-studio-input bg-white p-0.5">
           <button
             type="button"
             className={cn(
               "rounded-md px-3 py-1.5 text-caption font-medium",
-              tab === "socials" ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+              tab === "socials" ? "bg-navy text-white" : "text-studio-muted hover:bg-studio-hover hover:text-studio-ink",
             )}
             aria-pressed={tab === "socials"}
             onClick={() => setTab("socials")}
@@ -281,7 +281,7 @@ function SocialsContactForm({
             type="button"
             className={cn(
               "rounded-md px-3 py-1.5 text-caption font-medium",
-              tab === "office" ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223]",
+              tab === "office" ? "bg-navy text-white" : "text-studio-muted hover:bg-studio-hover hover:text-studio-ink",
             )}
             aria-pressed={tab === "office"}
             onClick={() => setTab("office")}
@@ -304,15 +304,15 @@ function SocialsContactForm({
               {socialRows.map((row) => {
                 const set = Boolean(row.value.trim());
                 return (
-                  <div key={row.key} className="rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5">
+                  <div key={row.key} className="rounded-lg border border-studio-line bg-studio-soft p-3.5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="grid h-8 w-8 place-items-center rounded-md bg-white text-caption font-semibold uppercase text-[#202223] shadow-sm">
+                        <span className="grid h-8 w-8 place-items-center rounded-md bg-white text-caption font-semibold uppercase text-studio-ink shadow-studio">
                           {row.label.slice(0, 1)}
                         </span>
                         <div>
-                          <p className="text-small font-semibold text-[#202223]">{row.label}</p>
-                          <p className="text-caption text-[#6d7175]">{set ? "Visible on site" : "Hidden until a URL is added"}</p>
+                          <p className="text-small font-semibold text-studio-ink">{row.label}</p>
+                          <p className="text-caption text-studio-muted">{set ? "Visible on site" : "Hidden until a URL is added"}</p>
                         </div>
                       </div>
                       {set ? (
@@ -341,13 +341,13 @@ function SocialsContactForm({
           </StudioFormSection>
 
           <aside className="space-y-3 lg:sticky lg:top-4 lg:h-fit">
-            <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
-              <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Live checklist</p>
+            <div className="rounded-studio-card border border-studio-line bg-white p-4 shadow-studio">
+              <p className="text-caption font-semibold uppercase tracking-wide text-studio-muted">Live checklist</p>
               <ul className="mt-3 space-y-2 text-small">
                 {socialRows.map((row) => (
                   <li key={row.key} className="flex items-center justify-between gap-2">
-                    <span className="text-[#202223]">{row.label}</span>
-                    <span className={row.value.trim() ? "font-medium text-navy" : "text-[#8c9196]"}>
+                    <span className="text-studio-ink">{row.label}</span>
+                    <span className={row.value.trim() ? "font-medium text-navy" : "text-studio-subtle"}>
                       {row.value.trim() ? "Ready" : "Missing"}
                     </span>
                   </li>
@@ -378,13 +378,13 @@ function SocialsContactForm({
             <StudioFormSection title="Phone numbers" description="Include country code the way a visitor would dial.">
               <div className="space-y-3">
                 {view.phones.map((phone, index) => (
-                  <div key={index} className="rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5">
+                  <div key={index} className="rounded-lg border border-studio-line bg-studio-soft p-3.5">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-caption font-semibold text-[#6d7175]">Phone {index + 1}</p>
+                      <p className="text-caption font-semibold text-studio-muted">Phone {index + 1}</p>
                       {(phone.label.trim() || phone.display.trim()) && view.phones.length > 1 ? (
                         <button
                           type="button"
-                          className="text-caption font-medium text-[#d72c0d] hover:underline"
+                          className="text-caption font-medium text-studio-danger hover:underline"
                           onClick={() => {
                             const phones = view.phones.map((item, itemIndex) =>
                               itemIndex === index ? { label: "", display: "" } : item,
@@ -440,7 +440,7 @@ function SocialsContactForm({
             <StudioFormSection title="Business hours" description="Shown on the contact page. Clear a row to hide it." defaultOpen={false}>
               <div className="space-y-3">
                 {view.hours.map((row, index) => (
-                  <div key={index} className="grid gap-3 rounded-lg border border-[#e3e3e3] bg-[#fafbfb] p-3.5 sm:grid-cols-2">
+                  <div key={index} className="grid gap-3 rounded-lg border border-studio-line bg-studio-soft p-3.5 sm:grid-cols-2">
                     <TextControl
                       label="Days"
                       value={row.days}
@@ -470,25 +470,25 @@ function SocialsContactForm({
           </div>
 
           <aside className="lg:sticky lg:top-4 lg:h-fit">
-            <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
-              <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Contact card preview</p>
+            <div className="rounded-studio-card border border-studio-line bg-white p-4 shadow-studio">
+              <p className="text-caption font-semibold uppercase tracking-wide text-studio-muted">Contact card preview</p>
               <div className="mt-3 space-y-2">
-                <p className="text-[1.0625rem] font-semibold text-[#202223]">{view.name || "Name"}</p>
-                <p className="text-small text-[#6d7175]">{view.title || "Title"}</p>
+                <p className="text-[1.0625rem] font-semibold text-studio-ink">{view.name || "Name"}</p>
+                <p className="text-small text-studio-muted">{view.title || "Title"}</p>
                 <p className="text-small text-navy">{view.email || "email@example.com"}</p>
-                <div className="space-y-1 border-t border-[#e3e3e3] pt-3 text-small text-[#202223]">
+                <div className="space-y-1 border-t border-studio-line pt-3 text-small text-studio-ink">
                   {view.phones
                     .filter((phone) => phone.display.trim())
                     .map((phone, index) => (
                       <p key={index}>
-                        <span className="text-[#6d7175]">{phone.label || "Phone"}:</span> {phone.display}
+                        <span className="text-studio-muted">{phone.label || "Phone"}:</span> {phone.display}
                       </p>
                     ))}
                   {!view.phones.some((phone) => phone.display.trim()) ? (
-                    <p className="text-[#8c9196]">No phone numbers yet</p>
+                    <p className="text-studio-subtle">No phone numbers yet</p>
                   ) : null}
                 </div>
-                <p className="border-t border-[#e3e3e3] pt-3 text-small text-[#6d7175]">
+                <p className="border-t border-studio-line pt-3 text-small text-studio-muted">
                   {view.address || "Office address"}
                 </p>
               </div>
@@ -593,8 +593,8 @@ function SeoForm({
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:h-fit">
-        <div className="rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-sm">
-          <p className="text-caption font-semibold uppercase tracking-wide text-[#6d7175]">Google preview</p>
+        <div className="rounded-studio-card border border-studio-line bg-white p-4 shadow-studio">
+          <p className="text-caption font-semibold uppercase tracking-wide text-studio-muted">Google preview</p>
           <div className="mt-3 space-y-1">
             <p className="truncate text-[1.125rem] leading-snug text-[#1a0dab]">
               {seo.title.trim() || "Page title"}
@@ -606,22 +606,22 @@ function SeoForm({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-[#e3e3e3] bg-white shadow-sm">
-          <p className="border-b border-[#e3e3e3] px-4 py-2.5 text-caption font-semibold uppercase tracking-wide text-[#6d7175]">
+        <div className="overflow-hidden rounded-studio-card border border-studio-line bg-white shadow-studio">
+          <p className="border-b border-studio-line px-4 py-2.5 text-caption font-semibold uppercase tracking-wide text-studio-muted">
             Social share preview
           </p>
           {seo.shareImageUrl.trim() ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={seo.shareImageUrl} alt={seo.shareImageAlt || ""} className="aspect-[1.91/1] w-full object-cover" />
           ) : (
-            <div className="grid aspect-[1.91/1] place-items-center bg-[#f6f6f7] text-caption text-[#8c9196]">
+            <div className="grid aspect-[1.91/1] place-items-center bg-studio-hover text-caption text-studio-subtle">
               No share image yet
             </div>
           )}
           <div className="space-y-1 px-4 py-3">
-            <p className="text-[0.6875rem] uppercase tracking-wide text-[#8c9196]">homeatlas.ca</p>
-            <p className="line-clamp-2 text-small font-semibold text-[#202223]">{seo.title.trim() || "Page title"}</p>
-            <p className="line-clamp-2 text-caption text-[#6d7175]">
+            <p className="text-[0.6875rem] uppercase tracking-wide text-studio-subtle">homeatlas.ca</p>
+            <p className="line-clamp-2 text-small font-semibold text-studio-ink">{seo.title.trim() || "Page title"}</p>
+            <p className="line-clamp-2 text-caption text-studio-muted">
               {seo.description.trim() || "Description appears here when the link is shared."}
             </p>
           </div>
@@ -644,13 +644,13 @@ function SeoMeter({
 }) {
   const pct = Math.min(100, Math.round((length / max) * 100));
   const color =
-    tone === "good" ? "bg-navy" : tone === "warn" ? "bg-[#b98900]" : tone === "bad" ? "bg-[#d72c0d]" : "bg-[#c9cccf]";
+    tone === "good" ? "bg-navy" : tone === "warn" ? "bg-studio-warning" : tone === "bad" ? "bg-studio-danger" : "bg-studio-input";
   return (
     <div className="mt-1.5 space-y-1">
-      <div className="h-1.5 overflow-hidden rounded-full bg-[#e3e3e3]">
+      <div className="h-1.5 overflow-hidden rounded-full bg-studio-line">
         <div className={cn("h-full rounded-full transition-all", color)} style={{ width: `${pct}%` }} />
       </div>
-      <p className="text-caption text-[#6d7175]">
+      <p className="text-caption text-studio-muted">
         {length}/{max} characters
         {tone === "good" ? ` · ideal around ${ideal}` : ""}
         {tone === "warn" ? " · a bit long" : ""}

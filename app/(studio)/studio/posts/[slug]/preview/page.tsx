@@ -30,7 +30,7 @@ function resolveIsLive(status: string, publishDate: string | null): boolean {
   return !Number.isFinite(at) || at <= Date.now();
 }
 
-export default async function PreviewPage({ params }: PageProps<"/studio/[slug]/preview">) {
+export default async function PreviewPage({ params }: PageProps<"/studio/posts/[slug]/preview">) {
   const session = await requireStudioAccess();
   if (!session) notFound();
 
@@ -54,7 +54,7 @@ export default async function PreviewPage({ params }: PageProps<"/studio/[slug]/
         </p>
         <div className="flex gap-3 text-caption">
           <Link
-            href={`/studio/${encodeURIComponent(post.slug)}`}
+            href={`/studio/posts/${encodeURIComponent(post.slug)}`}
             className="font-medium text-white underline decoration-gold underline-offset-4 hover:text-gold"
           >
             Back to editing
@@ -105,7 +105,7 @@ export default async function PreviewPage({ params }: PageProps<"/studio/[slug]/
               {post.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-md border border-[#c9cccf] bg-[#f6f6f7] px-2.5 py-1 text-caption text-[#6d7175]"
+                  className="rounded-md border border-studio-input bg-studio-hover px-2.5 py-1 text-caption text-studio-muted"
                 >
                   {tag}
                 </li>

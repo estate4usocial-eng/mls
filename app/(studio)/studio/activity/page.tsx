@@ -85,7 +85,7 @@ export default async function StudioActivityPage({
       filters={
         <form method="get" className="flex w-full flex-wrap items-center gap-2" action="/studio/activity">
           <label className={studioSelectShell}>
-            <span className="text-[#6d7175]">Window</span>
+            <span className="text-studio-muted">Window</span>
             <select name="days" defaultValue={String(days)} aria-label="Window" className="bg-transparent focus:outline-none">
               <option value="7">7 days</option>
               <option value="30">30 days</option>
@@ -344,9 +344,9 @@ function TimelineSubject({ row }: { row: ActivityTimelineItem }) {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-[#e3e3e3] bg-white px-4 py-3.5 shadow-sm">
-      <p className="text-caption text-[#6d7175]">{label}</p>
-      <p className="mt-1 text-h2 tabular-nums text-[#202223]">{value.toLocaleString("en-CA")}</p>
+    <div className="rounded-studio-card border border-studio-line bg-white px-4 py-3.5 shadow-studio">
+      <p className="text-caption text-studio-muted">{label}</p>
+      <p className="mt-1 text-h2 tabular-nums text-studio-ink">{value.toLocaleString("en-CA")}</p>
     </div>
   );
 }

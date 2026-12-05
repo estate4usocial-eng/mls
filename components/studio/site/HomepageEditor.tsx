@@ -74,8 +74,8 @@ function HomepageForm({
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[16.5rem_minmax(0,1fr)]">
-      <div className="overflow-hidden rounded-xl border border-[#e3e3e3] bg-white shadow-sm lg:sticky lg:top-0 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto">
-        <p className="border-b border-[#e3e3e3] bg-[#fafbfb] px-4 py-3 text-caption font-semibold text-[#6d7175]">
+      <div className="overflow-hidden rounded-studio-card border border-studio-line bg-white shadow-studio lg:sticky lg:top-0 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto">
+        <p className="border-b border-studio-line bg-studio-soft px-4 py-3 text-caption font-semibold text-studio-muted">
           Sections
         </p>
         <ol>
@@ -84,33 +84,33 @@ function HomepageForm({
             const selected = item.id === section.id;
             const hidden = !item.visible && item.id !== "hero";
             return (
-              <li key={item.id} className="flex items-stretch border-b border-[#f0f0f0] last:border-0">
+              <li key={item.id} className="flex items-stretch border-b border-studio-line-soft last:border-0">
                 <button
                   type="button"
                   onClick={() => setActive(item.id)}
-                  className={`min-w-0 flex-1 border-l-[3px] px-4 py-3 text-left ${selected ? "border-navy bg-navy-tint" : "border-transparent hover:bg-[#f6f6f7]"}`}
+                  className={`min-w-0 flex-1 border-l-[3px] px-4 py-3 text-left ${selected ? "border-navy bg-navy-tint" : "border-transparent hover:bg-studio-hover"}`}
                 >
-                  <span className="block text-small font-medium text-[#202223]">{info.label}</span>
-                  <span className="mt-0.5 block text-caption text-[#6d7175]">
+                  <span className="block text-small font-medium text-studio-ink">{info.label}</span>
+                  <span className="mt-0.5 block text-caption text-studio-muted">
                     {hidden ? "Hidden" : "Shown"}
                   </span>
                 </button>
-                <div className="flex flex-col justify-center gap-1 border-l border-[#e3e3e3] px-1.5">
-                  <button type="button" className="rounded-md px-2 py-1 text-caption text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] disabled:opacity-30" aria-label={`Move ${info.label} up`} disabled={itemIndex === 0} onClick={() => move(itemIndex, -1)}>Up</button>
-                  <button type="button" className="rounded-md px-2 py-1 text-caption text-[#6d7175] hover:bg-[#f6f6f7] hover:text-[#202223] disabled:opacity-30" aria-label={`Move ${info.label} down`} disabled={itemIndex === draft.sections.length - 1} onClick={() => move(itemIndex, 1)}>Down</button>
+                <div className="flex flex-col justify-center gap-1 border-l border-studio-line px-1.5">
+                  <button type="button" className="rounded-md px-2 py-1 text-caption text-studio-muted hover:bg-studio-hover hover:text-studio-ink disabled:opacity-30" aria-label={`Move ${info.label} up`} disabled={itemIndex === 0} onClick={() => move(itemIndex, -1)}>Up</button>
+                  <button type="button" className="rounded-md px-2 py-1 text-caption text-studio-muted hover:bg-studio-hover hover:text-studio-ink disabled:opacity-30" aria-label={`Move ${info.label} down`} disabled={itemIndex === draft.sections.length - 1} onClick={() => move(itemIndex, 1)}>Down</button>
                 </div>
               </li>
             );
           })}
         </ol>
       </div>
-      <div className="space-y-4 rounded-xl border border-[#e3e3e3] bg-white p-5 shadow-sm sm:p-6">
+      <div className="space-y-4 rounded-studio-card border border-studio-line bg-white p-5 shadow-studio sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
-            <h2 className="text-h2 text-[#202223]">{meta.label}</h2>
-            <p className="mt-1 text-small text-[#6d7175]">{meta.summary}</p>
+            <h2 className="text-h2 text-studio-ink">{meta.label}</h2>
+            <p className="mt-1 text-small text-studio-muted">{meta.summary}</p>
           </div>
-          <label className="flex items-center gap-3 rounded-lg border border-[#c9cccf] px-3 py-2 text-small text-[#202223]">
+          <label className="flex items-center gap-3 rounded-lg border border-studio-input px-3 py-2 text-small text-studio-ink">
             Show on the homepage
             <Switch
               aria-label={`Show ${meta.label} on the homepage`}
@@ -121,14 +121,14 @@ function HomepageForm({
           </label>
         </div>
         {!meta.canHide && (
-          <p className="rounded-lg bg-[#f6f6f7] px-3 py-2 text-small text-[#6d7175]">The hero stays on the page. You can still change its photo and words.</p>
+          <p className="rounded-lg bg-studio-hover px-3 py-2 text-small text-studio-muted">The hero stays on the page. You can still change its photo and words.</p>
         )}
         {!section.visible && section.id !== "hero" && (
-          <p className="rounded-lg bg-[#fff5e8] px-3 py-2 text-small text-[#202223]">This section is hidden. Visitors will not see it after you publish.</p>
+          <p className="rounded-lg bg-studio-warning-soft px-3 py-2 text-small text-studio-ink">This section is hidden. Visitors will not see it after you publish.</p>
         )}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Preview scope">
-          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "text-[#6d7175] hover:bg-[#f6f6f7]" : "bg-navy text-white"}`} aria-pressed={!fullPage} onClick={() => showPreview(false)}>Preview this section</button>
-          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "bg-navy text-white" : "text-[#6d7175] hover:bg-[#f6f6f7]"}`} aria-pressed={fullPage} onClick={() => showPreview(true)}>Preview the whole page</button>
+          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "text-studio-muted hover:bg-studio-hover" : "bg-navy text-white"}`} aria-pressed={!fullPage} onClick={() => showPreview(false)}>Preview this section</button>
+          <button type="button" className={`rounded-md px-3 py-2 text-small font-medium ${fullPage ? "bg-navy text-white" : "text-studio-muted hover:bg-studio-hover"}`} aria-pressed={fullPage} onClick={() => showPreview(true)}>Preview the whole page</button>
         </div>
         {section.id === "keywords" ? (
           <div className="rounded-control border border-navy/20 bg-navy-tint px-4 py-4">

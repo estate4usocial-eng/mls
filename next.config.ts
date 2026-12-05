@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
       { source: "/preconstruction", destination: "/listings?transaction_type=precon", permanent: true },
       { source: "/preconstruction/map", destination: "/map-search?transaction_type=precon", permanent: true },
       { source: "/assignments", destination: "/listings?transaction_type=assignment", permanent: true },
+      // Blog posts moved under /studio/posts when /studio became the admin Overview.
+      { source: "/studio/new", destination: "/studio/posts/new", permanent: false },
     ];
   },
 };

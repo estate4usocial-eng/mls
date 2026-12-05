@@ -5,7 +5,7 @@ import { StudioEmpty } from "@/components/studio/chrome";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { TextControl } from "@/components/studio/site/fields";
 import { KeywordsListingFilters } from "@/components/studio/site/KeywordsListingFilters";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { StudioButton } from "@/components/studio/StudioButton";
@@ -267,7 +267,7 @@ function KeywordsForm({
                 <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 rounded-md px-1 py-1 text-left hover:bg-[#f6f6f7]"
+                      className="min-w-0 flex-1 rounded-md px-1 py-1 text-left hover:bg-studio-hover"
                       onClick={() => setOpenIndex(open ? null : index)}
                     >
                       <span className="studio-cell-title">{page.label || "Untitled search"}</span>

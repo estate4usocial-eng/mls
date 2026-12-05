@@ -142,7 +142,7 @@ export function StudioListControls({
       </div>
 
       {typeof resultCount === "number" ? (
-        <p className="text-caption text-[#6d7175]">
+        <p className="text-caption text-studio-muted">
           {resultCount.toLocaleString("en-CA")} {resultCount === 1 ? resultLabel.replace(/s$/, "") : resultLabel}
         </p>
       ) : null}

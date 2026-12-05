@@ -171,7 +171,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                             loading="lazy"
                           />
                         ) : (
-                          <span className="h-8 w-11 shrink-0 rounded-md bg-[#f6f6f7]" aria-hidden="true" />
+                          <span className="h-8 w-11 shrink-0 rounded-md bg-studio-hover" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
                           <Link href={`/studio/precon/${project.id}`} className="studio-cell-title hover:text-navy">
@@ -191,11 +191,11 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                         {project.isFeatured ? <StudioMetaTag>Featured</StudioMetaTag> : null}
                       </div>
                     </td>
-                    <td className={cn(studioTd, "text-[#6d7175]")}>{salesStageLabel(project.salesStage) ?? "—"}</td>
-                    <td className={cn(studioTd, "text-[#6d7175]")}>
+                    <td className={cn(studioTd, "text-studio-muted")}>{salesStageLabel(project.salesStage) ?? "—"}</td>
+                    <td className={cn(studioTd, "text-studio-muted")}>
                       {project.price ? formatPrice(project.price) : "—"}
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
+                    <td className={cn(studioTd, "whitespace-nowrap text-studio-muted")}>
                       {formatRelativeTime(project.publishedAt)}
                     </td>
                     <td className={studioTd}>

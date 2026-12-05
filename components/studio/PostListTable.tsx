@@ -15,7 +15,7 @@ import {
   studioTh,
   studioTr,
 } from "@/components/studio/chrome";
-import { useStudioFeedback } from "@/components/studio/StudioPolarisProvider";
+import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioStatusDot } from "@/components/studio/StudioPills";
 import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
@@ -182,7 +182,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
         />
       </div>
 
-      <p className="text-caption text-[#6d7175]">
+      <p className="text-caption text-studio-muted">
         {visible.length.toLocaleString("en-CA")} {visible.length === 1 ? "post" : "posts"}
       </p>
 
@@ -219,12 +219,12 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                   {
                     type: "link" as const,
                     label: "Edit",
-                    href: `/studio/${encodeURIComponent(post.slug)}`,
+                    href: `/studio/posts/${encodeURIComponent(post.slug)}`,
                   },
                   {
                     type: "link" as const,
                     label: "Preview",
-                    href: `/studio/${encodeURIComponent(post.slug)}/preview`,
+                    href: `/studio/posts/${encodeURIComponent(post.slug)}/preview`,
                   },
                   ...(post.status === "published" && !scheduled
                     ? [
@@ -246,7 +246,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                   <tr key={post.id} className={studioTr}>
                     <td className={studioTd}>
                       <Link
-                        href={`/studio/${encodeURIComponent(post.slug)}`}
+                        href={`/studio/posts/${encodeURIComponent(post.slug)}`}
                         className="studio-cell-title hover:text-navy"
                       >
                         {post.title || "(untitled)"}
@@ -260,10 +260,10 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                       {post.categoryName ? (
                         <StudioMetaTag>{post.categoryName}</StudioMetaTag>
                       ) : (
-                        <span className="text-[#8c9196]">—</span>
+                        <span className="text-studio-subtle">—</span>
                       )}
                     </td>
-                    <td className={cn(studioTd, "whitespace-nowrap text-[#6d7175]")}>
+                    <td className={cn(studioTd, "whitespace-nowrap text-studio-muted")}>
                       {formatRelativeTime(post.updatedAt)}
                     </td>
                     <td className={studioTd}>
