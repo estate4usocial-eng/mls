@@ -3,10 +3,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { cache } from "react";
 import { getSubmission, type ListingSubmission } from "@/lib/api/listingSubmissions";
-import { compareProperties } from "@/lib/api/properties";
+import { compareProperties, searchProperties } from "@/lib/api/properties";
 import { getWatchedOverview, type WatchedOverview } from "@/lib/api/watched";
 import { getCurrentUser, requireAccessToken } from "@/lib/auth/session";
 import { qk } from "@/lib/queries/keys";
+import { listingQueryFromSearch, listingsSearchKey } from "@/lib/queries/listingsSearch";
 import type { AuthUser, PropertyDetail } from "@/lib/types/domain";
 
 /**
@@ -113,5 +114,48 @@ export async function prefetchSubmission(
   await client.prefetchQuery({
     queryKey: qk.me(session.user.id).submission(id),
     queryFn: (): Promise<ListingSubmission> => getSubmission(session.token, id),
+  });
+}
+
+/** Longest the listings page waits on the server before leaving it to the browser. */
+const LISTINGS_PREFETCH_TIMEOUT_MS = 8_000;
+
+/**
+ * Mirrors `useListingsSearch(search)`: same key, same `searchProperties` call,
+ * and the same auth the browser proxy would attach (the session token, or
+ * none), so the hydrated page is exactly what the client would have fetched.
+ *
+ * Without this the first results only started loading after the JS bundle had
+ * downloaded and hydrated, and then took an extra browser → proxy hop. Now
+ * they stream in with the HTML (and with the RSC payload on filter changes).
+ *
+ * MLS inventory only: pre-con / assignment params depend on the filter schema
+ * the browser loads at runtime. Anonymous sold searches are gated in the UI,
+ * so they are skipped too. Any failure (or a slow backend) just leaves the key
+ * out of the dehydrated state and the browser fetches as before.
+ */
+export async function prefetchListingsSearch(
+  client: QueryClient,
+  search: string,
+  token: string | null,
+): Promise<void> {
+  const filters = listingsSearchKey(search);
+  const query = listingQueryFromSearch(filters);
+  const transaction = query.transaction ?? "sale";
+  if (transaction === "precon" || transaction === "assignment") return;
+  if (transaction === "sold" && !token) return;
+  const signal = AbortSignal.timeout(LISTINGS_PREFETCH_TIMEOUT_MS);
+  // The key must equal the client hook's: `query` derives from `filters`, and
+  // the token / signal only authenticate and bound this one request.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  await client.prefetchQuery({
+    queryKey: qk.properties.search(filters),
+    queryFn: () =>
+      searchProperties(
+        query,
+        // Signed-in answers can differ (sold / VOW access, staff de-listed),
+        // so they are never shared through the data cache.
+        token ? { token, cache: "no-store", signal } : { revalidate: 60, signal },
+      ),
   });
 }

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { PendingContent, PendingNavigationProvider } from "@/components/navigation/PendingNavigation";
 import { ListingFiltersChrome } from "@/components/property/ListingFiltersChrome";
 import { ListingsResults } from "@/components/property/ListingsResults";
 import { ListingsScrollRestore } from "@/components/property/ListingsScrollRestore";
 import { PropertyGridSkeleton } from "@/components/ui/States";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getQueryClient, getServerSession, prefetchListingsSearch } from "@/lib/queries/server";
 import { matchKnownCity } from "@/lib/constants/cities";
 import type { ListingQuery, ListingTransaction } from "@/lib/types/domain";
 import { backendStatusGroup } from "@/lib/utils/status";
@@ -76,12 +78,38 @@ export default async function ListingsPage({ searchParams }: PageProps<"/listing
         <div className="relative z-0 mt-4 isolate sm:mt-6">
           <PendingContent fallback={<PropertyGridSkeleton />}>
             <Suspense fallback={<PropertyGridSkeleton />}>
-              <ListingsResults isStaff={isStaff} />
+              <PrefetchedListingsResults params={params} isStaff={isStaff} />
             </Suspense>
           </PendingContent>
         </div>
       </div>
     </PendingNavigationProvider>
+  );
+}
+
+/**
+ * Fetches the first page on the server (inside the Suspense boundary, so the
+ * filters and skeleton still stream first) and hands it to the client grid.
+ */
+async function PrefetchedListingsResults({
+  params,
+  isStaff,
+}: {
+  params: Record<string, string | string[] | undefined>;
+  isStaff: boolean;
+}) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) value.forEach((entry) => search.append(key, entry));
+    else if (value !== undefined) search.append(key, value);
+  }
+  const client = getQueryClient();
+  const session = await getServerSession();
+  await prefetchListingsSearch(client, search.toString(), session?.token ?? null);
+  return (
+    <HydrationBoundary state={dehydrate(client)}>
+      <ListingsResults isStaff={isStaff} />
+    </HydrationBoundary>
   );
 }
 

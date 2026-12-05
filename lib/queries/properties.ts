@@ -12,49 +12,15 @@ import {
   searchProperties,
   type ListingsResult,
 } from "@/lib/api/properties";
-import { matchKnownCity } from "@/lib/constants/cities";
-import type { ListingQuery, PropertyDetail } from "@/lib/types/domain";
-import { parseListingSearch } from "@/lib/utils/searchParams";
+import type { PropertyDetail } from "@/lib/types/domain";
 import { qk } from "@/lib/queries/keys";
+import { listingQueryFromSearch, listingsSearchKey } from "@/lib/queries/listingsSearch";
 
 const LISTINGS_STALE_TIME = 3 * 60_000;
 
-/** Stable cache key from a listings URL (or relative search string). */
-export function listingsSearchKey(search: string | URLSearchParams): string {
-  const params = new URLSearchParams(
-    typeof search === "string"
-      ? search.startsWith("?")
-        ? search.slice(1)
-        : search
-      : search,
-  );
-  // Presentation-only — must not bust the search cache or refetch.
-  params.delete("view");
-  params.sort();
-  return params.toString();
-}
-
-/** Same defaults as the listings page (For sale when unset). */
-export function listingQueryFromSearch(params: URLSearchParams | string): ListingQuery {
-  const parsed = parseListingSearch(params);
-  const cityFromSearch =
-    !parsed.city && parsed.search ? matchKnownCity(parsed.search) : null;
-  const query = cityFromSearch
-    ? { ...parsed, city: cityFromSearch, search: undefined }
-    : parsed;
-  const transaction = query.transaction ?? "sale";
-  if (transaction === "sold") {
-    return {
-      ...query,
-      transaction: "sold",
-      status: query.status ?? "Sold",
-      openHouse: undefined,
-      livestream: undefined,
-    };
-  }
-  if (query.status || query.openHouse || query.livestream) return { ...query, transaction };
-  return { ...query, transaction, status: "Active" };
-}
+// Pure helpers live in a non-client module so Server Components can build the
+// exact same cache key when they prefetch the first page.
+export { listingsSearchKey, listingQueryFromSearch };
 
 /**
  * Shared options for prefetch / useQuery against mls-backend

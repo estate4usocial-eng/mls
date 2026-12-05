@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { getChromeDocument } from "@/lib/site/load";
-import { AuthModal } from "@/components/auth/AuthModal";
-import { PhoneVerifyModal } from "@/components/auth/PhoneVerifyModal";
+import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
 import { AiAssistant } from "@/components/assistant/AiAssistant";
 import { CompareTray } from "@/components/property/CompareTray";
 
@@ -21,8 +20,7 @@ export default async function MapLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <CompareTray />
-      <AuthModal />
-      <PhoneVerifyModal />
+      <LazyAuthModals />
       <AiAssistant />
     </div>
   );

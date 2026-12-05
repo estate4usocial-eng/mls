@@ -4,8 +4,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { getChromeDocument } from "@/lib/site/load";
-import { AuthModal } from "@/components/auth/AuthModal";
-import { PhoneVerifyModal } from "@/components/auth/PhoneVerifyModal";
+import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
 import { AiAssistantLazy } from "@/components/assistant/AiAssistantLazy";
 import { CompareTray } from "@/components/property/CompareTray";
 
@@ -20,8 +19,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         {children}
       </main>
       <Footer footer={chrome?.footer} />
-      <AuthModal />
-      <PhoneVerifyModal />
+      <LazyAuthModals />
       {/* Mounted at layout level so a compare selection survives navigation. */}
       <CompareTray />
       <AiAssistantLazy />
