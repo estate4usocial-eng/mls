@@ -1,31 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  StudioAlert,
-  StudioEmpty,
-  StudioPage,
-  StudioSegment,
-  segmentItem,
-  studioBadge,
-  studioClearLink,
-  studioSearch,
-  studioSearchButton,
-  studioTable,
-  studioTableWrap,
-  studioTd,
-  studioTh,
-  studioTr,
-} from "@/components/studio/chrome";
+import { CheckCircle2, ClipboardCheck, ImageOff, Inbox, Link2Off, MessageSquareWarning, Search, Star, XCircle } from "lucide-react";
 import {
   compareDate,
   compareNumber,
   compareText,
 } from "@/components/studio/StudioListControls";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
-import { SubmissionStatusPill } from "@/components/studio/StudioPills";
-import { StudioMetaTag, StudioRowMenu } from "@/components/studio/StudioRowMenu";
+import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
+import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
+import { Banner } from "@/components/studio/ui/Banner";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
+import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
+import { SearchForm, SegmentedLinks, StatusTabs } from "@/components/studio/ui/ListToolbar";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   listReviewQueue,
@@ -36,7 +25,7 @@ import {
 } from "@/lib/api/studioAdmin";
 import { requireStudioAccess } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
-import { formatPrice, formatRelativeTime } from "@/lib/utils/format";
+import { formatDate, formatPrice, formatRelativeTime } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "Assignment review" };
 export const dynamic = "force-dynamic";
@@ -55,6 +44,7 @@ const SORT_OPTIONS = [
 ] as const;
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+const queueLabelOf = (queue: ReviewQueue) => REVIEW_QUEUES.find((entry) => entry.key === queue)?.label ?? queue;
 
 function queueHref(next: {
   queue: ReviewQueue;
@@ -104,6 +94,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
   const sort = SORT_OPTIONS.find((option) => option.value === first(params.sort))?.value ?? "-submitted";
   const page = Math.max(1, Number(first(params.page)) || 1);
 
+  // One request: the backend returns the page plus a count for every queue.
   let items: ReviewSubmissionSummary[] = [];
   let counts: QueueCounts | null = null;
   let count = 0;
@@ -117,208 +108,351 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
     error = "We couldn't load the review queue. Refresh to try again.";
   }
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
-  const hasSearchOrSort = Boolean(q || (sort && sort !== "-submitted"));
+  const from = count ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const to = Math.min(count, page * PAGE_SIZE);
   const keep = {
     queue: queue !== "open" ? queue : undefined,
     purpose: purpose || "all",
   };
+  const kind = purpose === "assignment" ? "assignment" : "listing";
+  const goTo = (next: ReviewQueue) => queueHref({ queue: next, purpose, q, sort });
 
   return (
-    <StudioPage
-      title="Review queue"
-      description="Approve, reject, or request changes. Submitters get an email."
-      meta={
-        !error ? (
-          <span className={studioBadge}>
-            {count.toLocaleString("en-CA")} {count === 1 ? "submission" : "submissions"}
-          </span>
-        ) : null
-      }
-      filters={
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <StudioSegment label="Review queues">
-            {REVIEW_QUEUES.map((entry) => (
-              <Link
-                key={entry.key}
-                href={queueHref({ queue: entry.key, purpose, q, sort })}
-                aria-current={queue === entry.key ? "page" : undefined}
-                className={segmentItem(queue === entry.key)}
-              >
-                {entry.label}
-                {counts ? (
-                  <span className={cn("ml-1 tabular-nums", queue === entry.key ? "text-white/80" : "text-studio-subtle")}>
-                    {counts[entry.key]}
-                  </span>
-                ) : null}
-              </Link>
-            ))}
-          </StudioSegment>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Listings"
+        title="Review queue"
+        description="Approve, reject, or request changes on submitted listings. Submitters get an email with your note."
+        actions={
+          counts && counts.open > 0 && queue !== "open" ? (
+            <StudioLinkButton href={goTo("open")} size="md">
+              <ClipboardCheck className="h-4 w-4" aria-hidden />
+              Review {counts.open.toLocaleString("en-CA")} waiting
+            </StudioLinkButton>
+          ) : null
+        }
+      />
 
-          <StudioSegment label="Listing type">
-            {PURPOSES.map((option) => (
-              <Link
-                key={option.label}
-                href={queueHref({ queue, purpose: option.value, q, sort })}
-                aria-current={purpose === option.value ? "page" : undefined}
-                className={segmentItem(purpose === option.value)}
-              >
-                {option.label}
-              </Link>
-            ))}
-          </StudioSegment>
+      <StatGrid>
+        <StatCard
+          label="To review"
+          value={fmt(counts?.open)}
+          icon={Inbox}
+          tone="accent"
+          href={goTo("open")}
+          hint={counts?.open ? "Waiting for a decision" : "Nothing waiting"}
+        />
+        <StatCard
+          label="Needs changes"
+          value={fmt(counts?.needs_changes)}
+          icon={MessageSquareWarning}
+          tone="warning"
+          href={goTo("needs_changes")}
+          hint="Sent back to the submitter"
+        />
+        <StatCard
+          label="Approved"
+          value={fmt(counts?.approved)}
+          icon={CheckCircle2}
+          href={goTo("approved")}
+          hint={
+            counts?.all
+              ? `${Math.round(((counts.approved ?? 0) / counts.all) * 100)}% of all submissions`
+              : "Live on the site"
+          }
+        />
+        <StatCard
+          label="Rejected"
+          value={fmt(counts?.rejected)}
+          icon={XCircle}
+          href={goTo("rejected")}
+          hint={counts ? `${fmt(counts.all)} submissions in total` : "Declined or unpublished"}
+        />
+      </StatGrid>
 
-          <StudioNavSelect
-            label="Sort"
-            name="sort"
-            value={sort}
-            pathname="/studio/assignments"
-            keep={{ ...keep, q: q || undefined }}
-            options={[...SORT_OPTIONS]}
-            allowEmpty={false}
+      <section className="rounded-studio-card border border-studio-line bg-white shadow-studio">
+        <div className="border-b border-studio-line px-2 sm:px-3">
+          <StatusTabs
+            label="Review queues"
+            value={queue}
+            hrefFor={(value) => goTo(value as ReviewQueue)}
+            items={REVIEW_QUEUES.map((entry) => ({
+              value: entry.key,
+              label: entry.label,
+              count: counts ? counts[entry.key] : null,
+            }))}
           />
-
-          {hasSearchOrSort ? (
-            <Link href={queueHref({ queue, purpose })} className={studioClearLink}>
-              Clear
-            </Link>
-          ) : null}
-
-          <form
-            action="/studio/assignments"
-            className="ml-auto flex min-w-[12rem] flex-1 items-center gap-2 sm:max-w-xs sm:flex-none"
-          >
-            {queue !== "open" ? <input type="hidden" name="queue" value={queue} /> : null}
-            <input type="hidden" name="purpose" value={purpose || "all"} />
-            {sort !== "-submitted" ? <input type="hidden" name="sort" value={sort} /> : null}
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Address, name, or email"
-              aria-label="Search submissions"
-              className={studioSearch}
-            />
-            <button type="submit" className={studioSearchButton}>
-              Search
-            </button>
-          </form>
         </div>
-      }
-    >
-      {error ? (
-        <StudioAlert>{error}</StudioAlert>
-      ) : items.length === 0 ? (
-        <StudioEmpty title={queue === "open" && !q ? "Nothing waiting" : "No matches"}>
-          {queue === "open" && !q
-            ? "New listings will show up in To review."
-            : "Clear filters or try another search."}
-        </StudioEmpty>
-      ) : (
-        <>
-          <div className={studioTableWrap}>
-            <table className={cn(studioTable, "min-w-[44rem]")}>
-              <thead>
-                <tr>
-                  <th scope="col" className={studioTh}>
-                    Listing
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Status
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Price
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    Submitted
-                  </th>
-                  <th scope="col" className={studioTh}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const needsLink = item.purpose === "assignment" && !item.preconTitle;
-                  return (
-                    <tr key={item.id} className={studioTr}>
-                      <td className={studioTd}>
+
+        <div className="flex flex-wrap items-center gap-2 p-3 sm:px-4">
+          <SearchForm
+            action="/studio/assignments"
+            value={q}
+            placeholder="Address, name, or email"
+            label="Search submissions"
+            keep={{ ...keep, sort: sort !== "-submitted" ? sort : undefined }}
+            clearHref={queueHref({ queue, purpose, sort })}
+            className="min-w-[14rem] flex-1 sm:max-w-md"
+          />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <SegmentedLinks
+              label="Listing type"
+              value={purpose}
+              items={PURPOSES.map((option) => ({
+                value: option.value,
+                label: option.label,
+                href: queueHref({ queue, purpose: option.value, q, sort }),
+              }))}
+            />
+            <StudioNavSelect
+              label="Sort"
+              name="sort"
+              value={sort}
+              pathname="/studio/assignments"
+              keep={{ ...keep, q: q || undefined }}
+              options={[...SORT_OPTIONS]}
+              allowEmpty={false}
+            />
+          </div>
+        </div>
+
+        {error ? (
+          <div className="p-4 pt-0">
+            <Banner tone="critical">{error}</Banner>
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            queue={queue}
+            q={q}
+            kind={kind}
+            clearHref={queueHref({ queue, purpose })}
+            allHref={queueHref({ queue: "all", purpose })}
+          />
+        ) : (
+          <>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto border-t border-studio-line-soft md:block">
+              <table className="w-full min-w-[52rem] border-collapse text-left text-small">
+                <thead>
+                  <tr className="bg-studio-soft text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-studio-muted">
+                    <th scope="col" className="px-4 py-2.5 font-semibold">Listing</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Submitter</th>
+                    <th scope="col" className="px-3 py-2.5 text-right font-semibold">Price</th>
+                    <th scope="col" className="px-3 py-2.5 font-semibold">Submitted</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-studio-line-soft">
+                  {items.map((item) => (
+                    <tr key={item.id} className="group relative transition-colors hover:bg-studio-hover/60">
+                      <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-studio-hover">
-                            {item.coverUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.coverUrl}
-                                alt=""
-                                className="h-full w-full object-cover"
-                                loading="lazy"
-                              />
-                            ) : null}
-                          </div>
+                          <Thumb src={item.coverUrl} className="h-11 w-16" />
                           <div className="min-w-0">
                             <Link
                               href={`/studio/assignments/${item.id}`}
-                              className="studio-cell-title hover:text-navy"
+                              className="block truncate font-semibold text-studio-ink after:absolute after:inset-0 hover:underline"
                             >
-                              {item.title}
+                              {item.title || `Submission #${item.id}`}
                             </Link>
-                            <p className="studio-cell-meta">
+                            <p className="truncate text-caption text-studio-muted">
                               {[item.address, item.city].filter(Boolean).join(", ") || `#${item.id}`}
                               {item.purposeLabel ? ` · ${item.purposeLabel}` : ""}
-                              {item.contactName ? ` · ${item.contactName}` : ""}
                             </p>
-                            {needsLink ? (
-                              <p className="mt-1">
-                                <StudioMetaTag className="border-studio-accent bg-studio-warning-soft text-studio-warning">
-                                  Needs project link
-                                </StudioMetaTag>
-                              </p>
-                            ) : item.preconTitle ? (
-                              <p className="studio-cell-meta mt-0.5">Project: {item.preconTitle}</p>
-                            ) : null}
+                            <ProjectLine item={item} className="mt-1" />
                           </div>
                         </div>
                       </td>
-                      <td className={studioTd}>
-                        <SubmissionStatusPill status={item.status} label={item.statusLabel} />
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <SubmissionStatusBadge status={item.status} label={item.statusLabel} />
+                          {item.isFeatured ? (
+                            <span title="Pinned to the homepage" className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-studio-accent-dark">
+                              <Star className="h-3 w-3 fill-current" aria-hidden />
+                              Pinned
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
-                      <td className={cn(studioTd, "whitespace-nowrap tabular-nums text-studio-ink")}>
-                        {item.askingPrice ? formatPrice(item.askingPrice) : "—"}
+                      <td className="max-w-[14rem] px-3 py-3">
+                        <p className="truncate text-studio-ink">{item.contactName || "—"}</p>
+                        <p className="truncate text-caption text-studio-muted">
+                          {[item.submitterTypeLabel, item.contactEmail].filter(Boolean).join(" · ")}
+                        </p>
                       </td>
-                      <td className={cn(studioTd, "whitespace-nowrap text-studio-muted")}>
-                        {formatRelativeTime(item.submittedAt)}
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-studio-ink">
+                        {item.askingPrice ? formatPrice(item.askingPrice) : <span className="font-normal text-studio-subtle">—</span>}
+                        {item.assignmentFee ? (
+                          <span className="block text-caption font-normal text-studio-muted">Fee {formatPrice(item.assignmentFee)}</span>
+                        ) : null}
                       </td>
-                      <td className={studioTd}>
+                      <td
+                        className="whitespace-nowrap px-3 py-3 text-studio-muted"
+                        title={item.submittedAt ? formatDate(item.submittedAt) : undefined}
+                      >
+                        {item.submittedAt ? formatRelativeTime(item.submittedAt) : <span className="text-studio-subtle">—</span>}
+                        {item.photoCount ? (
+                          <span className="block text-caption">
+                            {item.photoCount} photo{item.photoCount === 1 ? "" : "s"}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="relative z-[1] px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          <StudioLinkButton href={`/studio/assignments/${item.id}`} variant="secondary">
+                          <StudioLinkButton href={`/studio/assignments/${item.id}`} variant="secondary" size="sm">
                             Review
                           </StudioLinkButton>
                           <StudioRowMenu
                             label={`Actions for ${item.title}`}
-                            actions={[
-                              {
-                                type: "link",
-                                label: "Review",
-                                href: `/studio/assignments/${item.id}`,
-                              },
-                            ]}
+                            actions={[{ type: "link", label: "Review", href: `/studio/assignments/${item.id}` }]}
                           />
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Phone / small tablet: stacked cards */}
+            <ul className="divide-y divide-studio-line-soft border-t border-studio-line-soft md:hidden">
+              {items.map((item) => (
+                <li key={item.id} className="relative flex gap-3 p-3">
+                  <Thumb src={item.coverUrl} className="h-16 w-20" />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/studio/assignments/${item.id}`}
+                      className="block truncate font-semibold text-studio-ink after:absolute after:inset-0"
+                    >
+                      {item.title || `Submission #${item.id}`}
+                    </Link>
+                    <p className="truncate text-caption text-studio-muted">
+                      {[item.contactName, item.city].filter(Boolean).join(" · ") || `#${item.id}`}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <SubmissionStatusBadge status={item.status} label={item.statusLabel} />
+                      {item.askingPrice ? (
+                        <span className="text-caption font-semibold tabular-nums text-studio-ink">{formatPrice(item.askingPrice)}</span>
+                      ) : null}
+                      {item.submittedAt ? (
+                        <span className="text-caption text-studio-muted">{formatRelativeTime(item.submittedAt)}</span>
+                      ) : null}
+                      {item.isFeatured ? <Star className="h-3.5 w-3.5 fill-studio-accent text-studio-accent" aria-label="Pinned" /> : null}
+                    </div>
+                    <ProjectLine item={item} className="mt-1.5" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {!error && count > 0 ? (
+          <div className="flex flex-wrap items-center gap-3 border-t border-studio-line-soft px-4 py-3">
+            <p className="text-caption text-studio-muted">
+              Showing <span className="font-semibold tabular-nums text-studio-ink">{from}–{to}</span> of{" "}
+              <span className="font-semibold tabular-nums text-studio-ink">{count.toLocaleString("en-CA")}</span>{" "}
+              {count === 1 ? "submission" : "submissions"}
+              {queue !== "all" ? ` in ${queueLabelOf(queue)}` : ""}
+            </p>
+            {totalPages > 1 ? (
+              <div className="ml-auto">
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  buildHref={(next) => queueHref({ queue, purpose, q, sort, page: next })}
+                />
+              </div>
+            ) : null}
           </div>
-          {totalPages > 1 ? (
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              buildHref={(next) => queueHref({ queue, purpose, q, sort, page: next })}
-            />
-          ) : null}
-        </>
-      )}
-    </StudioPage>
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+function fmt(value: number | null | undefined) {
+  return typeof value === "number" ? value.toLocaleString("en-CA") : "—";
+}
+
+function Thumb({ src, className }: { src: string | null; className?: string }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" className={cn("shrink-0 rounded-lg bg-studio-soft object-cover", className)} />
+  ) : (
+    <span className={cn("grid shrink-0 place-items-center rounded-lg bg-studio-soft text-studio-subtle", className)} aria-hidden>
+      <ImageOff className="h-4 w-4" />
+    </span>
+  );
+}
+
+/** Pre-con link status: assignments need one before they show on a project page. */
+function ProjectLine({ item, className }: { item: ReviewSubmissionSummary; className?: string }) {
+  if (item.purpose === "assignment" && !item.preconTitle) {
+    return (
+      <p className={className}>
+        <span className="inline-flex items-center gap-1 rounded-md bg-studio-warning-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold text-studio-warning">
+          <Link2Off className="h-3 w-3" aria-hidden />
+          Needs project link
+        </span>
+      </p>
+    );
+  }
+  if (item.preconTitle) {
+    return <p className={cn("truncate text-caption text-studio-muted", className)}>Project: {item.preconTitle}</p>;
+  }
+  return null;
+}
+
+function EmptyState({
+  queue,
+  q,
+  kind,
+  clearHref,
+  allHref,
+}: {
+  queue: ReviewQueue;
+  q: string;
+  kind: string;
+  clearHref: string;
+  allHref: string;
+}) {
+  const clear = queue === "open" && !q;
+  const Icon = clear ? CheckCircle2 : Search;
+  return (
+    <div className="border-t border-studio-line-soft px-6 py-14 text-center">
+      <span
+        className={cn(
+          "mx-auto grid h-12 w-12 place-items-center rounded-full",
+          clear ? "bg-studio-success-soft text-studio-success" : "bg-studio-soft text-studio-subtle",
+        )}
+        aria-hidden
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <p className="mt-3 text-[1rem] font-semibold text-studio-ink">{clear ? "Queue is clear" : "No matching submissions"}</p>
+      <p className="mx-auto mt-1 max-w-sm text-small text-studio-muted">
+        {clear
+          ? `Every ${kind} has a decision. New submissions will show up here in To review.`
+          : q
+            ? `Nothing in ${queueLabelOf(queue)} matches “${q}”. Try another search or clear it.`
+            : `There are no ${kind}s in ${queueLabelOf(queue)} right now.`}
+      </p>
+      <div className="mt-4 flex justify-center gap-2">
+        {q ? (
+          <StudioLinkButton href={clearHref} variant="secondary">
+            Clear search
+          </StudioLinkButton>
+        ) : null}
+        {queue !== "all" ? (
+          <StudioLinkButton href={allHref} variant={q ? "ghost" : "secondary"}>
+            View all submissions
+          </StudioLinkButton>
+        ) : null}
+      </div>
+    </div>
   );
 }

@@ -1,15 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check as CheckIcon, ExternalLink, Trash2 } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
-import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { PinFinder } from "@/components/studio/PinFinder";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { ListingStatusPill } from "@/components/studio/StudioPills";
-import { StudioButton } from "@/components/studio/StudioButton";
+import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
+import {
+  Banner,
+  CardSection,
+  EditorLayout,
+  FieldCell,
+  FieldGrid,
+  InsetBlock,
+  StatusBadge,
+} from "@/components/studio/ui";
+import { UploadZone } from "@/components/studio/ui/UploadZone";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -26,6 +35,7 @@ import {
 import { HttpError } from "@/lib/queries/fetcher";
 import { useDeleteListing, useSaveListing, useUploadListingMedia } from "@/lib/queries/studioAdmin";
 import { estateListingPath, slugify } from "@/lib/seo/urls";
+import { cn } from "@/lib/utils/cn";
 
 type NumberKey =
   | "listPrice"
