@@ -42,7 +42,13 @@ import {
 } from "@/lib/api/studioAdmin";
 import type { PreconSalesStage } from "@/lib/api/preconstruction";
 import { HttpError } from "@/lib/queries/fetcher";
-import { useDeletePrecon, useSavePrecon, useUploadPreconAsset } from "@/lib/queries/studioAdmin";
+import { useDeletePrecon, useSavePrecon } from "@/lib/queries/studioAdmin";
+import { uploadPreconAssetWithProgress, MAX_UPLOAD_BYTES } from "@/lib/studio/uploadAsset";
+import { formatBytes } from "@/lib/studio/imageTools";
+import { CropDialog } from "@/components/studio/media/CropDialog";
+import { SortablePhotoGrid } from "@/components/studio/media/SortablePhotoGrid";
+import { UploadQueueList } from "@/components/studio/media/UploadQueueList";
+import { useUploadQueue } from "@/components/studio/media/useUploadQueue";
 import { preconPath } from "@/lib/seo/urls";
 import { PinFinder } from "@/components/studio/PinFinder";
 import { preconCity } from "@/lib/precon/geocode";
@@ -241,11 +247,13 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const feedback = useStudioFeedback();
   const save = useSavePrecon();
   const remove = useDeletePrecon();
-  const upload = useUploadPreconAsset();
   const [form, setForm] = useState<FormState>(() => initialState(project));
   const [saved, setSaved] = useState<StudioPrecon | null>(project);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [optimizePhotos, setOptimizePhotos] = useState(true);
+  const [cropIndex, setCropIndex] = useState<number | null>(null);
+  const [cropBusy, setCropBusy] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -285,27 +293,27 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
     }
   }
 
-  async function uploadFiles(files: FileList | null, onDone: (asset: StudioPreconAttachment) => void) {
-    setUploadError(null);
-    for (const file of Array.from(files ?? [])) {
-      try {
-        const asset = await upload.mutateAsync(file);
-        onDone({ url: asset.url, title: asset.title || file.name, mimeType: asset.mimeType });
-      } catch (error) {
-        setUploadError(error instanceof Error ? error.message : "Could not upload that file.");
-        return;
-      }
-    }
-  }
+  const photoQueue = useUploadQueue({
+    optimize: optimizePhotos,
+    onUploaded: (asset) => setForm((f) => ({ ...f, attachments: [...f.attachments, asset] })),
+  });
 
-  function moveAttachment(index: number, delta: number) {
-    setForm((f) => {
-      const list = [...f.attachments];
-      const target = index + delta;
-      if (target < 0 || target >= list.length) return f;
-      [list[index], list[target]] = [list[target], list[index]];
-      return { ...f, attachments: list };
-    });
+  /** Upload the cropped copy and swap it in place (caption kept). */
+  async function applyCrop(file: File) {
+    if (cropIndex === null) return;
+    const index = cropIndex;
+    setCropBusy(index);
+    try {
+      const asset = await uploadPreconAssetWithProgress(file);
+      setForm((f) => ({
+        ...f,
+        attachments: f.attachments.map((a, i) => (i === index ? { ...a, url: asset.url, mimeType: asset.mimeType } : a)),
+      }));
+      setCropIndex(null);
+      feedback.toast("Photo cropped. Save to keep the change.");
+    } finally {
+      setCropBusy(null);
+    }
   }
 
   async function confirmRemove() {
@@ -581,77 +589,62 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           id="photos"
           number={7}
           title="Photos and files"
-          description="The first photo is the cover image on cards and the project page. Use the arrows to reorder."
+          description="The first photo is the cover image on cards and the project page. Drag photos to reorder."
           actions={images ? <StatusBadge tone="neutral" dot={false}>{images} photo{images === 1 ? "" : "s"}</StatusBadge> : null}
         >
           <UploadZone
             title="Upload project photos"
-            description="JPG, PNG, or WebP. Drag files here or choose them; you can add several at once."
+            description="JPG, PNG, or WebP up to 25 MB each. Drop many at once — they upload in parallel."
             accept="image/jpeg,image/png,image/webp,image/gif"
-            busy={upload.isPending}
-            onFiles={(files) => void uploadFiles(files, (asset) => setForm((f) => ({ ...f, attachments: [...f.attachments, asset] })))}
+            onFiles={(files) => photoQueue.add(files)}
             buttonLabel="Choose photos"
+          >
+            <label className="flex items-center gap-2 text-caption text-studio-muted">
+              <input
+                type="checkbox"
+                checked={optimizePhotos}
+                onChange={(e) => setOptimizePhotos(e.target.checked)}
+                className="h-4 w-4 accent-studio-ink"
+              />
+              Resize large photos to 2560px before upload
+            </label>
+          </UploadZone>
+          <UploadQueueList
+            items={photoQueue.items}
+            onCancel={photoQueue.cancel}
+            onRetry={photoQueue.retry}
+            onClearFinished={photoQueue.clearFinished}
           />
           {uploadError ? <Banner tone="critical">{uploadError}</Banner> : null}
           {errors.attachments ? <p className="text-caption text-negative">{errors.attachments}</p> : null}
           {form.attachments.length === 0 ? (
             <p className="text-center text-caption text-studio-muted">Nothing added yet.</p>
           ) : (
-            <ul className="grid grid-cols-1 gap-3 min-[600px]:grid-cols-2 min-[1200px]:grid-cols-3">
-              {form.attachments.map((attachment, index) => (
-                <li
-                  key={`${attachment.url}-${index}`}
-                  className="overflow-hidden rounded-[10px] border border-studio-line bg-white"
-                >
-                  <div className="relative aspect-[16/10] bg-studio-soft">
-                    {isImage(attachment) ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={attachment.url} alt={attachment.title || `Photo ${index + 1}`} className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center text-caption font-semibold text-studio-muted">
-                        <FileText className="h-6 w-6" aria-hidden />
-                      </span>
-                    )}
-                    <span className="absolute left-2 top-2 flex gap-1.5">
-                      <span className="rounded-md bg-black/60 px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums text-white">
-                        {index + 1}
-                      </span>
-                      {index === 0 && isImage(attachment) ? (
-                        <span className="rounded-md bg-studio-accent px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#1b1b1b]">Cover</span>
-                      ) : null}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 p-2">
-                    <input
-                      aria-label={`Caption for file ${index + 1}`}
-                      value={attachment.title}
-                      placeholder="Label / caption"
-                      onChange={(e) =>
-                        setForm((f) => ({
-                          ...f,
-                          attachments: f.attachments.map((a, i) => (i === index ? { ...a, title: e.target.value } : a)),
-                        }))
-                      }
-                      className="h-9 min-w-0 flex-1 rounded-lg border border-studio-input bg-white px-2.5 text-caption text-studio-ink"
-                    />
-                    <IconAction label={`Move file ${index + 1} earlier`} onClick={() => moveAttachment(index, -1)} disabled={index === 0}>
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </IconAction>
-                    <IconAction
-                      label={`Move file ${index + 1} later`}
-                      onClick={() => moveAttachment(index, 1)}
-                      disabled={index === form.attachments.length - 1}
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </IconAction>
-                    <IconAction label={`Remove file ${index + 1}`} onClick={() => set("attachments", form.attachments.filter((_, i) => i !== index))} danger>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </IconAction>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <SortablePhotoGrid
+              items={form.attachments}
+              busyIndex={cropBusy}
+              onMove={(from, to) =>
+                setForm((f) => {
+                  const list = [...f.attachments];
+                  const [item] = list.splice(from, 1);
+                  list.splice(to, 0, item);
+                  return { ...f, attachments: list };
+                })
+              }
+              onCaption={(index, title) =>
+                setForm((f) => ({ ...f, attachments: f.attachments.map((a, i) => (i === index ? { ...a, title } : a)) }))
+              }
+              onRemove={(index) => set("attachments", form.attachments.filter((_, i) => i !== index))}
+              onCrop={setCropIndex}
+            />
           )}
+          <CropDialog
+            open={cropIndex !== null}
+            src={cropIndex !== null ? (form.attachments[cropIndex]?.url ?? null) : null}
+            name={cropIndex !== null ? fileNameOf(form.attachments[cropIndex]?.url ?? "") : "photo.jpg"}
+            onClose={() => setCropIndex(null)}
+            onApply={(file) => applyCrop(file)}
+          />
         </CardSection>
 
         {/* 08 Documents -------------------------------------------------- */}
@@ -659,7 +652,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           id="documents"
           number={8}
           title="Gated documents"
-          description="Released only to signed-in visitors with a verified phone. Paste a link or upload a PDF."
+          description="Released only to signed-in visitors with a verified phone. Paste a link, or drop / upload a PDF."
         >
           <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-3">
             {PRECON_DOCUMENT_FIELDS.map((field) => (
@@ -669,8 +662,6 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 label={field.label}
                 value={form.meta[field.key] ?? ""}
                 onChange={(value) => setMeta(field.key, value)}
-                onUpload={(files) => void uploadFiles(files, (asset) => setMeta(field.key, asset.url))}
-                uploading={upload.isPending}
               />
             ))}
           </div>
@@ -892,71 +883,151 @@ function IconAction({
   );
 }
 
-/** One gated document (reference `.upload-block`): link field + upload. */
+const fileNameOf = (url: string) => decodeURIComponent(url.split("?")[0].split("/").pop() || "") || "photo.jpg";
+
+/** Warn above this: big PDFs are slow for visitors on phones. */
+const LARGE_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_TYPES = /^(application\/pdf|image\/(jpeg|png|webp|gif))$/;
+
+/** One gated document (reference `.upload-block`): link field, drop/upload with progress. */
 function DocumentBlock({
   id,
   label,
   value,
   onChange,
-  onUpload,
-  uploading,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  onUpload: (files: FileList | null) => void;
-  uploading: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const fileName = value ? decodeURIComponent(value.split("?")[0].split("/").pop() || "") : "";
+  const controller = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const fileName = value ? fileNameOf(value) : "";
+  const uploading = progress !== null;
+
+  async function upload(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setError(null);
+    setNote(null);
+    if (file.type && !DOCUMENT_TYPES.test(file.type)) {
+      setError("Upload a PDF or an image (JPG, PNG, WebP, GIF).");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(`Too large (${formatBytes(file.size)}). Files must be 25 MB or smaller — compress the PDF and try again.`);
+      return;
+    }
+    if (file.size > LARGE_DOCUMENT_BYTES) {
+      setNote(`Large file (${formatBytes(file.size)}) — visitors on phones may wait a while. Consider compressing it.`);
+    }
+    controller.current = new AbortController();
+    setProgress(0);
+    try {
+      const asset = await uploadPreconAssetWithProgress(file, { onProgress: setProgress, signal: controller.current.signal });
+      onChange(asset.url);
+    } catch (caught) {
+      if (!(caught instanceof DOMException && caught.name === "AbortError")) {
+        setError(caught instanceof Error ? caught.message : "Could not upload that file.");
+      }
+    } finally {
+      controller.current = null;
+      setProgress(null);
+    }
+  }
+
   return (
-    <InsetBlock title={label} description={value ? "Attached — visitors unlock it after verifying." : "PDF or image. Nothing added yet."}>
-      <label htmlFor={id} className="sr-only">
-        {label} link
-      </label>
-      <input
-        id={id}
-        type="url"
-        value={value}
-        placeholder="https://…"
-        onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-studio-input bg-white px-2.5 text-caption text-studio-ink placeholder:text-studio-subtle"
-      />
-      <input
-        ref={input}
-        type="file"
-        accept="application/pdf,image/*"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          onUpload(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <StudioButton size="xs" variant="secondary" onClick={() => input.current?.click()} disabled={uploading}>
-          <UploadCloud className="h-3.5 w-3.5" aria-hidden />
-          Upload
-        </StudioButton>
-        {value ? (
-          <>
-            <a
-              href={value}
-              target="_blank"
-              rel="noreferrer"
-              className="min-w-0 max-w-full truncate text-caption font-medium text-studio-ink underline-offset-2 hover:underline"
-              title={value}
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!over) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        if (!uploading) void upload(e.dataTransfer.files);
+      }}
+      className={cn("rounded-[10px] transition-shadow", over && "shadow-[0_0_0_2px_#a8874d]")}
+    >
+      <InsetBlock
+        title={label}
+        description={
+          over ? "Drop to upload" : value ? "Attached — visitors unlock it after verifying." : "Drop a PDF here, upload, or paste a link."
+        }
+      >
+        <label htmlFor={id} className="sr-only">
+          {label} link
+        </label>
+        <input
+          id={id}
+          type="url"
+          value={value}
+          placeholder="https://…"
+          onChange={(e) => onChange(e.target.value)}
+          className="h-9 w-full rounded-lg border border-studio-input bg-white px-2.5 text-caption text-studio-ink placeholder:text-studio-subtle"
+        />
+        <input
+          ref={input}
+          type="file"
+          accept="application/pdf,image/*"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            void upload(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        {uploading ? (
+          <div className="mt-2 flex items-center gap-2">
+            <div
+              role="progressbar"
+              aria-label={`${label} upload`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((progress ?? 0) * 100)}
+              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#e9e7e2]"
             >
-              {fileName || "Open file"}
-            </a>
-            <button type="button" onClick={() => onChange("")} className="text-caption text-studio-muted hover:text-studio-danger">
-              Remove
+              <span className="block h-full bg-studio-accent transition-[width]" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
+            </div>
+            <span className="text-[0.6875rem] tabular-nums text-studio-muted">{Math.round((progress ?? 0) * 100)}%</span>
+            <button type="button" onClick={() => controller.current?.abort()} className="text-caption text-studio-muted hover:text-studio-danger">
+              Cancel
             </button>
-          </>
-        ) : null}
-      </div>
-    </InsetBlock>
+          </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StudioButton size="xs" variant="secondary" onClick={() => input.current?.click()}>
+              <UploadCloud className="h-3.5 w-3.5" aria-hidden />
+              {value ? "Replace" : "Upload"}
+            </StudioButton>
+            {value ? (
+              <>
+                <a
+                  href={value}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 max-w-full truncate text-caption font-medium text-studio-ink underline-offset-2 hover:underline"
+                  title={value}
+                >
+                  {fileName || "Open file"}
+                </a>
+                <button type="button" onClick={() => onChange("")} className="text-caption text-studio-muted hover:text-studio-danger">
+                  Remove
+                </button>
+              </>
+            ) : null}
+          </div>
+        )}
+        {error ? <p className="mt-1.5 text-[0.6875rem] text-studio-danger" role="alert">{error}</p> : null}
+        {note ? <p className="mt-1.5 text-[0.6875rem] text-studio-warning">{note}</p> : null}
+      </InsetBlock>
+    </div>
   );
 }

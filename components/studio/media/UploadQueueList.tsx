@@ -37,7 +37,7 @@ export function UploadQueueList({
     <section aria-label="Uploads" className="overflow-hidden rounded-[10px] border border-studio-line bg-white">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-studio-line-soft px-3 py-2.5">
         <p className="text-small font-semibold text-studio-ink" aria-live="polite">
-          {active ? `Uploading ${done + failed + 1 > items.length ? items.length : done + 1} of ${items.length}` : `${done} of ${items.length} uploaded`}
+          {active ? `Uploading… ${done} of ${items.length} done` : `${done} of ${items.length} uploaded`}
           {failed ? <span className="text-studio-danger"> · {failed} failed</span> : null}
         </p>
         <span className="text-caption tabular-nums text-studio-muted">{overall}%</span>
