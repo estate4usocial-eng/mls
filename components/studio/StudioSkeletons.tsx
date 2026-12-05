@@ -301,3 +301,30 @@ export function PreviewSkeleton() {
     </Loading>
   );
 }
+
+export function OverviewSkeleton() {
+  return (
+    <Loading label="Loading overview">
+      <div className="space-y-6">
+        <PageHeader />
+        <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-3 rounded-surface border border-line bg-surface p-[18px] shadow-card">
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <TableRows rows={6} columns={["w-1/2", "w-20"]} />
+          <div className="space-y-3 rounded-surface border border-line bg-surface p-6 shadow-card">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Loading>
+  );
+}

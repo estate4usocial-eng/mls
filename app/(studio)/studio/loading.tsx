@@ -1,5 +1,5 @@
-import { PostListSkeleton } from "@/components/studio/StudioSkeletons";
+import { OverviewSkeleton } from "@/components/studio/StudioSkeletons";
 
 export default function Loading() {
-  return <PostListSkeleton />;
+  return <OverviewSkeleton />;
 }
