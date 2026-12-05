@@ -1,30 +1,14 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  StudioAlert,
-  StudioEmpty,
-  StudioPage,
-  StudioPanel,
-  studioBadge,
-  studioClearLink,
-  studioSearch,
-  studioSearchButton,
-  studioTable,
-  studioTableWrap,
-  studioTd,
-  studioTh,
-  studioTr,
-} from "@/components/studio/chrome";
-import { StudioButton } from "@/components/studio/StudioButton";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { FeaturedBoardSkeleton } from "@/components/studio/StudioSkeletons";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { useFeaturedListings, type FeaturedBody } from "@/lib/queries/siteStudio";
-import { formatPrice, toNumber } from "@/lib/utils/format";
-import { cn } from "@/lib/utils/cn";
+import { RailTabs } from "@/components/studio/pins/RailTabs";
+import { ListingPinBoard, listingLabel } from "@/components/studio/managers/ListingPinBoard";
 
 type ListingPin = FeaturedBody["pins"][number];
 
@@ -35,20 +19,6 @@ function sortPins(pins: ListingPin[]) {
     if (ao !== bo) return ao - bo;
     return (a.address || a.listing_key).localeCompare(b.address || b.listing_key);
   });
-}
-
-function listingLabel(listing: ListingPin) {
-  return listing.address || listing.listing_key;
-}
-
-function listingMeta(listing: ListingPin) {
-  const parts = [
-    listing.city || null,
-    formatPrice(toNumber(listing.list_price)),
-    listing.standard_status || null,
-    listing.listing_key ? `MLS® ${listing.listing_key}` : null,
-  ].filter((part) => part && part !== "—");
-  return parts.join(" · ");
 }
 
 export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
@@ -63,7 +33,6 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
   const searching = list.isFetching && list.isPlaceholderData;
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const busy = busyKey !== null;
 
   function search(event: FormEvent) {
     event.preventDefault();
@@ -185,201 +154,39 @@ export function FeaturedManager({ initial }: { initial: FeaturedBody }) {
     }
   }
 
-  if (list.isPending && !list.data) return <FeaturedBoardSkeleton />;
+  if (list.isPending && !list.data) {
+    return (
+      <div className="space-y-4">
+        <RailTabs active="featured" />
+        <FeaturedBoardSkeleton />
+      </div>
+    );
+  }
 
   const pinnedKeys = new Set(pins.map((pin) => pin.listing_key));
 
   return (
-    <StudioPage
+    <ListingPinBoard
+      rail="featured"
       title="Featured homes"
-      description="Pinned MLS® listings lead the homepage rail. Position 1 shows first."
-      filters={
-        <form onSubmit={search} className="flex w-full flex-wrap items-center gap-2">
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Address, city, or MLS® number"
-            aria-label="Search listings"
-            className={cn(studioSearch, "sm:w-72")}
-          />
-          <button type="submit" className={studioSearchButton} disabled={busy || searching}>
-            {searching ? "Searching…" : "Search"}
-          </button>
-          {submitted ? (
-            <button
-              type="button"
-              className={studioClearLink}
-              onClick={() => {
-                setQuery("");
-                setSubmitted("");
-              }}
-            >
-              Clear search
-            </button>
-          ) : null}
-          <span className={cn(studioBadge, "ml-auto")}>{pins.length} pinned</span>
-        </form>
-      }
-    >
-      {(error || list.isError) && (
-        <StudioAlert>
-          {error || (list.error instanceof Error ? list.error.message : "Could not search listings.")}
-        </StudioAlert>
-      )}
-
-      <div className="space-y-4">
-        <StudioPanel
-          title="Homepage rail"
-          description="Reorder with up/down. Position 1 appears first on the site."
-        >
-          {pins.length === 0 ? (
-            <StudioEmpty title="Nothing pinned yet">
-              Search below to add a listing. The homepage fills this rail automatically until then.
-            </StudioEmpty>
-          ) : (
-            <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[36rem]")}>
-                <thead>
-                  <tr>
-                    <th scope="col" className={cn(studioTh, "w-12")}>
-                      #
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      Listing
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pins.map((listing, index) => {
-                    const isBusy = busyKey === listing.listing_key;
-                    return (
-                      <tr key={listing.listing_key} className={cn(studioTr, isBusy && "opacity-70")}>
-                        <td className={cn(studioTd, "tabular-nums text-studio-muted")}>{index + 1}</td>
-                        <td className={studioTd}>
-                          <span className="studio-cell-title">{listingLabel(listing)}</span>
-                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
-                        </td>
-                        <td className={studioTd}>
-                          <div className="flex justify-end gap-1">
-                            <IconAction
-                              label={`Move ${listingLabel(listing)} up`}
-                              onClick={() => void move(index, -1)}
-                              disabled={busy || index === 0}
-                            >
-                              ↑
-                            </IconAction>
-                            <IconAction
-                              label={`Move ${listingLabel(listing)} down`}
-                              onClick={() => void move(index, 1)}
-                              disabled={busy || index === pins.length - 1}
-                            >
-                              ↓
-                            </IconAction>
-                            <StudioButton
-                              type="button"
-                              variant="ghost"
-                              disabled={busy}
-                              loading={isBusy}
-                              onClick={() => void removeFromRail(listing)}
-                            >
-                              Remove
-                            </StudioButton>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </StudioPanel>
-
-        <StudioPanel
-          title="Find a listing"
-          description="Search active MLS® inventory, then add it to the rail."
-        >
-          {!submitted ? (
-            <StudioEmpty title="Search to add">
-              Enter an address, city, or MLS® number above.
-            </StudioEmpty>
-          ) : results.length === 0 && !searching ? (
-            <StudioEmpty title="No matches">
-              Nothing matched “{submitted}”. Try a shorter address or MLS® number.
-            </StudioEmpty>
-          ) : (
-            <div className={studioTableWrap}>
-              <table className={cn(studioTable, "min-w-[36rem]")}>
-                <thead>
-                  <tr>
-                    <th scope="col" className={studioTh}>
-                      Listing
-                    </th>
-                    <th scope="col" className={studioTh}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((listing) => {
-                    const onRail = pinnedKeys.has(listing.listing_key) || listing.is_featured;
-                    const isBusy = busyKey === listing.listing_key;
-                    return (
-                      <tr key={listing.listing_key} className={studioTr}>
-                        <td className={studioTd}>
-                          <span className="studio-cell-title">{listingLabel(listing)}</span>
-                          <span className="studio-cell-meta">{listingMeta(listing)}</span>
-                        </td>
-                        <td className={studioTd}>
-                          <div className="flex justify-end">
-                            <StudioButton
-                              type="button"
-                              variant={onRail ? "secondary" : "primary"}
-                              disabled={busy || onRail}
-                              loading={isBusy}
-                              onClick={() => void addToRail(listing)}
-                            >
-                              {onRail ? "On rail" : "Add"}
-                            </StudioButton>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </StudioPanel>
-      </div>
-    </StudioPage>
-  );
-}
-
-function IconAction({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-9 w-9 items-center justify-center rounded-md border border-studio-input text-studio-muted transition-colors hover:border-navy hover:text-navy disabled:opacity-40"
-    >
-      {children}
-    </button>
+      description="Pinned MLS® listings lead the homepage rail, in position order. Empty slots fill automatically with listings matching the visitor's last search, then newest."
+      pins={pins}
+      results={results}
+      isPinned={(listing) => pinnedKeys.has(listing.listing_key) || listing.is_featured}
+      query={query}
+      onQueryChange={setQuery}
+      submitted={submitted}
+      onSearch={search}
+      onClear={() => {
+        setQuery("");
+        setSubmitted("");
+      }}
+      searching={searching}
+      busyKey={busyKey}
+      error={error || (list.isError ? (list.error instanceof Error ? list.error.message : "Could not search listings.") : null)}
+      onAdd={(listing) => void addToRail(listing)}
+      onRemove={(listing) => void removeFromRail(listing)}
+      onMove={(index, direction) => void move(index, direction)}
+    />
   );
 }
