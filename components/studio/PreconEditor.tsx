@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, FileText, Plus, Printer, Trash2, UploadCloud } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
@@ -9,7 +9,6 @@ import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
-import { HomeTypePicker, parseHomeTypes } from "@/components/studio/precon/HomeTypePicker";
 import { ProjectLoader } from "@/components/studio/precon/ProjectLoader";
 import {
   Banner,
@@ -17,13 +16,11 @@ import {
   CardHeader,
   CardSection,
   EditorLayout,
-  Eyebrow,
   FieldCell,
   FieldGrid,
   InsetBlock,
   StatusBadge,
 } from "@/components/studio/ui";
-import { joinList, ListEditor, splitList } from "@/components/studio/ui/ListEditor";
 import { UploadZone } from "@/components/studio/ui/UploadZone";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -183,39 +180,42 @@ function fieldErrorsOf(error: unknown): Record<string, string> {
 const isImage = (a: StudioPreconAttachment) =>
   a.mimeType.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(a.url);
 
-/** Delimited meta fields edited as rows; separators match lib/precon/parse.ts. */
-const LIST_FIELDS: Record<string, string> = { deposit_structure: ";", incentives: "|", amenities: "|" };
+/** Number fields, labelled exactly as the original editor. */
+const NUMBER_FIELDS = [
+  { key: "price", label: "Starting price ($)" },
+  { key: "bedrooms", label: "Bedrooms" },
+  { key: "bathrooms", label: "Bathrooms" },
+  { key: "garages", label: "Garages" },
+  { key: "area", label: "Size (sq. ft.)" },
+  { key: "lot_size", label: "Lot size" },
+] as const satisfies ReadonlyArray<{ key: NumberKey; label: string }>;
 
-const META_FIELD = Object.fromEntries(PRECON_META_FIELDS.map((f) => [f.key, f])) as Record<
-  (typeof PRECON_META_FIELDS)[number]["key"],
-  (typeof PRECON_META_FIELDS)[number]
->;
-const LOCATION_FIELD = Object.fromEntries(PRECON_LOCATION_META_FIELDS.map((f) => [f.key, f])) as Record<
-  (typeof PRECON_LOCATION_META_FIELDS)[number]["key"],
-  (typeof PRECON_LOCATION_META_FIELDS)[number]
->;
+/** Meta keys rendered with a fixed select instead of a free-text input. */
+const SELECT_META: Record<string, readonly string[]> = {
+  ownership_type: PRECON_OWNERSHIP_OPTIONS,
+  basement: PRECON_BASEMENT_OPTIONS,
+};
+
+type MetaFieldDef = (typeof PRECON_META_FIELDS)[number];
+
+const META_FIELD = Object.fromEntries(PRECON_META_FIELDS.map((f) => [f.key, f])) as Record<MetaFieldDef["key"], MetaFieldDef>;
+
+/** Long-form and SEO meta fields get their own sections; the rest sit under Homes and pricing. */
+const OWN_SECTION_META = new Set<string>(["deposit_structure", "incentives", "amenities", "seo_title"]);
+const DETAIL_META_FIELDS = PRECON_META_FIELDS.filter((f) => !OWN_SECTION_META.has(f.key));
 
 const SECTIONS = [
   { id: "overview", label: "Project overview" },
-  { id: "location", label: "Location & details" },
-  { id: "specs", label: "Specs & pricing" },
+  { id: "location", label: "Location" },
+  { id: "specs", label: "Homes and pricing" },
   { id: "deposit", label: "Deposit structure" },
-  { id: "incentives", label: "Incentives & offers" },
-  { id: "amenities", label: "Features & amenities" },
-  { id: "photos", label: "Photos & gallery" },
-  { id: "documents", label: "Documents & files" },
-  { id: "seo", label: "SEO & publish" },
+  { id: "incentives", label: "Incentives" },
+  { id: "amenities", label: "Amenities" },
+  { id: "photos", label: "Photos and files" },
+  { id: "documents", label: "Gated documents" },
+  { id: "seo", label: "SEO and publishing" },
   { id: "other", label: "Other details" },
 ];
-
-/** Drop blank rows from the row-edited list fields before saving. */
-function tidyLists(form: FormState): FormState {
-  const meta = { ...form.meta };
-  for (const [key, separator] of Object.entries(LIST_FIELDS)) {
-    if (meta[key] != null) meta[key] = joinList(splitList(meta[key], separator), separator);
-  }
-  return { ...form, meta };
-}
 
 /** Share of the key buyer-facing fields that are filled in (drives the progress bar). */
 function completion(form: FormState): number {
@@ -224,7 +224,7 @@ function completion(form: FormState): number {
     form.salesStage,
     form.developer.trim(),
     form.numbers.price.trim(),
-    parseHomeTypes(form.meta.property_types ?? "").length,
+    (form.meta.property_types ?? "").trim(),
     form.body.replace(/<[^>]*>/g, "").trim() || form.excerpt.trim(),
     form.address.trim(),
     (form.meta.city ?? "").trim(),
@@ -266,7 +266,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   async function submit(statusOverride?: PreconStatus) {
     setNotice(null);
     setTriedSave(true);
-    const next = tidyLists(statusOverride ? { ...form, status: statusOverride } : form);
+    const next = statusOverride ? { ...form, status: statusOverride } : form;
     if (!next.title.trim()) {
       document.getElementById(fid("title"))?.focus();
       return;
@@ -361,20 +361,30 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
     </Field>
   );
 
-  /** Select bound to a named meta key, keeping any imported value not in the list. */
-  const metaSelect = (key: string, label: string, options: readonly string[], hint?: string) => (
-    <Field label={label} htmlFor={fid(key)} hint={hint} error={errors[key]}>
-      <StudioSelect id={fid(key)} value={form.meta[key] ?? ""} onChange={(e) => setMeta(key, e.target.value)}>
-        <option value="">Not set</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-        {form.meta[key] && !options.includes(form.meta[key]) && <option value={form.meta[key]}>{form.meta[key]}</option>}
-      </StudioSelect>
-    </Field>
-  );
+  /** A PRECON_META_FIELDS entry, rendered exactly as the original editor did. */
+  const metaField = (field: MetaFieldDef) => {
+    const options = SELECT_META[field.key];
+    const value = form.meta[field.key] ?? "";
+    return (
+      <Field label={field.label} htmlFor={fid(field.key)} hint={field.hint} error={errors[field.key]}>
+        {options ? (
+          <StudioSelect id={fid(field.key)} value={value} onChange={(e) => setMeta(field.key, e.target.value)}>
+            <option value="">Not set</option>
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+            {value && !options.includes(value) && <option value={value}>{value}</option>}
+          </StudioSelect>
+        ) : "multiline" in field && field.multiline ? (
+          <Textarea id={fid(field.key)} value={value} onChange={(e) => setMeta(field.key, e.target.value)} className="min-h-28" />
+        ) : (
+          <Input id={fid(field.key)} value={value} onChange={(e) => setMeta(field.key, e.target.value)} />
+        )}
+      </Field>
+    );
+  };
 
   const numberInput = (key: NumberKey, label: string, hint?: string, placeholder?: string) => (
     <Field label={label} htmlFor={fid(key)} hint={hint} error={errors[key]}>
@@ -404,7 +414,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         description={
           saved
             ? `Project #${saved.id}${saved.updatedAt ? ` · last saved ${new Date(saved.updatedAt).toLocaleDateString("en-CA")}` : ""}${dirty ? " · unsaved changes" : ""}`
-            : "Enter the project details once. Fields marked * should be completed before publishing."
+            : "Only the project name is required. Everything else can be filled in later."
         }
         actions={
           <>
@@ -453,8 +463,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         sectionsTitle="Project sections"
         sectionsNote={
           <>
-            <strong className="font-semibold text-studio-ink-soft">Tip:</strong> fields marked{" "}
-            <span className="text-negative">*</span> should be completed before publishing.
+            <strong className="font-semibold text-studio-ink-soft">Tip:</strong> only the project name is required. Only
+            Published projects appear on the site.
           </>
         }
         progress={progress}
@@ -465,35 +475,27 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               {Object.keys(errors).length ? "Fix the highlighted fields and save again." : save.error.message}
             </Banner>
           ) : null}
-          {titleMissing ? <Banner tone="warning">Add a project title before saving.</Banner> : null}
+          {titleMissing ? <Banner tone="warning">Add a project name before saving.</Banner> : null}
           {notice && !dirty ? <Banner tone="success">{notice}</Banner> : null}
         </div>
 
-        {/* Load existing ------------------------------------------------- */}
+        {/* Open another project (navigation only — not a project field) ------ */}
         <Card className="studio-no-print">
-          <CardHeader title="Load existing property" description="Open another project to edit, or start from a blank one." headingLevel={3} />
+          <CardHeader title="Open another project" description="Jump to a different project, or start a blank one." headingLevel={3} />
           <div className="mt-4">
             <ProjectLoader currentId={saved?.id ?? null} confirmLeave={confirmLeave} />
           </div>
         </Card>
 
-        {/* 01 Overview --------------------------------------------------- */}
-        <CardSection id="overview" number={1} title="Project overview" description="Main information buyers see first on the project listing.">
-          <Eyebrow>Buyer-facing essentials</Eyebrow>
+        {/* 01 Basics ----------------------------------------------------- */}
+        <CardSection id="overview" number={1} title="Project overview" description="Name, sales stage, developer, and project story.">
           <FieldGrid>
-            <FieldCell span="half">
-              <Field label="Project title" htmlFor={fid("title")} required error={errors.title ?? (titleMissing ? "Add a project title." : undefined)}>
-                <Input
-                  id={fid("title")}
-                  value={form.title}
-                  onChange={(e) => set("title", e.target.value)}
-                  maxLength={500}
-                  required
-                  placeholder="e.g. The Grand Residences"
-                />
+            <FieldCell span="full">
+              <Field label="Project name" htmlFor={fid("title")} required error={errors.title ?? (titleMissing ? "Add a project name." : undefined)}>
+                <Input id={fid("title")} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={500} required />
               </Field>
             </FieldCell>
-            <Field label="Project status" htmlFor={fid("stage")} required hint="Sales stage shown on the listing." error={errors.sales_stage}>
+            <Field label="Sales stage" htmlFor={fid("stage")} error={errors.sales_stage}>
               <StudioSelect id={fid("stage")} value={form.salesStage} onChange={(e) => set("salesStage", e.target.value as PreconSalesStage | "")}>
                 <option value="">Not set</option>
                 {SALES_STAGES.map((option) => (
@@ -503,58 +505,38 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 ))}
               </StudioSelect>
             </Field>
-            <Field label="Developer / Builder" htmlFor={fid("developer")} error={errors.developer_name}>
-              <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} maxLength={255} />
-            </Field>
-            {numberInput("price", "Starting from (CAD)", "Numbers only, e.g. 699900", "699900")}
-            <Field label="Last updated" htmlFor={fid("updated")} hint="Set automatically when you save.">
-              <Input
-                id={fid("updated")}
-                readOnly
-                value={saved?.updatedAt ? new Date(saved.updatedAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" }) : "Not saved yet"}
-                className="bg-studio-soft text-studio-muted"
-              />
-            </Field>
-            {numberInput("bedrooms", "Bedrooms", undefined, "e.g. 3")}
-            {numberInput("bathrooms", "Washrooms", undefined, "e.g. 2.5")}
-            {numberInput("area", "Living area (sq. ft.)", undefined, "e.g. 1850")}
-            {numberInput("garages", "Garage", undefined, "e.g. 2")}
+            <FieldCell span="half">
+              <Field label="Developer" htmlFor={fid("developer")} error={errors.developer_name}>
+                <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} maxLength={255} />
+              </Field>
+            </FieldCell>
             <FieldCell span="full">
-              <Field label="Short summary" htmlFor={fid("excerpt")} hint="One or two sentences for cards and search results." error={errors.excerpt}>
+              <Field label="Short summary" htmlFor={fid("excerpt")} hint="Shown when the page has no description." error={errors.excerpt}>
                 <Textarea id={fid("excerpt")} value={form.excerpt} onChange={(e) => set("excerpt", e.target.value)} className="min-h-20" />
               </Field>
             </FieldCell>
             <FieldCell span="full">
               <div className="space-y-1.5">
-                <p className="text-small font-medium text-ink">Overview / project description</p>
+                <p className="text-small font-medium text-ink">Description</p>
                 <RichTextEditor value={form.body} onChange={(html) => set("body", html)} onUploadError={setUploadError} />
               </div>
             </FieldCell>
           </FieldGrid>
-          <div className="border-t border-studio-line pt-5">
-            <HomeTypePicker
-              value={form.meta.property_types ?? ""}
-              onChange={(value) => setMeta("property_types", value)}
-              error={errors.property_types}
-            />
-          </div>
         </CardSection>
 
         {/* 02 Location --------------------------------------------------- */}
-        <CardSection id="location" number={2} title="Location & project details" description="Address, community, closing, and map pin.">
+        <CardSection id="location" number={2} title="Location" description="Address and map pin.">
           <FieldGrid>
-            <FieldCell span="half">
-              <Field label="Street address" htmlFor={fid("address")} error={errors.address}>
-                <Input id={fid("address")} value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="e.g. 123 Main St" />
+            <FieldCell span="full">
+              <Field label="Address" htmlFor={fid("address")} error={errors.address}>
+                <Input id={fid("address")} value={form.address} onChange={(e) => set("address", e.target.value)} />
               </Field>
             </FieldCell>
-            {metaInput("city", LOCATION_FIELD.city.label, LOCATION_FIELD.city.hint, "e.g. Vaughan")}
-            {metaInput("neighbourhood", "Community", LOCATION_FIELD.neighbourhood.hint)}
-            {metaInput("location_display", LOCATION_FIELD.location_display.label, LOCATION_FIELD.location_display.hint)}
-            {metaSelect("ownership_type", META_FIELD.ownership_type.label, PRECON_OWNERSHIP_OPTIONS)}
-            {metaInput("occupancy_year", "Estimated closing / occupancy", META_FIELD.occupancy_year.hint, "e.g. 2028")}
-            {numberInput("latitude", "Latitude", "Places the project on the map.", "43.6532")}
-            {numberInput("longitude", "Longitude", undefined, "-79.3832")}
+            {PRECON_LOCATION_META_FIELDS.map((field) => (
+              <Fragment key={field.key}>{metaInput(field.key, field.label, field.hint)}</Fragment>
+            ))}
+            {numberInput("latitude", "Latitude", "Places the project on Google Maps / Street View.")}
+            {numberInput("longitude", "Longitude")}
             <FieldCell span="full">
               <PinFinder
                 address={form.address}
@@ -567,68 +549,39 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           </FieldGrid>
         </CardSection>
 
-        {/* 03 Specs ------------------------------------------------------ */}
-        <CardSection id="specs" number={3} title="Specifications & pricing" description="How price and costs are shown, and the build details.">
+        {/* 03 Homes and pricing ------------------------------------------ */}
+        <CardSection id="specs" number={3} title="Homes and pricing" description="Unit mix and asking price.">
           <FieldGrid>
-            {metaInput("price_display", META_FIELD.price_display.label, META_FIELD.price_display.hint, "From $699,900")}
-            {metaInput("maintenance_fees", META_FIELD.maintenance_fees.label, META_FIELD.maintenance_fees.hint)}
-            {metaInput("signing_amount", META_FIELD.signing_amount.label, META_FIELD.signing_amount.hint)}
-            {metaInput("stories", META_FIELD.stories.label, META_FIELD.stories.hint)}
-            {metaSelect("basement", META_FIELD.basement.label, PRECON_BASEMENT_OPTIONS)}
-            {numberInput("lot_size", "Lot size", "e.g. 0.12 (acres) or frontage", "0.12")}
+            {NUMBER_FIELDS.map((field) => (
+              <Fragment key={field.key}>{numberInput(field.key, field.label)}</Fragment>
+            ))}
+          </FieldGrid>
+          <FieldGrid>
+            {DETAIL_META_FIELDS.map((field) => (
+              <FieldCell key={field.key}>{metaField(field)}</FieldCell>
+            ))}
           </FieldGrid>
         </CardSection>
 
-        {/* 04 Deposit ---------------------------------------------------- */}
-        <CardSection
-          id="deposit"
-          number={4}
-          title="Deposit structure"
-          description="One milestone per row, in order. Buyers see this as a step-by-step schedule."
-        >
-          <ListEditor
-            value={form.meta.deposit_structure ?? ""}
-            onChange={(value) => setMeta("deposit_structure", value)}
-            separator={LIST_FIELDS.deposit_structure}
-            itemLabel="Deposit milestone"
-            placeholder="e.g. $10,000 on signing"
-            addLabel="Add deposit milestone"
-            numbered
-            emptyText="No deposit schedule yet. Add the first milestone, e.g. “$10,000 on signing”."
-          />
-          {errors.deposit_structure ? <p className="text-caption text-negative">{errors.deposit_structure}</p> : null}
+        {/* 04–06 Long-form meta fields, exactly as stored ----------------- */}
+        <CardSection id="deposit" number={4} title="Deposit structure" description={META_FIELD.deposit_structure.hint}>
+          {metaField(META_FIELD.deposit_structure)}
         </CardSection>
 
-        {/* 05 Incentives ------------------------------------------------- */}
-        <CardSection id="incentives" number={5} title="Incentives & special offers" description="Limited-time offers and buyer perks, one per row.">
-          <ListEditor
-            value={form.meta.incentives ?? ""}
-            onChange={(value) => setMeta("incentives", value)}
-            separator={LIST_FIELDS.incentives}
-            itemLabel="Incentive"
-            placeholder="e.g. $10,000 décor credit"
-            addLabel="Add incentive"
-          />
+        <CardSection id="incentives" number={5} title="Incentives" description={META_FIELD.incentives.hint}>
+          {metaField(META_FIELD.incentives)}
         </CardSection>
 
-        {/* 06 Amenities -------------------------------------------------- */}
-        <CardSection id="amenities" number={6} title="Key features & amenities" description="Highlights of the homes and the neighbourhood, one per row.">
-          <ListEditor
-            value={form.meta.amenities ?? ""}
-            onChange={(value) => setMeta("amenities", value)}
-            separator={LIST_FIELDS.amenities}
-            itemLabel="Feature"
-            placeholder="e.g. Minutes to GO station"
-            addLabel="Add feature"
-          />
+        <CardSection id="amenities" number={6} title="Amenities" description={META_FIELD.amenities.hint}>
+          {metaField(META_FIELD.amenities)}
         </CardSection>
 
         {/* 07 Photos ----------------------------------------------------- */}
         <CardSection
           id="photos"
           number={7}
-          title="Photos & gallery"
-          description="The first photo is the cover image on cards and the project page."
+          title="Photos and files"
+          description="The first photo is the cover image on cards and the project page. Use the arrows to reorder."
           actions={images ? <StatusBadge tone="neutral" dot={false}>{images} photo{images === 1 ? "" : "s"}</StatusBadge> : null}
         >
           <UploadZone
@@ -705,7 +658,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         <CardSection
           id="documents"
           number={8}
-          title="Documents & files"
+          title="Gated documents"
           description="Released only to signed-in visitors with a verified phone. Paste a link or upload a PDF."
         >
           <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-3">
@@ -724,20 +677,19 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </CardSection>
 
         {/* 09 SEO & publish ---------------------------------------------- */}
-        <CardSection id="seo" number={9} title="SEO & publishing" description="How the page appears in search, and who can see it.">
+        <CardSection id="seo" number={9} title="SEO and publishing" description="Page address, search title, status, and homepage placement.">
           <FieldGrid>
             <FieldCell span="half">
-              <Field label="URL slug" htmlFor={fid("slug")} hint={`Page address: ${urlPreview}`} error={errors.slug}>
+              <Field label="URL slug" htmlFor={fid("slug")} hint={`Leave blank to generate it from the name. Page address: ${urlPreview}`} error={errors.slug}>
                 <Input
                   id={fid("slug")}
                   value={form.slug}
                   onChange={(e) => set("slug", e.target.value)}
                   maxLength={500}
-                  placeholder="Leave blank to use the title"
                 />
               </Field>
             </FieldCell>
-            <Field label="Listing visibility" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
+            <Field label="Status" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
               <StudioSelect id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
                 {PRECON_STATUSES.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -747,7 +699,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               </StudioSelect>
             </Field>
             <FieldCell span="full">
-              {metaInput("seo_title", META_FIELD.seo_title.label, `${META_FIELD.seo_title.hint}. Aim for under 60 characters.`)}
+              {metaField(META_FIELD.seo_title)}
             </FieldCell>
           </FieldGrid>
 
@@ -799,7 +751,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               <div className="min-w-0">
                 <p className="text-small font-semibold text-studio-danger">Delete this project</p>
                 <p className="text-caption text-studio-muted">
-                  Permanent. To hide it but keep its history, set visibility to Archived instead.
+                  Permanent. To hide it but keep its history, set the status to Archived instead.
                 </p>
               </div>
               <StudioButton variant="danger-outline" size="sm" onClick={() => setConfirmDelete(true)}>
@@ -902,7 +854,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       >
         <p>
           <strong className="text-ink">{saved?.title}</strong> and its photos and details will be permanently deleted.
-          {isLive && " It is live now, so its page will stop working."} To hide it but keep its history, set the visibility
+          {isLive && " It is live now, so its page will stop working."} To hide it but keep its history, set the status
           to Archived instead.
         </p>
       </ConfirmDialog>
