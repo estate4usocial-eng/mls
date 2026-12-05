@@ -157,7 +157,7 @@ export function StudioShell({
   const isSubPage = current && pathname !== current.href;
 
   return (
-    <div className="studio-console fixed inset-0 z-10 flex overflow-hidden">
+    <div className="studio-console fixed inset-0 z-10 flex overflow-clip">
       {open ? (
         <button
           type="button"

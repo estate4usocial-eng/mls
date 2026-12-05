@@ -38,17 +38,38 @@ export function useActiveSection(ids: string[]) {
       { root: scrollRoot(), rootMargin: "-80px 0px -55% 0px", threshold: 0 },
     );
     elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+
+    // The last sections can't scroll to the top; at the bottom, mark the last one.
+    const root = scrollRoot();
+    const last = elements[elements.length - 1].id;
+    const onScroll = () => {
+      if (root && root.scrollTop + root.clientHeight >= root.scrollHeight - 4) setActive(last);
+    };
+    root?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      root?.removeEventListener("scroll", onScroll);
+    };
   }, [key]);
 
   return [active, setActive] as const;
 }
 
+/**
+ * Scroll the Studio's main column (only) so a section sits just below the
+ * sticky editor header. `scrollIntoView` is avoided on purpose: it also
+ * scrolls every clipped ancestor, which shoved the whole console frame up
+ * when the last section could not reach the top.
+ */
 function jumpTo(id: string) {
   const el = document.getElementById(id);
-  if (!el) return;
+  const root = scrollRoot();
+  if (!el || !root) return;
+  const header = root.querySelector<HTMLElement>("[data-studio-sticky-header]");
+  const offset = (header?.offsetHeight ?? 0) + 16;
+  const top = el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - offset;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  root.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
   // Move focus for keyboard and screen-reader users without a second scroll.
   if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });

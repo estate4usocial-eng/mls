@@ -48,7 +48,7 @@ export function EditorLayout({
     <div className={cn("min-w-0", className)}>
       {back ? <div className="mb-3">{back}</div> : null}
 
-      <div className="studio-no-print sticky top-0 z-20 -mx-4 -mt-4 mb-5 border-b border-transparent bg-studio-paper/95 px-4 pb-4 pt-4 backdrop-blur-md sm:-mx-[34px] sm:-mt-7 sm:px-[34px] sm:pt-7">
+      <div data-studio-sticky-header className="studio-no-print sticky top-0 z-20 -mx-4 -mt-4 mb-5 border-b border-transparent bg-studio-paper/95 px-4 pb-4 pt-4 backdrop-blur-md sm:-mx-[34px] sm:-mt-7 sm:px-[34px] sm:pt-7">
         <PageHeader eyebrow={eyebrow} title={title} description={description} meta={meta} actions={actions} />
       </div>
 
