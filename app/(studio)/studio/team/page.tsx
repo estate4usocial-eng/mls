@@ -25,18 +25,26 @@ export default async function StudioTeamPage({ searchParams }: PageProps) {
     error = "We couldn't load the team list. Refresh to try again.";
   }
 
-  return (
-    <StudioPage title="Team" description="Writers manage blog posts. Administrators manage the full console.">
-      {error ? (
+  if (error) {
+    return (
+      <StudioPage
+        kicker="Workspace"
+        title="Team"
+        description="Writers manage blog posts. Administrators manage the full console."
+      >
         <StudioAlert>{error}</StudioAlert>
-      ) : (
-        <TeamManager
-          members={members}
-          currentUserId={session.user.id}
-          justAdded={params.added === "1"}
-          openInviteOnMount={params.invite === "1"}
-        />
-      )}
-    </StudioPage>
+      </StudioPage>
+    );
+  }
+
+  // TeamManager renders its own page header so the "Add team member" action
+  // can open the invite dialog without a navigation.
+  return (
+    <TeamManager
+      members={members}
+      currentUserId={session.user.id}
+      justAdded={params.added === "1"}
+      openInviteOnMount={params.invite === "1"}
+    />
   );
 }
