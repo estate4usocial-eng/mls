@@ -202,7 +202,7 @@ export function segmentItem(active: boolean) {
 
 /** Compact select used in page toolbars (alias of the shared Studio select). */
 export const studioFilter =
-  "h-9 w-full cursor-pointer appearance-none rounded-lg border border-studio-input bg-white px-3 pr-9 text-small text-studio-ink focus:border-studio-accent-dark focus:outline-none focus:ring-[3px] focus:ring-studio-accent/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "h-9 w-full cursor-pointer appearance-none rounded-lg border border-studio-input bg-white px-3 pr-9 text-small text-studio-ink focus:border-studio-accent-dark focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Full-width / form select — same boxy control as toolbar filters. */
 export const studioSelect = studioFilter;
@@ -213,7 +213,7 @@ export const studioSelectShell =
 
 /** Boxy search field — use everywhere in Studio lists (not pills). */
 export const studioSearch =
-  "h-9 w-full rounded-lg border border-studio-input bg-white px-3 text-small text-studio-ink placeholder:text-studio-subtle focus:border-navy focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy/20 sm:w-56";
+  "h-9 w-full rounded-lg border border-studio-input bg-white px-3 text-small text-studio-ink placeholder:text-studio-subtle focus:border-studio-accent-dark focus:bg-white focus:outline-none sm:w-56";
 
 /** Primary search/submit control next to list search fields. */
 export const studioSearchButton =

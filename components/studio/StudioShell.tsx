@@ -366,7 +366,7 @@ export function StudioShell({
               aria-autocomplete="list"
               aria-controls="studio-nav-results"
               aria-activedescendant={navOpen && navHits[activeHit] ? `studio-nav-hit-${activeHit}` : undefined}
-              className="h-9 w-full rounded-studio-control border border-studio-line bg-studio-paper pl-9 pr-12 text-small text-studio-ink placeholder:text-studio-subtle focus:border-studio-accent-dark focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-studio-accent/15"
+              className="h-9 w-full rounded-studio-control border border-studio-line bg-studio-paper pl-9 pr-12 text-small text-studio-ink placeholder:text-studio-subtle focus:border-studio-accent-dark focus:bg-white focus:outline-none"
             />
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-studio-line bg-white px-1.5 py-0.5 text-[0.65rem] font-semibold text-studio-subtle sm:inline">
               ⌘K

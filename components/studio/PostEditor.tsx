@@ -790,7 +790,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
                   )
                 }
               >
-                <div className="flex h-10 items-center overflow-hidden rounded-lg border border-studio-input bg-white focus-within:border-studio-accent-dark focus-within:shadow-[0_0_0_3px_#c9a96a24]">
+                <div className="flex h-10 items-center overflow-hidden rounded-lg border border-studio-input bg-white focus-within:border-studio-accent-dark">
                   <span className="shrink-0 border-r border-studio-line-soft bg-studio-soft px-2.5 text-caption text-studio-muted">/blog/</span>
                   <input
                     id="post-slug"

@@ -821,11 +821,17 @@
   outline-offset: 2px;
 }
 
-/* Reference input treatment: 8px radius, warm border, gold focus halo. */
-.studio-console main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus {
-  border-color: var(--color-studio-accent-dark);
-  box-shadow: 0 0 0 3px #c9a96a24;
+/* Text entry: focus is shown by the border colour alone — no halo, no
+   outline. Covers fields outside <main> (top-bar search), portalled dialogs and the rich-text
+   writing area, whose outline was clipped by the sticky toolbar. */
+:root:has(.studio-console) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea, [contenteditable="true"]):focus,
+:root:has(.studio-console) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea, [contenteditable="true"]):focus-visible {
+  box-shadow: none;
   outline: none;
+}
+
+:root:has(.studio-console) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus {
+  border-color: var(--color-studio-accent-dark);
 }
 
 .studio-console main :is(input[type="checkbox"], input[type="radio"]) {

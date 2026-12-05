@@ -58,7 +58,7 @@ export function TagInput({ id, value, onChange }: { id: string; value: string; o
   }
 
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-studio-input bg-white px-2 py-1.5 focus-within:border-studio-accent-dark focus-within:shadow-[0_0_0_3px_#c9a96a24]">
+    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-studio-input bg-white px-2 py-1.5 focus-within:border-studio-accent-dark">
       {tags.map((tag) => (
         <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-studio-chip py-0.5 pl-2.5 pr-1 text-caption text-studio-ink">
           {tag}
