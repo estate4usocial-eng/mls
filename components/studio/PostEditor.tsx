@@ -2,16 +2,48 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileText,
+  HelpCircle,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  Search,
+  Settings2,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
-import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
+import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
+import { studioStickyTop } from "@/components/studio/chrome";
+import { Banner } from "@/components/studio/ui/Banner";
+import { StatusBadge } from "@/components/studio/ui/Badge";
+import {
+  AutoTextarea,
+  CheckList,
+  CoverImage,
+  FieldRow,
+  LengthMeter,
+  Panel,
+  TagInput,
+  inputClass,
+  parseTags,
+  textareaClass,
+  type CheckItem,
+} from "@/components/studio/posts/PostEditorParts";
 import { ConfirmDialog, PromptDialog } from "@/components/ui/Dialogs";
 import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
 import type { BlogCategory } from "@/lib/api/blog";
 import { useCreateCategory, useSavePost, useUploadStudioImage } from "@/lib/queries/studio";
-import { studioStickyTop } from "@/components/studio/chrome";
+import { slugify } from "@/lib/seo/urls";
 import { cn } from "@/lib/utils/cn";
 import { toArticleHtml, toPlainText } from "@/lib/utils/markdown";
 
@@ -60,8 +92,8 @@ function toFormState(post: StudioPost | null): FormState {
   };
 }
 
-function toLocalInput(iso: string): string {
-  const date = new Date(iso);
+function toLocalInput(iso: string | Date): string {
+  const date = iso instanceof Date ? iso : new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -100,6 +132,34 @@ function buildPayload(form: FormState, thumbnailDirty: boolean): StudioPostInput
   return payload;
 }
 
+/* Settings panel visibility, remembered per browser. */
+const SIDEBAR_KEY = "studio-post-settings";
+const sidebarListeners = new Set<() => void>();
+function subscribeSidebar(cb: () => void) {
+  sidebarListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    sidebarListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+const readSidebar = () => localStorage.getItem(SIDEBAR_KEY) !== "hidden";
+function writeSidebar(show: boolean) {
+  localStorage.setItem(SIDEBAR_KEY, show ? "shown" : "hidden");
+  sidebarListeners.forEach((cb) => cb());
+}
+
+type SettingsTab = "post" | "seo" | "faq";
+
+const WORDS_PER_MINUTE = 230;
+
+function videoProvider(url: string): string | null {
+  if (!url.trim()) return null;
+  if (/(youtube\.com|youtu\.be)\//i.test(url)) return "YouTube";
+  if (/vimeo\.com\//i.test(url)) return "Vimeo";
+  return "unknown";
+}
+
 interface PostEditorProps {
   post: StudioPost | null;
   categories: BlogCategory[];
@@ -117,7 +177,6 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   // Featured image only goes on the wire when the author picks or clears one.
   const [thumbnailDirty, setThumbnailDirty] = useState(false);
-  const featuredInputRef = useRef<HTMLInputElement | null>(null);
   // mutateAsync is stable, so it can sit in `persist`'s deps without churning
   // the autosave effect below.
   const { mutateAsync: savePost, isPending: saving } = useSavePost();
@@ -125,8 +184,8 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  // Collapses the settings sidebar so the writing area takes the full width.
-  const [showSidebar, setShowSidebar] = useState(true);
+  const showSidebar = useSyncExternalStore(subscribeSidebar, readSidebar, () => true);
+  const [tab, setTab] = useState<SettingsTab>("post");
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
@@ -136,6 +195,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   // render pass, so this is pure per React's rules while still giving the UI a
   // fixed "now" to compare dates against for this editing session.
   const [renderedAt] = useState(() => Date.now());
+
+  const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
 
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -151,6 +213,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
       const payload = { ...buildPayload(form, thumbnailDirty), ...overrides };
       if (!payload.title) {
         setError("Give the post a title before saving.");
+        document.getElementById("post-title")?.focus();
         return null;
       }
 
@@ -207,11 +270,13 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   // how a half-edited article reaches readers, so a published post always takes
   // an explicit Save.
   const persistRef = useRef(persist);
+  const savingRef = useRef(saving);
   // Writing a ref during render is not safe under concurrent rendering; keep the
   // latest `persist` in an effect so the autosave timer never calls a stale one.
   useEffect(() => {
     persistRef.current = persist;
-  }, [persist]);
+    savingRef.current = saving;
+  }, [persist, saving]);
   useEffect(() => {
     if (!dirty || form.status !== "draft" || !slug || !form.title.trim()) return;
     const timer = setTimeout(() => {
@@ -228,6 +293,35 @@ export function PostEditor({ post, categories }: PostEditorProps) {
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
+  // Keyboard: Ctrl/⌘+S saves, Ctrl/⌘+\ toggles the settings panel.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!savingRef.current) void persistRef.current();
+      } else if (event.key === "\\") {
+        event.preventDefault();
+        writeSidebar(!readSidebar());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Publish the action bar's height so the formatting toolbar and the settings
+  // column stick right below it.
+  useEffect(() => {
+    const el = bar.current;
+    const host = root.current;
+    if (!el || !host) return;
+    const sync = () => host.style.setProperty("--studio-header-h", `${el.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   async function addCategory(name: string) {
     setCategoryError(null);
     try {
@@ -241,15 +335,12 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   }
 
   const scheduledFor = form.publishDate ? new Date(form.publishDate) : null;
-  // Scheduling depends on the clock, and render must stay pure — so the clock is
-  // read only in event handlers (`isFutureNow`), never while rendering.
-  //
-  // For the UI we can decide from state alone: a saved post that the SERVER
-  // still reports as published is live; one with a future date the author has
-  // just typed is treated as scheduled the moment they act on it.
+  // Scheduling depends on the clock, and render must stay pure — so "now" is the
+  // mount time sampled above; handlers read the live clock.
   const publishAt = form.publishDate ? new Date(form.publishDate).getTime() : null;
   const isFuture = publishAt !== null && Number.isFinite(publishAt) && publishAt > renderedAt;
   const isLive = form.status === "published" && !isFuture;
+  const isScheduled = form.status === "published" && isFuture;
 
   async function handlePublish() {
     // Stays open (spinning) while saving, so a failure is seen, not lost.
@@ -275,362 +366,623 @@ export function PostEditor({ post, categories }: PostEditorProps) {
     }
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Sticky action bar so Save is always reachable in a long post. It sits
-          flush under the Studio header (the negative margins cancel <main>'s
-          padding); a fixed height on lg lets the toolbar stick right below it. */}
-      <div className={cn(studioStickyTop, "flex min-h-14 flex-wrap items-center gap-3 py-2.5 lg:flex-nowrap")}>
-        <Link href="/studio/posts" className="text-caption font-medium text-ink-muted hover:text-navy">
-          ← Posts
-        </Link>
+  /* ---------------------------- Derived content --------------------------- */
 
-        <span
-          className={cn(
-            "inline-flex items-center gap-2 rounded-md px-2.5 py-0.5 text-caption font-medium",
-            dirty ? "bg-gold-soft text-ink" : "text-ink-muted",
-          )}
-          aria-live="polite"
+  const plainBody = useMemo(() => toPlainText(form.content), [form.content]);
+  const words = plainBody ? plainBody.split(/\s+/).length : 0;
+  const readMinutes = Math.max(1, Math.round(words / WORDS_PER_MINUTE));
+  const effectiveSlug = form.slug.trim() || slug;
+  const seoTitle = form.seoTitle || form.title;
+  const seoDescription = form.seoDescription || toPlainText(form.excerpt);
+  const video = videoProvider(form.embedUrl);
+
+  function openTab(next: SettingsTab, focusId?: string) {
+    if (!showSidebar) writeSidebar(true);
+    setTab(next);
+    if (focusId) window.requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+  }
+
+  function focusField(id: string) {
+    // focus() scrolls #main to the field; scrollIntoView would also move the
+    // console's clipped ancestors.
+    document.getElementById(id)?.focus();
+  }
+
+  const keyword = form.focusKeyword.trim().toLowerCase();
+  const seoChecks: CheckItem[] = [
+    {
+      id: "title-length",
+      label: "SEO title is 30–60 characters",
+      ok: seoTitle.length >= 30 && seoTitle.length <= 60,
+      hint: `Currently ${seoTitle.length}.`,
+      onFix: () => openTab("seo", "post-seo-title"),
+    },
+    {
+      id: "desc-length",
+      label: "Meta description is 120–155 characters",
+      ok: seoDescription.length >= 120 && seoDescription.length <= 155,
+      hint: `Currently ${seoDescription.length}${form.seoDescription ? "" : " (from the excerpt)"}.`,
+      onFix: () => openTab("seo", "post-seo-description"),
+    },
+    ...(keyword
+      ? [
+          {
+            id: "kw-title",
+            label: "Focus keyword in the title",
+            ok: seoTitle.toLowerCase().includes(keyword),
+            onFix: () => openTab("seo", "post-seo-title"),
+          },
+          {
+            id: "kw-desc",
+            label: "Focus keyword in the description",
+            ok: seoDescription.toLowerCase().includes(keyword),
+            onFix: () => openTab("seo", "post-seo-description"),
+          },
+          {
+            id: "kw-slug",
+            label: "Focus keyword in the URL",
+            ok: Boolean(effectiveSlug) && effectiveSlug.includes(slugify(keyword)),
+            onFix: () => openTab("post", "post-slug"),
+          },
+          {
+            id: "kw-intro",
+            label: "Focus keyword in the first paragraph",
+            ok: plainBody.split(/\s+/).slice(0, 100).join(" ").toLowerCase().includes(keyword),
+          },
+        ]
+      : [
+          {
+            id: "kw",
+            label: "Set a focus keyword",
+            ok: false,
+            hint: "The phrase you want this post to rank for.",
+            onFix: () => openTab("seo", "post-focus-keyword"),
+          },
+        ]),
+    { id: "length", label: "At least 300 words", ok: words >= 300, hint: `${words} so far.` },
+    { id: "cover", label: "Has a cover image", ok: Boolean(form.thumbnailUrl), onFix: () => focusField("post-cover") },
+  ];
+  const seoScore = Math.round((seoChecks.filter((c) => c.ok).length / seoChecks.length) * 100);
+  const seoTone = seoScore >= 80 ? "success" : seoScore >= 50 ? "warning" : "danger";
+
+  const readiness: CheckItem[] = [
+    { id: "title", label: "Title", ok: Boolean(form.title.trim()), onFix: () => focusField("post-title") },
+    { id: "body", label: "Body", ok: words >= 50, hint: words ? `${words} words — keep going.` : "Start writing.", onFix: () => focusField("post-body-anchor") },
+    { id: "excerpt", label: "Excerpt", ok: Boolean(form.excerpt.trim()), hint: "Shown on blog cards and in search.", onFix: () => focusField("post-excerpt") },
+    { id: "cover", label: "Cover image", ok: Boolean(form.thumbnailUrl), hint: "Used on cards and social shares.", onFix: () => focusField("post-cover") },
+    { id: "category", label: "Category", ok: Boolean(form.categoryId), onFix: () => openTab("post", "post-category") },
+  ];
+  const readyCount = readiness.filter((c) => c.ok).length;
+
+  /* ---------------------------------- UI ---------------------------------- */
+
+  const statusBadge = isLive ? (
+    <StatusBadge tone="success">Live</StatusBadge>
+  ) : isScheduled ? (
+    <StatusBadge tone="info">Scheduled</StatusBadge>
+  ) : (
+    <StatusBadge tone="neutral">Draft</StatusBadge>
+  );
+
+  const saveState = saving
+    ? { text: "Saving…", tone: "text-studio-muted", dot: "bg-studio-accent animate-pulse" }
+    : dirty
+      ? {
+          text: form.status === "published" ? "Unsaved — live post unchanged" : slug ? "Unsaved — autosaving" : "Not saved yet",
+          tone: "text-studio-warning",
+          dot: "bg-studio-warning",
+        }
+      : savedAt
+        ? {
+            text: `Saved ${savedAt.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })}`,
+            tone: "text-studio-muted",
+            dot: "bg-studio-success",
+          }
+        : slug
+          ? { text: "All changes saved", tone: "text-studio-muted", dot: "bg-studio-success" }
+          : { text: "New post", tone: "text-studio-muted", dot: "bg-studio-subtle" };
+
+  return (
+    <div ref={root} className="min-w-0">
+      {/* ------------------------------------------------------------------ */}
+      {/* Action bar                                                          */}
+      {/* ------------------------------------------------------------------ */}
+      <div
+        ref={bar}
+        data-studio-sticky-header
+        className={cn(studioStickyTop, "studio-no-print mb-4 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2.5")}
+      >
+        <Link
+          href="/studio/posts"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-caption font-semibold text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
         >
-          {saving
-            ? "Saving…"
-            : dirty
-              ? "Unsaved changes"
-              : savedAt
-                ? `Saved ${savedAt.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit" })}`
-                : ""}
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          Posts
+        </Link>
+        <span className="hidden h-5 w-px bg-studio-line sm:block" aria-hidden />
+        {statusBadge}
+        <span className={cn("inline-flex items-center gap-1.5 text-caption", saveState.tone)} aria-live="polite">
+          <span className={cn("h-1.5 w-1.5 rounded-full", saveState.dot)} aria-hidden />
+          {saveState.text}
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="hidden items-center gap-1.5 text-caption tabular-nums text-studio-muted xl:inline-flex">
+            <FileText className="h-3.5 w-3.5" aria-hidden />
+            {words.toLocaleString("en-CA")} words · {readMinutes} min read
+          </span>
           <button
             type="button"
-            onClick={() => setShowSidebar((prev) => !prev)}
-            aria-pressed={!showSidebar}
+            onClick={() => writeSidebar(!showSidebar)}
+            aria-pressed={showSidebar}
             aria-controls="post-settings"
-            className="hidden rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink hover:border-navy hover:text-navy lg:inline-flex"
+            title={`${showSidebar ? "Hide" : "Show"} settings (Ctrl+\\)`}
+            className="hidden h-8 w-8 place-items-center rounded-lg border border-studio-line bg-white text-studio-ink-soft hover:bg-studio-hover hover:text-studio-ink lg:grid"
           >
-            {showSidebar ? "Hide settings" : "Show settings"}
+            {showSidebar ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}
+            <span className="sr-only">{showSidebar ? "Hide settings" : "Show settings"}</span>
           </button>
-          {slug && (
-            <Link
-              href={`/studio/posts/${encodeURIComponent(slug)}/preview`}
-              className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink hover:border-navy hover:text-navy"
-            >
-              Preview
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => void persist()}
-            disabled={saving}
-            className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink disabled:opacity-60"
-          >
-            Save draft
-          </button>
-          {isLive || (form.status === "published" && isFuture) ? (
-            <button
-              type="button"
-              onClick={() => setConfirmUnpublish(true)}
-              disabled={saving}
-              className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink disabled:opacity-60"
-            >
+          {slug ? (
+            <StudioLinkButton href={`/studio/posts/${encodeURIComponent(slug)}/preview`} variant="secondary">
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">Preview</span>
+            </StudioLinkButton>
+          ) : null}
+          {isLive && slug ? (
+            <StudioLinkButton href={`/blog/${encodeURIComponent(slug)}`} variant="ghost" target="_blank" rel="noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">View live</span>
+            </StudioLinkButton>
+          ) : null}
+          <StudioButton variant="secondary" onClick={() => void persist()} loading={saving} title="Save (Ctrl+S)">
+            {form.status === "published" ? "Save changes" : "Save draft"}
+          </StudioButton>
+          {form.status === "published" ? (
+            <StudioButton variant="danger-outline" onClick={() => setConfirmUnpublish(true)} disabled={saving}>
               Unpublish
-            </button>
+            </StudioButton>
           ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmPublish(true)}
-              disabled={saving}
-              className="rounded-control bg-navy px-4 py-1.5 text-caption font-medium text-white disabled:opacity-60"
-            >
+            <StudioButton onClick={() => setConfirmPublish(true)} disabled={saving}>
+              {isFuture ? <CalendarClock className="h-3.5 w-3.5" aria-hidden /> : null}
               {isFuture ? "Schedule" : "Publish"}
-            </button>
+            </StudioButton>
           )}
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="rounded-control border border-negative/40 bg-surface px-4 py-2.5 text-small text-ink">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-positive/40 bg-surface px-4 py-2.5 text-small text-ink">
-          {notice}
-          {isLive && slug && (
-            <Link href={`/blog/${encodeURIComponent(slug)}`} className="font-medium text-navy underline">
-              View it
-            </Link>
-          )}
-        </p>
-      )}
+      {error || notice ? (
+        <div className="mb-4 space-y-2">
+          {error ? (
+            <Banner
+              tone="critical"
+              action={
+                <button type="button" onClick={() => setError(null)} className="text-caption font-semibold text-studio-muted hover:text-studio-ink">
+                  Dismiss
+                </button>
+              }
+            >
+              {error}
+            </Banner>
+          ) : null}
+          {notice ? (
+            <Banner
+              tone="success"
+              action={
+                <span className="flex items-center gap-3">
+                  {isLive && slug ? (
+                    <Link href={`/blog/${encodeURIComponent(slug)}`} className="text-caption font-semibold text-studio-ink underline">
+                      View it
+                    </Link>
+                  ) : null}
+                  <button type="button" onClick={() => setNotice(null)} className="text-caption font-semibold text-studio-muted hover:text-studio-ink">
+                    Dismiss
+                  </button>
+                </span>
+              }
+            >
+              {notice}
+            </Banner>
+          ) : null}
+        </div>
+      ) : null}
 
       <div
         className={cn(
-          "grid gap-6",
-          showSidebar
-            ? "lg:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]"
-            : "mx-auto max-w-5xl",
+          "grid grid-cols-1 items-start gap-5",
+          showSidebar && "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]",
         )}
       >
         {/* ---------------------------------------------------------------- */}
-        {/* Main column                                                      */}
+        {/* Writing canvas                                                    */}
         {/* ---------------------------------------------------------------- */}
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="post-title" className="sr-only">Title</label>
-            <input
-              id="post-title"
-              value={form.title}
-              onChange={(event) => set("title", event.target.value)}
-              placeholder="Post title"
-              className="w-full rounded-surface border border-line bg-surface px-4 py-3 text-h2 text-ink placeholder:text-ink-subtle"
-            />
-          </div>
-
-          <RichTextEditor
-            value={form.content}
-            onChange={(html) => set("content", html)}
-            onUploadError={setError}
+        <article className="min-w-0 rounded-studio-card border border-studio-line bg-white shadow-studio">
+          <CoverImage
+            url={form.thumbnailUrl}
+            alt={form.title.trim() || "Cover image preview"}
+            uploading={uploadingFeatured}
+            onFile={(file) => void handleFeaturedImage(file)}
+            onRemove={clearFeaturedImage}
+            onReject={setError}
           />
 
-          <Field
-            label="Excerpt"
-            hint="The summary shown on blog cards and in search results."
-          >
-            <textarea
-              value={form.excerpt}
-              onChange={(event) => set("excerpt", event.target.value)}
-              rows={3}
-              maxLength={300}
-              className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
+          <div className="space-y-2 px-5 pb-4 pt-6 sm:px-8 sm:pt-8">
+            {form.categoryId ? (
+              <button
+                type="button"
+                onClick={() => openTab("post", "post-category")}
+                className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-studio-accent-dark hover:underline"
+              >
+                {categoryList.find((c) => String(c.id) === form.categoryId)?.name ?? "Category"}
+              </button>
+            ) : null}
+            <label htmlFor="post-title" className="sr-only">
+              Title
+            </label>
+            <AutoTextarea
+              id="post-title"
+              value={form.title}
+              onChange={(event) => set("title", event.target.value.replace(/\n/g, " "))}
+              onKeyDown={(event) => {
+                // Enter moves on to the body instead of inserting a line break.
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  document.getElementById("post-excerpt")?.focus();
+                }
+              }}
+              placeholder="Post title"
+              className="border-0 bg-transparent p-0 text-[1.75rem] font-semibold leading-tight tracking-[-0.03em] text-studio-ink outline-none placeholder:text-studio-subtle/70 focus:shadow-none sm:text-[2.125rem]"
             />
-            <p className="mt-1 text-right text-caption text-ink-subtle">
+            <label htmlFor="post-excerpt" className="sr-only">
+              Excerpt
+            </label>
+            <AutoTextarea
+              id="post-excerpt"
+              value={form.excerpt}
+              maxLength={300}
+              onChange={(event) => set("excerpt", event.target.value)}
+              placeholder="Add a short excerpt — it's shown on blog cards and in search results."
+              className="peer border-0 bg-transparent p-0 text-[1.0625rem] leading-relaxed text-studio-ink-soft outline-none placeholder:text-studio-subtle focus:shadow-none"
+            />
+            <p
+              className={cn(
+                "text-right text-[0.6875rem] tabular-nums opacity-0 transition-opacity peer-focus:opacity-100",
+                form.excerpt.length > 280 ? "text-studio-danger opacity-100" : "text-studio-subtle",
+              )}
+            >
               {form.excerpt.length}/300
             </p>
-          </Field>
-        </div>
+          </div>
+
+          <span id="post-body-anchor" tabIndex={-1} className="block outline-none" />
+          <RichTextEditor bare value={form.content} onChange={(html) => set("content", html)} onUploadError={setError} />
+
+          <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-b-studio-card border-t border-studio-line-soft bg-studio-soft px-5 py-2.5 text-caption tabular-nums text-studio-muted sm:px-8">
+            <span>{words.toLocaleString("en-CA")} words</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" aria-hidden />
+              {readMinutes} min read
+            </span>
+            <span className="ml-auto hidden sm:inline">
+              <kbd className="rounded border border-studio-line bg-white px-1 font-sans">Ctrl</kbd>+
+              <kbd className="rounded border border-studio-line bg-white px-1 font-sans">S</kbd> to save
+              {form.status === "draft" && slug ? " · drafts autosave" : ""}
+            </span>
+          </footer>
+        </article>
 
         {/* ---------------------------------------------------------------- */}
-        {/* Sidebar                                                          */}
+        {/* Settings                                                          */}
         {/* ---------------------------------------------------------------- */}
-        {/* On wide screens the sidebar scrolls on its own, so every setting is
-            reachable without losing your place in the post. */}
         <aside
           id="post-settings"
+          aria-label="Post settings"
           className={cn(
-            "space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1",
+            "min-w-0 space-y-3 lg:sticky lg:top-[calc(var(--studio-header-h,3.5rem)+16px)] lg:max-h-[calc(100dvh-var(--studio-header-h,3.5rem)-6.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2",
             !showSidebar && "lg:hidden",
           )}
         >
-          <StudioFormSection title="Publishing" description="Status, schedule, and URL.">
-            <Field label="Status">
-              <p className="text-small text-ink">
-                {isLive ? "Published — live now" : form.status === "published" && isFuture ? "Scheduled" : "Draft — not visible publicly"}
-              </p>
-            </Field>
+          <div role="tablist" aria-label="Settings" className="grid grid-cols-3 gap-1 rounded-[10px] border border-studio-line bg-white p-1 shadow-studio">
+            {(
+              [
+                { id: "post", label: "Post", Icon: Settings2, badge: `${readyCount}/${readiness.length}` },
+                { id: "seo", label: "SEO", Icon: Search, badge: `${seoScore}` },
+                { id: "faq", label: "FAQ", Icon: HelpCircle, badge: form.faqItems.length ? String(form.faqItems.length) : null },
+              ] as const
+            ).map(({ id, label, Icon, badge }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`post-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`post-panel-${id}`}
+                onClick={() => setTab(id)}
+                className={cn(
+                  "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-caption font-semibold transition-colors",
+                  tab === id ? "bg-studio-ink text-white" : "text-studio-ink-soft hover:bg-studio-hover",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden />
+                {label}
+                {badge ? (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-[0.625rem] tabular-nums",
+                      tab === id ? "bg-white/20" : id === "seo" ? SEO_BADGE[seoTone] : "bg-studio-chip",
+                    )}
+                  >
+                    {badge}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
 
-            <Field
-              label="Publish date"
-              hint={
-                isFuture
-                  ? "In the future — the post stays hidden until then."
-                  : "Leave empty to publish immediately."
-              }
-            >
-              <input
-                type="datetime-local"
-                value={form.publishDate}
-                onChange={(event) => set("publishDate", event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-
-            <Field label="URL slug" hint={
-              post?.status === "published"
-                ? "Changing this breaks existing links to the post."
-                : "Left empty, it's generated from the title."
-            }>
-              <input
-                value={form.slug}
-                onChange={(event) => set("slug", event.target.value)}
-                placeholder={slug || "auto-generated"}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-          </StudioFormSection>
-
-          <StudioFormSection title="Featured image" description="Used on cards and social shares.">
-            <p className="text-caption text-ink-muted">
-              Used on blog cards, Open Graph / social shares, and at the top of the article. Alt text on the public page uses the post title.
-            </p>
-            {form.thumbnailUrl ? (
-              <div className="space-y-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={form.thumbnailUrl}
-                  alt={form.title.trim() || "Featured image preview"}
-                  className="aspect-[16/9] w-full rounded-control border border-line object-cover"
+          {/* ------------------------------ Post ------------------------------ */}
+          <div role="tabpanel" id="post-panel-post" aria-labelledby="post-tab-post" hidden={tab !== "post"} className="space-y-3">
+            <Panel title="Publishing" description={isLive ? "Live on the blog." : isScheduled ? "Scheduled — hidden until the date below." : "Draft — not visible publicly."}>
+              <FieldRow
+                label="Publish date"
+                htmlFor="post-publish-date"
+                hint={isFuture ? "In the future — the post stays hidden until then." : "Leave empty to publish immediately."}
+              >
+                <input
+                  id="post-publish-date"
+                  type="datetime-local"
+                  value={form.publishDate}
+                  onChange={(event) => set("publishDate", event.target.value)}
+                  className={inputClass}
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    { label: "Now", value: () => "" },
+                    {
+                      label: "Tomorrow 9 AM",
+                      value: () => {
+                        const d = new Date();
+                        d.setDate(d.getDate() + 1);
+                        d.setHours(9, 0, 0, 0);
+                        return toLocalInput(d);
+                      },
+                    },
+                    {
+                      label: "Next Monday 9 AM",
+                      value: () => {
+                        const d = new Date();
+                        d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
+                        d.setHours(9, 0, 0, 0);
+                        return toLocalInput(d);
+                      },
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => set("publishDate", preset.value())}
+                      className="h-7 rounded-full border border-studio-line bg-white px-2.5 text-[0.6875rem] font-semibold text-studio-ink-soft hover:bg-studio-hover hover:text-studio-ink"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </FieldRow>
+
+              <FieldRow
+                label="URL"
+                htmlFor="post-slug"
+                aside={
+                  form.title.trim() ? (
+                    <button
+                      type="button"
+                      onClick={() => set("slug", slugify(form.title))}
+                      className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-studio-muted hover:text-studio-ink"
+                    >
+                      <Wand2 className="h-3 w-3" aria-hidden />
+                      From title
+                    </button>
+                  ) : null
+                }
+                hint={
+                  post?.status === "published" ? (
+                    <span className="text-studio-warning">Changing this breaks existing links to the post.</span>
+                  ) : (
+                    "Left empty, it's generated from the title."
+                  )
+                }
+              >
+                <div className="flex h-10 items-center overflow-hidden rounded-lg border border-studio-input bg-white focus-within:border-studio-accent-dark focus-within:shadow-[0_0_0_3px_#c9a96a24]">
+                  <span className="shrink-0 border-r border-studio-line-soft bg-studio-soft px-2.5 text-caption text-studio-muted">/blog/</span>
+                  <input
+                    id="post-slug"
+                    value={form.slug}
+                    onChange={(event) => set("slug", event.target.value)}
+                    placeholder={slug || "auto-generated"}
+                    className="h-full min-w-0 flex-1 border-0 bg-transparent px-2.5 text-small text-studio-ink outline-none placeholder:text-studio-subtle focus:shadow-none"
+                  />
+                </div>
+              </FieldRow>
+            </Panel>
+
+            <Panel title="Organise">
+              <FieldRow label="Category" htmlFor="post-category">
+                <div className="flex gap-2">
+                  <StudioSelect
+                    id="post-category"
+                    value={form.categoryId}
+                    onChange={(event) => set("categoryId", event.target.value)}
+                    className="min-w-0 flex-1"
+                  >
+                    <option value="">No category</option>
+                    {categoryList.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </StudioSelect>
                   <button
                     type="button"
-                    onClick={() => featuredInputRef.current?.click()}
-                    disabled={uploadingFeatured}
-                    className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-ink hover:border-navy disabled:opacity-60"
+                    onClick={() => {
+                      setCategoryError(null);
+                      setAddingCategory(true);
+                    }}
+                    aria-label="Add a category"
+                    title="Add a category"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-studio-input bg-white text-studio-ink-soft hover:bg-studio-hover hover:text-studio-ink"
                   >
-                    {uploadingFeatured ? "Uploading…" : "Replace"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={clearFeaturedImage}
-                    disabled={uploadingFeatured}
-                    className="rounded-control border border-line px-3 py-1.5 text-caption font-medium text-negative hover:border-negative disabled:opacity-60"
-                  >
-                    Remove
+                    <Plus className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => featuredInputRef.current?.click()}
-                disabled={uploadingFeatured}
-                className="flex w-full flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line bg-surface-alt px-3 py-8 text-caption text-ink-muted hover:border-navy hover:text-navy disabled:opacity-60"
+              </FieldRow>
+
+              <FieldRow label="Tags" htmlFor="post-tags" hint="Press Enter or comma to add." aside={<Count n={parseTags(form.tags).length} />}>
+                <TagInput id="post-tags" value={form.tags} onChange={(value) => set("tags", value)} />
+              </FieldRow>
+
+              <FieldRow
+                label="Video"
+                htmlFor="post-video"
+                hint={
+                  video === "unknown" ? (
+                    <span className="text-studio-warning">That doesn&apos;t look like a YouTube or Vimeo link.</span>
+                  ) : video ? (
+                    `${video} video — shown above the article.`
+                  ) : (
+                    "YouTube or Vimeo link, shown above the article."
+                  )
+                }
               >
-                {uploadingFeatured ? "Uploading…" : "Upload featured image"}
-                <span className="text-ink-subtle">JPEG, PNG, WebP or GIF · max 5 MB</span>
-              </button>
-            )}
-            <input
-              ref={featuredInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleFeaturedImage(file);
-                event.target.value = "";
-              }}
-            />
-          </StudioFormSection>
+                <input
+                  id="post-video"
+                  value={form.embedUrl}
+                  onChange={(event) => set("embedUrl", event.target.value)}
+                  placeholder="https://youtube.com/watch?v=…"
+                  className={inputClass}
+                />
+              </FieldRow>
+            </Panel>
 
-          <StudioFormSection title="Organise" description="Category, tags, and optional video." defaultOpen={false}>
-            <Field label="Category">
-              <div className="flex gap-2">
-                <StudioSelect
-                  value={form.categoryId}
-                  onChange={(event) => set("categoryId", event.target.value)}
-                  className="min-w-0 flex-1"
-                >
-                  <option value="">No category</option>
-                  {categoryList.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </StudioSelect>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategoryError(null);
-                    setAddingCategory(true);
-                  }}
-                  title="Add a category"
-                  className="rounded-control border border-line px-3 text-small text-ink hover:border-navy"
-                >
-                  +
-                </button>
+            <Panel
+              title="Ready to publish?"
+              description="Click an item to jump to it."
+              actions={
+                <StatusBadge tone={readyCount === readiness.length ? "success" : "neutral"} dot={false}>
+                  {readyCount}/{readiness.length}
+                </StatusBadge>
+              }
+            >
+              <CheckList items={readiness} />
+            </Panel>
+          </div>
+
+          {/* ------------------------------ SEO ------------------------------- */}
+          <div role="tabpanel" id="post-panel-seo" aria-labelledby="post-tab-seo" hidden={tab !== "seo"} className="space-y-3">
+            <Panel title="Search preview" description="Roughly how Google shows this post.">
+              <div className="rounded-[10px] border border-studio-line-soft bg-studio-soft p-3">
+                <p className="truncate text-[0.75rem] text-studio-muted">
+                  Blog › <span className="text-studio-ink-soft">{effectiveSlug || "post-url"}</span>
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[1.0625rem] leading-snug text-[#1a0dab]">{seoTitle || "Post title"}</p>
+                <p className="mt-1 line-clamp-2 text-caption text-studio-ink-soft">
+                  {seoDescription || "Add an excerpt or meta description to control this text."}
+                </p>
               </div>
-            </Field>
+              <div className="overflow-hidden rounded-[10px] border border-studio-line-soft">
+                {form.thumbnailUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.thumbnailUrl} alt="" className="aspect-[1.91/1] w-full object-cover" />
+                ) : (
+                  <div className="grid aspect-[1.91/1] w-full place-items-center bg-studio-soft text-caption text-studio-subtle">No cover image</div>
+                )}
+                <div className="border-t border-studio-line-soft bg-white p-2.5">
+                  <p className="text-[0.625rem] uppercase tracking-[0.1em] text-studio-subtle">Social share</p>
+                  <p className="truncate text-small font-semibold text-studio-ink">{seoTitle || "Post title"}</p>
+                  <p className="line-clamp-1 text-caption text-studio-muted">{seoDescription || "—"}</p>
+                </div>
+              </div>
+            </Panel>
 
-            <Field label="Tags" hint="Comma-separated.">
-              <input
-                value={form.tags}
-                onChange={(event) => set("tags", event.target.value)}
-                placeholder="market, toronto"
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-
-            <Field label="Video URL" hint="YouTube or Vimeo link, shown above the article.">
-              <input
-                value={form.embedUrl}
-                onChange={(event) => set("embedUrl", event.target.value)}
-                placeholder="https://youtube.com/watch?v=…"
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-          </StudioFormSection>
-
-          <StudioFormSection title="SEO" description="Search preview and meta fields." defaultOpen={false}>
-            <div className="rounded-control border border-line bg-surface-alt p-3">
-              <p className="truncate text-small text-navy">
-                {form.seoTitle || form.title || "Post title"}
-              </p>
-              <p className="truncate text-caption text-positive">
-                /blog/{form.slug || slug || "post-slug"}
-              </p>
-              <p className="line-clamp-2 text-caption text-ink-muted">
-                {form.seoDescription || toPlainText(form.excerpt) || "Add an excerpt or SEO description."}
-              </p>
-            </div>
-
-            <Field label="SEO title" hint="Around 60 characters works best.">
-              <input
-                value={form.seoTitle}
-                onChange={(event) => set("seoTitle", event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-              <Counter value={form.seoTitle.length} max={60} />
-            </Field>
-
-            <Field label="Meta description" hint="Around 155 characters works best.">
-              <textarea
-                value={form.seoDescription}
-                onChange={(event) => set("seoDescription", event.target.value)}
-                rows={3}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-              <Counter value={form.seoDescription.length} max={155} />
-            </Field>
-
-            <Field label="Focus keyword">
-              <input
-                value={form.focusKeyword}
-                onChange={(event) => set("focusKeyword", event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-
-            <Field label="Canonical URL" hint="Only if this was published elsewhere first.">
-              <input
-                value={form.seoCanonicalUrl}
-                onChange={(event) => set("seoCanonicalUrl", event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink"
-              />
-            </Field>
-
-            <label className="flex items-start gap-2 text-small text-ink">
-              <input
-                type="checkbox"
-                checked={form.seoNoindex}
-                onChange={(event) => set("seoNoindex", event.target.checked)}
-                className="mt-1"
-              />
-              <span>
-                Hide from search engines
-                <span className="block text-caption text-ink-muted">
-                  The post stays readable at its URL.
+            <Panel title="Meta">
+              <FieldRow label="Focus keyword" htmlFor="post-focus-keyword">
+                <input
+                  id="post-focus-keyword"
+                  value={form.focusKeyword}
+                  onChange={(event) => set("focusKeyword", event.target.value)}
+                  placeholder="e.g. toronto condo prices"
+                  className={inputClass}
+                />
+              </FieldRow>
+              <FieldRow
+                label="SEO title"
+                htmlFor="post-seo-title"
+                aside={
+                  !form.seoTitle && form.title ? <span className="text-[0.6875rem] text-studio-subtle">Using post title</span> : null
+                }
+              >
+                <input
+                  id="post-seo-title"
+                  value={form.seoTitle}
+                  onChange={(event) => set("seoTitle", event.target.value)}
+                  placeholder={form.title || "Post title"}
+                  className={inputClass}
+                />
+                <LengthMeter value={seoTitle.length} min={30} max={60} />
+              </FieldRow>
+              <FieldRow
+                label="Meta description"
+                htmlFor="post-seo-description"
+                aside={
+                  !form.seoDescription && form.excerpt ? <span className="text-[0.6875rem] text-studio-subtle">Using excerpt</span> : null
+                }
+              >
+                <textarea
+                  id="post-seo-description"
+                  value={form.seoDescription}
+                  onChange={(event) => set("seoDescription", event.target.value)}
+                  rows={3}
+                  placeholder={toPlainText(form.excerpt) || "Summarise the post in a sentence or two."}
+                  className={textareaClass}
+                />
+                <LengthMeter value={seoDescription.length} min={120} max={155} />
+              </FieldRow>
+              <FieldRow label="Canonical URL" htmlFor="post-canonical" hint="Only if this was published elsewhere first.">
+                <input
+                  id="post-canonical"
+                  value={form.seoCanonicalUrl}
+                  onChange={(event) => set("seoCanonicalUrl", event.target.value)}
+                  placeholder="https://…"
+                  className={inputClass}
+                />
+              </FieldRow>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-studio-line-soft p-2.5 text-small text-studio-ink hover:bg-studio-hover">
+                <input
+                  type="checkbox"
+                  checked={form.seoNoindex}
+                  onChange={(event) => set("seoNoindex", event.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-studio-ink"
+                />
+                <span>
+                  Hide from search engines
+                  <span className="block text-caption text-studio-muted">The post stays readable at its URL.</span>
                 </span>
-              </span>
-            </label>
-          </StudioFormSection>
+              </label>
+            </Panel>
 
-          <FaqPanel
-            items={form.faqItems}
-            onChange={(items) => set("faqItems", items)}
-          />
+            <Panel
+              title="SEO checklist"
+              actions={
+                <StatusBadge tone={seoTone} dot={false}>
+                  {seoScore}%
+                </StatusBadge>
+              }
+            >
+              <CheckList items={seoChecks} />
+            </Panel>
+          </div>
+
+          {/* ------------------------------ FAQ ------------------------------- */}
+          <div role="tabpanel" id="post-panel-faq" aria-labelledby="post-tab-faq" hidden={tab !== "faq"} className="space-y-3">
+            <FaqPanel items={form.faqItems} onChange={(items) => set("faqItems", items)} />
+          </div>
         </aside>
       </div>
 
@@ -644,17 +996,24 @@ export function PostEditor({ post, categories }: PostEditorProps) {
       >
         {isFuture ? (
           <p>
-            It will appear on the blog at{" "}
-            <strong className="text-ink">{scheduledFor?.toLocaleString("en-CA")}</strong>{" "}
-            and stay hidden until then.
+            It will appear on the blog at <strong className="text-ink">{scheduledFor?.toLocaleString("en-CA")}</strong> and stay hidden until
+            then.
           </p>
         ) : (
           <p>
-            It will be live immediately at{" "}
-            <strong className="text-ink">/blog/{form.slug || slug || "…"}</strong>{" "}
-            and visible to anyone.
+            It will be live immediately at <strong className="text-ink">/blog/{form.slug || slug || "…"}</strong> and visible to anyone.
           </p>
         )}
+        {readyCount < readiness.length ? (
+          <p className="mt-2 text-caption text-studio-warning">
+            Still missing:{" "}
+            {readiness
+              .filter((c) => !c.ok)
+              .map((c) => c.label.toLowerCase())
+              .join(", ")}
+            .
+          </p>
+        ) : null}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -669,8 +1028,8 @@ export function PostEditor({ post, categories }: PostEditorProps) {
         busy={saving}
       >
         <p>
-          <strong className="text-ink">{form.title || "This post"}</strong> will leave the public blog.
-          Anyone with the link will no longer see it.
+          <strong className="text-ink">{form.title || "This post"}</strong> will leave the public blog. Anyone with the link will no longer see
+          it.
         </p>
       </ConfirmDialog>
 
@@ -690,93 +1049,92 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Small building blocks                                                      */
-/* -------------------------------------------------------------------------- */
+const SEO_BADGE = {
+  success: "bg-studio-success-soft text-studio-success",
+  warning: "bg-studio-warning-soft text-studio-warning",
+  danger: "bg-studio-danger-soft text-studio-danger",
+} as const;
 
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-caption font-medium text-ink">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-caption text-ink-muted">{hint}</span>}
-    </label>
-  );
+function Count({ n }: { n: number }) {
+  return n ? <span className="text-[0.6875rem] tabular-nums text-studio-subtle">{n}</span> : null;
 }
 
-function Counter({ value, max }: { value: number; max: number }) {
+function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: FaqItem[]) => void }) {
+  function update(index: number, patch: Partial<FaqItem>) {
+    onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  }
+
+  function add() {
+    onChange([...items, { question: "", answer: "" }]);
+    window.requestAnimationFrame(() => document.getElementById(`faq-q-${items.length}`)?.focus());
+  }
+
   return (
-    <span
-      className={cn(
-        "mt-1 block text-right text-caption",
-        value > max ? "text-negative" : "text-ink-subtle",
-      )}
+    <Panel
+      title="FAQ"
+      description="Optional Q&A shown with the article. Helps it appear as rich results in search."
+      actions={
+        items.length ? (
+          <StudioButton size="xs" variant="secondary" onClick={add}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add
+          </StudioButton>
+        ) : null
+      }
     >
-      {value}/{max}
-    </span>
-  );
-}
-
-function FaqPanel({
-  items,
-  onChange,
-}: {
-  items: FaqItem[];
-  onChange: (items: FaqItem[]) => void;
-}) {
-  return (
-    <StudioFormSection title="FAQ" description="Optional Q&A shown with the article." defaultOpen={false}>
       {items.length === 0 ? (
-        <p className="text-caption text-ink-muted">No FAQ items yet.</p>
+        <div className="rounded-[10px] border border-dashed border-studio-line bg-studio-soft px-4 py-6 text-center">
+          <HelpCircle className="mx-auto h-5 w-5 text-studio-subtle" aria-hidden />
+          <p className="mt-2 text-small font-medium text-studio-ink">No questions yet</p>
+          <p className="mt-0.5 text-caption text-studio-muted">Answer what readers commonly ask about this topic.</p>
+          <StudioButton size="sm" variant="secondary" onClick={add} className="mt-3">
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add a question
+          </StudioButton>
+        </div>
       ) : (
-        items.map((item, index) => (
-          <div key={index} className="space-y-2 rounded-control border border-line p-3">
-            <input
-              value={item.question}
-              onChange={(event) => {
-                const next = [...items];
-                next[index] = { ...item, question: event.target.value };
-                onChange(next);
-              }}
-              placeholder="Question"
-              className="w-full rounded-control border border-line bg-surface px-3 py-1.5 text-small text-ink"
-            />
-            <textarea
-              value={item.answer}
-              onChange={(event) => {
-                const next = [...items];
-                next[index] = { ...item, answer: event.target.value };
-                onChange(next);
-              }}
-              placeholder="Answer"
-              rows={2}
-              className="w-full rounded-control border border-line bg-surface px-3 py-1.5 text-small text-ink"
-            />
-            <button
-              type="button"
-              onClick={() => onChange(items.filter((_, i) => i !== index))}
-              className="text-caption text-negative hover:underline"
-            >
-              Remove
-            </button>
-          </div>
-        ))
+        <ol className="space-y-2.5">
+          {items.map((item, index) => (
+            <li key={index} className="rounded-[10px] border border-studio-line bg-studio-soft p-2.5">
+              <div className="mb-2 flex items-center gap-2">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[0.625rem] font-semibold tabular-nums text-studio-muted ring-1 ring-studio-line">
+                  {index + 1}
+                </span>
+                <span className="text-caption font-semibold text-studio-muted">Question {index + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => onChange(items.filter((_, i) => i !== index))}
+                  aria-label={`Remove question ${index + 1}`}
+                  title="Remove"
+                  className="ml-auto grid h-7 w-7 place-items-center rounded-md text-studio-muted hover:bg-studio-danger-soft hover:text-studio-danger"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </div>
+              <label htmlFor={`faq-q-${index}`} className="sr-only">
+                Question {index + 1}
+              </label>
+              <input
+                id={`faq-q-${index}`}
+                value={item.question}
+                onChange={(event) => update(index, { question: event.target.value })}
+                placeholder="Question"
+                className={cn(inputClass, "font-medium")}
+              />
+              <label htmlFor={`faq-a-${index}`} className="sr-only">
+                Answer {index + 1}
+              </label>
+              <AutoTextarea
+                id={`faq-a-${index}`}
+                value={item.answer}
+                onChange={(event) => update(index, { answer: event.target.value })}
+                placeholder="Answer"
+                className={cn(textareaClass, "mt-2 min-h-[4.5rem]")}
+              />
+            </li>
+          ))}
+        </ol>
       )}
-      <button
-        type="button"
-        onClick={() => onChange([...items, { question: "", answer: "" }])}
-        className="text-caption font-medium text-navy hover:underline"
-      >
-        + Add question
-      </button>
-    </StudioFormSection>
+    </Panel>
   );
 }
