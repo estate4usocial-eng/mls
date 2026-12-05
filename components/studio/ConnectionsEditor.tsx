@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Save } from "lucide-react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { StudioSelect } from "@/components/studio/StudioSelect";
+import { StudioButton } from "@/components/studio/StudioButton";
+import { Banner, PageHeader, StatusBadge, type StudioTone } from "@/components/studio/ui";
 import { Field, Input, PasswordInput, Textarea } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";
 import type { ConnectionDocument, ConnectionField } from "@/lib/api/integrations";
@@ -22,12 +24,12 @@ const LONG = new Set([
 
 const FLAGS = new Set(["debug", "emailUseTls", "celeryTaskAlwaysEager", "celeryTaskEagerPropagates"]);
 
-const STATUS = {
-  console: "Saved here",
-  server: "On the server",
-  default: "Default",
-  empty: "Not set",
-} as const;
+const STATUS: Record<ConnectionField["status"], { label: string; tone: StudioTone }> = {
+  console: { label: "Saved here", tone: "success" },
+  server: { label: "On the server", tone: "info" },
+  default: { label: "Default", tone: "neutral" },
+  empty: { label: "Not set", tone: "warning" },
+};
 
 type Block = { title: string; keys: string[] };
 
@@ -177,88 +179,194 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
     await persist({}, [field.key]);
   }
 
+  const missingTotal = doc.fields.filter((field) => field.status === "empty").length;
+  const changed = doc.fields.filter((field) => (draft[field.key] ?? "") !== field.value).length;
+  const groupCounts = {
+    console: fields.filter((field) => field.status === "console").length,
+    server: fields.filter((field) => field.status === "server").length,
+    empty: fields.filter((field) => field.status === "empty").length,
+  };
+
+  function selectGroup(name: string) {
+    setActive(name);
+    setMessage("");
+    setError("");
+  }
+
+  const saveButton = (
+    <StudioButton type="submit" size="md" loading={saving}>
+      <Save className="h-3.5 w-3.5" aria-hidden />
+      {saving ? "Saving…" : "Save changes"}
+    </StudioButton>
+  );
+
   return (
     <form
-      className="overflow-hidden border border-line bg-surface"
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         void persist(draft);
       }}
     >
-      <div className="overflow-x-auto border-b border-line">
-        <div role="tablist" aria-label="Connection groups" className="flex min-w-max">
-          {doc.groups.map((name) => {
-            const selected = name === group;
-            const missing = (byGroup.get(name) ?? []).filter((field) => field.status === "empty").length;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                id={`connection-tab-${slug(name)}`}
-                aria-selected={selected}
-                aria-controls={`connection-panel-${slug(name)}`}
-                className={cn(
-                  "border-b-2 px-3.5 py-2.5 text-small whitespace-nowrap",
-                  selected ? "border-navy font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink",
-                )}
-                onClick={() => {
-                  setActive(name);
-                  setMessage("");
-                  setError("");
-                }}
-              >
-                {name}
-                {missing > 0 ? <span className="ml-1.5 text-caption text-ink-subtle">{missing}</span> : null}
-              </button>
-            );
-          })}
-        </div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Connections"
+        description="Keys and addresses the live site uses. Saved values override the server; Remove clears only that setting."
+        meta={
+          missingTotal > 0 ? (
+            <StatusBadge tone="warning">{missingTotal} not set</StatusBadge>
+          ) : (
+            <StatusBadge tone="success">All set</StatusBadge>
+          )
+        }
+        actions={saveButton}
+      />
+
+      <div aria-live="polite" className="space-y-3 empty:hidden">
+        {error ? <Banner tone="critical">{error}</Banner> : null}
+        {message ? <Banner tone="success">{message}</Banner> : null}
       </div>
 
-      <div
-        role="tabpanel"
-        id={`connection-panel-${slug(group)}`}
-        aria-labelledby={`connection-tab-${slug(group)}`}
-        className="space-y-6 p-4 sm:p-5"
-      >
-        {LAYOUT[group]?.note ? <p className="max-w-3xl text-small text-ink-muted">{LAYOUT[group].note}</p> : null}
-
-        {blocks.map((block) => (
-          <section key={block.title || "fields"}>
-            {block.title ? <h2 className="text-caption font-medium text-ink-muted">{block.title}</h2> : null}
-            <div className={cn("grid gap-4 md:grid-cols-2", block.title && "mt-3")}>
-              {block.fields.map((field) => (
-                <ConnectionControl
-                  key={field.key}
-                  field={field}
-                  value={draft[field.key] ?? ""}
-                  disabled={saving}
-                  onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
-                  onClear={() => void clearField(field)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-navy px-3.5 text-caption font-semibold text-white hover:bg-navy-deep disabled:opacity-60"
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[245px_minmax(0,1fr)] lg:gap-6">
+        <nav aria-label="Connection groups" className="min-w-0 lg:sticky lg:top-4">
+          <div
+            role="tablist"
+            aria-label="Connection groups"
+            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-studio-card lg:border lg:border-studio-line lg:bg-white lg:p-2 lg:shadow-studio"
           >
-            {saving ? "Saving…" : "Save"}
-          </button>
-          {error ? (
-            <p role="alert" className="text-small text-negative">
-              {error}
-            </p>
-          ) : null}
-          {message ? <p className="text-small text-ink-muted">{message}</p> : null}
+            {doc.groups.map((name, index) => {
+              const selected = name === group;
+              const missing = (byGroup.get(name) ?? []).filter((field) => field.status === "empty").length;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  id={`connection-tab-${slug(name)}`}
+                  aria-selected={selected}
+                  aria-controls={`connection-panel-${slug(name)}`}
+                  onClick={() => selectGroup(name)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border px-3 py-2 text-left text-small transition-colors lg:w-full lg:border-transparent",
+                    selected
+                      ? "border-studio-ink bg-studio-ink text-white lg:border-transparent lg:bg-studio-chip lg:text-studio-ink"
+                      : "border-studio-line bg-white text-studio-ink-soft hover:bg-studio-hover hover:text-studio-ink lg:bg-transparent",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "hidden h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] text-[0.6875rem] tabular-nums lg:grid",
+                      selected ? "bg-studio-ink text-white" : "bg-studio-line-soft text-studio-ink-soft",
+                    )}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className={cn("min-w-0 flex-1 truncate", selected && "font-semibold")}>{name}</span>
+                  {missing > 0 ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 text-[0.6875rem] font-semibold tabular-nums",
+                        selected ? "bg-studio-warning-soft text-studio-warning" : "bg-studio-chip text-studio-muted",
+                      )}
+                    >
+                      <span className="sr-only">Not set: </span>
+                      {missing}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div
+          role="tabpanel"
+          id={`connection-panel-${slug(group)}`}
+          aria-labelledby={`connection-tab-${slug(group)}`}
+          className="min-w-0 space-y-[17px]"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-[1.125rem] font-[650] tracking-[-0.025em] text-studio-ink">{group}</h2>
+              {LAYOUT[group]?.note ? (
+                <p className="mt-0.5 max-w-3xl text-small text-studio-muted">{LAYOUT[group].note}</p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-1.5">
+              {groupCounts.console ? <StatusBadge tone="success">{groupCounts.console} saved here</StatusBadge> : null}
+              {groupCounts.server ? <StatusBadge tone="info">{groupCounts.server} on server</StatusBadge> : null}
+              {groupCounts.empty ? <StatusBadge tone="warning">{groupCounts.empty} not set</StatusBadge> : null}
+            </div>
+          </div>
+
+          {blocks.map((block, index) => (
+            <DetailCard
+              key={block.title || "fields"}
+              number={index + 1}
+              title={block.title || group}
+              description={`${block.fields.length} ${block.fields.length === 1 ? "setting" : "settings"}`}
+            >
+              <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+                {block.fields.map((field) => (
+                  <ConnectionControl
+                    key={field.key}
+                    field={field}
+                    value={draft[field.key] ?? ""}
+                    disabled={saving}
+                    onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                    onClear={() => void clearField(field)}
+                  />
+                ))}
+              </div>
+            </DetailCard>
+          ))}
+
+          <div className="sticky bottom-0 z-10 -mx-1 px-1 pb-1">
+            <div className="flex flex-col gap-3 rounded-studio-card border border-studio-line bg-white/95 p-3 shadow-studio backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-4">
+              <p className="text-caption text-studio-muted">
+                {changed > 0 ? (
+                  <span className="font-semibold text-studio-ink">
+                    {changed} unsaved {changed === 1 ? "change" : "changes"}
+                  </span>
+                ) : (
+                  "No unsaved changes."
+                )}{" "}
+                Save applies every group at once.
+              </p>
+              {saveButton}
+            </div>
+          </div>
         </div>
       </div>
     </form>
+  );
+}
+
+function DetailCard({
+  number,
+  title,
+  description,
+  children,
+}: {
+  number: number;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-studio-card border border-studio-line bg-white p-4 shadow-studio sm:p-5">
+      <div className="mb-5 flex items-start gap-3">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-studio-chip text-caption font-semibold tabular-nums text-studio-ink-soft">
+          {String(number).padStart(2, "0")}
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[1rem] font-semibold text-studio-ink">{title}</h3>
+          <p className="text-caption text-studio-muted">{description}</p>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -322,16 +430,12 @@ function ConnectionControl({
 }) {
   const id = `connection-${field.key}`;
   const wide = LONG.has(field.key) || value.length > 80;
+  const status = STATUS[field.status];
   return (
-    <div className={wide ? "md:col-span-2" : undefined}>
+    <div className={cn("min-w-0", wide && "md:col-span-2")}>
       <Field label={field.label} htmlFor={id} hint={field.hint || undefined}>
         {FLAGS.has(field.key) ? (
-          <StudioSelect id={id} value={value === "False" ? "False" : value === "True" ? "True" : value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-            {value !== "True" && value !== "False" && value !== "" ? <option value={value}>{value}</option> : null}
-            <option value="">Not set</option>
-            <option value="True">True</option>
-            <option value="False">False</option>
-          </StudioSelect>
+          <FlagControl id={id} label={field.label} value={value} disabled={disabled} onChange={onChange} />
         ) : wide ? (
           <Textarea
             id={id}
@@ -350,15 +454,74 @@ function ConnectionControl({
           <Input id={id} type="text" value={value} disabled={disabled} autoComplete="off" spellCheck={false} placeholder="Not set" onChange={(event) => onChange(event.target.value)} />
         )}
       </Field>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-caption text-ink-subtle">{field.env}</span>
-        <span className="text-caption text-ink-muted">{STATUS[field.status]}</span>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+        {field.env ? (
+          <code className="max-w-full truncate rounded-md bg-studio-chip px-1.5 py-0.5 font-mono text-[0.6875rem] text-studio-muted">
+            {field.env}
+          </code>
+        ) : null}
         {field.status === "console" ? (
-          <button type="button" className="text-caption font-medium text-navy hover:underline" onClick={onClear} disabled={disabled}>
+          <button
+            type="button"
+            className="ml-auto text-caption font-semibold text-studio-danger hover:underline disabled:opacity-50"
+            onClick={onClear}
+            disabled={disabled}
+          >
             Remove saved value
           </button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Not set / True / False switcher for boolean settings; keeps any other stored value selectable. */
+function FlagControl({
+  id,
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const options: Array<{ value: string; label: string }> = [
+    ...(value !== "True" && value !== "False" && value !== "" ? [{ value, label: value }] : []),
+    { value: "", label: "Not set" },
+    { value: "True", label: "True" },
+    { value: "False", label: "False" },
+  ];
+  return (
+    <div
+      id={id}
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex h-10 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-studio-input bg-white p-0.5"
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value || "unset"}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center rounded-md px-3 text-caption font-semibold transition-colors disabled:opacity-50",
+              selected ? "bg-studio-ink text-white" : "text-studio-ink-soft hover:bg-studio-hover",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -2,7 +2,12 @@
 
 import { useEffect, useId, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { StudioButton } from "@/components/studio/StudioButton";
+import { StudioButton, type StudioButtonVariant } from "@/components/studio/StudioButton";
+import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
+import { Banner } from "@/components/studio/ui/Banner";
+import { StatusBadge } from "@/components/studio/ui/Badge";
+import { Card, CardHeader } from "@/components/studio/ui/Card";
+import { CheckCard } from "@/components/studio/ui/FieldGrid";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import {
@@ -19,11 +24,11 @@ import {
   useLinkSubmissionPrecon,
 } from "@/lib/queries/studioAdmin";
 
-const DECISION_VARIANT: Record<ReviewDecision, "primary" | "secondary" | "danger"> = {
+const DECISION_VARIANT: Record<ReviewDecision, StudioButtonVariant> = {
   approved: "primary",
-  under_review: "secondary",
+  under_review: "ghost",
   needs_changes: "secondary",
-  rejected: "danger",
+  rejected: "danger-outline",
 };
 // Most useful first.
 const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "rejected"];
@@ -74,14 +79,17 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
   const decisions = ORDER.filter((d) => submission.allowedDecisions.includes(d));
 
   return (
-    <div className="space-y-6">
-      {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
-      {submission.purpose === "assignment" && <PreconLink submission={submission} />}
-
-      <section className="space-y-4 border border-line bg-surface p-5">
-        <h2 className="text-h3 text-ink">Decision</h2>
+    <div className="space-y-4">
+      <Card className="space-y-4">
+        <CardHeader
+          title="Decision"
+          description="The submitter is emailed your note unless you turn email off."
+          actions={<SubmissionStatusBadge status={submission.status} label={submission.statusLabel} />}
+        />
         {decisions.length === 0 ? (
-          <p className="text-small text-ink-muted">No review actions are available for a {submission.statusLabel.toLowerCase()} submission.</p>
+          <p className="rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2.5 text-small text-studio-muted">
+            No review actions are available for a {submission.statusLabel.toLowerCase()} submission.
+          </p>
         ) : (
           <>
             <Field
@@ -92,16 +100,24 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
             >
               <Textarea id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={4000} className="min-h-24" />
             </Field>
-            <label className="flex items-center gap-2 text-small text-ink">
-              <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="h-4 w-4 accent-navy" />
-              Email the submitter
-            </label>
-            <div className="flex flex-col gap-2">
+            <CheckCard
+              label={
+                <>
+                  Email the submitter
+                  {submission.contactEmail ? (
+                    <span className="block truncate text-caption font-normal text-studio-muted">{submission.contactEmail}</span>
+                  ) : null}
+                </>
+              }
+              checked={notify}
+              onChange={setNotify}
+            />
+            <div className="flex flex-col gap-2 border-t border-studio-line-soft pt-4">
               {decisions.map((decision) => (
                 <StudioButton
                   key={decision}
                   variant={DECISION_VARIANT[decision]}
-                  size="sm"
+                  size="md"
                   block
                   onClick={() => void apply(decision)}
                   loading={decide.isPending && decide.variables?.status === decision}
@@ -113,15 +129,18 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
             </div>
           </>
         )}
-        <div aria-live="polite">
+        <div aria-live="polite" className="empty:hidden">
           {decide.error && (
-            <p role="alert" className="text-caption text-negative">
+            <p role="alert" className="text-caption text-studio-danger">
               {decide.error.message}
             </p>
           )}
-          {result && <p className="text-caption text-positive">{result}</p>}
+          {result && <Banner tone="success">{result}</Banner>}
         </div>
-      </section>
+      </Card>
+
+      {submission.purpose === "assignment" && <PreconLink submission={submission} />}
+      {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
     </div>
   );
 }
@@ -157,16 +176,19 @@ function HomepagePin({ submission }: { submission: ReviewSubmission }) {
   }
 
   return (
-    <section className="space-y-3 border border-line bg-surface p-5">
-      <div>
-        <h2 className="text-h3 text-ink">Homepage</h2>
-        <p className="mt-1 text-caption text-ink-muted">
-          Pinned assignments lead the &ldquo;New Assignments&rdquo; rail. The newest approved ones fill the rest.
-          {!live && " It only shows once approved."}
-        </p>
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <span id={`${id}-pin`} className="text-small text-ink">
+    <Card className="space-y-4">
+      <CardHeader
+        headingLevel={3}
+        title="Homepage"
+        description={
+          <>
+            Pinned assignments lead the &ldquo;New Assignments&rdquo; rail. The newest approved ones fill the rest.
+            {!live && " It only shows once approved."}
+          </>
+        }
+      />
+      <div className="flex items-center justify-between gap-3 rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2.5">
+        <span id={`${id}-pin`} className="text-small font-medium text-studio-ink">
           Feature on the homepage
         </span>
         <Switch
@@ -177,7 +199,7 @@ function HomepagePin({ submission }: { submission: ReviewSubmission }) {
         />
       </div>
       {submission.isFeatured && (
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1">
           <Field
             label="Position"
             htmlFor={`${id}-order`}
@@ -196,7 +218,7 @@ function HomepagePin({ submission }: { submission: ReviewSubmission }) {
           </StudioButton>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -252,42 +274,53 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
   }
 
   return (
-    <section className="space-y-3 border border-line bg-surface p-5">
-      <div>
-        <h2 className="text-h3 text-ink">Pre-con project</h2>
-        <p className="mt-1 text-caption text-ink-muted">
-          Linking shows this assignment on the project&apos;s page and uses the project for similar listings.
-        </p>
-      </div>
+    <Card className="space-y-4">
+      <CardHeader
+        headingLevel={3}
+        title="Pre-con project"
+        description="Linking shows this assignment on the project's page and uses the project for similar listings."
+        actions={
+          submission.preconId ? (
+            <StatusBadge tone="success">Linked</StatusBadge>
+          ) : (
+            <StatusBadge tone="warning">Not linked</StatusBadge>
+          )
+        }
+      />
       {submission.preconId ? (
-        <div className="flex items-center justify-between gap-3 rounded-control bg-surface-alt px-3 py-2">
-          <span className="min-w-0 truncate text-small font-medium text-ink">{submission.preconTitle ?? `Project #${submission.preconId}`}</span>
+        <div className="flex items-center justify-between gap-3 rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2">
+          <span className="min-w-0 truncate text-small font-medium text-studio-ink">{submission.preconTitle ?? `Project #${submission.preconId}`}</span>
           <StudioButton size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
             Unlink
           </StudioButton>
         </div>
-      ) : (
-        <p className="text-small text-gold-deep">Not linked yet.</p>
-      )}
+      ) : null}
       <Field label="Find a project" htmlFor={`${id}-search`} hint={`Submitted as “${submission.projectName || "—"}” by ${submission.builderName || "unknown builder"}.`}>
         <Input id={`${id}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Project name or ID" />
       </Field>
-      {searching && <p className="text-caption text-ink-muted">Searching…</p>}
-      {searchError && <p className="text-caption text-negative">{searchError}</p>}
+      {searching && <p className="text-caption text-studio-muted">Searching…</p>}
+      {searchError && <p className="text-caption text-studio-danger">{searchError}</p>}
       {visible.length > 0 && (
-        <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-control border border-line">
+        <ul className="max-h-60 divide-y divide-studio-line-soft overflow-y-auto rounded-[10px] border border-studio-line">
           {visible.map((option) => (
-            <li key={option.id} className="flex items-center justify-between gap-3 px-3 py-2">
+            <li
+              key={option.id}
+              className={
+                option.id === submission.preconId
+                  ? "flex items-center justify-between gap-3 bg-studio-accent-soft px-3 py-2"
+                  : "flex items-center justify-between gap-3 px-3 py-2 hover:bg-studio-hover"
+              }
+            >
               <div className="min-w-0">
-                <p className="truncate text-small text-ink">{option.title}</p>
-                <p className="truncate text-caption text-ink-subtle">
+                <p className="truncate text-small font-medium text-studio-ink">{option.title}</p>
+                <p className="truncate text-caption text-studio-muted">
                   #{option.id}
                   {option.developer ? ` · ${option.developer}` : ""}
                   {option.status !== "publish" ? ` · ${option.status}` : ""}
                 </p>
               </div>
               <StudioButton
-                size="sm"
+                size="xs"
                 variant="secondary"
                 onClick={() => link.mutate(option.id)}
                 disabled={link.isPending || option.id === submission.preconId}
@@ -299,10 +332,10 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
         </ul>
       )}
       {link.error && (
-        <p role="alert" className="text-caption text-negative">
+        <p role="alert" className="text-caption text-studio-danger">
           {link.error.message}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

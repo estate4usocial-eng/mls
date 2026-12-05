@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StudioAlert, StudioPage } from "@/components/studio/chrome";
+import { Banner, PageHeader } from "@/components/studio/ui";
 import { ConnectionsEditor } from "@/components/studio/ConnectionsEditor";
 import { getStudioConnections } from "@/lib/api/integrations";
 import { requireStudioAccess } from "@/lib/auth/session";
@@ -20,12 +20,18 @@ export default async function StudioConnectionsPage() {
     error = "Could not load connections. Refresh to try again.";
   }
 
-  return (
-    <StudioPage
-      title="Connections"
-      description="Saved values are used by the live site. Remove clears only that setting."
-    >
-      {error || !initial ? <StudioAlert>{error || "Could not load connections."}</StudioAlert> : <ConnectionsEditor initial={initial} />}
-    </StudioPage>
-  );
+  if (error || !initial) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Settings"
+          title="Connections"
+          description="Keys and addresses the live site uses. Saved values override the server; Remove clears only that setting."
+        />
+        <Banner tone="critical">{error || "Could not load connections."}</Banner>
+      </div>
+    );
+  }
+
+  return <ConnectionsEditor initial={initial} />;
 }

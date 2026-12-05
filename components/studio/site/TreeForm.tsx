@@ -1,9 +1,13 @@
 "use client";
 
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { StudioSelect } from "@/components/studio/StudioSelect";
+import { NumberBadge } from "@/components/studio/ui";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
 import { Switch } from "@/components/ui/Switch";
 import type { FieldErrors } from "@/lib/site/validate";
+import { cn } from "@/lib/utils/cn";
 
 const LABELS: Record<string, string> = {
   eyebrow: "Small label above the heading",
@@ -118,6 +122,17 @@ function labelFor(key: string): string {
   return key.replace(/([A-Z])/g, " $1").replace(/^./, (char) => char.toUpperCase());
 }
 
+const MULTILINE = new Set(["description", "blurb", "title", "whatsappMessage"]);
+
+/** Fields that take the full row; short ones pair up two per row on wide containers. */
+function isWide(key: string, value: unknown): boolean {
+  if (Array.isArray(value) || (value && typeof value === "object")) return true;
+  if (typeof value === "boolean") return true;
+  if (key === "imageUrl" || key === "shareImageUrl") return true;
+  if (typeof value === "string" && MULTILINE.has(key)) return true;
+  return false;
+}
+
 function maxFor(key: string): number {
   return MAX[key] ?? (key.endsWith("Href") || key.endsWith("Url") ? 300 : 180);
 }
@@ -168,9 +183,22 @@ export function TreeForm({
       ...Object.keys(record).filter((key) => key !== "id" && !preferred.includes(key)),
     ];
     return (
-      <div className="space-y-4">
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-5 @lg:grid-cols-2">
         {keys.map((key) => {
           const child = path ? `${path}.${key}` : key;
+          if (key === "imageAlt" || key === "shareImageAlt") return null;
+          return (
+            <div key={key} className={cn("min-w-0", isWide(key, record[key]) && "@lg:col-span-2")}>
+              {renderField(key, child)}
+            </div>
+          );
+        })}
+        </div>
+      </div>
+    );
+
+    function renderField(key: string, child: string): ReactNode {
           if (key === "imageUrl" && typeof record.imageAlt === "string") {
             return (
               <ImageControl
@@ -185,7 +213,6 @@ export function TreeForm({
               />
             );
           }
-          if (key === "imageAlt" || key === "shareImageAlt") return null;
           if (key === "shareImageUrl") {
             return (
               <ImageControl
@@ -210,9 +237,7 @@ export function TreeForm({
               onChange={(next) => onChange({ ...record, [key]: next })}
             />
           );
-        })}
-      </div>
-    );
+    }
   }
   return null;
 }
@@ -232,8 +257,8 @@ function FieldEditor({
 }) {
   if (typeof value === "boolean") {
     return (
-      <label className="flex items-center justify-between gap-4 rounded-control border border-line bg-surface px-4 py-3">
-        <span className="text-small text-ink">{labelFor(name)}</span>
+      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-[10px] border border-studio-line bg-studio-soft px-4 py-3 transition-colors hover:border-studio-input">
+        <span className="text-small font-medium text-studio-ink">{labelFor(name)}</span>
         <Switch aria-label={labelFor(name)} checked={value} onCheckedChange={onChange} />
       </label>
     );
@@ -243,18 +268,25 @@ function FieldEditor({
       const min = name === "scrim" ? 40 : 0;
       const max = name === "scrim" ? 70 : 100;
       return (
-        <label className="block text-small font-medium text-ink">
-          {labelFor(name)} · {value}
+        <label className="block rounded-[10px] border border-studio-line bg-studio-soft px-4 py-3 text-small font-medium text-studio-ink">
+          <span className="flex items-center justify-between gap-3">
+            {labelFor(name)}
+            <span className="rounded-md bg-white px-2 py-0.5 text-caption font-semibold tabular-nums text-studio-ink-soft shadow-studio">{value}</span>
+          </span>
           <input
             type="range"
             min={min}
             max={max}
             value={value}
             onChange={(event) => onChange(Number(event.target.value))}
-            className="mt-3 w-full"
+            className="mt-3 w-full accent-studio-ink"
           />
-          {HINTS[name] && <span className="mt-1 block font-normal text-caption text-ink-muted">{HINTS[name]}</span>}
-          {errors[path] && <span className="mt-1 block text-caption text-negative">{errors[path]}</span>}
+          <span className="flex justify-between text-[0.6875rem] font-normal tabular-nums text-studio-subtle" aria-hidden>
+            <span>{min}</span>
+            <span>{max}</span>
+          </span>
+          {HINTS[name] && <span className="mt-1 block font-normal text-caption text-studio-muted">{HINTS[name]}</span>}
+          {errors[path] && <span className="mt-1 block text-caption text-studio-danger">{errors[path]}</span>}
         </label>
       );
     }
@@ -272,7 +304,7 @@ function FieldEditor({
     if (name === "icon") {
       const options = Object.values(ICONS).find((set) => set.includes(value)) ?? ICONS.quick;
       return (
-        <label className="block text-small text-ink">
+        <label className="block text-small font-medium text-studio-ink">
           Icon
           <StudioSelect
             className="mt-1.5"
@@ -288,7 +320,7 @@ function FieldEditor({
     }
     if (name === "network") {
       return (
-        <label className="block text-small text-ink">
+        <label className="block text-small font-medium text-studio-ink">
           Network
           <StudioSelect
             className="mt-1.5"
@@ -304,7 +336,7 @@ function FieldEditor({
         </label>
       );
     }
-    const multiline = name === "description" || name === "blurb" || name === "title" || name === "whatsappMessage";
+    const multiline = MULTILINE.has(name);
     return (
       <TextControl
         label={labelFor(name)}
@@ -331,60 +363,132 @@ function ListEditor({
   errors: FieldErrors;
   onChange: (next: unknown[]) => void;
 }) {
+  const noun = nounFor(path);
+  const setItem = (index: number, next: unknown) =>
+    onChange(value.map((entry, itemIndex) => (itemIndex === index ? next : entry)));
+  const remove = (index: number) => onChange(value.filter((_, itemIndex) => itemIndex !== index));
+
   return (
-    <div className="space-y-3">
-      {errors[path] && <p className="text-caption text-negative">{errors[path]}</p>}
-      {value.map((item, index) => (
-        <div key={index} className="rounded-surface border border-line bg-surface-alt p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-small font-semibold text-ink">{itemHeading(item, path, index)}</p>
-              {itemPreview(item) ? (
-                <p className="mt-0.5 truncate text-caption text-ink-muted">{itemPreview(item)}</p>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 gap-1">
-              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === 0} onClick={() => move(value, index, -1, onChange)}>Move up</button>
-              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-navy hover:bg-surface disabled:opacity-30" disabled={index === value.length - 1} onClick={() => move(value, index, 1, onChange)}>Move down</button>
-              <button type="button" className="rounded-md px-2.5 py-1.5 text-small text-negative hover:bg-surface" onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
-            </div>
-          </div>
-          {typeof item === "string" ? (
-            <TextControl
-              label={
-                path.endsWith("lines")
-                  ? "Line"
-                  : path.endsWith("tryPrompts")
-                    ? "Prompt"
-                    : "Text"
-              }
-              value={item}
-              max={
-                path.endsWith("lines")
-                  ? 22
-                  : path.endsWith("tryPrompts")
-                    ? 90
-                    : maxFor("text")
-              }
-              error={errors[`${path}.${index}`]}
-              onChange={(next) => onChange(value.map((entry, itemIndex) => (itemIndex === index ? next : entry)))}
-            />
-          ) : (
-            <TreeForm
-              value={item}
-              path={`${path}.${index}`}
-              errors={errors}
-              onChange={(next) => onChange(value.map((entry, itemIndex) => (itemIndex === index ? next : entry)))}
-            />
-          )}
-        </div>
-      ))}
+    <div className="space-y-2.5">
+      {errors[path] && <p className="text-caption text-studio-danger">{errors[path]}</p>}
+      {value.length > 0 ? (
+        <ol className="space-y-2.5">
+          {value.map((item, index) => {
+            const label = itemHeading(item, path, index);
+            const controls = (
+              <RowControls
+                label={label}
+                first={index === 0}
+                last={index === value.length - 1}
+                onUp={() => move(value, index, -1, onChange)}
+                onDown={() => move(value, index, 1, onChange)}
+                onRemove={() => remove(index)}
+              />
+            );
+            if (typeof item === "string") {
+              return (
+                <li key={index} className="flex items-start gap-3 rounded-[10px] border border-studio-line bg-studio-soft p-3">
+                  <NumberBadge value={index + 1} className="mt-8" />
+                  <div className="min-w-0 flex-1">
+                    <TextControl
+                      label={
+                        path.endsWith("lines")
+                          ? "Line"
+                          : path.endsWith("tryPrompts")
+                            ? "Prompt"
+                            : "Text"
+                      }
+                      value={item}
+                      max={
+                        path.endsWith("lines")
+                          ? 22
+                          : path.endsWith("tryPrompts")
+                            ? 90
+                            : maxFor("text")
+                      }
+                      error={errors[`${path}.${index}`]}
+                      onChange={(next) => setItem(index, next)}
+                    />
+                  </div>
+                  <div className="mt-7 shrink-0">{controls}</div>
+                </li>
+              );
+            }
+            const preview = itemPreview(item);
+            return (
+              <li key={index} className="overflow-hidden rounded-[10px] border border-studio-line bg-studio-soft">
+                <div className="flex items-center gap-3 border-b border-studio-line-soft bg-white/60 px-3 py-2.5">
+                  <NumberBadge value={index + 1} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-small font-semibold text-studio-ink">{label}</p>
+                    {preview ? <p className="truncate text-caption text-studio-muted">{preview}</p> : null}
+                  </div>
+                  {controls}
+                </div>
+                <div className="p-3 sm:p-4">
+                  <TreeForm
+                    value={item}
+                    path={`${path}.${index}`}
+                    errors={errors}
+                    onChange={(next) => setItem(index, next)}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="rounded-[10px] border border-dashed border-studio-input bg-studio-soft px-4 py-5 text-center text-caption text-studio-muted">
+          No {noun.toLowerCase()}s yet.
+        </p>
+      )}
       <button
         type="button"
-        className="rounded-md border border-dashed border-line px-4 py-3 text-small font-medium text-navy hover:border-navy hover:bg-surface"
+        className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-studio-input bg-white px-4 py-3 text-small font-semibold text-studio-ink-soft transition-colors hover:border-studio-ink hover:bg-studio-hover hover:text-studio-ink"
         onClick={() => onChange([...value, blankLike(value[0])])}
       >
-        Add {nounFor(path).toLowerCase()}
+        <Plus className="h-4 w-4" aria-hidden />
+        Add {noun.toLowerCase()}
+        {value.length > 0 ? <span className="font-normal text-studio-subtle">· {value.length} now</span> : null}
+      </button>
+    </div>
+  );
+}
+
+const iconButton =
+  "grid h-8 w-8 place-items-center rounded-lg text-studio-muted transition-colors hover:bg-white hover:text-studio-ink disabled:pointer-events-none disabled:opacity-30";
+
+function RowControls({
+  label,
+  first,
+  last,
+  onUp,
+  onDown,
+  onRemove,
+}: {
+  label: string;
+  first: boolean;
+  last: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <button type="button" className={iconButton} disabled={first} onClick={onUp} aria-label={`Move ${label} up`} title="Move up">
+        <ArrowUp className="h-4 w-4" aria-hidden />
+      </button>
+      <button type="button" className={iconButton} disabled={last} onClick={onDown} aria-label={`Move ${label} down`} title="Move down">
+        <ArrowDown className="h-4 w-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={cn(iconButton, "hover:bg-studio-danger-soft hover:text-studio-danger")}
+        onClick={onRemove}
+        aria-label={`Remove ${label}`}
+        title="Remove"
+      >
+        <Trash2 className="h-4 w-4" aria-hidden />
       </button>
     </div>
   );
