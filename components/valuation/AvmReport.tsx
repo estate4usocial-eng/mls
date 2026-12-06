@@ -12,7 +12,28 @@ import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format
 /** WOWA targets at least five sold comps beside the subject. */
 export const AVM_COMP_COLUMNS = 5;
 
-type Column = { kind: "subject"; details: AvmDetails } | { kind: "comp"; comp: ValuationComp; details: AvmDetails };
+type Column =
+  | { kind: "subject"; details: AvmDetails; listingKey: string | null }
+  | { kind: "comp"; comp: ValuationComp; details: AvmDetails };
+
+const propertyHref = (listingKey: string | null | undefined) =>
+  listingKey ? `/property/${encodeURIComponent(listingKey)}` : null;
+
+/** Address cell: links to the property page when the column has a listing. */
+function AddressCell({ column }: { column: Column }) {
+  const address = (column.kind === "comp" ? column.comp.address || null : null) ?? column.details.address;
+  if (!address) return <>{EMPTY}</>;
+  const href = propertyHref(column.kind === "comp" ? column.comp.listingKey : column.listingKey);
+  if (!href) return <>{address}</>;
+  return (
+    <Link
+      href={href}
+      className="font-medium text-navy underline decoration-navy/30 underline-offset-2 transition-colors hover:decoration-navy"
+    >
+      {address}
+    </Link>
+  );
+}
 type Row = { label: string; value: (column: Column) => ReactNode };
 
 const dash = (value: ReactNode | null | undefined) =>
@@ -36,11 +57,7 @@ const ROWS: Row[] = [
   { label: "Community", value: (c) => dash(c.details.community) },
   {
     label: "Address",
-    value: (c) =>
-      dash(
-        (c.kind === "comp" ? c.comp.address || null : null) ??
-          c.details.address,
-      ),
+    value: (c) => <AddressCell column={c} />,
   },
   { label: "Level", value: (c) => dash(c.details.level) },
   { label: "Unit #", value: (c) => dash(c.details.unitNumber) },
@@ -214,7 +231,14 @@ const ROWS: Row[] = [
  * subject beside its three closest comparables, row by row. Scrolls sideways
  * on narrow screens; the first column stays pinned.
  */
-export function AvmReport({ result }: { result: ValuationResult }) {
+export function AvmReport({
+  result,
+  subjectListingKey = null,
+}: {
+  result: ValuationResult;
+  /** MLS listing the evaluated home matched, if any; links its address. */
+  subjectListingKey?: string | null;
+}) {
   const { user } = useAuth();
   const soldLocked = !user || result.soldLocked;
   // Sold table from estimate comps only (sold + sold_proxy). Never use active_comps.
@@ -230,7 +254,7 @@ export function AvmReport({ result }: { result: ValuationResult }) {
         ),
       ].slice(0, AVM_COMP_COLUMNS);
   const columns: Column[] = [
-    { kind: "subject", details: result.subjectDetails },
+    { kind: "subject", details: result.subjectDetails, listingKey: subjectListingKey },
     ...soldComps.map((comp) => ({ kind: "comp" as const, comp, details: comp.details })),
   ];
   const anyProxy = soldComps.some((comp) => comp.source === "sold_proxy");
@@ -421,7 +445,7 @@ export function AvmReport({ result }: { result: ValuationResult }) {
 }
 
 function ActiveListingCard({ comp }: { comp: ValuationComp }) {
-  const href = comp.listingKey ? `/property/${encodeURIComponent(comp.listingKey)}` : null;
+  const href = propertyHref(comp.listingKey);
   const facts = [
     comp.beds != null ? `${comp.beds} bed` : null,
     comp.baths != null ? `${comp.baths} bath` : null,

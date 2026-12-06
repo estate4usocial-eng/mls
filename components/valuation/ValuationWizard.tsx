@@ -932,7 +932,7 @@ function ResultCard({
 
       {nextSteps()}
 
-      <AvmReport result={result} />
+      <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         <p className="max-w-3xl text-caption text-ink-subtle">

@@ -4,6 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import {
+  ChartNoAxesColumnIncreasing,
+  ChevronLeft,
+  ChevronRight,
+  Handshake,
+  Megaphone,
+  Plus,
+} from "lucide-react";
+import {
   SellEnquiryDialog,
   type SellEnquiryKind,
 } from "@/components/sell/SellEnquiryDialog";
@@ -61,31 +69,63 @@ const PATHS: PathCard[] = [
 
 const WHY_POINTS = [
   {
-    title: "Full MLS® exposure",
-    body: "Approved listings reach buyers across the GTA with live market data behind every decision.",
+    icon: ChartNoAxesColumnIncreasing,
+    title: "Know what your home is really worth",
+    body: "Get a market-based property evaluation using comparable sales, current competition and local market trends. Make informed pricing decisions, not decisions based on inflated promises.",
   },
   {
-    title: "Advisor support",
-    body: "From instant estimates to a professional market analysis, specialists stay with you through the sale.",
+    icon: Megaphone,
+    title: "More ways to reach the right buyers",
+    body: "Combine MLS® exposure, HomeAtlas online visibility, digital marketing and our buyer network to put your property in front of potential buyers.",
   },
   {
-    title: "Reviewed before live",
-    body: "Homes and assignments are checked by our team before buyers see them — so leads stay serious.",
+    icon: Handshake,
+    title: "Expert advice. Personal attention.",
+    body: "From choosing your selling strategy to marketing, showings, offers and negotiations, experienced real estate professionals guide you through every step.",
   },
 ] as const;
 
 const HOW_STEPS = [
   {
-    title: "Pick a path",
-    body: "Evaluate, request a Realtor analysis, send an enquiry, or start a listing.",
+    title: "Tell us about your property",
+    body: "Share your property details and selling goals. Request a home evaluation or speak directly with a real estate advisor.",
   },
   {
-    title: "We estimate or review",
-    body: "Get an instant value, a call from an advisor, or a staff review of your submission.",
+    title: "Get your personalized selling strategy",
+    body: "We assess your home's market position, recommend a pricing strategy and map out how to market it to potential buyers.",
   },
   {
-    title: "Go live or get a call",
-    body: "Approved listings publish to buyers; enquiry paths get a follow-up within one business day.",
+    title: "Go to market with confidence",
+    body: "Once you approve the plan, we bring your property to market, manage buyer enquiries and showings, negotiate offers and guide you through closing.",
+  },
+] as const;
+
+/**
+ * Seller quotes. Add only real, attributable client reviews; the section
+ * stays hidden while this list is empty.
+ */
+const TESTIMONIALS: ReadonlyArray<{ quote: string; author: string; place: string }> = [];
+
+const FAQS = [
+  {
+    question: "How is my home's value calculated?",
+    answer:
+      "We compare your home with similar properties that recently sold nearby, then adjust for size, bedrooms, condition, current competition and local market trends. A Realtor market analysis adds an advisor's review of those comparables.",
+  },
+  {
+    question: "Do I have to list my property after the evaluation?",
+    answer:
+      "No. The evaluation is free and comes with no obligation to list. Use it to plan, and talk to an advisor only when you are ready.",
+  },
+  {
+    question: "What are the fees to sell with HomeAtlas?",
+    answer:
+      "The evaluation costs nothing. Selling fees depend on your property and the services you choose, and your advisor sets them out clearly before you sign anything.",
+  },
+  {
+    question: "How long does it take to sell a home?",
+    answer:
+      "It depends on price, location, property type and the market at the time. Your selling strategy includes what recent comparable homes in your area have taken to sell, and you can check days on market by city on our market trends page.",
   },
 ] as const;
 
@@ -104,7 +144,7 @@ const noHash = () => "";
 
 /**
  * Seller conversion landing: four paths (evaluation, CMA, combined enquiry,
- * combined listing) plus below-fold promotion.
+ * combined listing), then why HomeAtlas, how it works, FAQs and a closing call to action.
  */
 export function SellPageClient() {
   const [chosenEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
@@ -184,15 +224,19 @@ export function SellPageClient() {
 
       <section className="border-t border-line bg-surface py-12 sm:py-16">
         <div className="container-page">
-          <h2 className="max-w-2xl text-h2 text-ink">Why sellers choose HomeAtlas</h2>
-          <p className="mt-2 max-w-xl text-small text-ink-muted">
-            Clear paths, real market data, and a team that reviews every listing before buyers see it.
+          <Eyebrow>Why sellers choose HomeAtlas</Eyebrow>
+          <h2 className="mt-2 max-w-2xl text-h2 text-ink">Your home deserves more than a listing.</h2>
+          <p className="mt-3 max-w-2xl text-body leading-relaxed text-ink-muted">
+            It deserves a smarter selling strategy. The right price. The right exposure. The right advice.
+            HomeAtlas brings together local market expertise, modern marketing and personalized real estate
+            guidance to help you make the most of your sale.
           </p>
-          <ul className="mt-8 grid gap-6 sm:grid-cols-3">
-            {WHY_POINTS.map((point) => (
-              <li key={point.title}>
-                <h3 className="text-body font-semibold text-ink">{point.title}</h3>
-                <p className="mt-2 text-small leading-relaxed text-ink-muted">{point.body}</p>
+          <ul className="mt-8 grid gap-px overflow-hidden rounded-surface border border-line bg-line sm:grid-cols-3">
+            {WHY_POINTS.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="bg-surface-alt p-6 sm:p-7">
+                <Icon className="size-6 text-ink" strokeWidth={1.75} aria-hidden />
+                <h3 className="mt-5 text-body font-semibold text-ink">{title}</h3>
+                <p className="mt-2 text-small leading-relaxed text-ink-muted">{body}</p>
               </li>
             ))}
           </ul>
@@ -202,7 +246,7 @@ export function SellPageClient() {
       <section className="border-t border-line bg-surface-alt py-12 sm:py-16">
         <div className="container-page">
           <h2 className="max-w-2xl text-h2 text-ink">How selling with us works</h2>
-          <ol className="mt-8 grid gap-6 sm:grid-cols-3">
+          <ol className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-8">
             {HOW_STEPS.map((step, index) => (
               <li key={step.title} className="flex gap-4">
                 <span
@@ -221,53 +265,113 @@ export function SellPageClient() {
         </div>
       </section>
 
-      <section className="border-t border-line bg-surface py-10 sm:py-12">
-        <div className="container-page text-center sm:text-left">
-          <p className="text-body text-ink-muted">
-            Curious what homes nearby have sold for?{" "}
-            <Link
-              href="/recently-sold"
-              className="font-medium text-navy underline-offset-2 hover:underline"
-            >
-              See recent solds nearby →
-            </Link>
-          </p>
-        </div>
-      </section>
+      <section className="border-t border-line bg-surface py-12 sm:py-16">
+        <div className="container-page space-y-12">
+          {TESTIMONIALS.length ? <SellerQuotes /> : null}
 
-      <section className="border-t border-line bg-ink py-12 sm:py-14">
-        <div className="container-page flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Eyebrow>Next step</Eyebrow>
-            <h2 className="mt-3 max-w-lg text-h2 text-white">Ready when you are</h2>
-            <p className="mt-2 max-w-md text-small text-white/70">
-              Pick an option above — evaluation, Realtor analysis, enquiry, or a full listing.
+            <h2 className="text-h2 text-ink">Frequently asked questions</h2>
+            <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
+              {FAQS.map((faq) => (
+                <details
+                  key={faq.question}
+                  className="group rounded-control border border-line bg-surface shadow-card open:border-navy/25"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-small font-semibold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                    {faq.question}
+                    <Plus
+                      className="size-4 shrink-0 text-ink-muted transition-transform group-open:rotate-45"
+                      aria-hidden
+                    />
+                  </summary>
+                  <p className="px-5 pb-5 text-small leading-relaxed text-ink-muted">{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+            <p className="mt-5 text-small text-ink-muted">
+              Curious what homes nearby have sold for?{" "}
+              <Link href="/recently-sold" className="font-medium text-navy underline-offset-2 hover:underline">
+                See recent solds nearby →
+              </Link>
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <LinkButton
-              href="#sell-paths"
-              variant="accent"
-              size="lg"
-              onClick={(event) => {
-                event.preventDefault();
-                document.getElementById("sell-paths")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-            >
-              See my options
-            </LinkButton>
-            <LinkButton
-              href="/home-evaluation"
-              variant="ghost"
-              size="lg"
-              className="border border-white/30 text-white hover:border-white/60 hover:bg-transparent hover:text-white"
-            >
-              Free evaluation
-            </LinkButton>
+
+          <div className="flex flex-col gap-6 rounded-surface bg-ink px-6 py-8 sm:px-10 sm:py-10 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <Eyebrow>Ready to sell?</Eyebrow>
+              <h2 className="mt-2 max-w-2xl text-h2 text-white">Let&rsquo;s get your home in front of the right buyers.</h2>
+              <p className="mt-2 max-w-xl text-small text-white/70">
+                Start with a free evaluation or speak with a HomeAtlas expert today.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <LinkButton
+                href="#sell-paths"
+                variant="accent"
+                size="lg"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById("sell-paths")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                See my options
+              </LinkButton>
+              <LinkButton
+                href="/home-evaluation"
+                variant="ghost"
+                size="lg"
+                className="border border-white/40 text-white hover:border-white/70 hover:bg-transparent hover:text-white"
+              >
+                Free evaluation
+              </LinkButton>
+            </div>
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+function SellerQuotes() {
+  const [index, setIndex] = useState(0);
+  const quote = TESTIMONIALS[index % TESTIMONIALS.length];
+  const step = (delta: number) =>
+    setIndex((current) => (current + delta + TESTIMONIALS.length) % TESTIMONIALS.length);
+  return (
+    <figure className="flex flex-col gap-5 rounded-surface bg-surface-alt px-6 py-7 sm:flex-row sm:items-center sm:gap-8 sm:px-10">
+      <h2 className="shrink-0 text-h3 text-ink sm:w-52">What our sellers say</h2>
+      <div className="flex min-w-0 flex-1 gap-4">
+        <span className="font-serif text-[3rem] leading-none text-gold" aria-hidden>
+          &ldquo;
+        </span>
+        <div aria-live="polite">
+          <blockquote className="text-small italic leading-relaxed text-ink">&ldquo;{quote.quote}&rdquo;</blockquote>
+          <figcaption className="mt-2 text-caption text-ink-muted">
+            — {quote.author}, {quote.place}
+          </figcaption>
+        </div>
+      </div>
+      {TESTIMONIALS.length > 1 ? (
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label="Previous review"
+            className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink hover:border-navy/40"
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label="Next review"
+            className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink hover:border-navy/40"
+          >
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+    </figure>
   );
 }
 
