@@ -165,6 +165,7 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
         <ListingBrokerage
           variant="panel"
           name={row.listingBrokerage}
+          mls={locked ? null : row.listingKey}
           reserveSpace
           className="mt-auto"
         />

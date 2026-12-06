@@ -107,6 +107,7 @@ export function ProfitableInvestmentCard({
         <ListingBrokerage
           variant="panel"
           name={row.listingBrokerage}
+          mls={locked ? null : row.listingKey}
           reserveSpace
           className="mt-auto"
         />
