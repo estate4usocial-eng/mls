@@ -1,11 +1,9 @@
 "use client";
 
-import { useId, useRef, useState, type ComponentPropsWithoutRef } from "react";
-import { TelInput } from "@/components/ui/Field";
+import { useId, useState, type ComponentPropsWithoutRef } from "react";
+import { TelInput, type ControlSize } from "@/components/ui/Field";
 import { DIAL_COUNTRIES, joinPhone, splitPhone } from "@/lib/utils/phone";
 import { cn } from "@/lib/utils/cn";
-
-type ControlSize = "sm" | "md" | "lg";
 
 /**
  * Phone field with a country code picker (Canada first) and the number.
@@ -53,17 +51,17 @@ export function PhoneInput({
   const [country, setCountry] = useState(initial.country);
   const [national, setNational] = useState(initial.national);
   // What we last reported, so a parent echoing it back doesn't reset typing.
-  const emitted = useRef(value ?? defaultValue ?? "");
+  const [emitted, setEmitted] = useState(value ?? defaultValue ?? "");
   const [seen, setSeen] = useState(value);
 
   // A parent that changes the value itself (form reset, profile load) wins.
   if (value !== undefined && value !== seen) {
     setSeen(value);
-    if (value !== emitted.current) {
+    if (value !== emitted) {
       const next = splitPhone(value);
       setCountry(next.country);
       setNational(next.national);
-      emitted.current = value;
+      setEmitted(value);
     }
   }
 
@@ -73,11 +71,11 @@ export function PhoneInput({
   function report(nextCountry: string, nextNational: string) {
     const nextDial = DIAL_COUNTRIES.find((c) => c.code === nextCountry)?.dial ?? "+1";
     const next = joinPhone(nextDial, nextNational);
-    emitted.current = next;
+    setEmitted(next);
     onValueChange?.(next);
   }
 
-  const selectHeight = size === "sm" ? "h-10" : size === "lg" ? "h-13" : "h-11";
+  const selectHeight = size === "sm" ? "h-10" : "h-11";
 
   return (
     <div className={cn("flex min-w-0 gap-2", className)}>
