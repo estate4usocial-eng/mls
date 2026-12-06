@@ -129,7 +129,7 @@ export function MarketFilterBar({
           <div
             role="radiogroup"
             aria-label="Property type"
-            className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none] lg:pr-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
           >
             <Chip active={!shownType} onClick={() => go("type:")}>
               All homes

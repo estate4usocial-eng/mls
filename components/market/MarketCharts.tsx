@@ -59,6 +59,13 @@ function shortMonth(value: string): string {
   return month && year ? `${month} '${year.slice(-2)}` : value;
 }
 
+/** Keep month labels inside the chart: pin ones near an edge to that edge. */
+function tickAnchor(x: number, width: number, half = 24): "start" | "middle" | "end" {
+  if (x - half < 0) return "start";
+  if (x + half > width) return "end";
+  return "middle";
+}
+
 /** Every `every`th label plus the last, dropping one that would crowd the last. */
 function showTick(i: number, count: number, every: number) {
   const last = count - 1;
@@ -258,7 +265,7 @@ export function PriceVolumeChart({ months }: { months: SoldTrendPoint[] }) {
             )}
             {points.map((p, i) =>
               showTick(i, points.length, every) ? (
-                <text key={`l-${p.month}`} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS}>
+                <text key={`l-${p.month}`} x={x(i)} y={height - 8} textAnchor={tickAnchor(x(i), width)} fontSize="11" fill={AXIS}>
                   {shortMonth(p.month)}
                 </text>
               ) : null,
@@ -401,7 +408,7 @@ export function SoldNewChart({ rows, note }: { rows: ActivityRow[]; note?: strin
             ) : null}
             {points.map((r, i) =>
               showTick(i, points.length, every) ? (
-                <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS}>
+                <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor={tickAnchor(x(i), width)} fontSize="11" fill={AXIS}>
                   {shortMonth(r.month)}
                 </text>
               ) : null,
@@ -531,7 +538,7 @@ export function DaysOnMarketTrend({ rows }: { rows: Array<{ month: string; days:
             )}
             {rows.map((r, i) =>
               showTick(i, rows.length, every) ? (
-                <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor={i === rows.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="11" fill={AXIS}>
+                <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor={tickAnchor(x(i), width)} fontSize="11" fill={AXIS}>
                   {shortMonth(r.month)}
                 </text>
               ) : null,
