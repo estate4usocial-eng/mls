@@ -932,7 +932,8 @@ function KeywordDetail({
                     </p>
                   ) : null}
                 </div>
-              ) : (
+              ) : err("listingKeys") ? null : (
+                // The field error already says this once validation has run.
                 <p className="text-caption text-studio-warning">Add at least one MLS® number, or switch to Filter search.</p>
               )}
             </div>
