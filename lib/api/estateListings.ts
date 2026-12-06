@@ -386,6 +386,58 @@ export async function getPublicEstateListing(
   }
 }
 
+export type PublicEstateSort = "newest" | "price_asc" | "price_desc";
+
+const PUBLIC_ORDERING: Record<PublicEstateSort, string> = {
+  newest: "-modification_timestamp",
+  price_asc: "list_price",
+  price_desc: "-list_price",
+};
+
+/**
+ * Public browse of published brokerage listings — no token.
+ *
+ * The list endpoint returns every visibility unless asked, so this always
+ * filters to `publish` and drops anything else or anything past `expires_at`.
+ */
+export async function listPublicEstateListings(
+  params: { search?: string; city?: string; sort?: PublicEstateSort; page?: number; pageSize?: number } = {},
+  options: RequestOptions = {},
+): Promise<StudioListingPage> {
+  const pageSize = params.pageSize ?? 24;
+  const data = await apiFetch<{
+    count?: number;
+    page?: number;
+    page_size?: number;
+    results?: RawEstate[];
+  }>(`${BASE}/`, {
+    revalidate: 60,
+    ...options,
+    params: {
+      publish_status: "publish",
+      search: params.search || undefined,
+      city: params.city || undefined,
+      ordering: PUBLIC_ORDERING[params.sort ?? "newest"],
+      page: params.page && params.page > 1 ? params.page : undefined,
+      page_size: pageSize,
+    },
+  });
+  const now = Date.now();
+  const items = (data.results ?? [])
+    .filter((raw) => {
+      if (raw.publish_status !== "publish") return false;
+      const expires = raw.expires_at ? Date.parse(raw.expires_at) : NaN;
+      return Number.isNaN(expires) || expires > now;
+    })
+    .map(mapSummary);
+  return {
+    count: data.count ?? items.length,
+    page: data.page ?? 1,
+    pageSize: data.page_size ?? pageSize,
+    items,
+  };
+}
+
 export async function createStudioListing(
   token: string,
   input: StudioListingInput,
