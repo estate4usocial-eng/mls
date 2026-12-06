@@ -17,6 +17,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { kindStyle } from "@/components/studio/activity/kinds";
 import { Banner } from "@/components/studio/ui/Banner";
 import { CardHeader } from "@/components/studio/ui/Card";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
@@ -33,18 +34,6 @@ export const dynamic = "force-dynamic";
 
 /** Times are shown in the brokerage's local time, not the server's (UTC). */
 const TIME_ZONE = "America/Toronto";
-
-const KINDS: Record<string, { label: string; Icon: LucideIcon; tone: string }> = {
-  listing_view: { label: "Listing view", Icon: Eye, tone: "bg-[#eef3f8] text-[#2f5578]" },
-  precon_view: { label: "Pre-con view", Icon: Building2, tone: "bg-[#eef3f8] text-[#2f5578]" },
-  precon_floor_plans: { label: "Floor plans", Icon: LayoutTemplate, tone: "bg-studio-accent-soft text-studio-accent-dark" },
-  precon_pricing: { label: "Pricing", Icon: DollarSign, tone: "bg-studio-accent-soft text-studio-accent-dark" },
-  precon_contact: { label: "Contact", Icon: Phone, tone: "bg-studio-success-soft text-studio-success" },
-  search: { label: "Search", Icon: Search, tone: "bg-studio-chip text-studio-ink-soft" },
-  ai_assist: { label: "Assistant", Icon: Sparkles, tone: "bg-[#f3eefb] text-[#5b3f8c]" },
-  inquiry: { label: "Inquiry", Icon: MessageSquare, tone: "bg-studio-success-soft text-studio-success" },
-};
-const FALLBACK_KIND = { label: "Event", Icon: Eye, tone: "bg-studio-chip text-studio-ink-soft" };
 
 const FILTERS = [
   { id: "", label: "All events", kinds: null },
@@ -295,7 +284,7 @@ function Timeline({ rows, days }: { rows: ActivityTimelineItem[]; days: number }
           </h3>
           <ol className="divide-y divide-studio-line-soft">
             {group.rows.map((row, index) => {
-              const kind = KINDS[row.kind] ?? { ...FALLBACK_KIND, label: row.kind };
+              const kind = kindStyle(row.kind);
               const date = new Date(row.at);
               return (
                 <li key={`${row.at}-${row.kind}-${index}`} className="flex gap-3 px-4 py-3 sm:px-5">
@@ -315,9 +304,13 @@ function Timeline({ rows, days }: { rows: ActivityTimelineItem[]; days: number }
                     </time>
                     {row.userEmail ? (
                       <Link
-                        href={hrefWith("/studio/activity", { days: days !== 30 ? days : undefined, user: row.userEmail })}
+                        href={
+                          row.userId
+                            ? `/studio/users/${row.userId}`
+                            : hrefWith("/studio/activity", { days: days !== 30 ? days : undefined, user: row.userEmail })
+                        }
                         className="mt-0.5 block max-w-[12rem] truncate text-caption font-medium text-studio-ink underline-offset-2 hover:underline"
-                        title={`Show only ${row.userEmail}`}
+                        title={row.userId ? `Open ${row.userEmail}'s activity profile` : `Show only ${row.userEmail}`}
                       >
                         {row.userEmail}
                       </Link>

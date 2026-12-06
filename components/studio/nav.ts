@@ -20,6 +20,7 @@ import {
   Star,
   TrendingDown,
   TrendingUp,
+  UserSearch,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -88,6 +89,7 @@ export const STUDIO_NAV: StudioNavGroup[] = [
     staff: true,
     links: [
       { href: "/studio/activity", label: "Activity", icon: Activity },
+      { href: "/studio/users", label: "Users", icon: UserSearch },
       { href: "/studio/team", label: "Team", icon: Users },
       { href: "/studio/connections", label: "Connections", icon: KeyRound },
     ],

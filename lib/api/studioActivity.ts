@@ -20,6 +20,8 @@ export interface ActivityTimelineItem {
   /** Secondary line with MLS, price, beds, city, intent, etc. */
   detail: string | null;
   userEmail: string | null;
+  /** Account id when the event belongs to a signed-in user (links to /studio/users/<id>). */
+  userId?: number | null;
   listingKey?: string | null;
   mls?: string | null;
   address?: string | null;
@@ -58,6 +60,7 @@ interface RawTimeline {
   label?: string;
   detail?: string | null;
   user_email?: string | null;
+  user_id?: number | null;
   listing_key?: string | null;
   mls?: string | null;
   address?: string | null;
@@ -161,6 +164,7 @@ export async function getStudioActivity(
       label: row.label ?? "",
       detail: row.detail ?? null,
       userEmail: row.user_email ?? null,
+      userId: typeof row.user_id === "number" ? row.user_id : null,
       listingKey: row.listing_key ?? null,
       mls: row.mls ?? null,
       address: row.address ?? null,
