@@ -75,7 +75,7 @@ export function PhoneInput({
     onValueChange?.(next);
   }
 
-  const selectHeight = size === "sm" ? "h-10" : "h-11";
+  const selectHeight = size === "sm" ? "h-9" : "h-11";
 
   return (
     <div className={cn("flex min-w-0 gap-2", className)}>
