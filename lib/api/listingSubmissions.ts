@@ -53,6 +53,9 @@ export interface ListingSubmissionInput {
   floors: string;
   parking: string;
   locker: string;
+  /** Optional: missing on records saved before these fields shipped. */
+  garage?: string;
+  lot_size?: string;
   maintenance_fees: string | null;
   interior_area_sqft: number | null;
   asking_price: string | null;
@@ -66,6 +69,7 @@ export interface ListingSubmissionInput {
   original_purchase_price: string | null;
   deposit_paid: string | null;
   assignment_fee: string | null;
+  signing_amount?: string | null;
   consent_to_advertise: boolean;
   contact_name: string;
   contact_email: string;

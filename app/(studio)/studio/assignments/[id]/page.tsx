@@ -176,6 +176,8 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
                       { label: "Floors", value: submission.floors || "—" },
                       { label: "Parking", value: submission.parking || "—" },
                       { label: "Locker", value: submission.locker || "—" },
+                      { label: "Garage", value: submission.garage || "—" },
+                      { label: "Lot size", value: submission.lotSize || "—" },
                       { label: "Maintenance fees", value: money(submission.maintenanceFees) },
                     ]
                   : [{ label: "Bedrooms / bathrooms", value: bedsBaths }]),
@@ -195,7 +197,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
           {isAssignment ? (
             <CardSection
               title="Assignment"
-              description={<PrivateNote>Purchase price, deposit and fee are private to reviewers.</PrivateNote>}
+              description={<PrivateNote>The original purchase price is private. Deposit, fee and signing amount are shown publicly.</PrivateNote>}
             >
               <DetailList
                 rows={[
@@ -206,6 +208,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
                   { label: "Original purchase price", value: money(submission.originalPurchasePrice) },
                   { label: "Deposit paid", value: money(submission.depositPaid) },
                   { label: "Assignment fee", value: money(submission.assignmentFee) },
+                  { label: "Signing amount", value: money(submission.signingAmount) },
                 ]}
               />
             </CardSection>

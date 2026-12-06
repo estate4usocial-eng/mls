@@ -252,11 +252,11 @@ function AssignmentDetailsTable({ listing, project }: { listing: PublicListing; 
   const money = (value: number | null) => (value !== null && value > 0 ? formatPrice(value) : null);
   const rows = [
     { label: "Deposit paid", value: money(listing.depositPaid) },
-    { label: "Signing amount", value: project?.signingAmount ?? null },
+    { label: "Signing amount", value: money(listing.signingAmount) ?? project?.signingAmount ?? null },
     { label: "Assignment fee", value: money(listing.assignmentFee) },
-    { label: "Lot size", value: project?.lotSize ? formatNumber(project.lotSize) : null },
+    { label: "Lot size", value: listing.lotSize || (project?.lotSize ? formatNumber(project.lotSize) : null) },
     { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
-    { label: "Garage", value: project?.garageCount ?? null },
+    { label: "Garage", value: listing.garage || (project?.garageCount ?? null) },
     { label: "Parking", value: listing.parking || null },
     { label: "Locker", value: listing.locker || null },
     { label: "Floors", value: listing.floors || null },

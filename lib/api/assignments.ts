@@ -42,10 +42,14 @@ export interface PublicListing {
   floors: string;
   parking: string;
   locker: string;
+  garage: string;
+  lotSize: string;
   maintenanceFees: number | null;
   /** Public since the assignment page redesign; the original price stays private. */
   depositPaid: number | null;
   assignmentFee: number | null;
+  /** Due from the buyer at signing; public like the deposit and fee. */
+  signingAmount: number | null;
   preconProjectId: number | null;
   publishedAt: string | null;
   photos: string[];
@@ -111,9 +115,12 @@ export function mapPublicListing(row: Record<string, unknown>): PublicListing {
     floors: str(row.floors),
     parking: str(row.parking),
     locker: str(row.locker),
+    garage: str(row.garage),
+    lotSize: str(row.lot_size),
     maintenanceFees: toNumber(row.maintenance_fees),
     depositPaid: toNumber(row.deposit_paid),
     assignmentFee: toNumber(row.assignment_fee),
+    signingAmount: toNumber(row.signing_amount),
     preconProjectId: toNumber(row.precon_property),
     publishedAt: str(row.published_at) || null,
     photos: media.map((item) => absoluteMediaUrl(str(item.file_url))).filter(Boolean),

@@ -101,7 +101,16 @@ export interface PropertySummary {
   propertySubType: string | null;
   /** Matched UI type when the RESO value maps cleanly, else null. */
   uiType: UiPropertyType | null;
+  /**
+   * Numeric size for estimates / comparables / filters. When the feed only
+   * gives a band (TRREB "1500-2000") this is the band floor — show
+   * `sqftLabel` to people, and never derive a price per sq ft from it.
+   */
   sqft: number | null;
+  /** "1,500–2,000 sq ft" or "1,240 sq ft". */
+  sqftLabel?: string | null;
+  /** True when the size is a band, not a measurement. */
+  sqftIsRange?: boolean;
   status: PropertyStatus;
   badge: PropertyBadge | null;
   /** From API `is_featured` — Featured badge also maps when true. */
@@ -244,6 +253,8 @@ export interface PropertyDetail extends PropertySummary {
   }>;
   /** http(s) virtual-tour link from the feed. Absent when the listing has none. */
   virtualTourUrl: string | null;
+  /** The listing's REALTOR.ca page (DDF `ListingURL`), for attribution. */
+  realtorUrl?: string | null;
 }
 
 export interface CommunitySummary {

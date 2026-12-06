@@ -146,3 +146,39 @@ export function formatTorontoDateTime(value: string | null | undefined): string 
   });
   return `${date} at ${time} ET`;
 }
+
+const TORONTO = "America/Toronto";
+
+function torontoTime(d: Date): string {
+  return d.toLocaleTimeString("en-CA", { timeZone: TORONTO, hour: "numeric", minute: "2-digit" });
+}
+
+/**
+ * Open house window in Toronto time, whatever the reader's zone.
+ * long:  "Sun, Dec 6 · 1:30 p.m. – 3:30 p.m."
+ * short: "Sun 1:30 p.m." (card badges)
+ * Returns null for a missing or unparsable start.
+ */
+export function formatOpenHouse(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  style: "long" | "short" = "long",
+): string | null {
+  if (!start) return null;
+  const s = new Date(start);
+  if (Number.isNaN(s.getTime())) return null;
+  if (style === "short") {
+    const day = s.toLocaleDateString("en-CA", { timeZone: TORONTO, weekday: "short" });
+    return `${day} ${torontoTime(s)}`;
+  }
+  const day = s.toLocaleDateString("en-CA", {
+    timeZone: TORONTO,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const e = end ? new Date(end) : null;
+  const window =
+    e && !Number.isNaN(e.getTime()) ? `${torontoTime(s)} – ${torontoTime(e)}` : torontoTime(s);
+  return `${day} · ${window}`;
+}

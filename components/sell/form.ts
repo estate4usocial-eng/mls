@@ -34,6 +34,8 @@ export interface ListingForm {
   floors: string;
   parking: string;
   locker: string;
+  garage: string;
+  lot_size: string;
   maintenance_fees: string;
   interior_area_sqft: string;
   project_name: string;
@@ -43,6 +45,7 @@ export interface ListingForm {
   original_purchase_price: string;
   deposit_paid: string;
   assignment_fee: string;
+  signing_amount: string;
   asking_price: string;
   available_from: string;
   description: string;
@@ -95,9 +98,9 @@ const STEP_FIELDS: FieldKey[][] = [
   [
     "purpose", "submitter_type", "property_type", "ownership_title", "address_line_1",
     "address_line_2", "city", "postal_code", "bedrooms", "bathrooms", "storeys", "floors",
-    "parking", "locker", "maintenance_fees", "interior_area_sqft", "project_name",
-    "builder_name", "agreement_date", "occupancy_date", "original_purchase_price",
-    "deposit_paid", "assignment_fee",
+    "parking", "locker", "garage", "lot_size", "maintenance_fees", "interior_area_sqft",
+    "project_name", "builder_name", "agreement_date", "occupancy_date",
+    "original_purchase_price", "deposit_paid", "assignment_fee", "signing_amount",
   ],
   ["asking_price", "available_from", "description", "contact_name", "contact_email", "contact_phone"],
   ["consent_to_advertise", "ownership_confirmed", "publication_consent"],
@@ -132,6 +135,8 @@ export function emptyForm(user: AuthUser | null, prefs?: ListingFormPrefs | null
     floors: "",
     parking: "",
     locker: "",
+    garage: "",
+    lot_size: "",
     maintenance_fees: "",
     interior_area_sqft: "",
     project_name: "",
@@ -141,6 +146,7 @@ export function emptyForm(user: AuthUser | null, prefs?: ListingFormPrefs | null
     original_purchase_price: "",
     deposit_paid: "",
     assignment_fee: "",
+    signing_amount: "",
     asking_price: "",
     available_from: "",
     description: "",
@@ -178,6 +184,8 @@ export function formFromSubmission(s: ListingSubmission, user: AuthUser | null):
     floors: s.floors ?? "",
     parking: s.parking ?? "",
     locker: s.locker ?? "",
+    garage: s.garage ?? "",
+    lot_size: s.lot_size ?? "",
     maintenance_fees: decimalText(s.maintenance_fees),
     interior_area_sqft: decimalText(s.interior_area_sqft),
     project_name: s.project_name ?? "",
@@ -187,6 +195,7 @@ export function formFromSubmission(s: ListingSubmission, user: AuthUser | null):
     original_purchase_price: decimalText(s.original_purchase_price),
     deposit_paid: decimalText(s.deposit_paid),
     assignment_fee: decimalText(s.assignment_fee),
+    signing_amount: decimalText(s.signing_amount),
     asking_price: decimalText(s.asking_price),
     available_from: s.available_from ?? "",
     description: s.description ?? "",
@@ -231,6 +240,8 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
       floors: assignment ? form.floors.trim() : "",
       parking: assignment ? form.parking.trim() : "",
       locker: assignment ? form.locker.trim() : "",
+      garage: assignment ? form.garage.trim() : "",
+      lot_size: assignment ? form.lot_size.trim() : "",
       maintenance_fees: assignment ? orNull(form.maintenance_fees) : null,
       interior_area_sqft: sqft === null ? null : Number(sqft),
       // Switching away from "assignment" clears its details so a sale listing
@@ -242,6 +253,7 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
       original_purchase_price: assignment ? orNull(form.original_purchase_price) : null,
       deposit_paid: assignment ? orNull(form.deposit_paid) : null,
       assignment_fee: assignment ? orNull(form.assignment_fee) : null,
+      signing_amount: assignment ? orNull(form.signing_amount) : null,
       ...contact,
     };
   }
@@ -353,6 +365,8 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
       if (deposit) errors.deposit_paid = deposit;
       const fee = moneyError(form.assignment_fee, "assignment fee");
       if (fee) errors.assignment_fee = fee;
+      const signing = optionalMoneyError(form.signing_amount, "signing amount");
+      if (signing) errors.signing_amount = signing;
       const storeys = requiredNumberError(form.storeys, "storeys", { max: 99 });
       if (storeys) errors.storeys = storeys;
       const fees = moneyError(form.maintenance_fees, "maintenance fees");

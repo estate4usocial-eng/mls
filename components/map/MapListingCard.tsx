@@ -34,7 +34,7 @@ function specs(property: PropertySummary): string {
   return [
     property.beds === null ? null : `${formatNumber(property.beds)} bd`,
     property.baths === null ? null : `${formatNumber(property.baths)} ba`,
-    property.sqft ? `${formatNumber(property.sqft)} sq ft` : null,
+    property.sqftLabel ?? (property.sqft ? `${formatNumber(property.sqft)} sq ft` : null),
     property.type,
   ]
     .filter(Boolean)

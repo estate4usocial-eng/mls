@@ -49,6 +49,7 @@ import {
   formatDate,
   formatLeasePrice,
   formatNumber,
+  formatOpenHouse,
   formatPrice,
 } from "@/lib/utils/format";
 import type { PropertyDetail } from "@/lib/types/domain";
@@ -58,6 +59,15 @@ import { propertyPath } from "@/lib/seo/urls";
 import { cookies } from "next/headers";
 
 export const revalidate = 300;
+
+/**
+ * Server-side, at render or regeneration time (at most `revalidate` seconds
+ * stale), so an open house that ended earlier today is no longer advertised.
+ */
+function openHouseNotOver(event: { start: string; end: string | null }): boolean {
+  const end = Date.parse(event.end ?? event.start);
+  return Number.isFinite(end) && end >= Date.now();
+}
 
 /**
  * Returns null only when the backend genuinely reports the listing is missing.
@@ -154,9 +164,25 @@ export default async function PropertyPage({
     property.status === "sold"
       ? soldClose
       : property.price;
+  // A size band (1500-2000) has no single area to divide by.
   const pricePerSqft =
-    priceBasis !== null && property.sqft !== null && property.sqft > 0
+    priceBasis !== null && property.sqft !== null && property.sqft > 0 && !property.sqftIsRange
       ? Math.round(priceBasis / property.sqft)
+      : null;
+  const sqftPill = property.sqftIsRange
+    ? (property.sqftLabel ?? "").replace(/\s*sq ft$/i, "") || null
+    : property.sqft !== null
+      ? formatNumber(property.sqft)
+      : null;
+  // Upcoming only: the feed keeps today's event until midnight.
+  const openHouse =
+    property.status === "active" &&
+    property.nextOpenHouse &&
+    openHouseNotOver(property.nextOpenHouse)
+      ? {
+          when: formatOpenHouse(property.nextOpenHouse.start, property.nextOpenHouse.end),
+          livestreamUrl: property.nextOpenHouse.livestreamUrl,
+        }
       : null;
   const priceContext: { label: string; value: string }[] = [];
   if (property.daysOnMarket !== null) {
@@ -249,6 +275,24 @@ export default async function PropertyPage({
         />
         <h1 className="mt-1 text-[15px] font-medium text-ink">{property.address}</h1>
         <p className="text-[13px] text-ink-muted">{location || EMPTY}</p>
+        {openHouse?.when && (
+          <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface-alt px-3 py-1.5 text-[13px] text-ink">
+            <span className="font-semibold">
+              {openHouse.livestreamUrl ? "Livestream open house" : "Open house"}
+            </span>
+            <span>{openHouse.when}</span>
+            {openHouse.livestreamUrl && (
+              <a
+                href={openHouse.livestreamUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium underline"
+              >
+                Join
+              </a>
+            )}
+          </p>
+        )}
 
         <SoldLockedPriceContext
           status={property.status}
@@ -269,9 +313,7 @@ export default async function PropertyPage({
           {property.parkingTotal !== null && (
             <StatPill label="Parking" value={formatNumber(property.parkingTotal)} />
           )}
-          {property.sqft !== null && (
-            <StatPill label="Sq Ft" value={formatNumber(property.sqft)} />
-          )}
+          {sqftPill && <StatPill label="Sq Ft" value={sqftPill} />}
           {property.stories !== null && (
             <StatPill label="Floors" value={formatNumber(property.stories)} />
           )}
@@ -373,6 +415,19 @@ export default async function PropertyPage({
           <p className="mt-10 text-caption text-ink-subtle">
             MLS® {property.mls} · Listing data provided by the Canadian Real Estate
             Association. Information is deemed reliable but not guaranteed.
+            {property.realtorUrl && (
+              <>
+                {" "}
+                <a
+                  href={property.realtorUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-ink"
+                >
+                  View this listing on REALTOR.ca
+                </a>
+              </>
+            )}
           </p>
         }
         tabs={[

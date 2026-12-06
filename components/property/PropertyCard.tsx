@@ -64,6 +64,7 @@ export function PropertyCard({
     baths,
     type,
     sqft,
+    sqftLabel,
     status,
     badge,
     mls,
@@ -232,7 +233,9 @@ export function PropertyCard({
           <Spec label="Beds" value={beds === null ? EMPTY : formatNumber(beds)} />
           <Spec label="Baths" value={baths === null ? EMPTY : formatNumber(baths)} />
           {type && <Spec label="Type" value={type} />}
-          {sqft !== null && <Spec label="Area" value={`${formatNumber(sqft)} sq ft`} />}
+          {sqft !== null && (
+            <Spec label="Area" value={sqftLabel ?? `${formatNumber(sqft)} sq ft`} />
+          )}
         </dl>
         {isMls ? (
           <ListingBrokerage

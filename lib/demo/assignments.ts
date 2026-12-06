@@ -35,7 +35,10 @@ type DetailFields =
   | "locker"
   | "maintenanceFees"
   | "depositPaid"
-  | "assignmentFee";
+  | "assignmentFee"
+  | "garage"
+  | "lotSize"
+  | "signingAmount";
 
 function sample(
   listing: Omit<PublicListing, "purpose" | "province" | "addressLine2" | "preconProjectId" | "photos" | DetailFields> & {
@@ -53,6 +56,9 @@ function sample(
     maintenanceFees: null,
     depositPaid: null,
     assignmentFee: null,
+    garage: "",
+    lotSize: "",
+    signingAmount: null,
     ...rest,
     purpose: "assignment",
     province: "ON",

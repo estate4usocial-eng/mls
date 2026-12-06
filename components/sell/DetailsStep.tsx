@@ -319,22 +319,44 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                 />
               </ListField>
             </div>
-            <ListField
-              label="Maintenance fees"
-              htmlFor={controlProps("maintenance_fees", errors).id}
-              required
-              error={errors.maintenance_fees}
-              hint="Monthly condo fees."
-            >
-              <NumericInput
-                {...controlProps("maintenance_fees", errors)}
-                size="sm"
-                decimals={2}
-                value={form.maintenance_fees}
-                onChange={(event) => set("maintenance_fees", event.target.value)}
-                placeholder="$"
-              />
-            </ListField>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <ListField label="Garage" htmlFor={controlProps("garage", errors).id} error={errors.garage}>
+                <Input
+                  {...controlProps("garage", errors)}
+                  size="sm"
+                  value={form.garage}
+                  onChange={(event) => set("garage", event.target.value)}
+                  placeholder="1-car attached"
+                  maxLength={120}
+                />
+              </ListField>
+              <ListField label="Lot size" htmlFor={controlProps("lot_size", errors).id} error={errors.lot_size}>
+                <Input
+                  {...controlProps("lot_size", errors)}
+                  size="sm"
+                  value={form.lot_size}
+                  onChange={(event) => set("lot_size", event.target.value)}
+                  placeholder="30 x 110 ft"
+                  maxLength={120}
+                />
+              </ListField>
+              <ListField
+                label="Maintenance fees"
+                htmlFor={controlProps("maintenance_fees", errors).id}
+                required
+                error={errors.maintenance_fees}
+                hint="Monthly condo fees."
+              >
+                <NumericInput
+                  {...controlProps("maintenance_fees", errors)}
+                  size="sm"
+                  decimals={2}
+                  value={form.maintenance_fees}
+                  onChange={(event) => set("maintenance_fees", event.target.value)}
+                  placeholder="$"
+                />
+              </ListField>
+            </div>
           </>
         )}
       </ListCard>
@@ -410,9 +432,10 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         </ListField>
       </div>
       <p className="border-t border-line pt-4 text-caption text-ink-muted">
-        Deposit paid and assignment fee appear on your public listing. The original price stays private.
+        Deposit paid, assignment fee and signing amount appear on your public listing. The original price
+        stays private.
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <ListField
           label="Original price"
           htmlFor={controlProps("original_purchase_price", errors).id}
@@ -455,6 +478,21 @@ function AssignmentFields({ form, errors, set }: StepProps) {
             decimals={2}
             value={form.assignment_fee}
             onChange={(event) => set("assignment_fee", event.target.value)}
+            placeholder="$"
+          />
+        </ListField>
+        <ListField
+          label="Signing amount"
+          htmlFor={controlProps("signing_amount", errors).id}
+          error={errors.signing_amount}
+          hint="Due from the buyer when the assignment is signed."
+        >
+          <NumericInput
+            {...controlProps("signing_amount", errors)}
+            size="sm"
+            decimals={2}
+            value={form.signing_amount}
+            onChange={(event) => set("signing_amount", event.target.value)}
             placeholder="$"
           />
         </ListField>

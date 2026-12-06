@@ -42,6 +42,7 @@ import {
   toNumber,
   formatLeasePrice,
   formatNumber,
+  formatOpenHouse,
   formatPrice,
 } from "@/lib/utils/format";
 
@@ -85,13 +86,23 @@ export function resolvePropertyType(
   structureType: string | null | undefined,
   attached: boolean | null | undefined,
 ): { label: string | null; uiType: UiPropertyType | null } {
-  const structure = (structureType ?? "").trim().toLowerCase();
-  if (structure === "apartment") return { label: "Condo", uiType: "Condo" };
-  if (structure.startsWith("row")) return { label: "Townhome", uiType: "Townhome" };
+  // DDF lists can arrive joined ("House, Row / Townhouse"); the first wins.
+  const raw = (structureType ?? "").split(",")[0]?.trim() ?? "";
+  const structure = raw.toLowerCase();
+  if (structure.includes("apartment")) return { label: "Condo", uiType: "Condo" };
+  if (structure.startsWith("row") || structure.includes("townhouse")) {
+    return { label: "Townhome", uiType: "Townhome" };
+  }
   if (structure === "house") {
     return attached ? { label: "Semi-Detached", uiType: "Semi-Detached" } : { label: "Detached", uiType: "Detached" };
   }
-  return normalizePropertyType(subType);
+  // A specific structure (Duplex, Triplex, Mobile Home, ...) beats DDF's
+  // generic "Single Family" sub-type, which would otherwise read "Detached".
+  const sub = normalizePropertyType(subType);
+  if (raw && (!subType || /single\s?family/i.test(subType))) {
+    return { label: titleCase(raw), uiType: null };
+  }
+  return sub;
 }
 
 /** Maps a UI type back to a regex for client-side filtering (see API_GAPS G1). */
@@ -128,8 +139,13 @@ export function statusLabel(status: PropertyStatus): string {
 }
 
 /**
- * Exact sqft, else DDF min/max band floor, else a number mentioned in remarks
- * ("560 Sqft"). Returns null rather than inventing a value.
+ * Exact sqft, else the DDF/TRREB min/max band, else a number mentioned in
+ * remarks ("560 Sqft"). Returns null rather than inventing a value.
+ *
+ * The backend copies the band floor into `living_area` (valuation sizes on
+ * it), so living_area === living_area_minimum with a larger maximum is a
+ * band, not a measurement: it is labelled "1,500–2,000 sq ft" and flagged
+ * `isRange` so nothing computes a price per sq ft from the floor.
  */
 export function resolveSqft(raw: {
   building_area_total?: string | null;
@@ -138,28 +154,34 @@ export function resolveSqft(raw: {
   living_area_maximum?: string | null;
   above_grade_finished_area?: string | null;
   public_remarks?: string | null;
-}): { sqft: number | null; sqftLabel: string | null } {
-  const exact =
-    toNumber(raw.building_area_total) ??
-    toNumber(raw.living_area) ??
-    toNumber(raw.above_grade_finished_area);
-  if (exact && exact > 0) {
-    return { sqft: exact, sqftLabel: `${formatNumber(exact)} sq ft` };
-  }
-
+}): { sqft: number | null; sqftLabel: string | null; isRange: boolean } {
   const min = toNumber(raw.living_area_minimum);
   const max = toNumber(raw.living_area_maximum);
-  if (min && max && min > 0 && max > 0 && min !== max) {
+  const isBand = Boolean(min && max && min > 0 && max > min);
+  const living = toNumber(raw.living_area);
+  const livingIsBandFloor = isBand && living !== null && living === min;
+
+  const exact =
+    toNumber(raw.building_area_total) ??
+    (livingIsBandFloor ? null : living) ??
+    toNumber(raw.above_grade_finished_area);
+  if (exact && exact > 0) {
+    return { sqft: exact, sqftLabel: `${formatNumber(exact)} sq ft`, isRange: false };
+  }
+
+  if (isBand && min && max) {
     return {
       sqft: min,
       sqftLabel: `${formatNumber(min)}–${formatNumber(max)} sq ft`,
+      isRange: true,
     };
   }
   if (min && min > 0) {
-    return { sqft: min, sqftLabel: `${formatNumber(min)} sq ft` };
+    // "5000+" band: a floor, not a measurement.
+    return { sqft: min, sqftLabel: `${formatNumber(min)}+ sq ft`, isRange: true };
   }
   if (max && max > 0) {
-    return { sqft: max, sqftLabel: `${formatNumber(max)} sq ft` };
+    return { sqft: max, sqftLabel: `Under ${formatNumber(max)} sq ft`, isRange: true };
   }
 
   const fromRemarks = raw.public_remarks?.match(
@@ -168,11 +190,11 @@ export function resolveSqft(raw: {
   if (fromRemarks?.[1]) {
     const n = toNumber(fromRemarks[1].replace(/,/g, ""));
     if (n && n > 0 && n < 100_000) {
-      return { sqft: n, sqftLabel: `${formatNumber(n)} sq ft` };
+      return { sqft: n, sqftLabel: `${formatNumber(n)} sq ft`, isRange: false };
     }
   }
 
-  return { sqft: null, sqftLabel: null };
+  return { sqft: null, sqftLabel: null, isRange: false };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -207,7 +229,13 @@ function deriveBadge(
     if (raw.has_livestream === true || livestreamUrl) {
       return { label: "Livestream", tone: "livestream" };
     }
-    return { label: "Open House", tone: "openHouse" };
+    // "Open Sun 1:30 p.m." — the badge is only useful if it says when.
+    const when = formatOpenHouse(
+      raw.next_open_house?.start,
+      raw.next_open_house?.end,
+      "short",
+    );
+    return { label: when ? `Open ${when}` : "Open House", tone: "openHouse" };
   }
 
   const drop = priceDropPercent(raw);
@@ -421,7 +449,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
 
   // building_area_total is the RESO primary; fall through LivingArea, the
   // DDF min/max band, above-grade, then a sqft mention in public remarks.
-  const { sqft } = resolveSqft(raw);
+  const { sqft, sqftLabel, isRange: sqftIsRange } = resolveSqft(raw);
   const kindBadge = inventoryBadge(raw, inventoryKind);
   const listingKey =
     raw.listing_key?.trim() ||
@@ -490,6 +518,8 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
       null,
     uiType: isLease ? "Rental" : uiType,
     sqft,
+    sqftLabel,
+    sqftIsRange,
     status,
     badge: kindBadge ?? deriveBadge(raw, status),
     isFeatured:
@@ -615,25 +645,34 @@ export function deriveRentalItems(
   return titleCase(text);
 }
 
-/** Always keep the row; missing MLS values render as "-". */
-function fact(label: string, value: string | number | null | undefined): PropertyFact {
-  if (value === null || value === undefined) return { label, value: "-" };
+/** A row only when the feed has a value; empty facts are left out, not "-". */
+function fact(label: string, value: string | number | null | undefined): PropertyFact | null {
+  if (value === null || value === undefined) return null;
   const text = String(value).trim();
-  if (!text || text === EMPTY || text === "-") return { label, value: "-" };
+  if (!text || text === EMPTY || text === "-") return null;
   return { label, value: text };
 }
 
 function groupColumns(
   title: string,
-  left: PropertyFact[],
-  right: PropertyFact[],
+  leftRows: Array<PropertyFact | null>,
+  rightRows: Array<PropertyFact | null>,
 ) {
+  const left = leftRows.filter((row): row is PropertyFact => row !== null);
+  const right = rightRows.filter((row): row is PropertyFact => row !== null);
   return {
     title,
     left,
     right,
     facts: [...left, ...right],
   };
+}
+
+/** DDF ListingURL arrives without a scheme ("www.realtor.ca/real-estate/…"). */
+function realtorListingUrl(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  return httpUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
 }
 
 function trimRoomDim(value: string | null | undefined): string | null {
@@ -1013,23 +1052,8 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     (typeof raw.laundry_level === "string" && raw.laundry_level.trim()) ||
     titleCase(raw.laundry_features) ||
     deriveLaundryLevel(raw.rooms);
-  const lotLabel =
-    (typeof raw.lot_size === "string" && raw.lot_size.trim()) ||
-    (typeof raw.lot_size_dimensions === "string" && raw.lot_size_dimensions.trim()) ||
-    null;
-  // Sale listings leave out cross street, possession, legal description and
-  // PIN by request; rentals still show them when the feed has them.
-  const saleHidden = !summary.isLease;
-  const crossStreet =
-    (typeof raw.cross_street === "string" && raw.cross_street.trim()) || null;
-  const possession =
-    (typeof raw.possession === "string" && raw.possession.trim()) || null;
-  const legalDescription =
-    (typeof raw.tax_legal_description === "string" &&
-      raw.tax_legal_description.trim()) ||
-    null;
-  const parcelNumber =
-    (typeof raw.parcel_number === "string" && raw.parcel_number.trim()) || null;
+  // Lot, cross street, possession, legal description and PIN are left off the
+  // detail page for every transaction type, by request.
   const parkingDriveSpaces =
     parkingSpacesLabel(raw.parking_drive_spaces) ||
     parkingSpacesLabel(raw.open_parking_spaces) ||
@@ -1094,7 +1118,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
 
   // Listing Details — Overview / More details columns match the mockup order.
   // Missing values show "-" (temporary; omit-empty can be restored later).
-  const factGroups = [
+  const allGroups = [
     groupColumns(
       "Overview",
       [
@@ -1123,7 +1147,6 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
           "Lot frontage",
           lotFrontage ? `${formatNumber(lotFrontage)} ft` : null,
         ),
-        fact("Lot", lotLabel),
         fact("Original list price", originalListLabel),
         fact("Fronting on", frontingOn),
         fact("Square feet above ground", aboveGradeLabel),
@@ -1142,7 +1165,6 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Exterior", exteriorLabel),
         fact("Fireplace", fireplaceLabel),
         fact("Laundry level", laundryLabel),
-        ...(saleHidden ? [] : [fact("Cross street", crossStreet), fact("Possession", possession)]),
         fact("Water", titleCase(raw.water_source)),
         fact("Heating", titleCase(raw.heating)),
       ],
@@ -1171,12 +1193,12 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Parking drive spaces", parkingDriveSpaces),
         fact("Pool", poolLabel),
         fact("Under contract", rentalItems),
-        ...(saleHidden ? [] : [fact("Legal description", legalDescription), fact("PIN", parcelNumber)]),
         fact("Sewer", titleCase(raw.sewer)),
         fact("Cooling", titleCase(raw.cooling)),
       ],
     ),
   ];
+  const factGroups = allGroups.filter((group) => group.facts.length > 0);
 
   const features = collectFeatures(raw);
 
@@ -1225,6 +1247,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     features,
     factGroups,
     virtualTourUrl: httpUrl(raw.virtual_tour_url),
+    realtorUrl: realtorListingUrl(raw.listing_url),
   };
 }
 

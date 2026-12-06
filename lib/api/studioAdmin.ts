@@ -404,6 +404,8 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   floors: string;
   parking: string;
   locker: string;
+  garage: string;
+  lotSize: string;
   maintenanceFees: number | null;
   interiorAreaSqft: number | null;
   availableFrom: string | null;
@@ -412,6 +414,7 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   occupancyDate: string | null;
   originalPurchasePrice: number | null;
   depositPaid: number | null;
+  signingAmount: number | null;
   contactPhone: string;
   consentToAdvertise: boolean;
   ownershipConfirmed: boolean;
@@ -474,6 +477,8 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
     floors: text(raw.floors),
     parking: text(raw.parking),
     locker: text(raw.locker),
+    garage: text(raw.garage),
+    lotSize: text(raw.lot_size),
     maintenanceFees: toNumber(raw.maintenance_fees as string | number | null),
     interiorAreaSqft: toNumber(raw.interior_area_sqft as string | number | null),
     availableFrom: orNull(raw.available_from),
@@ -482,6 +487,7 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
     occupancyDate: orNull(raw.occupancy_date),
     originalPurchasePrice: toNumber(raw.original_purchase_price as string | number | null),
     depositPaid: toNumber(raw.deposit_paid as string | number | null),
+    signingAmount: toNumber(raw.signing_amount as string | number | null),
     contactPhone: text(raw.contact_phone),
     consentToAdvertise: Boolean(raw.consent_to_advertise),
     ownershipConfirmed: Boolean(raw.ownership_confirmed),
@@ -599,6 +605,8 @@ export type SubmissionEditInput = Partial<{
   floors: string;
   parking: string;
   locker: string;
+  garage: string;
+  lot_size: string;
   maintenance_fees: number | null;
   interior_area_sqft: number | null;
   asking_price: number | null;
@@ -611,6 +619,7 @@ export type SubmissionEditInput = Partial<{
   original_purchase_price: number | null;
   deposit_paid: number | null;
   assignment_fee: number | null;
+  signing_amount: number | null;
   contact_name: string;
   contact_email: string;
   contact_phone: string;

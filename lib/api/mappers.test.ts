@@ -223,13 +223,30 @@ describe("resolveSqft", () => {
   it("uses the DDF living-area band when exact sqft is missing", () => {
     expect(
       resolveSqft({ living_area_minimum: "800", living_area_maximum: "899" }),
-    ).toEqual({ sqft: 800, sqftLabel: "800–899 sq ft" });
+    ).toEqual({ sqft: 800, sqftLabel: "800–899 sq ft", isRange: true });
+  });
+
+  it("treats living_area equal to the band floor as a band, not a measurement", () => {
+    // The backend copies the floor into living_area for valuation.
+    expect(
+      resolveSqft({
+        living_area: "1500.00",
+        living_area_minimum: "1500.00",
+        living_area_maximum: "2000.00",
+      }),
+    ).toEqual({ sqft: 1500, sqftLabel: "1,500–2,000 sq ft", isRange: true });
+  });
+
+  it("keeps an exact living area", () => {
+    expect(
+      resolveSqft({ living_area: "1640", living_area_minimum: "1500", living_area_maximum: "2000" }),
+    ).toEqual({ sqft: 1640, sqftLabel: "1,640 sq ft", isRange: false });
   });
 
   it("reads sqft from public remarks as a last resort", () => {
     expect(
       resolveSqft({ public_remarks: "One Bedroom + 1 Locker, 560 Sqft Condo With Balcony" }),
-    ).toEqual({ sqft: 560, sqftLabel: "560 sq ft" });
+    ).toEqual({ sqft: 560, sqftLabel: "560 sq ft", isRange: false });
   });
 });
 
@@ -380,10 +397,11 @@ describe("mapPropertyDetail listing fields", () => {
     expect(detail.features).toEqual([]);
     expect(detail.inclusionsList).toEqual(expect.arrayContaining(["Fridge", "Stove"]));
     expect(detail.propertySubType).toBe("Condo Apartment");
-    // Missing MLS fields currently render as "-" (temporary).
-    expect(facts["POTL monthly fee"]).toBe("-");
-    expect(facts["Lot depth"]).toBe("-");
-    expect(facts["Listing brokerage"]).toBe("-");
+    // Fields the feed does not carry are left out, not shown as "-".
+    expect(facts).not.toHaveProperty("POTL monthly fee");
+    expect(facts).not.toHaveProperty("Lot depth");
+    expect(facts).not.toHaveProperty("Listing brokerage");
+    expect(Object.values(facts)).not.toContain("-");
     vi.useRealTimers();
   });
 
@@ -410,8 +428,8 @@ describe("mapPropertyDetail listing fields", () => {
     );
     expect(facts["Year built"]).toBe("2022");
     expect(facts["Approx. age"]).toBe("4 years");
-    expect(facts["Unit #"]).toBe("-");
-    expect(facts["Maintenance"]).toBe("-");
+    expect(facts).not.toHaveProperty("Unit #");
+    expect(facts).not.toHaveProperty("Maintenance");
     vi.useRealTimers();
   });
 
@@ -707,8 +725,8 @@ describe("mapPropertyDetail listing fields", () => {
     expect(facts["Number of kitchens"]).toBe("1");
     expect(facts["Listing brokerage"]).toBe("Royal LePage");
     expect(facts["Original list price"]).toBe("$949,000");
-    expect(facts["Lot"]).toBe("40 x 98.5 FT");
-    // Hidden on sale listings by request.
+    // Hidden on every listing type by request.
+    expect(facts["Lot"]).toBeUndefined();
     expect(facts["Cross street"]).toBeUndefined();
     expect(facts["Possession"]).toBeUndefined();
     expect(facts["Legal description"]).toBeUndefined();
@@ -718,6 +736,31 @@ describe("mapPropertyDetail listing fields", () => {
     expect(detail.rooms[0]?.notes).toBe("Laminate");
     expect(detail.rooms[0]?.dimensionsM).toBe("5.4 × 5.1 m");
     expect(detail.washroomInfo).toHaveLength(2);
+  });
+
+  it("hides lot, cross street, possession, legal description and PIN on rentals too", () => {
+    const detail = mapPropertyDetail({
+      listing_key: "30292596",
+      listing_id: "C1234567",
+      list_price: null,
+      lease_amount: "2800",
+      transaction_type: "For Lease",
+      standard_status: "Active",
+      property_sub_type: "Condo Apartment",
+      city: "Toronto",
+      unparsed_address: "1 Example Street",
+      lot_size: "40 x 98.5 FT",
+      cross_street: "Yonge / Bloor",
+      possession: "Immediate",
+      tax_legal_description: "PLAN 123 LOT 4",
+      parcel_number: "123450001",
+      media: [],
+      rooms: [],
+    } as unknown as BackendPropertyDetail);
+    const labels = detail.factGroups.flatMap((g) => g.facts.map((f) => f.label));
+    for (const label of ["Lot", "Cross street", "Possession", "Legal description", "PIN"]) {
+      expect(labels).not.toContain(label);
+    }
   });
 
   it("derives living_area_range from min/max when alias is blank", () => {
