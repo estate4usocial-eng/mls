@@ -11,6 +11,7 @@ export const SECTION_IDS = [
   "propertyTypes",
   "newPrecon",
   "newAssignments",
+  "brokerageListings",
   "todaysNew",
   "highReturn",
   "marketDeals",
@@ -130,6 +131,12 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     label: "New assignments",
     summary:
       "Heading and View all link (8 cards). Assignments pinned on their review page lead by position; the newest approved assignments fill the rest. View all opens Homes with Assignments selected.",
+    canHide: true,
+  },
+  brokerageListings: {
+    label: "Brokerage listings",
+    summary:
+      "Heading and View all link (up to 10 cards). Published listings from Brokerage listings, featured ones first, then the most recently updated. View all opens /brokerage-listings. Hidden when nothing is published.",
     canHide: true,
   },
   todaysNew: {

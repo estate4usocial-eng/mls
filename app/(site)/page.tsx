@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { AlertsCta } from "@/components/home/AlertsCta";
 import { Hero } from "@/components/home/Hero";
+import { BrokerageListings } from "@/components/home/sections/BrokerageListings";
 import { BuyersIncentives } from "@/components/home/sections/BuyersIncentives";
 import { DailyNews } from "@/components/home/sections/DailyNews";
 import { FeaturedListings } from "@/components/home/sections/FeaturedListings";
@@ -107,6 +108,12 @@ function HomeBlock({ section }: { section: SiteSection }) {
       return (
         <Live fallback={<RailFallback title="New Assignments" />}>
           <NewAssignments content={content} />
+        </Live>
+      );
+    case "brokerageListings":
+      return (
+        <Live fallback={null}>
+          <BrokerageListings content={content} />
         </Live>
       );
     case "todaysNew":

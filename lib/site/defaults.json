@@ -184,6 +184,16 @@
         }
       },
       {
+        "id": "brokerageListings",
+        "visible": true,
+        "content": {
+          "eyebrow": "Exclusive to HomeAtlas",
+          "title": "Brokerage Listings",
+          "actionLabel": "View all",
+          "actionHref": "/brokerage-listings"
+        }
+      },
+      {
         "id": "todaysNew",
         "visible": true,
         "content": {

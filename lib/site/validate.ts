@@ -220,6 +220,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
   if (
     id === "newPrecon" ||
     id === "newAssignments" ||
+    id === "brokerageListings" ||
     id === "todaysNew"
   ) {
     rail();
