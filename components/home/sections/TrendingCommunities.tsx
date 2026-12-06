@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { communityImage } from "@/components/communities/CommunityCard";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { ScrollRail } from "@/components/ui/ScrollRail";
 import { Section } from "@/components/ui/Section";
 import { Skeleton } from "@/components/ui/States";
 import { getCommunityImages } from "@/lib/api/home";
@@ -64,7 +65,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
         href: textOf(content, "actionHref", SECTION.action.href),
       }}
     >
-      <ul className={RAIL}>
+      <ScrollRail label="Trending communities" listClassName="gap-5 pb-2">
         {trending.map((row) => {
           const image = communityImage(row.city, communityImages);
           return (
@@ -110,7 +111,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
             </li>
           );
         })}
-      </ul>
+      </ScrollRail>
     </Section>
   );
 }
