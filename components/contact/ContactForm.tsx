@@ -113,10 +113,10 @@ export function ContactForm() {
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-surface border border-line bg-surface p-5 shadow-card sm:p-8"
+      className="space-y-6 rounded-surface border border-line bg-surface p-5 shadow-[0_24px_60px_-20px_rgba(15,27,45,0.28)] sm:p-8 lg:p-10"
     >
-      <div>
-        <h2 className="text-h2 text-ink">Contact form</h2>
+      <div className="border-b border-line pb-5">
+        <h2 className="text-h2 text-ink">Send us a message</h2>
         <p className="mt-1 text-small text-ink-muted">
           Fields marked <span className="text-negative">*</span> are required.
         </p>
@@ -128,7 +128,7 @@ export function ContactForm() {
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" htmlFor="contact-name">
           <Input id="contact-name" name="name" autoComplete="name" defaultValue={user?.name ?? ""} />
         </Field>
@@ -159,7 +159,7 @@ export function ContactForm() {
         </Field>
         <fieldset className="space-y-1.5">
           <legend className="text-small font-medium text-ink">Contact me by</legend>
-          <div className="flex h-11 items-center gap-5">
+          <div className="flex h-11 items-center gap-5 rounded-control border border-line bg-surface-alt px-4">
             {(["email", "phone"] as const).map((method) => (
               <label key={method} className="inline-flex cursor-pointer items-center gap-2 text-small text-ink">
                 <input
@@ -181,7 +181,7 @@ export function ContactForm() {
         <Textarea
           id="contact-message"
           name="message"
-          rows={5}
+          rows={4}
           placeholder="Tell us what you're looking for, or ask us anything."
         />
       </Field>
@@ -191,7 +191,7 @@ export function ContactForm() {
           I am a<span className="ml-0.5 text-negative" aria-hidden="true">*</span>{" "}
           <span className="font-normal text-ink-muted">(choose up to {MAX_ROLES})</span>
         </legend>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {ROLES.map((role) => {
             const active = roles.includes(role.key);
             return (
@@ -201,7 +201,7 @@ export function ContactForm() {
                 aria-pressed={active}
                 onClick={() => toggleRole(role.key)}
                 className={cn(
-                  "h-11 rounded-control border text-small font-semibold uppercase tracking-[0.06em] transition-colors",
+                  "h-11 rounded-control border text-small font-semibold transition-colors",
                   active
                     ? "border-navy bg-navy text-white"
                     : "border-line bg-surface-alt text-ink hover:border-navy/50",
@@ -237,9 +237,12 @@ export function ContactForm() {
         </span>
       </label>
 
-      <Button type="submit" variant="primary" loading={submit.isPending} className="w-full sm:w-auto sm:px-10">
-        Submit
-      </Button>
+      <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-caption text-ink-muted">We reply within one business day.</p>
+        <Button type="submit" variant="primary" size="lg" loading={submit.isPending} className="w-full sm:w-auto sm:px-10">
+          Send message
+        </Button>
+      </div>
     </form>
   );
 }
