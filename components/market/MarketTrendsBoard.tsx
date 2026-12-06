@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, Info } from "lucide-react";
-import { DaysOnMarketChart, SalesListingsChart } from "@/components/market/InsightCharts";
+import { DaysOnMarketTrend, PriceVolumeChart, SoldNewChart } from "@/components/market/MarketCharts";
 import { MarketFilterBar } from "@/components/market/MarketFilterBar";
 import {
   BalanceGauge,
@@ -16,7 +16,6 @@ import {
   SoldGate,
   type CompareCity,
 } from "@/components/market/MarketSections";
-import { TrendChart } from "@/components/market/TrendChart";
 import { WatchAreaButton } from "@/components/market/WatchAreaButton";
 import { PendingContent, PendingLink } from "@/components/navigation/PendingNavigation";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -327,19 +326,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
                 </Panel>
               ) : (
                 <Panel>
-                  <TrendChart
-                    key={`median-${range.key}-${soldMonths.length}-${soldMonths[0]?.month}`}
-                    label="Median sold price"
-                    detailLabel="Homes sold"
-                    dots="none"
-                    series={soldMonths.map((month) => ({
-                      month: month.month,
-                      value: month.medianSoldPrice,
-                      daysOnMarket: month.avgDaysOnMarket,
-                      propertyDaysOnMarket: month.avgPropertyDaysOnMarket ?? month.avgDaysOnMarket,
-                      detail: month.unitsSold,
-                    }))}
-                  />
+                  <PriceVolumeChart key={`price-${range.key}-${soldMonths.length}`} months={soldMonths} />
                   <details className="group mt-5 rounded-xl border border-line">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">
                       Month-by-month figures
@@ -349,10 +336,9 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
                       <MonthlyTable title={scopeTitle} rows={[...soldMonths].reverse()} />
                     </div>
                   </details>
-                  <p className="mt-3 text-[12px] text-ink-muted">
-                    Days on market counts from listing to sale. Property days on market keeps counting when a home is
-                    taken off and quickly relisted.{sold.stale ? " These figures may be a few hours old." : ""}
-                  </p>
+                  {sold.stale ? (
+                    <p className="mt-3 text-[12px] text-ink-muted">These figures may be a few hours old.</p>
+                  ) : null}
                 </Panel>
               )}
             </MarketSection>
@@ -380,7 +366,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
                   {activityQuery.isPending && (soldLocked || soldLoading) ? (
                     <Skeleton className="h-56 rounded-xl" />
                   ) : (
-                    <SalesListingsChart
+                    <SoldNewChart
                       key={`sales-${range.key}-${chartRows.length}`}
                       rows={chartRows}
                       note={
@@ -402,7 +388,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
                     ) : soldUnavailable ? (
                       <p className="text-small text-ink-muted">Days on market are temporarily unavailable.</p>
                     ) : (
-                      <DaysOnMarketChart key={`dom-${range.key}-${domRows.length}`} rows={domRows} />
+                      <DaysOnMarketTrend key={`dom-${range.key}-${domRows.length}`} rows={domRows} />
                     )}
                   </Panel>
                 ) : null}
