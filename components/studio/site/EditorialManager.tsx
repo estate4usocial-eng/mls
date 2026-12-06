@@ -211,8 +211,12 @@ export function EditorialManager({
       });
       return toRows(data.results ?? [], idKey);
     }
+    // staleTime 0: right after a save the cached list is the pre-save one, and
+    // the app-wide 3-minute staleTime would hand it back and undo the edit on
+    // screen until a manual reload.
     const data = await queryClient.fetchQuery({
       queryKey: keys.editorial(resource),
+      staleTime: 0,
       queryFn: ({ signal }) =>
         fetchJson<EditorialBody>(`/api/studio/editorial/${resource}`, {
           signal,
@@ -221,6 +225,11 @@ export function EditorialManager({
         }),
     });
     return toRows(data.results ?? [], idKey);
+  }
+
+  /** The homepage's own cached copy (["home", "incentives"] / ["home", "partners"]). */
+  function refreshPublicCopies() {
+    void queryClient.invalidateQueries({ queryKey: ["home", resource] });
   }
 
   async function save(item: EditorialRow) {
@@ -244,6 +253,7 @@ export function EditorialManager({
         return next;
       });
       setItems(latest);
+      refreshPublicCopies();
       feedback.toast("Saved changes.");
       setOpenId(null);
     } catch (caught) {
@@ -275,6 +285,7 @@ export function EditorialManager({
       setItems(latest);
       setCreating(false);
       setCreateDirty(false);
+      refreshPublicCopies();
       feedback.toast("Created.");
     } catch (caught) {
       const message = errorMessage(caught, "Could not create that.");
@@ -303,6 +314,7 @@ export function EditorialManager({
       });
       setItems(latest);
       if (openId === item.saveId) setOpenId(null);
+      refreshPublicCopies();
       feedback.toast("Item removed.");
     } catch (caught) {
       const message = errorMessage(caught, "Could not delete that.");

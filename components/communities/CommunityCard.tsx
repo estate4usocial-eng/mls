@@ -1,4 +1,8 @@
+"use client";
+
+import { Lock } from "lucide-react";
 import { LinkButton } from "@/components/ui/Button";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { Skeleton } from "@/components/ui/States";
 import { communities as sampleCommunities } from "@/lib/home/sampleData";
@@ -24,6 +28,12 @@ export function communityImage(
 }
 
 /**
+ * Where the 90-day sold summary stands. It loads after the active stats (a
+ * slower AMPRE query), so the card shows a shimmer instead of a misleading dash.
+ */
+export type SoldState = "loading" | "ready" | "locked" | "failed";
+
+/**
  * Communities grid card: photo with the city name, active inventory and
  * asking price, the 90-day sold summary, then View Listings / Sold Data.
  *
@@ -34,11 +44,14 @@ export function CommunityCard({
   city,
   image,
   stats,
+  soldState = "ready",
 }: {
   city: string;
   image: string | undefined;
   stats: CityCatalogStat | null;
+  soldState?: SoldState;
 }) {
+  const { openAuth } = useAuth();
   // The mean only arrives from newer backends; fall back to the median rather
   // than calling a median an average.
   const price = stats?.meanListPrice ?? stats?.medianListPrice ?? null;
@@ -78,14 +91,38 @@ export function CommunityCard({
           <StatTile value={price ? formatPriceCompact(price) : EMPTY} label={priceLabel} />
         </dl>
 
-        <dl className="mt-5 space-y-2 border-t border-line pt-4 text-small">
+        <dl className="mt-5 min-h-13 space-y-2 border-t border-line pt-4 text-small" aria-busy={soldState === "loading"}>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-ink-muted">Sold last 90 days</dt>
             <dd className="font-medium text-ink">
-              {sold ? `${formatNumber(sold)} ${sold === 1 ? "home" : "homes"}` : EMPTY}
+              {soldState === "loading" ? (
+                <Skeleton className="inline-block h-4 w-20 align-middle" />
+              ) : soldState === "locked" ? (
+                <button
+                  type="button"
+                  onClick={() => openAuth("login")}
+                  className="inline-flex items-center gap-1 text-small font-medium text-navy underline-offset-2 hover:underline"
+                >
+                  <Lock className="size-3.5" aria-hidden />
+                  Sign in to view
+                </button>
+              ) : soldState === "failed" ? (
+                <span className="font-normal text-ink-muted">Unavailable</span>
+              ) : sold !== null ? (
+                `${formatNumber(sold)} ${sold === 1 ? "home" : "homes"}`
+              ) : (
+                EMPTY
+              )}
             </dd>
           </div>
-          {sold && soldPrice ? (
+          {soldState === "loading" ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-muted">Avg. sold price</dt>
+              <dd>
+                <Skeleton className="inline-block h-4 w-14 align-middle" />
+              </dd>
+            </div>
+          ) : soldState === "ready" && sold && soldPrice ? (
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-ink-muted">{soldPriceLabel}</dt>
               <dd className="font-medium text-ink">{formatPriceCompact(soldPrice)}</dd>

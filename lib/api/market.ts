@@ -420,6 +420,54 @@ export async function getBulkCatalogStats(
   }));
 }
 
+/** 90-day sold summary per city, fetched apart from the fast active stats. */
+export interface BulkSoldSummary {
+  rows: CityCatalogStat[];
+  /** The viewer must sign in to see sold figures (VOW rules). */
+  locked: boolean;
+  /** AMPRE's sold query failed; the figures are unknown, not zero. */
+  failed: boolean;
+}
+
+/**
+ * The sold half of `catalog-stats/bulk/`. The sold figures come from a slower
+ * AMPRE query, so pages load active stats first (`includeSold: false`) and
+ * call this next, showing the sold row as "loading" until it answers.
+ */
+export async function getBulkSoldSummary(
+  cities: string[],
+  options: RequestOptions = {},
+): Promise<BulkSoldSummary> {
+  if (!cities.length) return { rows: [], locked: false, failed: false };
+  const data = await apiFetch<{
+    results?: Array<{
+      city?: string;
+      active_count?: number;
+      median_list_price?: number | null;
+      mean_list_price?: number | null;
+      sold_count_90d?: number | null;
+      avg_sold_price_90d?: number | null;
+      median_sold_price_90d?: number | null;
+    }>;
+    sold_locked?: boolean;
+    sold_error?: string;
+  }>(`${MLS}/catalog-stats/bulk/`, { ...options, params: { cities: cities.join(",") } });
+
+  return {
+    locked: Boolean(data.sold_locked),
+    failed: Boolean(data.sold_error),
+    rows: (data.results ?? []).map((row) => ({
+      city: row.city ?? "",
+      activeCount: row.active_count ?? 0,
+      medianListPrice: num(row.median_list_price),
+      meanListPrice: num(row.mean_list_price),
+      soldCount90d: num(row.sold_count_90d),
+      avgSoldPrice90d: num(row.avg_sold_price_90d),
+      medianSoldPrice90d: num(row.median_sold_price_90d),
+    })),
+  };
+}
+
 /**
  * Active listing counts per residential home type for a city (and optional
  * community). Always returns Detached / Semi-detached / Freehold townhouse /
