@@ -61,6 +61,10 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
           message: `Hi, I'd like to be connected with one of your trusted ${c.title.toLowerCase()}.`,
         }));
 
+  // Once any partner has a photo, every card gets the media area so the grid
+  // stays even; cards without one show a tinted panel with their glyph.
+  const withMedia = items.some((item) => item.imageUrl);
+
   return (
     <section className="bg-surface py-10 sm:py-14 lg:py-16">
       <div className="container-page">
@@ -84,6 +88,11 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
               key={item.key}
               className="group flex flex-col overflow-hidden rounded-control border border-line transition-all hover:border-gold/30 hover:shadow-card-hover"
             >
+              {withMedia && !item.imageUrl ? (
+                <div className="grid aspect-[16/9] shrink-0 place-items-center bg-linear-to-br from-surface-alt to-gold/10">
+                  <ConnectionGlyph icon={item.icon} className="size-12 text-gold" />
+                </div>
+              ) : null}
               {item.imageUrl ? (
                 <div className="relative aspect-[16/9] shrink-0 overflow-hidden bg-surface-alt">
                   <SafeImage
@@ -99,8 +108,8 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
                 </div>
               ) : null}
               <div className="flex flex-1 flex-col p-6">
-              {item.imageUrl ? null : <ConnectionGlyph icon={item.icon} className="text-gold" />}
-              <p className={item.imageUrl ? "text-eyebrow uppercase text-ink-subtle" : "mt-4 text-eyebrow uppercase text-ink-subtle"}>
+              {withMedia ? null : <ConnectionGlyph icon={item.icon} className="text-gold" />}
+              <p className={withMedia ? "text-eyebrow uppercase text-ink-subtle" : "mt-4 text-eyebrow uppercase text-ink-subtle"}>
                 {item.category}
               </p>
               <h3 className="mt-1 text-h3 text-ink">{item.title}</h3>
