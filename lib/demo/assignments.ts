@@ -27,14 +27,32 @@ function photos(start: number): string[] {
   return [0, 1, 2].map((offset) => shot(GALLERY[(start + offset) % GALLERY.length]!));
 }
 
+type DetailFields =
+  | "ownershipTitle"
+  | "storeys"
+  | "floors"
+  | "parking"
+  | "locker"
+  | "maintenanceFees"
+  | "depositPaid"
+  | "assignmentFee";
+
 function sample(
-  listing: Omit<PublicListing, "purpose" | "province" | "addressLine2" | "preconProjectId" | "photos"> & {
+  listing: Omit<PublicListing, "purpose" | "province" | "addressLine2" | "preconProjectId" | "photos" | DetailFields> & {
     photoStart: number;
     addressLine2?: string;
-  },
+  } & Partial<Pick<PublicListing, DetailFields>>,
 ): PublicListing {
   const { photoStart, addressLine2 = "", ...rest } = listing;
   return {
+    ownershipTitle: "",
+    storeys: null,
+    floors: "",
+    parking: "",
+    locker: "",
+    maintenanceFees: null,
+    depositPaid: null,
+    assignmentFee: null,
     ...rest,
     purpose: "assignment",
     province: "ON",

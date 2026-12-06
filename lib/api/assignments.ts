@@ -36,6 +36,16 @@ export interface PublicListing {
   projectName: string;
   builderName: string;
   occupancyDate: string | null;
+  /** "Freehold", "Condo"… as the seller entered it. */
+  ownershipTitle: string;
+  storeys: number | null;
+  floors: string;
+  parking: string;
+  locker: string;
+  maintenanceFees: number | null;
+  /** Public since the assignment page redesign; the original price stays private. */
+  depositPaid: number | null;
+  assignmentFee: number | null;
   preconProjectId: number | null;
   publishedAt: string | null;
   photos: string[];
@@ -96,6 +106,14 @@ export function mapPublicListing(row: Record<string, unknown>): PublicListing {
     projectName: str(row.project_name),
     builderName: str(row.builder_name),
     occupancyDate: str(row.occupancy_date) || null,
+    ownershipTitle: str(row.ownership_title),
+    storeys: toNumber(row.storeys),
+    floors: str(row.floors),
+    parking: str(row.parking),
+    locker: str(row.locker),
+    maintenanceFees: toNumber(row.maintenance_fees),
+    depositPaid: toNumber(row.deposit_paid),
+    assignmentFee: toNumber(row.assignment_fee),
     preconProjectId: toNumber(row.precon_property),
     publishedAt: str(row.published_at) || null,
     photos: media.map((item) => absoluteMediaUrl(str(item.file_url))).filter(Boolean),

@@ -409,7 +409,10 @@ function AssignmentFields({ form, errors, set }: StepProps) {
           />
         </ListField>
       </div>
-      <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+      <p className="border-t border-line pt-4 text-caption text-ink-muted">
+        Deposit paid and assignment fee appear on your public listing. The original price stays private.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
         <ListField
           label="Original price"
           htmlFor={controlProps("original_purchase_price", errors).id}
