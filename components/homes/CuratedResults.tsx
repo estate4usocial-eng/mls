@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, PropertyGridSkeleton } from "@/components/ui/St
 import { compareProperties, searchProperties } from "@/lib/api/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { propertyPath } from "@/lib/seo/urls";
-import { curatedPath, type CuratedPage } from "@/lib/seo/curatedPages";
+import { curatedPath, curatedResultMode, type CuratedPage } from "@/lib/seo/curatedPages";
 import type { PropertySummary } from "@/lib/types/domain";
 
 const PAGE_SIZE = 12;
@@ -20,8 +20,10 @@ type ResultsPayload = {
 };
 
 /**
- * Curated `/homes/[slug]` results. Search / compare fetch in the browser via
- * `/api/mls/…` so Network shows JSON.
+ * Curated `/homes/[slug]` results. Depending on the page's mode: live filter
+ * results, the admin's pinned MLS® numbers, or pinned homes first followed
+ * by filter results. Search / compare fetch in the browser via `/api/mls/…`
+ * so Network shows JSON.
  */
 export function CuratedResults({
   page,
@@ -30,14 +32,16 @@ export function CuratedResults({
   page: CuratedPage;
   pageNumber: number;
 }) {
-  const listingKeys = page.listingKeys ?? [];
+  const mode = curatedResultMode(page);
+  const listingKeys = mode === "filter" ? [] : (page.listingKeys ?? []);
   const { data, isPending } = useMlsQuery<ResultsPayload>(
-    ["homes", page.slug, pageNumber, listingKeys.join(",")],
+    ["homes", page.slug, pageNumber, mode, listingKeys.join(",")],
     async () => {
+      const start = (pageNumber - 1) * PAGE_SIZE;
+      let pinned: PropertySummary[] = [];
       try {
-        if (listingKeys.length) {
-          const pinned = await loadPinnedListings(listingKeys);
-          const start = (pageNumber - 1) * PAGE_SIZE;
+        pinned = listingKeys.length ? visiblePins(await loadPinnedListings(listingKeys), page) : [];
+        if (mode === "pins") {
           return {
             items: pinned.slice(start, start + PAGE_SIZE),
             total: pinned.length,
@@ -45,17 +49,37 @@ export function CuratedResults({
             failed: false,
           };
         }
+        // Filter results continue after the pins: page N skips the pins
+        // already shown and asks the search for only the remaining slots.
+        const pinSlice = pinned.slice(start, start + PAGE_SIZE);
+        const slots = PAGE_SIZE - pinSlice.length;
         const result = await searchProperties(
-          { ...page.query, limit: PAGE_SIZE, offset: (pageNumber - 1) * PAGE_SIZE },
+          {
+            ...page.query,
+            // Still ask for one row when pins fill the page, for the total.
+            limit: Math.max(1, slots),
+            offset: Math.max(0, start - pinned.length),
+          },
           { revalidate: 600 },
         );
+        const pinnedIds = new Set(pinned.map((item) => item.id));
+        const fill = slots ? result.items.filter((item) => !pinnedIds.has(item.id)).slice(0, slots) : [];
         return {
-          items: result.items,
-          total: result.total,
+          items: [...pinSlice, ...fill],
+          total: pinned.length + result.total,
           approximate: result.approximate,
           failed: false,
         };
       } catch {
+        // Pins + filters: if only the search failed, still show the pins.
+        if (pinned.length) {
+          return {
+            items: pinned.slice(start, start + PAGE_SIZE),
+            total: pinned.length,
+            approximate: false,
+            failed: false,
+          };
+        }
         return { items: [], total: 0, approximate: false, failed: true };
       }
     },
@@ -81,8 +105,8 @@ export function CuratedResults({
       <EmptyState
         title="Nothing matches right now"
         description={
-          listingKeys.length
-            ? "None of the pinned MLS® numbers are available in the live feed right now."
+          mode === "pins"
+            ? "None of the pinned homes are available right now."
             : page.query.keywords
               ? "No current listings mention this in their description. New listings arrive daily, so check back soon."
               : "No current listings match. Try a nearby search."
@@ -130,6 +154,16 @@ export function CuratedResults({
       )}
     </>
   );
+}
+
+/**
+ * Pinned homes that are still on the market. A pinned for-sale home that
+ * sells (or a rental that leases) drops off by itself, except on pages that
+ * are about sold homes.
+ */
+export function visiblePins(pinned: PropertySummary[], page: Pick<CuratedPage, "query">): PropertySummary[] {
+  if (page.query.transaction === "sold") return pinned;
+  return pinned.filter((item) => item.status !== "sold" && item.status !== "leased");
 }
 
 /** Fetch pinned MLS® / listing keys and keep the admin's order; drop missing quietly. */

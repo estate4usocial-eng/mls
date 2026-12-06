@@ -11,6 +11,7 @@ import {
   Hash,
   Link2,
   Pin,
+  Layers,
   Plus,
   Search,
   Tags,
@@ -31,11 +32,15 @@ import {
   CURATED_GROUPS,
   CURATED_LISTING_KEYS_MAX,
   curatedPath,
+  curatedResultMode,
   normalizeListingKeys,
   type CuratedDocument,
   type CuratedGroup,
   type CuratedPage,
+  type CuratedResultMode,
 } from "@/lib/seo/curatedPages";
+import { useQuery } from "@tanstack/react-query";
+import { compareProperties } from "@/lib/api/properties";
 import type { ListingQuery } from "@/lib/types/domain";
 import { validateCurated, type FieldErrors } from "@/lib/site/validate";
 import { cn } from "@/lib/utils/cn";
@@ -278,7 +283,7 @@ function KeywordsForm({
   const stats = {
     live: pages.filter((p) => p.enabled !== false).length,
     hidden: pages.filter((p) => p.enabled === false).length,
-    pinned: pages.filter((p) => p.listingKeys !== undefined).length,
+    pinned: pages.filter((p) => curatedResultMode(p) !== "filter").length,
   };
 
   function onHandleDown(event: PointerEvent<HTMLElement>, index: number) {
@@ -410,7 +415,7 @@ function KeywordsForm({
                 const active = selected === index;
                 const issues = errorCount(index);
                 const pinCount = pinsOf(index).length;
-                const pinMode = page.listingKeys !== undefined;
+                const rowMode = curatedResultMode(page);
                 const target = drag && drag.over === index && drag.from !== index;
                 return (
                   <li
@@ -461,8 +466,14 @@ function KeywordsForm({
                         <span className="truncate">/homes/{page.slug || "…"}</span>
                         <span aria-hidden>·</span>
                         <span className="inline-flex shrink-0 items-center gap-0.5">
-                          {pinMode ? <Pin className="h-3 w-3" aria-hidden /> : <Filter className="h-3 w-3" aria-hidden />}
-                          {pinMode ? `${pinCount} pinned` : "Filters"}
+                          {rowMode === "filter" ? (
+                            <Filter className="h-3 w-3" aria-hidden />
+                          ) : rowMode === "both" ? (
+                            <Layers className="h-3 w-3" aria-hidden />
+                          ) : (
+                            <Pin className="h-3 w-3" aria-hidden />
+                          )}
+                          {rowMode === "filter" ? "Filters" : rowMode === "both" ? `${pinCount} pinned + filters` : `${pinCount} pinned`}
                         </span>
                         {!groupFilter ? (
                           <span className="ml-auto shrink-0 rounded-full bg-white/80 px-1.5 py-px text-[0.625rem] font-semibold text-studio-ink-soft ring-1 ring-studio-line-soft">
@@ -664,13 +675,28 @@ function KeywordDetail({
   onSelectGroupChip: (index: number) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const pinMode = page.listingKeys !== undefined;
+  const mode = curatedResultMode(page);
+  const pinMode = mode !== "filter";
   const pins = normalizeListingKeys(pinText);
+  const pinStatus = usePinStatuses(pinMode ? pins : []);
+  const soldPins = pins.filter((key) => pinStatus[key] === "sold" || pinStatus[key] === "leased");
+  const soldPage = page.query.transaction === "sold";
   const enabled = page.enabled !== false;
   const path = page.slug ? curatedPath(page) : null;
   const err = (field: string) => errors[`pages.${index}.${field}`];
   const issues = Object.keys(errors).filter((key) => key.startsWith(`pages.${index}.`)).length;
   const groupChips = pages.map((p, i) => ({ p, i })).filter(({ p }) => p.group === page.group && p.enabled !== false);
+
+  function chooseMode(next: CuratedResultMode) {
+    if (next === mode) return;
+    if (next === "filter") {
+      onClearPinText();
+      onPatch({ listingKeys: undefined, resultMode: "filter" });
+      return;
+    }
+    if (page.listingKeys === undefined) onPinText("");
+    onPatch({ listingKeys: page.listingKeys ?? [], resultMode: next });
+  }
 
   function setPins(keys: string[]) {
     onPinText(keys.join("\n"));
@@ -807,32 +833,36 @@ function KeywordDetail({
       </DetailCard>
 
       {/* Results */}
-      <DetailCard number={2} title="Which homes it shows" description="Pick one. Pinned MLS® numbers always win over filters on the public page.">
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="How results are chosen">
+      <DetailCard
+        number={2}
+        title="Which homes it shows"
+        description="Use filters, hand-picked MLS® numbers, or both. With both, pinned homes come first."
+      >
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="How results are chosen">
           <ModeCard
-            active={!pinMode}
+            active={mode === "filter"}
             icon={<Filter className="h-4 w-4" aria-hidden />}
             title="Filter search"
             description="Live results that match filters, like /listings."
-            onClick={() => {
-              onClearPinText();
-              onPatch({ listingKeys: undefined });
-            }}
+            onClick={() => chooseMode("filter")}
           />
           <ModeCard
-            active={pinMode}
+            active={mode === "pins"}
             icon={<Pin className="h-4 w-4" aria-hidden />}
-            title="Pin specific listings"
-            description="Hand-pick homes by MLS® number."
-            onClick={() => {
-              if (pinMode) return;
-              onPinText("");
-              onPatch({ listingKeys: [] });
-            }}
+            title="Pinned only"
+            description="Only the homes you list by MLS® number."
+            onClick={() => chooseMode("pins")}
+          />
+          <ModeCard
+            active={mode === "both"}
+            icon={<Layers className="h-4 w-4" aria-hidden />}
+            title="Pins + filters"
+            description="Your pinned homes first, then live filter results."
+            onClick={() => chooseMode("both")}
           />
         </div>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-5">
           {pinMode ? (
             <div className="space-y-3">
               <TextControl
@@ -875,9 +905,15 @@ function KeywordDetail({
                 <p className="text-caption text-studio-warning">Add at least one MLS® number, or switch to Filter search.</p>
               )}
             </div>
-          ) : (
+          ) : null}
+          {mode === "both" ? (
+            <p className="border-t border-studio-line-soft pt-4 text-caption font-semibold uppercase tracking-[0.1em] text-studio-muted">
+              Then fill with filter results
+            </p>
+          ) : null}
+          {mode !== "pins" ? (
             <KeywordsListingFilters query={page.query} errors={errors} errorPrefix={`pages.${index}.query`} onChange={onQuery} />
-          )}
+          ) : null}
         </div>
       </DetailCard>
     </div>

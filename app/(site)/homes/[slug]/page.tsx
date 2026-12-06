@@ -7,7 +7,7 @@ import { KeywordLinks } from "@/components/search/KeywordLinks";
 import { breadcrumbJsonLd, JsonLd } from "@/components/seo/JsonLd";
 import { Eyebrow } from "@/components/ui/Badge";
 import { PropertyGridSkeleton } from "@/components/ui/States";
-import { curatedPath, CURATED_PAGES, getCuratedPage } from "@/lib/seo/curatedPages";
+import { curatedPath, curatedResultMode, CURATED_PAGES, getCuratedPage } from "@/lib/seo/curatedPages";
 import { getCuratedPages } from "@/lib/site/load";
 import { buildListingHref } from "@/lib/utils/searchParams";
 
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/homes/[slug]">): 
 
 /**
  * A curated listing page (scope #6 / CR-01). `?page=` paginates; results come
- * from pinned MLS® numbers when set, otherwise the Studio search filters.
+ * from pinned MLS® numbers, the Studio search filters, or pins then filters.
  * Keyword-only pages have no /listings equivalent, so only filter (non-keyword,
  * non-pinned) pages offer "refine these filters".
  */
@@ -51,7 +51,8 @@ export default async function CuratedListingsPage({
     1,
     Number(Array.isArray(query.page) ? query.page[0] : query.page) || 1,
   );
-  const pinned = (page.listingKeys?.length ?? 0) > 0;
+  // "Refine these filters" only makes sense when filters pick the homes.
+  const pinned = curatedResultMode(page) === "pins";
 
   return (
     <>
