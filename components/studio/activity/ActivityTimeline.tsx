@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { kindStyle } from "@/components/studio/activity/kinds";
+import { ACTIVITY_FILTERS, kindStyle } from "@/components/studio/activity/kinds";
 import { CardHeader } from "@/components/studio/ui/Card";
 import { hrefWith } from "@/components/studio/ui/ListToolbar";
 import type { ActivityTimelineItem } from "@/lib/api/studioActivity";
@@ -12,13 +12,7 @@ import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
 /** Times are shown in the brokerage's local time, not the server's (UTC). */
 const TIME_ZONE = "America/Toronto";
 
-export const ACTIVITY_FILTERS = [
-  { id: "", label: "All events", kinds: null },
-  { id: "views", label: "Views", kinds: ["listing_view", "precon_view"] },
-  { id: "precon", label: "Pre-con clicks", kinds: ["precon_floor_plans", "precon_pricing", "precon_contact"] },
-  { id: "searches", label: "Searches", kinds: ["search", "ai_assist"] },
-  { id: "leads", label: "Leads", kinds: ["inquiry", "precon_contact"] },
-] as const;
+
 
 /**
  * The Activity timeline with its filter chips. Filtering only narrows rows the

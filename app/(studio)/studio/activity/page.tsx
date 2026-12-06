@@ -14,7 +14,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { ACTIVITY_FILTERS as FILTERS, ActivityTimelineSection } from "@/components/studio/activity/ActivityTimeline";
+import { ActivityTimelineSection } from "@/components/studio/activity/ActivityTimeline";
+import { ACTIVITY_FILTERS as FILTERS } from "@/components/studio/activity/kinds";
 import { Banner } from "@/components/studio/ui/Banner";
 import { CardHeader } from "@/components/studio/ui/Card";
 import { PageHeader } from "@/components/studio/ui/PageHeader";

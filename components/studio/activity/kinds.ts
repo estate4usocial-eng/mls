@@ -43,3 +43,12 @@ export const FALLBACK_KIND: ActivityKindStyle = { label: "Event", Icon: Eye, ton
 export function kindStyle(kind: string): ActivityKindStyle {
   return ACTIVITY_KINDS[kind] ?? { ...FALLBACK_KIND, label: kind.replace(/_/g, " ") };
 }
+
+/** Activity page filter chips → the event kinds each one shows. Plain data, so server pages can import it. */
+export const ACTIVITY_FILTERS = [
+  { id: "", label: "All events", kinds: null },
+  { id: "views", label: "Views", kinds: ["listing_view", "precon_view"] },
+  { id: "precon", label: "Pre-con clicks", kinds: ["precon_floor_plans", "precon_pricing", "precon_contact"] },
+  { id: "searches", label: "Searches", kinds: ["search", "ai_assist"] },
+  { id: "leads", label: "Leads", kinds: ["inquiry", "precon_contact"] },
+] as const;
