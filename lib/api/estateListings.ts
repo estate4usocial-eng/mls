@@ -130,7 +130,11 @@ export interface StudioListingInput {
   image_urls?: string[];
   /** Taxonomy: property type (stored in wp_terms_json). */
   type?: string | string[];
-  status?: string | string[];
+  /**
+   * Taxonomy: market status term. Never send `status` — the backend treats it
+   * as an alias of `publish_status` and rejects a list with a 400.
+   */
+  property_status?: string | string[];
 }
 
 interface RawEstate {
