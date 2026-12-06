@@ -60,7 +60,8 @@ export function PreviewCanvas() {
     );
   }
   if (payload.kind === "footer") {
-    return <Footer footer={(payload.document as ChromeDocument).footer} />;
+    const chrome = payload.document as ChromeDocument;
+    return <Footer footer={chrome.footer} contact={chrome.contact} />;
   }
   if (payload.kind === "seo") {
     const seo = payload.document as SeoDocument;

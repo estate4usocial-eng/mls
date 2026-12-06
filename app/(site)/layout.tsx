@@ -18,7 +18,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <main id="main" className="flex-1">
         {children}
       </main>
-      <Footer footer={chrome?.footer} />
+      <Footer footer={chrome?.footer} contact={chrome?.contact} />
       <LazyAuthModals />
       {/* Mounted at layout level so a compare selection survives navigation. */}
       <CompareTray />

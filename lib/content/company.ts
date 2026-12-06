@@ -4,8 +4,9 @@ export const COMPANY_UPDATED = "July 2026";
 
 export const COMPANY_CONTACT = {
   name: "Gunneet Singh",
-  title: "REALTOR® | HomeAtlas",
-  email: "info@estate-4u.com",
+  title: "REALTOR®",
+  email: "info@homeatlas.ca",
+  brokerage: "RE/MAX EXCELLENCE REAL ESTATE. BROKERAGE",
   phones: [
     { label: "Direct", display: "+1 (416) 821-4200", tel: "+14168214200" },
     { label: "Sales", display: "+1 (647) 515-2000", tel: "+16475152000" },
@@ -55,6 +56,7 @@ export function resolveCompanyContact(contact?: {
   name?: string;
   title?: string;
   email?: string;
+  brokerage?: string;
   phones?: Array<{ label?: string; display?: string }>;
   address?: string;
   mapUrl?: string;
@@ -82,6 +84,8 @@ export function resolveCompanyContact(contact?: {
     name: contact.name?.trim() || COMPANY_CONTACT.name,
     title: contact.title?.trim() || COMPANY_CONTACT.title,
     email: contact.email?.trim() || COMPANY_CONTACT.email,
+    // Missing means never set (older publish): keep the default. Blank hides it.
+    brokerage: typeof contact.brokerage === "string" ? contact.brokerage.trim() : COMPANY_CONTACT.brokerage,
     phones: phones.length ? phones : COMPANY_CONTACT.phones,
     address: contact.address?.trim() || COMPANY_CONTACT.address,
     mapUrl: contact.mapUrl?.trim() || COMPANY_CONTACT.mapUrl,

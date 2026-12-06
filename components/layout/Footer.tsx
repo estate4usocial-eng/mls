@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
 import { LinkButton } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Badge";
-import { resolveSocials } from "@/lib/content/company";
+import { resolveCompanyContact, resolveSocials } from "@/lib/content/company";
 import { curatedPath, getCuratedPage } from "@/lib/seo/curatedPages";
 import type { ChromeDocument } from "@/lib/site/types";
 
@@ -95,7 +95,14 @@ function withCompanyPages(
   return [...next, { heading: "Company", links: missing }];
 }
 
-export function Footer({ footer }: { footer?: ChromeDocument["footer"] }) {
+export function Footer({
+  footer,
+  contact,
+}: {
+  footer?: ChromeDocument["footer"];
+  contact?: ChromeDocument["contact"];
+}) {
+  const agent = resolveCompanyContact(contact);
   const columns = withCompanyPages(footer?.columns?.length ? footer.columns : COLUMNS);
   const socials = resolveSocials(footer?.socials).flatMap((item) => {
     const path = SOCIAL_PATHS[item.network];
@@ -135,6 +142,37 @@ export function Footer({ footer }: { footer?: ChromeDocument["footer"] }) {
               {footer?.blurb ||
                 "HomeAtlas is a real estate intelligence platform providing GTA home valuations and market data."}
             </p>
+            {/* Agent and brokerage of record, edited under Studio → Socials and contact. */}
+            <address className="mt-5 max-w-[320px] border-l-2 border-gold/60 pl-3.5 text-small not-italic leading-relaxed text-white/60 sm:mt-6">
+              <p className="font-semibold text-white">
+                {agent.name}
+                {agent.title ? <span className="font-normal text-white/50">, {agent.title}</span> : null}
+              </p>
+              {agent.email ? (
+                <a href={`mailto:${agent.email}`} className="break-all transition-colors hover:text-gold">
+                  {agent.email}
+                </a>
+              ) : null}
+              {agent.brokerage ? (
+                <p className="mt-2 text-caption font-semibold uppercase tracking-[0.06em] text-white/80">
+                  {agent.brokerage}
+                </p>
+              ) : null}
+              {agent.address ? (
+                agent.mapUrl ? (
+                  <a
+                    href={agent.mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block transition-colors hover:text-gold"
+                  >
+                    {agent.address}
+                  </a>
+                ) : (
+                  <p>{agent.address}</p>
+                )
+              ) : null}
+            </address>
             <ul className="mt-5 flex flex-wrap gap-2.5 sm:mt-6">
               {socials.map((social) => (
                 <li key={social.label}>

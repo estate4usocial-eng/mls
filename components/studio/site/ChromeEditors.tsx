@@ -78,7 +78,7 @@ export function FooterEditor() {
     <DocumentEditor
       siteKey="chrome"
       title="Footer"
-      lede="The banner, the short description, and the link columns. Social profiles and the YouTube link are edited under Socials and contact. You can use up to four columns. The MLS trademark sentence under the footer cannot be edited."
+      lede="The banner, the short description, and the link columns. Social profiles and the agent, email, brokerage and address block are edited under Socials and contact. You can use up to four columns. The MLS trademark sentence under the footer cannot be edited."
       validate={validateChrome}
       previewOf={(draft) => ({ kind: "footer", document: draft })}
     >
@@ -153,6 +153,7 @@ type CompanyView = {
   name: string;
   title: string;
   email: string;
+  brokerage: string;
   phones: Array<{ label: string; display: string }>;
   address: string;
   mapUrl: string;
@@ -185,6 +186,7 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
     email: typeof contact?.email === "string" ? contact.email : COMPANY_CONTACT.email,
+    brokerage: typeof contact?.brokerage === "string" ? contact.brokerage : COMPANY_CONTACT.brokerage,
     phones,
     address: typeof contact?.address === "string" ? contact.address : COMPANY_CONTACT.address,
     mapUrl: typeof contact?.mapUrl === "string" ? contact.mapUrl : COMPANY_CONTACT.mapUrl,
@@ -211,6 +213,7 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
       name: view.name,
       title: view.title,
       email: view.email,
+      brokerage: view.brokerage,
       phones,
       address: view.address,
       mapUrl: view.mapUrl.trim(),
@@ -237,6 +240,7 @@ function companyMatches(chrome: ChromeDocument, view: CompanyView) {
     (contact?.name ?? "") === view.name &&
     (contact?.title ?? "") === view.title &&
     (contact?.email ?? "") === view.email &&
+    (contact?.brokerage ?? "") === view.brokerage &&
     (contact?.address ?? "") === view.address &&
     (contact?.mapUrl ?? "") === view.mapUrl.trim() &&
     savedPhones.length === next.contact.phones!.length &&
@@ -251,7 +255,7 @@ export function SocialsContactEditor() {
     <DocumentEditor
       siteKey="chrome"
       title="Socials and contact"
-      lede="Manage social profiles and the office details shown on the public contact page. Save draft, preview, then publish."
+      lede="Manage social profiles and the agent, brokerage and office details shown in the site footer. Save draft, preview, then publish."
       validate={validateChrome}
       previewOf={(draft) => ({ kind: "footer", document: draft })}
     >
@@ -415,11 +419,19 @@ function SocialsContactForm({
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
           <div className="min-w-0 space-y-[17px]">
-            <StudioFormSection title="Person" description="Primary contact name and role on the contact page.">
+            <StudioFormSection title="Agent and brokerage" description="Shown in the footer of every page. Clear the brokerage to hide that line.">
               <FieldGrid columns={2}>
                 <TextControl label="Name" value={view.name} max={80} error={errors["contact.name"]} onChange={(name) => write({ ...view, name })} />
                 <TextControl label="Title" value={view.title} max={80} error={errors["contact.title"]} onChange={(title) => write({ ...view, title })} />
                 <TextControl label="Email" value={view.email} max={120} error={errors["contact.email"]} onChange={(email) => write({ ...view, email })} />
+                <TextControl
+                  label="Brokerage"
+                  value={view.brokerage}
+                  max={120}
+                  error={errors["contact.brokerage"]}
+                  hint="Brokerage of record, e.g. RE/MAX EXCELLENCE REAL ESTATE. BROKERAGE"
+                  onChange={(brokerage) => write({ ...view, brokerage })}
+                />
                 <TextControl
                   label="WhatsApp number"
                   value={view.whatsapp}
@@ -489,7 +501,7 @@ function SocialsContactForm({
 
             <StudioFormSection
               title="Business hours"
-              description="Shown on the contact page. Clear a row to hide it."
+              description="Saved for reference; not shown on the public site right now. Clear a row to remove it."
               defaultOpen={false}
              
             >
@@ -554,6 +566,11 @@ function SocialsContactForm({
                   <p className="text-studio-subtle">No phone numbers yet</p>
                 ) : null}
               </div>
+              {view.brokerage.trim() ? (
+                <p className="border-t border-studio-line pt-3 text-caption font-semibold uppercase tracking-[0.06em] text-studio-ink">
+                  {view.brokerage}
+                </p>
+              ) : null}
               <p className="flex items-start gap-2 border-t border-studio-line pt-3 text-small text-studio-muted">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 {view.address || "Office address"}

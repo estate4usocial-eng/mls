@@ -449,6 +449,7 @@ export function validateChrome(document: unknown): FieldErrors {
   }
   optionalText(errors, "contact.name", contact.name, 80);
   optionalText(errors, "contact.title", contact.title, 80);
+  optionalText(errors, "contact.brokerage", contact.brokerage, 120);
   optionalText(errors, "contact.address", contact.address, 160);
   if (typeof contact.email === "string" && contact.email.trim()) {
     const email = contact.email.trim();

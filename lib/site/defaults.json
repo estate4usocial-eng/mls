@@ -722,8 +722,9 @@
     "contact": {
       "whatsapp": "14168214200",
       "name": "Gunneet Singh",
-      "title": "REALTOR® | HomeAtlas",
-      "email": "info@estate-4u.com",
+      "title": "REALTOR®",
+      "email": "info@homeatlas.ca",
+      "brokerage": "RE/MAX EXCELLENCE REAL ESTATE. BROKERAGE",
       "phones": [
         { "label": "Direct", "display": "+1 (416) 821-4200" },
         { "label": "Sales", "display": "+1 (647) 515-2000" }
