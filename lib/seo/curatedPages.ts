@@ -27,13 +27,32 @@ export interface CuratedPage {
   group: CuratedGroup;
   query: Partial<ListingQuery>;
   /**
-   * Optional pinned MLS® / listing keys. When non-empty, the public /homes
-   * page shows these listings (in this order) instead of running `query`.
-   * Filters still edit/publish with the chip for later use when pins are cleared.
+   * Optional pinned MLS® / listing keys, shown in this order. `resultMode`
+   * decides whether they replace the filter results or lead them.
    */
   listingKeys?: string[];
+  /**
+   * filter: live `query` results. pins: only `listingKeys`. both: pinned
+   * homes first, then filter results. Missing on older documents; see
+   * `curatedResultMode`.
+   */
+  resultMode?: CuratedResultMode;
   /** Studio-only: false hides the search without deleting it. */
   enabled?: boolean;
+}
+
+export type CuratedResultMode = "filter" | "pins" | "both";
+
+export const CURATED_RESULT_MODES: readonly CuratedResultMode[] = ["filter", "pins", "both"];
+
+export function isCuratedResultMode(value: unknown): value is CuratedResultMode {
+  return typeof value === "string" && (CURATED_RESULT_MODES as readonly string[]).includes(value);
+}
+
+/** How a page picks its homes. Older pages have no mode: pins replaced filters. */
+export function curatedResultMode(page: Pick<CuratedPage, "resultMode" | "listingKeys">): CuratedResultMode {
+  if (page.resultMode) return page.resultMode;
+  return page.listingKeys !== undefined ? "pins" : "filter";
 }
 
 /** Max MLS® numbers an admin can pin on one keyword search. */
@@ -427,6 +446,7 @@ export function parseCuratedDocument(raw: unknown): CuratedDocument {
     if (!slug || !label || !h1 || !isCuratedGroup(item.group)) continue;
     const query = parseCuratedQuery(isRecord(item.query) ? item.query : {});
     const listingKeys = normalizeListingKeys(item.listingKeys ?? item.listing_keys);
+    const resultMode = isCuratedResultMode(item.resultMode) ? item.resultMode : undefined;
     pages.push({
       slug,
       label,
@@ -435,6 +455,7 @@ export function parseCuratedDocument(raw: unknown): CuratedDocument {
       group: item.group,
       query,
       listingKeys: listingKeys.length ? listingKeys : undefined,
+      ...(resultMode ? { resultMode } : {}),
       enabled: item.enabled !== false,
     });
   }

@@ -5,6 +5,7 @@
 
 import {
   CURATED_LISTING_KEYS_MAX,
+  isCuratedResultMode,
   normalizeListingKeys,
 } from "@/lib/seo/curatedPages";
 import { TRENDING_COMMUNITIES_MAX } from "@/lib/home/communityOrder";
@@ -669,6 +670,13 @@ export function validateCurated(document: unknown): FieldErrors {
     }
 
     const listingKeysRaw = row.listingKeys ?? row.listing_keys;
+    if (row.resultMode != null && !isCuratedResultMode(row.resultMode)) {
+      errors[`${path}.resultMode`] = "Pick how this search chooses its homes.";
+    }
+    const wantsPins = row.resultMode === "pins" || row.resultMode === "both";
+    if (wantsPins && (listingKeysRaw == null || listingKeysRaw === "")) {
+      errors[`${path}.listingKeys`] = "Add at least one MLS® number, or switch to Filter search.";
+    }
     if (listingKeysRaw != null && listingKeysRaw !== "") {
       const keys = normalizeListingKeys(listingKeysRaw);
       if (keys.length === 0) {
