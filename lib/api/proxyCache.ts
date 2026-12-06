@@ -90,6 +90,8 @@ const store = globalThis as typeof globalThis & {
   __proxyCache?: Map<string, Entry>;
   __proxyInflight?: Map<string, Promise<CachedResponse>>;
 };
+/** Bumped by purgeProxyCache so fetches started before it don't re-store. */
+let purgeGeneration = 0;
 const entries = (store.__proxyCache ??= new Map<string, Entry>());
 const inflight = (store.__proxyInflight ??= new Map<string, Promise<CachedResponse>>());
 
@@ -108,9 +110,11 @@ function remember(key: string, value: CachedResponse) {
 function load(key: string, fetcher: () => Promise<CachedResponse>): Promise<CachedResponse> {
   const running = inflight.get(key);
   if (running) return running;
+  const generation = purgeGeneration;
   const promise = fetcher()
     .then((value) => {
-      remember(key, value);
+      // A purge while this was in flight means the answer may predate a save.
+      if (generation === purgeGeneration) remember(key, value);
       return value;
     })
     .finally(() => inflight.delete(key));
@@ -139,6 +143,35 @@ export async function cachedUpstream(
     return { value: entry.value, hit: "stale" };
   }
   return { value: await load(key, fetcher), hit: "miss" };
+}
+
+/**
+ * Drop cached answers whose upstream URL path starts with `pathPrefix`
+ * (e.g. "/api/home/"). Called when Studio saves editorial content, so the
+ * next read goes to the backend instead of serving the pre-edit copy for up
+ * to STALE_MS. In-flight fetches are forgotten too: one that started before
+ * the save could otherwise store the old answer again.
+ */
+export function purgeProxyCache(pathPrefix: string): number {
+  purgeGeneration += 1;
+  let purged = 0;
+  const matches = (key: string) => {
+    try {
+      return new URL(key).pathname.startsWith(pathPrefix);
+    } catch {
+      return key.includes(pathPrefix);
+    }
+  };
+  for (const key of [...entries.keys()]) {
+    if (matches(key)) {
+      entries.delete(key);
+      purged += 1;
+    }
+  }
+  for (const key of [...inflight.keys()]) {
+    if (matches(key)) inflight.delete(key);
+  }
+  return purged;
 }
 
 /** Test hook. */
