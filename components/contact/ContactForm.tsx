@@ -6,6 +6,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { cn } from "@/lib/utils/cn";
 import { validateEmail, validatePhone } from "@/lib/utils/validation";
@@ -133,12 +134,9 @@ export function ContactForm() {
           <Input id="contact-name" name="name" autoComplete="name" defaultValue={user?.name ?? ""} />
         </Field>
         <Field label="Phone number" htmlFor="contact-phone" required error={errors.phone}>
-          <Input
+          <PhoneInput
             id="contact-phone"
             name="phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
             required
             defaultValue={user?.phone ?? ""}
             aria-invalid={Boolean(errors.phone)}

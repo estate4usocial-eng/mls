@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, TelInput, Textarea } from "@/components/ui/Field";
+import { Field, Input, Textarea } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 
@@ -161,12 +162,7 @@ export function InquiryForm({
       </Field>
 
       <Field label="Phone" htmlFor="inquiry-phone">
-        <TelInput
-          id="inquiry-phone"
-          name="phone"
-          autoComplete="tel"
-          defaultValue={user?.phone ?? ""}
-        />
+        <PhoneInput id="inquiry-phone" name="phone" defaultValue={user?.phone ?? ""} />
       </Field>
 
       <Field

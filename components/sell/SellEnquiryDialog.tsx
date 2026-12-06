@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Modal } from "@/components/ui/Modal";
 import { Stepper } from "@/components/ui/Stepper";
 import { PROPERTY_TYPES as LISTING_PROPERTY_TYPES } from "@/components/sell/form";
@@ -356,14 +357,7 @@ export function SellEnquiryDialog({
               />
             </Field>
             <Field label="Phone" htmlFor="enq-phone" required>
-              <Input
-                id="enq-phone"
-                type="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                required
-              />
+              <PhoneInput id="enq-phone" value={phone} onValueChange={setPhone} required />
             </Field>
             <Field label="Email" htmlFor="enq-email" required className="sm:col-span-2">
               <Input

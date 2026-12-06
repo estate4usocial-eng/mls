@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { cn } from "@/lib/utils/cn";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
@@ -134,14 +135,11 @@ export function CallMeLeadForm({
           />
         </Field>
         <Field label="Phone" htmlFor="callme-phone" required error={errors.phone}>
-          <Input
+          <PhoneInput
             id="callme-phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
             value={phone}
-            onChange={(event) => {
-              setPhone(event.target.value);
+            onValueChange={(next) => {
+              setPhone(next);
               if (errors.phone) setErrors((current) => ({ ...current, phone: "" }));
             }}
             aria-invalid={errors.phone ? true : undefined}

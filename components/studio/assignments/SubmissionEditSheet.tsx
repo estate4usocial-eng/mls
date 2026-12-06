@@ -7,6 +7,7 @@ import { StudioButton } from "@/components/studio/StudioButton";
 import { Banner } from "@/components/studio/ui/Banner";
 import { OWNERSHIP_TITLES, PROPERTY_TYPES } from "@/components/sell/form";
 import { Field, Input, NumericInput, Textarea } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { SideSheet } from "@/components/ui/SideSheet";
 import type { ReviewSubmission, SubmissionEditInput } from "@/lib/api/studioAdmin";
 import { HttpError } from "@/lib/queries/fetcher";
@@ -310,6 +311,8 @@ function EditField({
   let control: ReactNode;
   if (field.kind === "textarea") {
     control = <Textarea id={id} rows={5} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} />;
+  } else if (field.kind === "tel") {
+    control = <PhoneInput id={id} value={value} onValueChange={onChange} aria-invalid={Boolean(error)} />;
   } else if (NUMERIC.has(field.kind)) {
     control = (
       <NumericInput
@@ -325,7 +328,7 @@ function EditField({
       <>
         <Input
           id={id}
-          type={field.kind === "date" ? "date" : field.kind === "email" ? "email" : field.kind === "tel" ? "tel" : "text"}
+          type={field.kind === "date" ? "date" : field.kind === "email" ? "email" : "text"}
           value={value}
           list={listId}
           onChange={(e) => onChange(e.target.value)}

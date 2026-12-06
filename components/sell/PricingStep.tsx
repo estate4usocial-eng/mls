@@ -1,6 +1,7 @@
 "use client";
 
-import { Input, NumericInput, TelInput, Textarea } from "@/components/ui/Field";
+import { Input, NumericInput, Textarea } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { controlProps, type StepProps } from "@/components/sell/form";
 import { ListCard, ListField } from "@/components/sell/ListField";
 
@@ -101,13 +102,11 @@ export function PricingStep({ form, errors, set }: StepProps) {
             required
             error={errors.contact_phone}
           >
-            <TelInput
+            <PhoneInput
               {...controlProps("contact_phone", errors)}
               size="sm"
               value={form.contact_phone}
-              onChange={(event) => set("contact_phone", event.target.value)}
-              autoComplete="tel"
-              maxLength={30}
+              onValueChange={(next) => set("contact_phone", next)}
             />
           </ListField>
         </div>

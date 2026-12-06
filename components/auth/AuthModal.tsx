@@ -5,7 +5,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, PasswordInput, TelInput } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Tabs } from "@/components/ui/Tabs";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useAuth, type AuthMode } from "@/components/providers/AuthProvider";
@@ -376,13 +377,10 @@ export function AuthModal() {
                 hint="Used for showing requests and listing alerts."
                 error={shown("phone")}
               >
-                <TelInput
+                <PhoneInput
                   id="auth-phone"
-                  name="phone"
-                  autoComplete="tel"
-                  placeholder="(416) 555-0134"
                   value={values.phone}
-                  onChange={(event) => handleChange("phone", event.target.value)}
+                  onValueChange={(next) => handleChange("phone", next)}
                   onBlur={() => handleBlur("phone")}
                   aria-invalid={shown("phone") ? true : undefined}
                   aria-describedby={shown("phone") ? "auth-phone-error" : undefined}

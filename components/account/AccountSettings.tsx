@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { AlertsPanel } from "@/components/watched/AlertsPanel";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, TelInput } from "@/components/ui/Field";
+import { Field, Input } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { EmptyState, PropertyGridSkeleton } from "@/components/ui/States";
 import { updateProfileRequest } from "@/lib/queries/auth";
 import { useWatchedOverview } from "@/lib/queries/watched";
@@ -148,12 +149,10 @@ export function AccountSettings() {
             }
             error={fieldErrors.phone}
           >
-            <TelInput
+            <PhoneInput
               id="account-phone"
-              name="phone"
-              autoComplete="tel"
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
+              onValueChange={setPhone}
               aria-invalid={fieldErrors.phone ? true : undefined}
             />
           </Field>

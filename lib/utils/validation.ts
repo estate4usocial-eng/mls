@@ -70,6 +70,18 @@ export function validatePhone(value: string): string | null {
   const phone = value.trim();
   if (!phone) return "Enter a phone number.";
   const digits = phone.replace(/\D/g, "");
+  // With a country code (the phone picker always adds one): +1 numbers are
+  // exactly 1 + 10 digits; other countries 8–15 digits in total (E.164).
+  if (phone.startsWith("+1")) {
+    if (digits.length < 11) return "Enter the full 10-digit number including the area code.";
+    if (digits.length > 11) return "That phone number looks too long.";
+    return null;
+  }
+  if (phone.startsWith("+")) {
+    if (digits.length < 8) return "Enter the full phone number.";
+    if (digits.length > 15) return "That phone number looks too long.";
+    return null;
+  }
   if (digits.length < 10) return "Enter a phone number including the area code.";
   if (digits.length > 15) return "That phone number looks too long.";
   return null;
