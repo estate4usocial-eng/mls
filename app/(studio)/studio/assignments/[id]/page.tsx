@@ -6,6 +6,7 @@ import { StudioBack } from "@/components/studio/chrome";
 import { SubmissionReviewPanel } from "@/components/studio/SubmissionReviewPanel";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { DetailList } from "@/components/studio/assignments/DetailList";
+import { SubmissionEditSheet } from "@/components/studio/assignments/SubmissionEditSheet";
 import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
 import { Banner } from "@/components/studio/ui/Banner";
 import { StatusBadge } from "@/components/studio/ui/Badge";
@@ -77,12 +78,15 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
           .filter(Boolean)
           .join(" · ")}
         actions={
-          submission.status === "approved" && isAssignment ? (
-            <StudioLinkButton href={`/assignments/${submission.id}`} target="_blank" variant="secondary" size="md">
-              <ExternalLink className="h-4 w-4" aria-hidden />
-              View public page
-            </StudioLinkButton>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <SubmissionEditSheet key={submission.id} submission={submission} />
+            {submission.status === "approved" && isAssignment ? (
+              <StudioLinkButton href={`/assignments/${submission.id}`} target="_blank" variant="secondary" size="md">
+                <ExternalLink className="h-4 w-4" aria-hidden />
+                View public page
+              </StudioLinkButton>
+            ) : null}
+          </div>
         }
       />
 
@@ -158,7 +162,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
             </CardSection>
           ) : null}
 
-          <CardSection title="Property" description="Buyer-facing details as submitted.">
+          <CardSection title="Property" description="Buyer-facing details. Use Edit details to correct them.">
             <DetailList
               rows={[
                 { label: "Address", value: [submission.address, submission.addressLine2].filter(Boolean).join(", ") },

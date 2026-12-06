@@ -580,3 +580,44 @@ export async function linkSubmissionPrecon(token: string, id: number, preconId: 
     }),
   );
 }
+
+/**
+ * Staff-editable submission fields (snake_case, as the backend takes them).
+ * Status, consents and submitter identity are deliberately absent.
+ */
+export type SubmissionEditInput = Partial<{
+  address_line_1: string;
+  address_line_2: string;
+  city: string;
+  province: string;
+  postal_code: string;
+  property_type: string;
+  ownership_title: string;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  storeys: number | null;
+  floors: string;
+  parking: string;
+  locker: string;
+  maintenance_fees: number | null;
+  interior_area_sqft: number | null;
+  asking_price: number | null;
+  available_from: string | null;
+  description: string;
+  project_name: string;
+  builder_name: string;
+  agreement_date: string | null;
+  occupancy_date: string | null;
+  original_purchase_price: number | null;
+  deposit_paid: number | null;
+  assignment_fee: number | null;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+}>;
+
+export async function updateSubmission(token: string, id: number, input: SubmissionEditInput): Promise<ReviewSubmission> {
+  return mapReviewSubmission(
+    await apiFetch<RawSubmission>(`${STUDIO}/submissions/${id}/`, { method: "PATCH", token, body: input }),
+  );
+}

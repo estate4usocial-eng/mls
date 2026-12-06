@@ -13,6 +13,7 @@ import type {
   StudioPrecon,
   StudioPreconInput,
   StudioPreconSummary,
+  SubmissionEditInput,
   UploadedAsset,
 } from "@/lib/api/studioAdmin";
 import { fetchJson } from "@/lib/queries/fetcher";
@@ -91,6 +92,21 @@ export function useDecideSubmission(id: number) {
         `/api/studio/submissions/${id}/decision`,
         { method: "POST", body: input, fallback: "Could not record that decision." },
       );
+      return data.submission;
+    },
+    onSuccess: () => router.refresh(),
+  });
+}
+
+export function useUpdateSubmission(id: number) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async (input: SubmissionEditInput) => {
+      const data = await fetchJson<{ submission: ReviewSubmission }>(`/api/studio/submissions/${id}`, {
+        method: "PATCH",
+        body: input,
+        fallback: "Could not save those changes.",
+      });
       return data.submission;
     },
     onSuccess: () => router.refresh(),
