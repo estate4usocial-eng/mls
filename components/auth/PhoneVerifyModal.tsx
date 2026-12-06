@@ -4,12 +4,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Field, Select, TelInput } from "@/components/ui/Field";
+import { Field } from "@/components/ui/Field";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { sendOtpRequest, verifyOtpRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
-import { DIAL_COUNTRIES, maskPhone, toE164 } from "@/lib/utils/phone";
+import { maskPhone, toE164 } from "@/lib/utils/phone";
 
 /**
  * Phone verification by SMS code (mls-v2 `send-otp/` → `verify-otp/`, Twilio
@@ -40,7 +41,6 @@ type Step = "phone" | "code";
 export function PhoneVerifyModal() {
   const { user, phoneDialogOpen, finishPhoneVerification, refresh } = useAuth();
   const [step, setStep] = useState<Step>("phone");
-  const [country, setCountry] = useState(DIAL_COUNTRIES[0].code);
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -69,8 +69,6 @@ export function PhoneVerifyModal() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const dial = DIAL_COUNTRIES.find((item) => item.code === country)?.dial ?? "+1";
-
   async function sendCode(target: string) {
     setError(null);
     try {
@@ -87,7 +85,8 @@ export function PhoneVerifyModal() {
 
   function onSubmitPhone(event: FormEvent) {
     event.preventDefault();
-    const normalized = toE164(phoneInput, dial);
+    // PhoneInput already reports "+<code>…"; toE164 trusts that code.
+    const normalized = toE164(phoneInput, "+1");
     if (!normalized) {
       setError("Enter a valid mobile number including the area code.");
       return;
@@ -134,31 +133,9 @@ export function PhoneVerifyModal() {
 
       {step === "phone" ? (
         <form onSubmit={onSubmitPhone} className="space-y-4" noValidate>
-          <div className="grid grid-cols-[7.5rem_1fr] gap-3">
-            <Field label="Country" htmlFor="otp-country">
-              <Select
-                id="otp-country"
-                value={country}
-                onChange={(event) => setCountry(event.target.value)}
-              >
-                {DIAL_COUNTRIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code} {item.dial}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Mobile number" htmlFor="otp-phone">
-              <TelInput
-                id="otp-phone"
-                autoComplete="tel-national"
-                placeholder="416 555 0123"
-                value={phoneInput}
-                onChange={(event) => setPhoneInput(event.target.value)}
-                autoFocus
-              />
-            </Field>
-          </div>
+          <Field label="Mobile number" htmlFor="otp-phone">
+            <PhoneInput id="otp-phone" value={phoneInput} onValueChange={setPhoneInput} autoFocus />
+          </Field>
           <Button type="submit" variant="primary" block loading={busy}>
             Send code
           </Button>
