@@ -175,7 +175,13 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
 
   function set(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
-    if (errors[key]) setErrors(({ [key]: _removed, ...rest }) => rest);
+    if (errors[key]) {
+      setErrors((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
   }
 
   async function save() {
