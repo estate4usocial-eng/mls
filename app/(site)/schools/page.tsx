@@ -12,18 +12,25 @@ export const metadata: Metadata = {
 export default function SchoolsPage() {
   return (
     <>
-      <header className="border-b border-line bg-surface-alt py-8 sm:py-12">
-        <div className="container-page">
+      <header className="relative isolate overflow-hidden bg-navy">
+        <div
+          className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_0%,rgba(201,169,106,0.22),transparent_55%),radial-gradient(ellipse_at_0%_100%,rgba(255,255,255,0.06),transparent_50%)]"
+          aria-hidden
+        />
+        <div className="container-page pb-24 pt-12 sm:pb-28 sm:pt-16">
           <Eyebrow>Schools &amp; families</Eyebrow>
-          <h1 className="mt-3 text-h1 text-ink">GTA Secondary Schools</h1>
-          <p className="mt-2 max-w-2xl text-small text-ink-muted">
-            Top secondary schools across the GTA by published EQAO. Pick a school to see homes nearby.
+          <h1 className="mt-3 max-w-2xl text-display text-white">Find homes near great GTA schools</h1>
+          <p className="mt-4 max-w-xl text-body leading-relaxed text-white/70">
+            Compare secondary schools by their published EQAO results, then see the homes for sale around any school
+            in one click.
           </p>
         </div>
       </header>
 
-      <div className="container-page py-10">
-        <SchoolsDirectory />
+      <div className="bg-surface-alt">
+        <div className="container-page pb-14">
+          <SchoolsDirectory />
+        </div>
       </div>
     </>
   );
