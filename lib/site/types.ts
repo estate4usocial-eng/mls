@@ -170,7 +170,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     canHide: true,
   },
   alertsCta: { label: "Smart alerts", summary: "Heading and the three alert labels. The form still saves real alerts.", canHide: true },
-  thinkingOfSelling: { label: "Thinking of selling", summary: "The split call-to-action, buttons, and photo. Below it, four fixed seller-tool cards link to Home evaluation, Realtor analysis, List your property and the selling enquiry.", canHide: true },
+  thinkingOfSelling: { label: "Thinking of selling", summary: "The split call-to-action, buttons, and photo. Below it, four fixed seller-tool cards link to Home evaluation, Realtor analysis, List your property and the assignment enquiry.", canHide: true },
   whyHomeAtlas: { label: "Why HomeAtlas", summary: "The advantage cards.", canHide: true },
   research: { label: "Research and insights", summary: "Topic cards. The latest posts still come from the blog.", canHide: true },
   partners: { label: "Trusted connections", summary: "Heading only. Partner cards are edited under Partners.", canHide: true },

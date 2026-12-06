@@ -70,9 +70,9 @@ const SELL_TOOLS: {
   {
     href: "/sell#enquiry",
     tag: "Reply in 1 business day",
-    title: "Talk to a selling advisor",
-    body: "Not sure where to start? Send a quick note and an advisor will plan your sale with you.",
-    cta: "Send an enquiry",
+    title: "Sell your assignment",
+    body: "Selling a pre-construction contract before closing? Share the details and an advisor will follow up.",
+    cta: "Start an assignment enquiry",
     icon: (
       <path
         d="M4 5.5h12v8H9l-3.5 3v-3H4zM7 9h6M7 11.5h3.5"

@@ -55,8 +55,8 @@ const PATHS: PathCard[] = [
   {
     id: "general",
     kind: "enquiry",
-    title: "Send an enquiry to sell",
-    help: "Sale, rent, or assignment — choose the type in the form and we’ll follow up.",
+    title: "Sell your assignment",
+    help: "Share your pre-construction contract details and an advisor will follow up.",
   },
   {
     id: "list",
@@ -131,7 +131,7 @@ const FAQS = [
 
 /*
  * Deep links: /sell#cma opens the Realtor market analysis form and
- * /sell#enquiry the selling enquiry (used by the homepage seller showcase).
+ * /sell#enquiry the assignment enquiry (used by the homepage seller showcase).
  */
 const HASH_ENQUIRY: Record<string, SellEnquiryKind> = { "#cma": "cma", "#enquiry": "general" };
 

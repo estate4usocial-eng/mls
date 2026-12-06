@@ -2,24 +2,21 @@
 
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { PURPOSE_OPTIONS } from "@/components/sell/purposeOptions";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
-import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { Stepper } from "@/components/ui/Stepper";
 import { PROPERTY_TYPES as LISTING_PROPERTY_TYPES } from "@/components/sell/form";
-import type { SubmissionPurpose } from "@/lib/api/listingSubmissions";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { formatPrice } from "@/lib/utils/format";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
 import { toast } from "@/lib/ui/toast";
 
-/** CMA = Realtor analysis. General = sale / rent / assignment enquiry (user chooses). */
+/** CMA = Realtor analysis. General = assignment selling enquiry. */
 export type SellEnquiryKind = "cma" | "general";
 
 const CMA_STEPS = ["Property", "Contact"];
-const GENERAL_STEPS = ["Type", "Details", "Contact"];
+const GENERAL_STEPS = ["Assignment", "Contact"];
 
 const PROPERTY_TYPES = ["", ...LISTING_PROPERTY_TYPES];
 
@@ -37,7 +34,7 @@ function parseMoney(raw: string): number | null {
 
 /**
  * Stepped enquiry dialog for sell-page cards.
- * CMA: property → contact. General: type → details → contact.
+ * CMA: property → contact. General (assignments only): assignment details → contact.
  */
 export function SellEnquiryDialog({
   kind,
@@ -50,8 +47,6 @@ export function SellEnquiryDialog({
   const submitInquiry = useSubmitInquiry();
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
-
-  const [purpose, setPurpose] = useState<SubmissionPurpose | null>(null);
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -72,17 +67,16 @@ export function SellEnquiryDialog({
   const [originalPrice, setOriginalPrice] = useState("");
   const [depositPaid, setDepositPaid] = useState("");
   const [assignmentFee, setAssignmentFee] = useState("");
-  const [askingPrice, setAskingPrice] = useState("");
   const [occupancy, setOccupancy] = useState("");
 
   const steps = kind === "cma" ? CMA_STEPS : GENERAL_STEPS;
   const lastStep = steps.length - 1;
   const title =
-    kind === "cma" ? "Request a comparative market analysis" : "Send a selling enquiry";
+    kind === "cma" ? "Request a comparative market analysis" : "Sell your assignment";
   const description =
     kind === "cma"
       ? "A professional Realtor will review nearby solds and follow up within one business day."
-      : "Choose sale, rent, or assignment — then share a few details. Our team will follow up.";
+      : "Share your pre-construction contract details and our team will follow up.";
 
   function validateContact(): string | null {
     return validateName(name) ?? validateEmail(email) ?? validatePhone(phone);
@@ -103,31 +97,23 @@ export function SellEnquiryDialog({
       return null;
     }
 
-    if (current === 0 && !purpose) return "Choose what you are enquiring about.";
-
-    if (current === 1) {
-      if (purpose === "assignment") {
-        if (!project.trim()) return "Enter the project name.";
-        if (!builder.trim()) return "Enter the builder name.";
-        if (!unit.trim()) return "Enter the unit / lot number.";
-        if (!propertyType.trim()) return "Choose a property type.";
-        if (!agreementDate.trim()) return "Enter the date of agreement.";
-        if (!occupancy.trim()) return "Enter the expected occupancy date.";
-        if (parseMoney(originalPrice) === null) return "Enter a valid original purchase price.";
-        if (parseMoney(depositPaid) === null) return "Enter a valid deposit paid to date.";
-        if (parseMoney(assignmentFee) === null) return "Enter a valid assignment fee.";
-        if (sqft.trim() && (!Number.isFinite(Number(sqft)) || Number(sqft) <= 0)) {
-          return "Enter a valid interior area.";
-        }
-        return null;
+    if (current === 0) {
+      if (!project.trim()) return "Enter the project name.";
+      if (!builder.trim()) return "Enter the builder name.";
+      if (!unit.trim()) return "Enter the unit / lot number.";
+      if (!propertyType.trim()) return "Choose a property type.";
+      if (!agreementDate.trim()) return "Enter the date of agreement.";
+      if (!occupancy.trim()) return "Enter the expected occupancy date.";
+      if (parseMoney(originalPrice) === null) return "Enter a valid original purchase price.";
+      if (parseMoney(depositPaid) === null) return "Enter a valid deposit paid to date.";
+      if (parseMoney(assignmentFee) === null) return "Enter a valid assignment fee.";
+      if (sqft.trim() && (!Number.isFinite(Number(sqft)) || Number(sqft) <= 0)) {
+        return "Enter a valid interior area.";
       }
-      if (!address.trim()) return "Enter the property address.";
-      if (beds.trim() && !Number.isFinite(Number(beds))) return "Enter a valid bedroom count.";
-      if (baths.trim() && !Number.isFinite(Number(baths))) return "Enter a valid bathroom count.";
       return null;
     }
 
-    if (current === 2) return validateContact();
+    if (current === 1) return validateContact();
     return null;
   }
 
@@ -154,7 +140,6 @@ export function SellEnquiryDialog({
     }
 
     const names = splitName(name);
-    const asking = parseMoney(askingPrice);
     const original = parseMoney(originalPrice);
     const deposit = parseMoney(depositPaid);
     const fee = parseMoney(assignmentFee);
@@ -196,33 +181,23 @@ export function SellEnquiryDialog({
           },
         });
       } else {
-        const assignment = purpose === "assignment";
         await submitInquiry.mutateAsync({
           ...names,
           email: email.trim(),
           phone: phone.trim(),
-          intent: assignment ? "sell_assignment" : "sell_valuation",
+          intent: "sell_assignment",
           message: [
-            `[Sell page — ${purpose} enquiry]`,
-            assignment ? `Project: ${project.trim()}` : `Property: ${address.trim()}`,
-            assignment && builder.trim() ? `Builder: ${builder.trim()}` : null,
-            assignment ? `Unit / Lot: ${unit.trim()}` : null,
+            "[Sell page — assignment enquiry]",
+            `Project: ${project.trim()}`,
+            builder.trim() ? `Builder: ${builder.trim()}` : null,
+            `Unit / Lot: ${unit.trim()}`,
             propertyType ? `Property type: ${propertyType}` : null,
-            assignment && agreementDate.trim()
-              ? `Date of agreement: ${agreementDate.trim()}`
-              : null,
-            assignment && occupancy.trim()
-              ? `Expected occupancy: ${occupancy.trim()}`
-              : occupancy.trim()
-                ? `Occupancy / closing: ${occupancy.trim()}`
-                : null,
+            agreementDate.trim() ? `Date of agreement: ${agreementDate.trim()}` : null,
+            occupancy.trim() ? `Expected occupancy: ${occupancy.trim()}` : null,
             original != null ? `Original purchase price: ${formatPrice(original)}` : null,
             deposit != null ? `Deposit paid to date: ${formatPrice(deposit)}` : null,
             fee != null ? `Assignment fee: ${formatPrice(fee)}` : null,
-            !assignment && beds ? `Beds: ${beds}` : null,
-            !assignment && baths ? `Baths: ${baths}` : null,
             sqft ? `Interior area: ${sqft} sq ft` : null,
-            asking != null ? `Asking price: ${formatPrice(asking)}` : null,
             note.trim() ? `Message: ${note.trim()}` : null,
           ]
             .filter(Boolean)
@@ -231,31 +206,23 @@ export function SellEnquiryDialog({
           page_url: typeof window !== "undefined" ? window.location.href : undefined,
           listing_key: "",
           metadata_json: {
-            flow: assignment ? "assignment" : "listing_enquiry",
+            flow: "assignment",
             source_page: "/sell",
             entry: "general_enquiry_card",
-            purpose,
-            property_context: assignment
-              ? {
-                  project_name: project.trim(),
-                  builder_name: builder.trim(),
-                  unit_lot: unit.trim(),
-                  property_type: propertyType || null,
-                  agreement_date: agreementDate.trim() || null,
-                  expected_occupancy: occupancy.trim() || null,
-                  original_purchase_price: original,
-                  deposit_paid: deposit,
-                  assignment_fee: fee,
-                  interior_area_sqft: sqft || null,
-                  message: note.trim() || null,
-                }
-              : {
-                  address: address.trim(),
-                  type: propertyType || null,
-                  beds: beds || null,
-                  baths: baths || null,
-                  asking_price: asking,
-                },
+            purpose: "assignment",
+            property_context: {
+              project_name: project.trim(),
+              builder_name: builder.trim(),
+              unit_lot: unit.trim(),
+              property_type: propertyType || null,
+              agreement_date: agreementDate.trim() || null,
+              expected_occupancy: occupancy.trim() || null,
+              original_purchase_price: original,
+              deposit_paid: deposit,
+              assignment_fee: fee,
+              interior_area_sqft: sqft || null,
+              message: note.trim() || null,
+            },
           },
         });
       }
@@ -350,16 +317,6 @@ export function SellEnquiryDialog({
         )}
 
         {kind === "general" && step === 0 && (
-          <OptionCardGroup
-            name="enquiry-purpose"
-            label="What are you enquiring about?"
-            options={PURPOSE_OPTIONS}
-            value={purpose}
-            onChange={setPurpose}
-          />
-        )}
-
-        {kind === "general" && step === 1 && purpose === "assignment" && (
           <AssignmentFields
             project={project}
             setProject={setProject}
@@ -386,28 +343,7 @@ export function SellEnquiryDialog({
           />
         )}
 
-        {kind === "general" && step === 1 && purpose && purpose !== "assignment" && (
-          <PropertyFields
-            address={address}
-            setAddress={setAddress}
-            propertyType={propertyType}
-            setPropertyType={setPropertyType}
-            beds={beds}
-            setBeds={setBeds}
-            baths={baths}
-            setBaths={setBaths}
-            sqft={sqft}
-            setSqft={setSqft}
-            condition={condition}
-            setCondition={setCondition}
-            askingPrice={askingPrice}
-            setAskingPrice={setAskingPrice}
-            askingLabel={purpose === "rent" ? "Expected monthly rent" : "Asking price"}
-            autofocus
-          />
-        )}
-
-        {((kind === "cma" && step === 1) || (kind === "general" && step === 2)) && (
+        {step === 1 && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Full name" htmlFor="enq-name" required>
               <Input
@@ -439,7 +375,7 @@ export function SellEnquiryDialog({
                 required
               />
             </Field>
-            {purpose !== "assignment" && (
+            {kind === "cma" && (
               <Field label="Message" htmlFor="enq-note" className="sm:col-span-2">
                 <Textarea
                   id="enq-note"
