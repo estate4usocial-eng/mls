@@ -3,15 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   BellRing,
-  Building2,
   DollarSign,
-  Eye,
   FileSignature,
   LayoutTemplate,
   Mail,
   MessageSquare,
   Phone,
-  Search,
   Sparkles,
   UserRound,
   X,
