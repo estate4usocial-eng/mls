@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { niceMax, type ActivityRow } from "@/lib/market/activity";
 import { smoothLinePath } from "@/lib/utils/chartPath";
 import { formatMonthLabel, formatNumber } from "@/lib/utils/format";
 
@@ -12,13 +13,14 @@ function axisMonth(value: string): string {
   return `${month} '${year.slice(-2)}`;
 }
 
+// Distinct hues: navy and navy-soft read as one colour in the pie.
 const MIX_COLORS = [
   "var(--color-navy)",
   "var(--color-gold)",
-  "#5b7c99",
-  "var(--color-ink)",
-  "var(--color-navy-soft)",
-  "var(--color-ink-muted)",
+  "#5b8fb9",
+  "#8a6d3b",
+  "#9db6cf",
+  "#3f6e5a",
 ];
 
 type Tip = { x: number; y: number; lines: string[] };
@@ -42,52 +44,50 @@ function ChartTooltip({ tip, width }: { tip: Tip | null; width: number }) {
 }
 
 /**
- * Sold bars with Active and New Listing lines. Active uses the right axis so a
- * large inventory count does not flatten Sold / New listing on the left.
+ * Closed sales (bars) and new listings (line) per month, on one shared axis:
+ * both are monthly counts of the same market, so they compare directly.
+ * A series that is locked or unavailable is left out rather than drawn as
+ * zeros, and the note under the chart says why.
  */
 export function SalesListingsChart({
   rows,
+  note,
 }: {
-  rows: Array<{ month: string; sold: number; active: number; newListings: number }>;
+  rows: ActivityRow[];
+  /** Shown under the legend, e.g. why sold bars are missing. */
+  note?: string | null;
 }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const points = rows.filter((row) => row.sold > 0 || row.active > 0 || row.newListings > 0);
-  if (points.length < 2) {
+  const hasSold = rows.some((row) => row.sold !== null);
+  const hasNew = rows.some((row) => row.newListings !== null);
+  const points = rows.filter((row) => (row.sold ?? 0) > 0 || (row.newListings ?? 0) > 0);
+  if (points.length < 2 || (!hasSold && !hasNew)) {
     return (
-      <p className="rounded-control bg-surface-alt px-4 py-8 text-center text-small text-ink-muted">
-        Not enough months to compare sold, active and new listings.
-      </p>
+      <div className="rounded-control bg-surface-alt px-4 py-8 text-center text-small text-ink-muted">
+        <p>Not enough months of sales or new listings to chart.</p>
+        {note ? <p className="mt-1 text-[12px] text-ink-subtle">{note}</p> : null}
+      </div>
     );
   }
 
   const width = 640;
-  const height = 210;
-  const hasActive = points.some((row) => row.active > 0);
-  const inset = { top: 14, right: hasActive ? 40 : 10, bottom: 36, left: 36 };
+  const height = 220;
+  const inset = { top: 14, right: 12, bottom: 36, left: 46 };
   const labelEvery = Math.max(1, Math.ceil(points.length / 8));
   const plotW = width - inset.left - inset.right;
   const plotH = height - inset.top - inset.bottom;
-
-  const leftMax = Math.max(...points.flatMap((row) => [row.sold, row.newListings]), 1);
-  const rightMax = Math.max(...points.map((row) => row.active), 1);
-
+  const max = niceMax(Math.max(...points.flatMap((row) => [row.sold ?? 0, row.newListings ?? 0]), 1));
   const group = plotW / points.length;
   const bar = Math.min(18, group * 0.42);
-
   const xAt = (i: number) => inset.left + group * i + group / 2;
-  const yLeft = (value: number) => inset.top + plotH - (value / leftMax) * plotH;
-  const hLeft = (value: number) => (value / leftMax) * plotH;
-  const yRight = (value: number) => inset.top + plotH - (value / rightMax) * plotH;
+  const yAt = (value: number) => inset.top + plotH - (value / max) * plotH;
 
   const SOLD = "var(--color-navy)";
-  const ACTIVE = "var(--color-gold)";
-  const NEW = "#5b7c99";
-
-  const newCoords = points.map((row, i) => ({ x: xAt(i), y: yLeft(row.newListings) }));
-  const activeCoords = points.map((row, i) => ({ x: xAt(i), y: yRight(row.active) }));
-  const newPath = smoothLinePath(newCoords);
-  const activePath = hasActive ? smoothLinePath(activeCoords) : "";
+  const NEW = "var(--color-gold)";
+  const newPath = hasNew
+    ? smoothLinePath(points.map((row, i) => ({ x: xAt(i), y: yAt(row.newListings ?? 0) })))
+    : "";
 
   return (
     <figure>
@@ -95,91 +95,57 @@ export function SalesListingsChart({
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full"
         role="img"
-        aria-label="Sold bars with active and new listing lines by month"
+        aria-label={[hasSold ? "Closed sales" : null, hasNew ? "new listings" : null]
+          .filter(Boolean)
+          .join(" and ") + " by month"}
         onMouseLeave={() => {
           setTip(null);
           setActiveIndex(null);
         }}
       >
-        {[0, 0.5, 1].map((tick) => (
-          <line
-            key={tick}
-            x1={inset.left}
-            x2={width - inset.right}
-            y1={yLeft(leftMax * tick)}
-            y2={yLeft(leftMax * tick)}
-            stroke="var(--color-line)"
-            strokeDasharray="3 3"
-          />
+        {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
+          <g key={tick}>
+            <line
+              x1={inset.left}
+              x2={width - inset.right}
+              y1={yAt(max * tick)}
+              y2={yAt(max * tick)}
+              stroke="var(--color-line)"
+              strokeDasharray={tick === 0 ? undefined : "3 3"}
+            />
+            <text
+              x={inset.left - 8}
+              y={yAt(max * tick) + 3}
+              textAnchor="end"
+              className="fill-[var(--color-ink-subtle)] text-[10px]"
+            >
+              {formatNumber(Math.round(max * tick))}
+            </text>
+          </g>
         ))}
-        {[0, 0.5, 1].map((tick) => (
-          <text
-            key={`l-${tick}`}
-            x={inset.left - 6}
-            y={yLeft(leftMax * tick) + 3}
-            textAnchor="end"
-            className="fill-[var(--color-ink-subtle)] text-[9px]"
-          >
-            {Math.round(leftMax * tick)}
-          </text>
-        ))}
-        {hasActive
-          ? [0, 1].map((tick) => (
-              <text
-                key={`r-${tick}`}
-                x={width - inset.right + 6}
-                y={yRight(rightMax * tick) + 3}
-                textAnchor="start"
-                className="fill-[var(--color-ink-subtle)] text-[9px]"
-              >
-                {Math.round(rightMax * tick)}
-              </text>
-            ))
-          : null}
 
-        {points.map((row, i) => {
-          const cx = xAt(i);
-          return (
-            <g key={`sold-${row.month}`}>
+        {hasSold
+          ? points.map((row, i) => (
               <rect
-                x={cx - bar / 2}
-                y={yLeft(row.sold)}
+                key={`sold-${row.month}`}
+                x={xAt(i) - bar / 2}
+                y={yAt(row.sold ?? 0)}
                 width={bar}
-                height={Math.max(hLeft(row.sold), row.sold > 0 ? 2 : 0)}
+                height={Math.max(((row.sold ?? 0) / max) * plotH, (row.sold ?? 0) > 0 ? 2 : 0)}
                 rx="2"
                 fill={SOLD}
                 opacity={activeIndex === null || activeIndex === i ? 0.9 : 0.35}
               />
-            </g>
-          );
-        })}
+            ))
+          : null}
 
         {newPath ? (
-          <path
-            d={newPath}
-            fill="none"
-            stroke={NEW}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-        {activePath ? (
-          <path
-            d={activePath}
-            fill="none"
-            stroke={ACTIVE}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d={newPath} fill="none" stroke={NEW} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         ) : null}
 
         {points.map((row, i) => {
           const cx = xAt(i);
-          const month = formatMonthLabel(row.month);
-          const tipY = Math.min(yLeft(Math.max(row.sold, 1)), yLeft(Math.max(row.newListings, 1)));
-          const showDot = activeIndex === i || i === points.length - 1;
+          const top = Math.max(row.sold ?? 0, row.newListings ?? 0, 1);
           return (
             <g
               key={row.month}
@@ -188,46 +154,28 @@ export function SalesListingsChart({
                 setActiveIndex(i);
                 setTip({
                   x: cx,
-                  y: tipY,
+                  y: yAt(top),
                   lines: [
-                    month,
-                    `Sold ${formatNumber(row.sold)}`,
-                    `Active ${formatNumber(row.active)}`,
-                    `New listing ${formatNumber(row.newListings)}`,
+                    formatMonthLabel(row.month),
+                    ...(row.sold !== null ? [`Sold ${formatNumber(row.sold)}`] : []),
+                    ...(row.newListings !== null ? [`New listings ${formatNumber(row.newListings)}`] : []),
                   ],
                 });
               }}
             >
               <rect x={cx - group / 2} y={inset.top} width={group} height={plotH} fill="transparent" />
-              {showDot ? (
-                <>
-                  <circle
-                    cx={cx}
-                    cy={yLeft(row.newListings)}
-                    r={activeIndex === i ? 4.5 : 3.5}
-                    fill={NEW}
-                    stroke="#fff"
-                    strokeWidth="1.5"
-                  />
-                  {hasActive ? (
-                    <circle
-                      cx={cx}
-                      cy={yRight(row.active)}
-                      r={activeIndex === i ? 4.5 : 3.5}
-                      fill={ACTIVE}
-                      stroke="#fff"
-                      strokeWidth="1.5"
-                    />
-                  ) : null}
-                </>
+              {hasNew && (activeIndex === i || i === points.length - 1) ? (
+                <circle
+                  cx={cx}
+                  cy={yAt(row.newListings ?? 0)}
+                  r={activeIndex === i ? 4.5 : 3.5}
+                  fill={NEW}
+                  stroke="#fff"
+                  strokeWidth="1.5"
+                />
               ) : null}
               {i % labelEvery === 0 || i === points.length - 1 ? (
-                <text
-                  x={cx}
-                  y={height - 10}
-                  textAnchor="middle"
-                  className="fill-[var(--color-ink-subtle)] text-[9px]"
-                >
+                <text x={cx} y={height - 10} textAnchor="middle" className="fill-[var(--color-ink-subtle)] text-[10px]">
                   {axisMonth(row.month)}
                 </text>
               ) : null}
@@ -236,33 +184,35 @@ export function SalesListingsChart({
         })}
         <ChartTooltip tip={tip} width={width} />
       </svg>
-      <figcaption className="mt-3 flex flex-wrap gap-4 text-[12px] text-ink-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-navy" /> Sold
+      <figcaption className="mt-3 space-y-1.5 text-[12px] text-ink-muted">
+        <span className="flex flex-wrap gap-4">
+          {hasSold ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-navy" /> Sold
+            </span>
+          ) : null}
+          {hasNew ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 rounded-full bg-gold" /> New listings
+            </span>
+          ) : null}
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded-full bg-gold" /> Active
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded-full bg-[#5b7c99]" /> New listing
-        </span>
+        {note ? <span className="block text-ink-subtle">{note}</span> : null}
         <table className="sr-only">
-          <caption>Sold, active and new listings by month</caption>
+          <caption>Closed sales and new listings by month</caption>
           <thead>
             <tr>
               <th>Month</th>
-              <th>Sold</th>
-              <th>Active</th>
-              <th>New listing</th>
+              {hasSold ? <th>Sold</th> : null}
+              {hasNew ? <th>New listings</th> : null}
             </tr>
           </thead>
           <tbody>
             {points.map((row) => (
               <tr key={row.month}>
                 <th>{formatMonthLabel(row.month)}</th>
-                <td>{formatNumber(row.sold)}</td>
-                <td>{formatNumber(row.active)}</td>
-                <td>{formatNumber(row.newListings)}</td>
+                {hasSold ? <td>{row.sold === null ? "" : formatNumber(row.sold)}</td> : null}
+                {hasNew ? <td>{row.newListings === null ? "" : formatNumber(row.newListings)}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -413,7 +363,7 @@ function piePaths(counts: number[]): string[] {
 
 /**
  * Property type distribution pie — Detached / Semi-detached / Freehold townhouse /
- * Condo townhouse / Condo apartment / Other. Legend always lists every type; the
+ * Condo townhouse / Condo apartment / Multi-family / Other homes. Legend always lists every type; the
  * pie only draws slices with count > 0.
  */
 export function PropertyTypeDistribution({ rows }: { rows: Array<{ name: string; count: number }> }) {
@@ -428,7 +378,7 @@ export function PropertyTypeDistribution({ rows }: { rows: Array<{ name: string;
   }
 
   const colorFor = (name: string, index: number) =>
-    name === "Other" ? "var(--color-ink-muted)" : MIX_COLORS[index % MIX_COLORS.length];
+    name === "Other" || name === "Other homes" ? "#c9c6bf" : MIX_COLORS[index % MIX_COLORS.length];
 
   const legend = rows.map((item, index) => ({
     ...item,
@@ -478,7 +428,7 @@ export function PropertyTypeDistribution({ rows }: { rows: Array<{ name: string;
       </div>
       <div className="w-full flex-1 space-y-4">
         <p className="text-[13px] text-ink-muted">
-          {formatNumber(total)} active listing{total === 1 ? "" : "s"} by home type
+          {formatNumber(total)} active home{total === 1 ? "" : "s"} for sale by type
         </p>
         <ul className="space-y-3" aria-label="Property type shares">
           {legend.map((slice, index) => (

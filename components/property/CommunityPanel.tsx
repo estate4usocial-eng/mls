@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getCatalogStats,
   getHomeTypeDistribution,
+  getListingActivity,
   getMarketTrends,
   getSoldTrends,
   HOME_TYPE_DISTRIBUTION,
@@ -34,7 +35,8 @@ import {
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { Skeleton } from "@/components/ui/States";
-import { formatPrice } from "@/lib/utils/format";
+import { activityRows as buildActivityRows } from "@/lib/market/activity";
+import { formatNumber, formatPrice } from "@/lib/utils/format";
 
 /**
  * Community tab. Neighbourhood Insights matches HomeAtlasUI: 9 demographic
@@ -138,6 +140,16 @@ function useCommunitySoldTrends(city: string | null, neighbourhood?: string | nu
   });
 }
 
+/** Board-wide new listings per month and for-sale count (TRREB, public). */
+function useCommunityActivity(city: string | null, neighbourhood?: string | null) {
+  return useQuery({
+    queryKey: ["property", "community", "activity", city ?? "", neighbourhood ?? ""] as const,
+    queryFn: () =>
+      city ? getListingActivity(city, 12, { community: neighbourhood ?? undefined }) : Promise.resolve(null),
+    staleTime: STALE_MS,
+  });
+}
+
 function useCommunityHomeTypes(city: string | null, neighbourhood?: string | null) {
   return useQuery({
     queryKey: ["property", "community", "home-types", city ?? "", neighbourhood ?? ""] as const,
@@ -160,6 +172,7 @@ export function PrefetchPropertyCommunity(args: CommunityArgs) {
   useCommunityWp(args.city, args.neighbourhood);
   useCommunityAmenities(args.latitude, args.longitude);
   useCommunitySoldTrends(args.city, args.neighbourhood);
+  useCommunityActivity(args.city, args.neighbourhood);
   useCommunityHomeTypes(args.city, args.neighbourhood);
   return null;
 }
@@ -187,6 +200,7 @@ export function CommunityPanel({
   const wpQuery = useCommunityWp(city, neighbourhood);
   const amenitiesQuery = useCommunityAmenities(latitude, longitude);
   const soldTrendsQuery = useCommunitySoldTrends(city, neighbourhood);
+  const activityQuery = useCommunityActivity(city, neighbourhood);
   const homeTypesQuery = useCommunityHomeTypes(city, neighbourhood);
 
   const statsLoading = isQueryLoading(statsQuery);
@@ -195,6 +209,7 @@ export function CommunityPanel({
   const wpLoading = isQueryLoading(wpQuery);
   const amenitiesLoading = isQueryLoading(amenitiesQuery);
   const soldTrendsLoading = isQueryLoading(soldTrendsQuery);
+  const activityQueryLoading = isQueryLoading(activityQuery);
   const homeTypesLoading = isQueryLoading(homeTypesQuery);
 
   const stats = (statsQuery.data ?? null) as CatalogStats | null;
@@ -206,12 +221,24 @@ export function CommunityPanel({
     soldTrendsQuery.data ?? emptySoldTrends(city, neighbourhood);
   const homeTypes = homeTypesQuery.data ?? [];
 
-  const activityRows = comparisonRows(
-    trends?.series ?? [],
-    soldTrends.unavailable ? [] : soldTrends.months.slice(-12),
-    trends?.activeCurrent ?? null,
+  const activity = activityQuery.data ?? null;
+  const soldHidden = soldTrendsLocked || soldTrends.soldLocked || soldTrends.unavailable;
+  const activityRows = buildActivityRows(
+    activity?.months ?? null,
+    soldHidden ? null : soldTrends.months,
+    12,
   );
-  const activityLoading = trendsLoading || soldTrendsLoading;
+  const activityLoading = activityQueryLoading || soldTrendsLoading;
+  const activityNote = [
+    soldTrendsLocked || soldTrends.soldLocked
+      ? "Sign in to add closed sales."
+      : soldTrends.unavailable
+        ? "Closed sales are temporarily unavailable."
+        : null,
+    activity ? null : "New-listing counts are temporarily unavailable.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const series = (trends?.series ?? []).filter((point) => point.medianListPrice !== null);
   const countsByName = new Map(homeTypes.map((row) => [row.name, row.count]));
@@ -220,9 +247,14 @@ export function CommunityPanel({
       name: slice.name,
       count: countsByName.get(slice.name) ?? 0,
     })),
-    ...(countsByName.get("Other") ? [{ name: "Other", count: countsByName.get("Other")! }] : []),
+    ...(["Multi-family", "Other homes"] as const).flatMap((name) =>
+      countsByName.get(name) ? [{ name, count: countsByName.get(name)! }] : [],
+    ),
   ];
-  const latestNew = trends?.series.at(-1)?.newListings;
+  // Last whole month on the board; the catalogue only holds live listings, so
+  // its per-month count was far too low.
+  const latestNew = activity?.months.at(-1)?.newListings ?? null;
+  const forSaleNow = activity?.activeNow ?? trends?.activeCurrent ?? null;
   const placeLabel =
     [neighbourhood, city].filter((part): part is string => Boolean(part?.trim())).join(", ") ||
     city ||
@@ -277,14 +309,14 @@ export function CommunityPanel({
             loading={statsLoading}
           />
           <Stat
-            label="New Listings"
-            value={latestNew != null ? String(latestNew) : null}
-            loading={trendsLoading}
+            label="New listings last month"
+            value={latestNew != null ? formatNumber(latestNew) : null}
+            loading={activityQueryLoading}
           />
           <Stat
-            label="Active Listings"
-            value={trends?.activeCurrent != null ? String(trends.activeCurrent) : null}
-            loading={trendsLoading}
+            label="For sale now"
+            value={forSaleNow != null ? formatNumber(forSaleNow) : null}
+            loading={activityQueryLoading && trendsLoading}
           />
         </div>
         {!trendsLoading && yearChange(series) ? (
@@ -313,27 +345,23 @@ export function CommunityPanel({
 
       {city ? (
         <div className="rounded-2xl border border-line p-4 sm:p-5">
-          <h3 className="mb-1 text-[15px] font-semibold text-ink">Sold, Active and New Listing</h3>
+          <h3 className="mb-1 text-[15px] font-semibold text-ink">Sold and new listings</h3>
           <p className="mb-4 text-[12px] text-ink-muted">
             {activityLoading
-              ? "Loading sold, active and new listing activity…"
-              : `Closed sales, active inventory and new listings${
+              ? "Loading monthly sales and new listings…"
+              : `Homes sold and newly listed for sale each month${
                   placeLabel !== "this area" ? ` in ${placeLabel}` : city ? ` in ${city}` : ""
-                }.`}
+                }, from TRREB.`}
           </p>
           {activityLoading ? (
             <Skeleton className="h-48 w-full" />
-          ) : soldTrendsLocked || soldTrends.soldLocked ? (
+          ) : (soldTrendsLocked || soldTrends.soldLocked) && !activity ? (
             <SoldLockedEmptyState
               title="Sign in to view sold market activity"
               description="Closed-sale figures for this community are available after you sign in."
             />
-          ) : soldTrends.unavailable && activityRows.every((row) => row.sold === 0) ? (
-            <p className="rounded-control bg-surface-alt px-4 py-8 text-center text-small text-ink-muted">
-              Sold, active and new listing figures are temporarily unavailable for this area.
-            </p>
           ) : (
-            <SalesListingsChart rows={activityRows} />
+            <SalesListingsChart rows={activityRows} note={activityNote || null} />
           )}
         </div>
       ) : null}
@@ -530,47 +558,3 @@ function yearChange(points: Array<{ medianListPrice: number | null }>): string |
   return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
-/** Merge catalogue new-listings with sold units, then back-fill active inventory. */
-function comparisonRows(
-  series: Array<{ month: string; newListings: number }>,
-  sold: SoldTrends["months"],
-  activeCurrent: number | null,
-) {
-  const rows = new Map<
-    string,
-    { month: string; sold: number; active: number; newListings: number }
-  >();
-  for (const point of series) {
-    rows.set(point.month.slice(0, 7), {
-      month: point.month,
-      sold: 0,
-      active: 0,
-      newListings: point.newListings,
-    });
-  }
-  for (const month of sold) {
-    const key = month.month.slice(0, 7);
-    const current = rows.get(key) ?? {
-      month: month.month,
-      sold: 0,
-      active: 0,
-      newListings: 0,
-    };
-    current.sold = month.unitsSold;
-    rows.set(key, current);
-  }
-  const ordered = [...rows.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, row]) => row);
-  if (ordered.length === 0) return ordered;
-
-  if (activeCurrent != null && activeCurrent > 0) {
-    ordered[ordered.length - 1]!.active = Math.round(activeCurrent);
-    for (let i = ordered.length - 1; i >= 1; i--) {
-      const newer = ordered[i]!;
-      const older = ordered[i - 1]!;
-      older.active = Math.max(0, Math.round(newer.active - newer.newListings + newer.sold));
-    }
-  }
-  return ordered;
-}

@@ -21,15 +21,16 @@ import { cn } from "@/lib/utils/cn";
 import {
   getBulkCatalogStats,
   getHomeTypeDistribution,
-  getMarketTrends,
+  getListingActivity,
   getSoldTrends,
-  MARKET_CITIES,
+  GTA_HEATMAP_CITIES,
   MARKET_RANGES,
   SOLD_PROPERTY_TYPES,
-  type MarketTrends,
+  type ListingActivity,
   type SoldPropertyType,
   type SoldTrends,
 } from "@/lib/api/market";
+import { activityRows, isCompleteMonth } from "@/lib/market/activity";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import type { CityCatalogStat } from "@/lib/types/domain";
 import {
@@ -88,7 +89,7 @@ export function trendsHref(
 }
 
 type BoardPayload = {
-  trends: MarketTrends | null;
+  activity: ListingActivity | null;
   citySold: SoldTrends;
   viewSold: SoldTrends | null;
   cities: CityCatalogStat[];
@@ -206,14 +207,19 @@ export function MarketBoard({
 }) {
   const { city, range, type, community } = filters;
   const filtered = Boolean(type || community);
-  const heatmapNames = (cityOptions.length > 0 ? cityOptions : [...MARKET_CITIES]).slice(0, 12);
+  // A fixed GTA set: the picker's list (by inventory) put Ottawa and Windsor
+  // on a "GTA" heatmap.
+  const heatmapNames = [...GTA_HEATMAP_CITIES];
 
   const { user } = useAuth();
   const { data, isPending } = useMlsQuery<BoardPayload>(
     ["market", "board", city, range.months, community, type, heatmapNames.join(","), user?.id ?? "anon"],
     async () => {
-      const [trends, citySold, viewSold, cities] = await Promise.all([
-        getMarketTrends({ city }, range.months).catch(() => null),
+      const [activity, citySold, viewSold, cities] = await Promise.all([
+        getListingActivity(city, range.months, {
+          community: community || undefined,
+          propertyType: (type || undefined) as SoldPropertyType | undefined,
+        }),
         getSoldTrends(city, range.months, {}, {}),
         filtered
           ? getSoldTrends(city, range.months, {}, {
@@ -225,10 +231,10 @@ export function MarketBoard({
           () => [] as CityCatalogStat[],
         ),
       ]);
-      return { trends, citySold, viewSold, cities };
+      return { activity, citySold, viewSold, cities };
     },
     {
-      trends: null,
+      activity: null,
       citySold: emptySold(city, null),
       viewSold: null,
       cities: [],
@@ -239,7 +245,7 @@ export function MarketBoard({
     return <BoardBodySkeleton />;
   }
 
-  const trends = data?.trends ?? null;
+  const activity = data?.activity ?? null;
   const citySold = data?.citySold ?? emptySold(city, null);
   const soldRaw = data?.viewSold ?? citySold;
   const soldLocked = !user || soldRaw.soldLocked || citySold.soldLocked;
@@ -247,11 +253,9 @@ export function MarketBoard({
     ? { ...soldRaw, months: [], soldLocked: true, unavailable: false }
     : soldRaw;
   const cities = data?.cities ?? [];
-  const heatmapCities = buildHeatmapCities(heatmapNames, cities).map((row) =>
-    soldLocked ? { ...row, medianPrice: null } : row,
-  );
+  const heatmapCities = buildHeatmapCities(heatmapNames, cities, soldLocked);
 
-  if (!trends && sold.unavailable && cities.length === 0) {
+  if (!activity && sold.unavailable && cities.length === 0) {
     return <ErrorState description={`We couldn't load market data for ${city}.`} />;
   }
 
@@ -281,11 +285,19 @@ export function MarketBoard({
   }
 
   const soldMonths = sold.unavailable ? [] : monthsForPeriod(sold.months, range.months);
-  const compareRows = comparisonRows(
-    trends?.series ?? [],
-    sold.unavailable ? [] : monthsForPeriod(sold.months, range.months, false),
-    trends?.activeCurrent ?? null,
-  );
+  const soldForActivity = soldLocked || sold.unavailable ? null : monthsForPeriod(sold.months, range.months, false);
+  const compareRows = activityRows(activity?.months ?? null, soldForActivity, range.months);
+  const activityNote = [
+    soldLocked
+      ? "Sign in to add closed sales."
+      : sold.unavailable
+        ? "Closed sales are temporarily unavailable."
+        : null,
+    activity ? null : "New-listing counts are temporarily unavailable.",
+    "Whole months only; the current month is left out until it ends.",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const domRows = soldMonths
     .filter((month): month is typeof month & { avgDaysOnMarket: number } => month.avgDaysOnMarket !== null)
     .map((month) => ({ month: month.month, days: month.avgDaysOnMarket }));
@@ -391,15 +403,29 @@ export function MarketBoard({
 
             <div className="grid gap-6 sm:grid-cols-2">
               <section className="rounded-2xl border border-line bg-surface p-6">
-                <h3 className="text-[16px] font-semibold text-ink">Sold, Active and New Listing</h3>
-                <p className="mb-4 mt-1 text-[13px] text-ink-muted">
-                  Closed sales, active inventory and new listings in {city} · {range.label}
-                  {periodSpan ? ` (${periodSpan})` : ""}.
-                </p>
-                <SalesListingsChart
-                  key={`sales-${range.key}-${compareRows.length}`}
-                  rows={compareRows}
-                />
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-[16px] font-semibold text-ink">Sold and new listings</h3>
+                    <p className="mt-1 text-[13px] text-ink-muted">
+                      Homes sold and newly listed for sale each month in {soldTitle} · {range.label}.
+                    </p>
+                  </div>
+                  {activity?.activeNow != null ? (
+                    <div className="rounded-xl bg-surface-alt px-3 py-2 text-right">
+                      <p className="text-[18px] font-semibold tabular-nums text-ink">
+                        {formatNumber(activity.activeNow)}
+                      </p>
+                      <p className="text-[11px] text-ink-muted">for sale now</p>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="mt-4">
+                  <SalesListingsChart
+                    key={`sales-${range.key}-${compareRows.length}`}
+                    rows={compareRows}
+                    note={activityNote}
+                  />
+                </div>
               </section>
               <section className="rounded-2xl border border-line bg-surface p-6">
                 <h3 className="text-[16px] font-semibold text-ink">Avg. days on market</h3>
@@ -407,7 +433,17 @@ export function MarketBoard({
                   How long homes in this selection took to sell · {range.label}
                   {periodSpan ? ` (${periodSpan})` : ""}.
                 </p>
-                <DaysOnMarketChart key={`dom-${range.key}-${domRows.length}`} rows={domRows} />
+                {soldLocked ? (
+                  <p className="rounded-control bg-surface-alt px-4 py-8 text-center text-small text-ink-muted">
+                    Sign in to see how long homes took to sell.
+                  </p>
+                ) : sold.unavailable ? (
+                  <p className="rounded-control bg-surface-alt px-4 py-8 text-center text-small text-ink-muted">
+                    Days on market are temporarily unavailable.
+                  </p>
+                ) : (
+                  <DaysOnMarketChart key={`dom-${range.key}-${domRows.length}`} rows={domRows} />
+                )}
               </section>
             </div>
           </div>
@@ -449,12 +485,21 @@ export function MarketBoard({
 
           <WatchAreaButton label={areaLabel} />
 
-          {trends?.disclaimer && (
-            <section className="rounded-2xl border border-gold/30 bg-gold-soft p-5">
-              <h2 className="text-[16px] font-semibold text-ink">About this data</h2>
-              <p className="mt-2 text-small text-ink-soft">{trends.disclaimer}</p>
-            </section>
-          )}
+          <section className="rounded-2xl border border-gold/30 bg-gold-soft p-5">
+            <h2 className="text-[16px] font-semibold text-ink">About this data</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-small text-ink-soft">
+              <li>
+                Sold prices, days on market, sale-to-list, monthly sales and new listings come from
+                the Toronto Regional Real Estate Board (TRREB). They cover for-sale homes, are
+                refreshed every few hours, and may be revised by the board.
+              </li>
+              <li>
+                Asking prices, listing counts and the property-type split come from the listings
+                for sale on this site today.
+              </li>
+              <li>Monthly figures include whole months only.</li>
+            </ul>
+          </section>
         </div>
       </PendingContent>
     </div>
@@ -482,8 +527,8 @@ function HomeTypeSection({
     <section className="rounded-2xl border border-line bg-surface p-6">
       <h2 className="mb-1 text-[18px] font-semibold text-ink">Property type distribution</h2>
       <p className="mb-5 text-[13px] text-ink-muted">
-        Active listings in {community ? `${community}, ${city}` : city} by home type —
-        Detached, Semi-detached, Freehold townhouse, Condo townhouse, Condo apartment and Other.
+        Homes for sale on this site in {community ? `${community}, ${city}` : city}, by type.
+        Commercial, land and parking listings are left out.
       </p>
       <PropertyTypeDistribution rows={homeTypes} />
     </section>
@@ -494,19 +539,27 @@ type HeatmapCity = {
   city: string;
   activeCount: number;
   medianPrice: number | null;
-  soldCountYtd: number | null;
+  /** Which price the tile shows; never a list price labelled as sold. */
+  priceKind: "sold" | "list";
+  sold90d: number | null;
 };
 
-function buildHeatmapCities(cityNames: string[], catalog: CityCatalogStat[]): HeatmapCity[] {
+function buildHeatmapCities(
+  cityNames: string[],
+  catalog: CityCatalogStat[],
+  soldLocked: boolean,
+): HeatmapCity[] {
   const byCity = new Map(catalog.map((row) => [row.city.toLowerCase(), row] as const));
 
   return cityNames.map((name) => {
     const row = byCity.get(name.toLowerCase());
+    const soldPrice = soldLocked ? null : (row?.medianSoldPrice90d ?? null);
     return {
       city: name,
       activeCount: row?.activeCount ?? 0,
-      medianPrice: row?.medianSoldPrice90d ?? row?.medianListPrice ?? null,
-      soldCountYtd: row?.soldCount90d ?? null,
+      medianPrice: soldPrice ?? row?.medianListPrice ?? null,
+      priceKind: soldPrice !== null ? "sold" : "list",
+      sold90d: soldLocked ? null : (row?.soldCount90d ?? null),
     };
   });
 }
@@ -525,7 +578,7 @@ function Heatmap({
   const scored = cities.map((row) => ({
     row,
     absorption:
-      row.soldCountYtd !== null && row.activeCount > 0 ? row.soldCountYtd / row.activeCount : null,
+      row.sold90d !== null && row.activeCount > 0 ? row.sold90d / row.activeCount : null,
   }));
   const values = scored
     .map((entry) => entry.absorption)
@@ -560,8 +613,8 @@ function Heatmap({
       </div>
       <p className="mb-5 text-[13px] text-ink-muted">
         {showHeat
-          ? "Median sold price (last 90 days). Colour is how many homes sold in that window compared with what is listed."
-          : "Median price from recent sales. Sold totals are unavailable, so there is no heat reading."}
+          ? "Median sold price over the last 90 days. Colour compares homes sold in that window with homes for sale now."
+          : "Median asking price of homes for sale now. Sign in for sold prices and the heat reading."}
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {scored.map(({ row, absorption }) => {
@@ -580,12 +633,14 @@ function Heatmap({
               <span className="text-[13px] font-bold">{row.city}</span>
               <span className="text-[12px] font-medium opacity-90">
                 {row.medianPrice ? formatPriceCompact(row.medianPrice) : EMPTY}
-                <span className="font-normal"> median price</span>
+                <span className="font-normal">
+                  {row.priceKind === "sold" ? " median sold" : " median asking"}
+                </span>
               </span>
               <span className="text-[11px] opacity-80">
-                {row.soldCountYtd === null
-                  ? `${formatNumber(row.activeCount)} listed`
-                  : `${formatNumber(row.soldCountYtd)} sales · 90d`}
+                {row.sold90d === null
+                  ? `${formatNumber(row.activeCount)} for sale`
+                  : `${formatNumber(row.sold90d)} sold · 90 days`}
               </span>
               {showHeat && (
                 <span
@@ -614,7 +669,11 @@ function monthsForPeriod(
   rangeMonths: number,
   requireSales = true,
 ): SoldTrends["months"] {
-  const sorted = [...months].sort((a, b) => monthKey(a.month).localeCompare(monthKey(b.month)));
+  // Whole months only: the running month's few early sales made the latest
+  // median and the KPI change swing.
+  const sorted = [...months]
+    .filter((month) => isCompleteMonth(month.month))
+    .sort((a, b) => monthKey(a.month).localeCompare(monthKey(b.month)));
   const scoped = requireSales ? sorted.filter((month) => month.unitsSold > 0) : sorted;
   return scoped.slice(-rangeMonths);
 }
@@ -625,48 +684,6 @@ function periodSpanLabel(months: SoldTrends["months"]): string | null {
   const lastLabel = formatMonthLabel(months.at(-1)?.month);
   if (!firstLabel || firstLabel === EMPTY || !lastLabel || lastLabel === EMPTY) return null;
   return firstLabel === lastLabel ? firstLabel : `${firstLabel} – ${lastLabel}`;
-}
-
-function comparisonRows(
-  series: Array<{ month: string; newListings: number }>,
-  sold: SoldTrends["months"],
-  activeCurrent: number | null,
-) {
-  const rows = new Map<
-    string,
-    { month: string; sold: number; active: number; newListings: number }
-  >();
-  for (const point of series) {
-    rows.set(point.month.slice(0, 7), {
-      month: point.month,
-      sold: 0,
-      active: 0,
-      newListings: point.newListings,
-    });
-  }
-  for (const month of sold) {
-    const key = month.month.slice(0, 7);
-    const current = rows.get(key) ?? {
-      month: month.month,
-      sold: 0,
-      active: 0,
-      newListings: 0,
-    };
-    current.sold = month.unitsSold;
-    rows.set(key, current);
-  }
-  const ordered = [...rows.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
-  if (ordered.length === 0) return ordered;
-
-  if (activeCurrent != null && activeCurrent > 0) {
-    ordered[ordered.length - 1]!.active = Math.round(activeCurrent);
-    for (let i = ordered.length - 1; i >= 1; i--) {
-      const newer = ordered[i]!;
-      const older = ordered[i - 1]!;
-      older.active = Math.max(0, Math.round(newer.active - newer.newListings + newer.sold));
-    }
-  }
-  return ordered;
 }
 
 function MonthlyTable({

@@ -12,6 +12,7 @@ import {
 import { PendingContent, PendingNavigationProvider } from "@/components/navigation/PendingNavigation";
 import {
   getMarketCities,
+  marketCityName,
   MARKET_CITIES,
   MARKET_RANGES,
   SOLD_PROPERTY_TYPES,
@@ -45,7 +46,8 @@ function selectionLabel(filters: MarketFilters) {
 export default async function MarketTrendsPage({ searchParams }: PageProps<"/market-trends">) {
   const params = await searchParams;
   const marketCities = await getMarketCities();
-  const requested = first(params.city)?.trim() ?? "";
+  // Old links may carry a district spelling ("Toronto C01"); show its city.
+  const requested = marketCityName(first(params.city) ?? "");
   const city =
     marketCities.find((name) => name.toLowerCase() === requested.toLowerCase()) ??
     (requested.length >= 2 && requested.length <= 60 ? requested : null) ??
@@ -85,7 +87,7 @@ export default async function MarketTrendsPage({ searchParams }: PageProps<"/mar
                 Market Trends
               </h1>
               <p className="text-[15px] text-white/60">
-                Real-time data and community insights for smarter decisions.
+                Sold prices, listing activity and community insights from TRREB data.
               </p>
               <p className="mt-3 text-[13px] font-medium text-white/80">{scope}</p>
             </div>

@@ -56,6 +56,43 @@ export interface MarketCity {
   listingCount: number;
 }
 
+/**
+ * GTA cities for the market heatmap, in a fixed order. The city picker lists
+ * every Ontario city with inventory; the "GTA" heatmap must not.
+ */
+export const GTA_HEATMAP_CITIES = [
+  "Toronto",
+  "Mississauga",
+  "Brampton",
+  "Vaughan",
+  "Markham",
+  "Richmond Hill",
+  "Oakville",
+  "Burlington",
+  "Milton",
+  "Pickering",
+  "Whitby",
+  "Oshawa",
+] as const;
+
+const DISTRICT_CODE = /^(.+?)\s+[A-Za-z]{1,2}\d{1,2}$/;
+const PART_OF_TOWN = /^(london)\s+(east|west|north|south|central)$/i;
+
+/**
+ * The city a board spelling belongs to: "Toronto C01" → "Toronto",
+ * "London East" → "London", "Toronto (Annex)" → "Toronto". Mirrors
+ * mls-backend `city_base_name`.
+ */
+export function marketCityName(raw: string): string {
+  let value = raw.trim();
+  if (value.includes(" (")) value = value.split(" (")[0]!.trim();
+  const district = DISTRICT_CODE.exec(value);
+  if (district) return district[1]!.trim();
+  const part = PART_OF_TOWN.exec(value);
+  if (part) return part[1]!.charAt(0).toUpperCase() + part[1]!.slice(1).toLowerCase();
+  return value;
+}
+
 /** Ontario cities present in the MLS feed, ordered by active inventory. */
 export const getMarketCities = cache(async function getMarketCities(
   limit = 24,
@@ -67,9 +104,17 @@ export const getMarketCities = cache(async function getMarketCities(
       revalidate: 1800,
       params: { limit },
     });
-    const names = (data.cities ?? [])
-      .map((row) => (typeof row.name === "string" ? row.name.trim() : ""))
-      .filter(Boolean);
+    // The backend folds district spellings into their city; doing it here
+    // too keeps "Toronto C01" out of the picker against an older backend.
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const row of data.cities ?? []) {
+      const name = marketCityName(typeof row.name === "string" ? row.name : "");
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        names.push(name);
+      }
+    }
     return names.length > 0 ? names : [...MARKET_CITIES];
   } catch {
     return [...MARKET_CITIES];
@@ -381,6 +426,64 @@ export async function getBulkCatalogStats(
  * Condo townhouse / Condo apartment plus an Other bucket. Community is matched
  * via `search` (the filter API has no dedicated neighbourhood param).
  */
+export interface ListingActivity {
+  /** Whole months only, oldest first. */
+  months: Array<{ month: string; newListings: number }>;
+  /** For-sale listings active on the board right now. */
+  activeNow: number | null;
+  generatedAt: string | null;
+  stale: boolean;
+}
+
+/**
+ * `market/listing-activity/` — new for-sale listings per month and today's
+ * active count across the whole TRREB board. Public (counts only). Returns
+ * null when the backend cannot answer (older backend or AMPRE outage), so
+ * the chart can say so instead of drawing catalogue-only figures.
+ */
+export async function getListingActivity(
+  city: string,
+  windowMonths = 12,
+  filters: { community?: string; propertyType?: SoldPropertyType } = {},
+  options: RequestOptions = {},
+): Promise<ListingActivity | null> {
+  if (!city.trim()) return null;
+  try {
+    const data = await apiFetch<{
+      months?: Array<{ month?: string; new_listings?: number }>;
+      active_now?: number;
+      generated_at?: string;
+      stale?: boolean;
+    }>(`${MLS}/market/listing-activity/`, {
+      revalidate: 3600,
+      // A cold build makes one count request per month (~6s for Toronto).
+      timeoutMs: 25_000,
+      ...options,
+      params: {
+        city,
+        window: `${windowMonths}m`,
+        community: filters.community,
+        property_type: filters.propertyType,
+      },
+    });
+    const months = (data.months ?? [])
+      .filter((row): row is { month: string; new_listings?: number } => typeof row.month === "string")
+      .map((row) => ({ month: row.month, newListings: num(row.new_listings) ?? 0 }));
+    if (months.length === 0 && num(data.active_now) === null) return null;
+    return {
+      months,
+      activeNow: num(data.active_now),
+      generatedAt: data.generated_at ?? null,
+      stale: data.stale === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const NON_RESIDENTIAL_SUBTYPE =
+  /business|retail|office|industrial|institutional|commercial|parking|vacant land|land|farm|hotel|store|warehouse/i;
+
 export async function getHomeTypeDistribution(
   city: string,
   scope: { community?: string | null } = {},
@@ -414,7 +517,33 @@ export async function getHomeTypeDistribution(
     }
   }
 
-  const [total, ...typed] = await Promise.all([
+  // Sub-types that are not homes. They were landing in "Other" (about one in
+  // six Toronto listings: business, retail, office, land, parking).
+  async function nonHomeCounts(): Promise<{ multiFamily: number; nonResidential: number }> {
+    try {
+      const data = await apiFetch<{ property_sub_type?: Record<string, number> }>(
+        `${MLS}/properties/facets/`,
+        {
+          revalidate: 900,
+          ...options,
+          params: { city, status: "Active", transaction_type: "sale", search: community },
+        },
+      );
+      let multiFamily = 0;
+      let nonResidential = 0;
+      for (const [name, count] of Object.entries(data.property_sub_type ?? {})) {
+        if (typeof count !== "number") continue;
+        if (/^multi[- ]?family/i.test(name)) multiFamily += count;
+        else if (NON_RESIDENTIAL_SUBTYPE.test(name)) nonResidential += count;
+      }
+      return { multiFamily, nonResidential };
+    } catch {
+      return { multiFamily: 0, nonResidential: 0 };
+    }
+  }
+
+  const [nonHome, total, ...typed] = await Promise.all([
+    nonHomeCounts(),
     countFor(),
     ...HOME_TYPE_DISTRIBUTION.map(async (slice) => ({
       name: slice.name,
@@ -426,8 +555,14 @@ export async function getHomeTypeDistribution(
   ]);
 
   const typedSum = typed.reduce((sum, row) => sum + row.count, 0);
-  const other = Math.max(0, total - typedSum);
-  return [...typed, { name: "Other", count: other }];
+  const homes = Math.max(0, total - nonHome.nonResidential);
+  const multiFamily = Math.min(nonHome.multiFamily, Math.max(0, homes - typedSum));
+  const other = Math.max(0, homes - typedSum - multiFamily);
+  return [
+    ...typed,
+    { name: "Multi-family", count: multiFamily },
+    { name: "Other homes", count: other },
+  ];
 }
 
 /* -------------------------------------------------------------------------- */

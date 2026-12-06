@@ -283,8 +283,7 @@ export function TypeSplit({
         Property Type Distribution{city ? ` — ${city}` : ""}
       </h3>
       <p className="mb-4 text-[12px] text-ink-muted">
-        Active listings by home type — Detached, Semi-detached, Freehold townhouse, Condo
-        townhouse, Condo apartment, and Other.
+        Homes for sale by type. Commercial, land and parking listings are left out.
       </p>
       <div className="flex flex-col items-center gap-6 sm:flex-row">
         <div className="relative shrink-0">
