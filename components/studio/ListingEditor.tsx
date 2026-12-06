@@ -190,7 +190,8 @@ export function buildListingPayload(form: FormState): StudioListingInput {
     featured_image_url: form.images[0] ?? "",
     image_urls: form.images,
     type: form.propertyType ? [form.propertyType] : [],
-    status: form.standardStatus ? [form.standardStatus] : [],
+    // "status" is an alias of publish_status on the backend; the term key is property_status.
+    property_status: form.standardStatus ? [form.standardStatus] : [],
   };
 }
 
