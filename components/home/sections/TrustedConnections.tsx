@@ -1,6 +1,7 @@
 "use client";
 
 import { Eyebrow } from "@/components/ui/Badge";
+import { SafeImage } from "@/components/ui/SafeImage";
 import { getPartners } from "@/lib/api/home";
 import { connectionIconFor, type Partner } from "@/lib/api/homeMappers";
 import { WhatsappLink } from "@/components/providers/WhatsappProvider";
@@ -25,6 +26,8 @@ interface ConnectionView {
   desc: string;
   icon: ReturnType<typeof connectionIconFor>;
   websiteUrl: string | null;
+  /** Partner photo or logo from Studio; cards without one keep the glyph only. */
+  imageUrl: string | null;
   message: string;
 }
 
@@ -36,6 +39,7 @@ function fromPartner(p: Partner): ConnectionView {
     desc: p.description,
     icon: connectionIconFor(p.category),
     websiteUrl: p.websiteUrl,
+    imageUrl: p.logoUrl,
     message: `Hi, I'd like to be connected with ${p.name}.`,
   };
 }
@@ -53,6 +57,7 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
           ...c,
           key: c.title,
           websiteUrl: null,
+          imageUrl: null,
           message: `Hi, I'd like to be connected with one of your trusted ${c.title.toLowerCase()}.`,
         }));
 
@@ -77,10 +82,25 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
           {items.map((item) => (
             <li
               key={item.key}
-              className="flex flex-col rounded-control border border-line p-6 transition-all hover:border-gold/30 hover:shadow-card-hover"
+              className="group flex flex-col overflow-hidden rounded-control border border-line transition-all hover:border-gold/30 hover:shadow-card-hover"
             >
-              <ConnectionGlyph icon={item.icon} className="text-gold" />
-              <p className="mt-4 text-eyebrow uppercase text-ink-subtle">
+              {item.imageUrl ? (
+                <div className="relative aspect-[16/9] shrink-0 overflow-hidden bg-surface-alt">
+                  <SafeImage
+                    src={item.imageUrl}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <span className="absolute bottom-3 left-3 grid size-11 place-items-center rounded-control bg-surface/95 shadow-card">
+                    <ConnectionGlyph icon={item.icon} className="size-6 text-gold" />
+                  </span>
+                </div>
+              ) : null}
+              <div className="flex flex-1 flex-col p-6">
+              {item.imageUrl ? null : <ConnectionGlyph icon={item.icon} className="text-gold" />}
+              <p className={item.imageUrl ? "text-eyebrow uppercase text-ink-subtle" : "mt-4 text-eyebrow uppercase text-ink-subtle"}>
                 {item.category}
               </p>
               <h3 className="mt-1 text-h3 text-ink">{item.title}</h3>
@@ -109,6 +129,7 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
                   with {item.title} (opens WhatsApp)
                 </span>
               </WhatsappLink>
+              </div>
             </li>
           ))}
         </ul>
