@@ -1,3 +1,4 @@
+import { brokerageName } from "@/lib/utils/brokerageName";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -5,8 +6,9 @@ import { cn } from "@/lib/utils/cn";
  * next to MLS® listings).
  *
  * - `variant="line"`: one muted, truncated line.
- * - `variant="panel"`: a small attribution strip at the foot of a card, with
- *   the brokerage highlighted and the MLS® number beside it.
+ * - `variant="panel"`: the card's footer. A hairline, then the brokerage on
+ *   the left and the MLS® number on the right, in quiet type so it credits
+ *   the office without competing with the price and address.
  *
  * `reserveSpace` keeps the space when the feed has no brokerage, so cards in
  * the same grid row stay aligned.
@@ -28,7 +30,7 @@ export function ListingBrokerage({
   tone?: "default" | "inverse";
   variant?: "line" | "panel";
 }) {
-  const brokerage = name?.trim();
+  const brokerage = brokerageName(name);
   const mlsNumber = mls?.trim();
   const inverse = tone === "inverse";
 
@@ -37,52 +39,31 @@ export function ListingBrokerage({
     return (
       <div
         className={cn(
-          "flex min-h-[3rem] items-center gap-2.5 rounded-xl px-3 py-2",
-          inverse ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-surface-alt ring-1 ring-line-soft",
+          "flex items-baseline justify-between gap-4 border-t pt-3 text-caption leading-snug",
+          inverse ? "border-white/10" : "border-line",
           className,
         )}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
-            inverse ? "bg-gold/15 text-gold" : "bg-navy/[0.07] text-navy",
+        <p className="min-w-0 truncate" title={brokerage ? `Listed by ${brokerage}` : undefined}>
+          {brokerage ? (
+            <>
+              <span className={inverse ? "text-white/45" : "text-ink-subtle"}>Listed by </span>
+              <span className={cn("font-medium", inverse ? "text-white/85" : "text-ink-muted")}>{brokerage}</span>
+            </>
+          ) : (
+            <span className={inverse ? "text-white/35" : "text-ink-subtle"}>Brokerage not provided</span>
           )}
-        >
-          <BuildingIcon />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <p
-              className={cn(
-                "text-[10px] font-semibold uppercase leading-none tracking-[0.1em]",
-                inverse ? "text-white/45" : "text-ink-subtle",
-              )}
-            >
-              Listed by
-            </p>
-            {mlsNumber && (
-              <span
-                className={cn(
-                  "truncate text-[10px] font-medium tabular-nums leading-none",
-                  inverse ? "text-white/45" : "text-ink-subtle",
-                )}
-                title={`MLS® ${mlsNumber}`}
-              >
-                MLS® {mlsNumber}
-              </span>
-            )}
-          </div>
+        </p>
+        {mlsNumber ? (
           <p
             className={cn(
-              "mt-1 truncate text-caption font-semibold leading-tight",
-              inverse ? "text-white/90" : "text-ink",
+              "shrink-0 tabular-nums tracking-[0.01em]",
+              inverse ? "text-white/40" : "text-ink-subtle",
             )}
-            title={brokerage ? `Listed by ${brokerage}` : undefined}
           >
-            {brokerage || "Brokerage not provided"}
+            MLS® {mlsNumber}
           </p>
-        </div>
+        ) : null}
       </div>
     );
   }
@@ -105,19 +86,5 @@ export function ListingBrokerage({
     >
       Listed by {brokerage}
     </p>
-  );
-}
-
-function BuildingIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 14h11M4 14V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V14M10 6.5h1.5a1 1 0 0 1 1 1V14M6 5h2M6 7.5h2M6 10h2"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
