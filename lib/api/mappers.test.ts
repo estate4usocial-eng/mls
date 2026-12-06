@@ -708,10 +708,11 @@ describe("mapPropertyDetail listing fields", () => {
     expect(facts["Listing brokerage"]).toBe("Royal LePage");
     expect(facts["Original list price"]).toBe("$949,000");
     expect(facts["Lot"]).toBe("40 x 98.5 FT");
-    expect(facts["Cross street"]).toBe("Rest Acres Rd");
-    expect(facts["Possession"]).toBe("Immediate");
-    expect(facts["Legal description"]).toBe("PLAN 123 LOT 4");
-    expect(facts["PIN"]).toBe("12345-6789");
+    // Hidden on sale listings by request.
+    expect(facts["Cross street"]).toBeUndefined();
+    expect(facts["Possession"]).toBeUndefined();
+    expect(facts["Legal description"]).toBeUndefined();
+    expect(facts["PIN"]).toBeUndefined();
     expect(detail.features).toEqual(["Family Room", "Fireplace/Stove"]);
     expect(detail.inclusionsText).toMatch(/Washer/);
     expect(detail.rooms[0]?.notes).toBe("Laminate");

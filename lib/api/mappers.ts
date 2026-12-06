@@ -1017,6 +1017,9 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     (typeof raw.lot_size === "string" && raw.lot_size.trim()) ||
     (typeof raw.lot_size_dimensions === "string" && raw.lot_size_dimensions.trim()) ||
     null;
+  // Sale listings leave out cross street, possession, legal description and
+  // PIN by request; rentals still show them when the feed has them.
+  const saleHidden = !summary.isLease;
   const crossStreet =
     (typeof raw.cross_street === "string" && raw.cross_street.trim()) || null;
   const possession =
@@ -1139,8 +1142,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Exterior", exteriorLabel),
         fact("Fireplace", fireplaceLabel),
         fact("Laundry level", laundryLabel),
-        fact("Cross street", crossStreet),
-        fact("Possession", possession),
+        ...(saleHidden ? [] : [fact("Cross street", crossStreet), fact("Possession", possession)]),
         fact("Water", titleCase(raw.water_source)),
         fact("Heating", titleCase(raw.heating)),
       ],
@@ -1169,8 +1171,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Parking drive spaces", parkingDriveSpaces),
         fact("Pool", poolLabel),
         fact("Under contract", rentalItems),
-        fact("Legal description", legalDescription),
-        fact("PIN", parcelNumber),
+        ...(saleHidden ? [] : [fact("Legal description", legalDescription), fact("PIN", parcelNumber)]),
         fact("Sewer", titleCase(raw.sewer)),
         fact("Cooling", titleCase(raw.cooling)),
       ],
