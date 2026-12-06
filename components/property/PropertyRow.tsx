@@ -198,7 +198,7 @@ export function PropertyRow({
 
           {isMls && status === "active" && (
             // z-10 lifts these above the stretched link covering the row.
-            <div className="z-10 flex shrink-0 items-center gap-2">
+            <div className="relative z-10 flex shrink-0 items-center gap-2">
               <CompareButton listingKey={id} address={address} />
               <SaveButton listingKey={id} address={address} size="sm" />
             </div>

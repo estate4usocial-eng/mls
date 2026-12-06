@@ -148,23 +148,25 @@ export function PropertyCard({
         )}
 
         {soldLocked && <SoldLockedOverlay dense className="rounded-t-surface" />}
-
-        {isMls && status === "active" && (
-          <>
-            {/* z-10 keeps these above the stretched card link below them. */}
-            <SaveButton
-              listingKey={id}
-              address={address}
-              className="absolute right-3 top-3 z-10"
-            />
-            <CompareButton
-              listingKey={id}
-              address={address}
-              className="absolute bottom-3 right-3 z-10"
-            />
-          </>
-        )}
       </div>
+
+      {isMls && status === "active" && (
+        // Outside the photo's `isolate` box on purpose: a z-index inside it
+        // can't rise above the stretched card link (painted later), which then
+        // swallowed every save / compare click and opened the listing.
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[210px]">
+          <SaveButton
+            listingKey={id}
+            address={address}
+            className="pointer-events-auto absolute right-3 top-3"
+          />
+          <CompareButton
+            listingKey={id}
+            address={address}
+            className="pointer-events-auto absolute bottom-3 right-3"
+          />
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col p-5">
         <motion.p

@@ -149,7 +149,7 @@ export const MapListingCard = forwardRef<
       </div>
 
       {/* z-10 lifts these above the stretched link covering the row. */}
-      <div className="z-10 flex shrink-0 flex-col items-end gap-2">
+      <div className="relative z-10 flex shrink-0 flex-col items-end gap-2">
         {isMls && status === "active" && (
           <>
             <SaveButton listingKey={id} address={address} size="sm" />
