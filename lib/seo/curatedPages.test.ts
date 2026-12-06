@@ -4,6 +4,7 @@ import {
   CURATED_PAGES,
   DEFAULT_FIXED_PAGES,
   curatedGroups,
+  curatedResultMode,
   getCuratedPage,
   mergeCuratedPages,
   parseCuratedDocument,
@@ -267,5 +268,32 @@ describe("curated pages: year built range", () => {
       "pages.0.query.yearBuiltMax",
     );
     expect(validateCurated(page({ yearBuiltMin: 15 }))).toHaveProperty("pages.0.query.yearBuiltMin");
+  });
+});
+
+describe("keyword result modes", () => {
+  const base = { slug: "a", label: "A", h1: "A", description: "", group: "Deals" as const, query: {} };
+
+  it("reads older pages: pins replaced filters", () => {
+    expect(curatedResultMode({ listingKeys: ["W1234567"] })).toBe("pins");
+    expect(curatedResultMode({})).toBe("filter");
+    expect(curatedResultMode({ listingKeys: ["W1234567"], resultMode: "both" })).toBe("both");
+  });
+
+  it("keeps a valid mode when parsing and drops an unknown one", () => {
+    const doc = parseCuratedDocument({
+      pages: [
+        { ...base, listingKeys: ["W1234567"], resultMode: "both" },
+        { ...base, slug: "b", resultMode: "nope" },
+      ],
+    });
+    expect(doc.pages[0]?.resultMode).toBe("both");
+    expect(doc.pages[1]?.resultMode).toBeUndefined();
+  });
+
+  it("needs pins for pins-only and pins + filters", () => {
+    const errors = validateCurated({ pages: [{ ...base, resultMode: "both" }] });
+    expect(errors["pages.0.listingKeys"]).toMatch(/at least one/);
+    expect(validateCurated({ pages: [{ ...base, resultMode: "filter" }] })["pages.0.listingKeys"]).toBeUndefined();
   });
 });
