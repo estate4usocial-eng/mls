@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Eyebrow } from "@/components/ui/Badge";
 import { SchoolsDirectory } from "@/components/schools/SchoolsDirectory";
 
@@ -29,7 +30,10 @@ export default function SchoolsPage() {
 
       <div className="bg-surface-alt">
         <div className="container-page pb-14">
-          <SchoolsDirectory />
+          {/* The directory reads its filters from the URL (useSearchParams). */}
+          <Suspense fallback={<div className="relative -mt-16 h-48 rounded-surface border border-line bg-surface sm:-mt-20" />}>
+            <SchoolsDirectory />
+          </Suspense>
         </div>
       </div>
     </>

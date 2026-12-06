@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_SCHOOL_RADIUS_KM,
   SCHOOL_RADIUS_OPTIONS_KM,
   SCHOOL_SEARCH_MIN_CHARS,
   getTopSchools,
-  homesNearSchoolHref,
   schoolSearchHistoryCities,
   type OfficialSchool,
   type SchoolSearchHit,
@@ -16,13 +15,18 @@ import { readClientVisitor } from "@/lib/personalize/clientVisitor";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { useSchoolSearch } from "@/lib/queries/schools";
-import { ArrowRight, GraduationCap, Info, MapPin } from "lucide-react";
+import { GraduationCap, Info, X } from "lucide-react";
+import { EQAO_EXPLAINER, SchoolCard } from "@/components/schools/SchoolCard";
 import { ChipToggle, SearchInput } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";
 
 const SOURCE_URL = "https://data.ontario.ca/dataset/school-information-and-student-demographics";
 
 type LevelFilter = "all" | "secondary" | "elementary";
+type SortKey = "eqao" | "name";
+
+const isLevel = (value: string | null): value is LevelFilter =>
+  value === "all" || value === "secondary" || value === "elementary";
 
 function hitToSchool(hit: SchoolSearchHit): OfficialSchool {
   return {
@@ -59,14 +63,6 @@ const LEVELS = [
   { value: "elementary", label: "Elementary" },
 ] as const;
 
-/** Score colour by band: strong results read green, solid ones gold. */
-function scoreTone(percent: number | null) {
-  if (percent === null) return { bar: "bg-line", text: "text-ink-muted" };
-  if (percent >= 90) return { bar: "bg-positive", text: "text-positive" };
-  if (percent >= 80) return { bar: "bg-gold", text: "text-gold-deep" };
-  return { bar: "bg-ink-muted", text: "text-ink" };
-}
-
 /**
  * Search Ontario schools and open nearby listings: search, level, city and
  * radius, then ranked cards with a clear "see homes" action on each.
@@ -76,13 +72,35 @@ export function SchoolsDirectory({
 }: {
   initialSchools?: OfficialSchool[];
 }) {
-  const [query, setQuery] = useState("");
+  // Filters live in the URL (?q=&level=&city=&km=&sort=) so a search can be
+  // shared and Back returns to it. The homepage search box links here with ?q=.
+  const params = useSearchParams();
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   // Top list from /schools/top/ is secondary-only; keep that as the default filter.
-  const [level, setLevel] = useState<LevelFilter>("secondary");
-  const [city, setCity] = useState<string | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_SCHOOL_RADIUS_KM);
+  const [level, setLevel] = useState<LevelFilter>(() => {
+    const raw = params.get("level");
+    return isLevel(raw) ? raw : "secondary";
+  });
+  const [city, setCity] = useState<string | null>(() => params.get("city"));
+  const [radiusKm, setRadiusKm] = useState<number>(() => {
+    const km = Number(params.get("km"));
+    return (SCHOOL_RADIUS_OPTIONS_KM as readonly number[]).includes(km) ? km : DEFAULT_SCHOOL_RADIUS_KM;
+  });
+  const [sort, setSort] = useState<SortKey>(() => (params.get("sort") === "name" ? "name" : "eqao"));
   const [shown, setShown] = useState(PAGE);
   const debounced = useDebouncedValue(query, 300);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debounced.trim()) next.set("q", debounced.trim());
+    if (level !== "secondary") next.set("level", level);
+    if (city) next.set("city", city);
+    if (radiusKm !== DEFAULT_SCHOOL_RADIUS_KM) next.set("km", String(radiusKm));
+    if (sort !== "eqao") next.set("sort", sort);
+    const qs = next.toString();
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, "", url);
+  }, [debounced, level, city, radiusKm, sort]);
   const search = useSchoolSearch(debounced);
   const searching = debounced.trim().length >= SCHOOL_SEARCH_MIN_CHARS;
 
@@ -120,9 +138,23 @@ export function SchoolsDirectory({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name);
   }, [levelResults]);
   const activeCity = city && cities.includes(city) ? city : null;
-  const results = activeCity ? levelResults.filter((school) => school.city === activeCity) : levelResults;
+  const results = useMemo(() => {
+    const filtered = activeCity ? levelResults.filter((school) => school.city === activeCity) : levelResults;
+    return [...filtered].sort((a, b) =>
+      sort === "name" ? a.name.localeCompare(b.name) : (b.eqaoPercent ?? -1) - (a.eqaoPercent ?? -1),
+    );
+  }, [levelResults, activeCity, sort]);
   const visible = results.slice(0, shown);
-  const ranked = !searching;
+  const ranked = !searching && sort === "eqao";
+  const filtered = Boolean(query.trim()) || level !== "secondary" || Boolean(activeCity) || sort !== "eqao";
+
+  function clearFilters() {
+    setQuery("");
+    setLevel("secondary");
+    setCity(null);
+    setSort("eqao");
+    setShown(PAGE);
+  }
 
   const loading = searching && search.isFetching && results.length === 0;
   const emptySearch =
@@ -201,7 +233,7 @@ export function SchoolsDirectory({
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-h2 text-ink">
               {searching ? `Schools matching “${debounced.trim()}”` : "Top EQAO schools in the GTA"}
             </h2>
@@ -210,6 +242,29 @@ export function SchoolsDirectory({
                 ? "Searching…"
                 : `${results.length.toLocaleString("en-CA")} ${results.length === 1 ? "school" : "schools"}${ranked ? ", ranked by EQAO result" : ""}`}
             </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {filtered ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1 text-small font-medium text-ink-muted hover:text-ink"
+              >
+                <X className="size-3.5" aria-hidden />
+                Clear filters
+              </button>
+            ) : null}
+            <label className="flex items-center gap-2 text-small text-ink-muted">
+              Sort
+              <select
+                value={sort}
+                onChange={(event) => resetPaging(setSort)(event.target.value as SortKey)}
+                className="h-9 rounded-control border border-line bg-surface px-2.5 text-small font-medium text-ink outline-none focus:border-navy/50"
+              >
+                <option value="eqao">Highest EQAO</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </label>
           </div>
         </div>
 
@@ -270,7 +325,34 @@ export function SchoolsDirectory({
         </>
       )}
 
-      <p className="border-t border-line pt-6 text-caption text-ink-muted">
+      <details className="group rounded-surface border border-line bg-surface px-5 py-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-small font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          What does the EQAO score mean?
+          <span className="text-ink-muted transition-transform group-open:rotate-45" aria-hidden>
+            +
+          </span>
+        </summary>
+        <div className="mt-3 space-y-3 text-small leading-relaxed text-ink-muted">
+          <p>{EQAO_EXPLAINER}</p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-caption">
+            <li className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-positive" aria-hidden /> 90% and above
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-gold" aria-hidden /> 80–89%
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-ink-muted" aria-hidden /> Below 80%
+            </li>
+          </ul>
+          <p>
+            A school&rsquo;s score is one signal. Visit, check the board&rsquo;s attendance boundaries and programs, and
+            talk to the school before you buy.
+          </p>
+        </div>
+      </details>
+
+      <p className="text-caption text-ink-muted">
         {!searching ? "Showing high EQAO secondary schools to start. Search above for any school in the Ministry list. " : ""}
         Source:{" "}
         <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
@@ -279,74 +361,6 @@ export function SchoolsDirectory({
         .
       </p>
     </div>
-  );
-}
-
-function SchoolCard({ school, radiusKm, rank }: { school: OfficialSchool; radiusKm: number; rank: number | null }) {
-  const homesHref =
-    school.latitude !== null && school.longitude !== null
-      ? homesNearSchoolHref(school.latitude, school.longitude, {
-          km: radiusKm,
-          name: school.name,
-        })
-      : null;
-  const tags = [school.level, school.kind].filter(Boolean);
-  const hasScore = school.eqaoPercent !== null;
-  const tone = scoreTone(school.eqaoPercent);
-
-  return (
-    <article className="group flex h-full flex-col rounded-surface border border-line bg-surface p-5 shadow-card transition-[box-shadow,border-color] hover:border-navy/25 hover:shadow-card-hover">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          {rank !== null ? (
-            <p className="text-caption font-semibold tabular-nums text-ink-subtle">#{rank}</p>
-          ) : null}
-          <h3 className="mt-0.5 text-body font-semibold leading-snug text-ink">{school.name}</h3>
-          {school.city ? (
-            <p className="mt-1 flex items-center gap-1 text-caption text-ink-muted">
-              <MapPin className="size-3.5 shrink-0" aria-hidden />
-              {school.city}
-            </p>
-          ) : null}
-        </div>
-        <div
-          className="shrink-0 text-right"
-          title={hasScore ? school.eqaoLabel : "No EQAO result published"}
-        >
-          <p className={cn("text-[1.75rem] font-semibold leading-none tracking-[-0.02em] tabular-nums", tone.text)}>
-            {hasScore ? `${school.eqaoPercent}%` : "—"}
-          </p>
-          <p className="mt-1 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-ink-muted">EQAO</p>
-        </div>
-      </div>
-
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-alt" aria-hidden>
-        <div className={cn("h-full rounded-full", tone.bar)} style={{ width: `${hasScore ? Math.min(100, school.eqaoPercent ?? 0) : 0}%` }} />
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {tags.map((tag) => (
-          <span key={tag} className="rounded-full bg-surface-alt px-2.5 py-0.5 text-caption text-ink-soft">
-            {tag}
-          </span>
-        ))}
-      </div>
-      {school.board ? <p className="mt-2 line-clamp-1 text-caption text-ink-muted">{school.board}</p> : null}
-
-      <div className="mt-auto pt-5">
-        {homesHref ? (
-          <Link
-            href={homesHref}
-            className="flex h-10 items-center justify-between rounded-control border border-navy/20 bg-surface px-4 text-small font-semibold text-navy transition-colors hover:border-navy hover:bg-navy hover:text-white"
-          >
-            Homes within {radiusKm} km
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-          </Link>
-        ) : (
-          <p className="text-caption text-ink-muted">Location unavailable</p>
-        )}
-      </div>
-    </article>
   );
 }
 
