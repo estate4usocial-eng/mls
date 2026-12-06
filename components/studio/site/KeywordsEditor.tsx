@@ -881,14 +881,39 @@ function KeywordDetail({
               />
               {pins.length ? (
                 <div>
-                  <p className="mb-1.5 text-caption font-semibold text-studio-ink">
-                    {pins.length} of {CURATED_LISTING_KEYS_MAX} pinned
-                  </p>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-caption font-semibold text-studio-ink">
+                      {pins.length} of {CURATED_LISTING_KEYS_MAX} pinned
+                    </p>
+                    {soldPins.length && !soldPage ? (
+                      <button
+                        type="button"
+                        onClick={() => setPins(pins.filter((key) => !soldPins.includes(key)))}
+                        className="text-caption font-semibold text-studio-danger hover:underline"
+                      >
+                        Remove {soldPins.length} sold
+                      </button>
+                    ) : null}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {pins.map((key) => (
-                      <span key={key} className="inline-flex items-center gap-1 rounded-full bg-studio-chip py-0.5 pl-2.5 pr-1 font-mono text-caption text-studio-ink">
+                    {pins.map((key) => {
+                      const gone = !soldPage && (pinStatus[key] === "sold" || pinStatus[key] === "leased");
+                      return (
+                      <span
+                        key={key}
+                        title={gone ? "No longer for sale: hidden on the public page" : undefined}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 font-mono text-caption",
+                          gone ? "bg-studio-danger/10 text-studio-danger" : "bg-studio-chip text-studio-ink",
+                        )}
+                      >
                         <Hash className="h-3 w-3 text-studio-subtle" aria-hidden />
-                        {key}
+                        <span className={gone ? "line-through" : undefined}>{key}</span>
+                        {gone ? (
+                          <span className="font-sans text-[0.625rem] font-bold uppercase tracking-[0.08em]">
+                            {pinStatus[key] === "leased" ? "Leased" : "Sold"}
+                          </span>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => setPins(pins.filter((k) => k !== key))}
@@ -898,8 +923,14 @@ function KeywordDetail({
                           <X className="h-3 w-3" aria-hidden />
                         </button>
                       </span>
-                    ))}
+                      );
+                    })}
                   </div>
+                  {!soldPage ? (
+                    <p className="mt-2 text-caption text-studio-muted">
+                      Pinned homes that sell drop off the public page automatically.
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p className="text-caption text-studio-warning">Add at least one MLS® number, or switch to Filter search.</p>
@@ -918,6 +949,36 @@ function KeywordDetail({
       </DetailCard>
     </div>
   );
+}
+
+/**
+ * Live status of pinned MLS® numbers, so Studio can flag the ones that have
+ * sold (the public page already hides them). Waits for typing to settle.
+ */
+function usePinStatuses(keys: string[]): Record<string, string> {
+  const joined = keys.join(",");
+  const [settled, setSettled] = useState(joined);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(joined), 700);
+    return () => window.clearTimeout(timer);
+  }, [joined]);
+  const { data } = useQuery({
+    queryKey: ["studio", "pin-status", settled],
+    enabled: settled.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const wanted = settled.split(",").filter(Boolean);
+      const details = await compareProperties(wanted);
+      const out: Record<string, string> = {};
+      for (const item of details) {
+        for (const key of [item.id, item.mls]) {
+          if (key) out[key.toUpperCase()] = item.status;
+        }
+      }
+      return out;
+    },
+  });
+  return data ?? {};
 }
 
 function DetailCard({ number, title, description, children }: { number: number; title: string; description: string; children: ReactNode }) {
