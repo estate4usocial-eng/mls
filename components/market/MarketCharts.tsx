@@ -59,6 +59,12 @@ function shortMonth(value: string): string {
   return month && year ? `${month} '${year.slice(-2)}` : value;
 }
 
+/** Every `every`th label plus the last, dropping one that would crowd the last. */
+function showTick(i: number, count: number, every: number) {
+  const last = count - 1;
+  return i === last || (i % every === 0 && last - i >= Math.ceil(every * 0.6));
+}
+
 function labelStep(count: number, plotWidth: number, minGap = 58) {
   return Math.max(1, Math.ceil(count / Math.max(1, Math.floor(plotWidth / minGap))));
 }
@@ -198,9 +204,10 @@ export function PriceVolumeChart({ months }: { months: SoldTrendPoint[] }) {
         />
         <Legend items={[{ label: "Median sold price", swatch: lineSwatch(NAVY) }, { label: "Homes sold", swatch: barSwatch("#c8d3e0") }]} />
       </div>
-      <div ref={ref} className="relative" style={{ height }} onMouseLeave={() => setActive(null)}>
+      <div ref={ref} className="relative w-full min-w-0 overflow-hidden" style={{ height }} onMouseLeave={() => setActive(null)}>
         {width > 0 ? (
           <svg
+            className="absolute left-0 top-0 block"
             width={width}
             height={height}
             role="img"
@@ -250,7 +257,7 @@ export function PriceVolumeChart({ months }: { months: SoldTrendPoint[] }) {
               <circle cx={x(points.length - 1)} cy={yPrice(last.medianSoldPrice)} r={4.5} fill={NAVY} stroke="#fff" strokeWidth={2} />
             )}
             {points.map((p, i) =>
-              i % every === 0 || i === points.length - 1 ? (
+              showTick(i, points.length, every) ? (
                 <text key={`l-${p.month}`} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS}>
                   {shortMonth(p.month)}
                 </text>
@@ -331,9 +338,10 @@ export function SoldNewChart({ rows, note }: { rows: ActivityRow[]; note?: strin
           ]}
         />
       </div>
-      <div ref={ref} className="relative" style={{ height }} onMouseLeave={() => setActive(null)}>
+      <div ref={ref} className="relative w-full min-w-0 overflow-hidden" style={{ height }} onMouseLeave={() => setActive(null)}>
         {width > 0 ? (
           <svg
+            className="absolute left-0 top-0 block"
             width={width}
             height={height}
             role="img"
@@ -392,7 +400,7 @@ export function SoldNewChart({ rows, note }: { rows: ActivityRow[]; note?: strin
               </>
             ) : null}
             {points.map((r, i) =>
-              i % every === 0 || i === points.length - 1 ? (
+              showTick(i, points.length, every) ? (
                 <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS}>
                   {shortMonth(r.month)}
                 </text>
@@ -479,9 +487,10 @@ export function DaysOnMarketTrend({ rows }: { rows: Array<{ month: string; days:
           goodWhenUp={false}
         />
       </div>
-      <div ref={ref} className="relative" style={{ height }} onMouseLeave={() => setActive(null)}>
+      <div ref={ref} className="relative w-full min-w-0 overflow-hidden" style={{ height }} onMouseLeave={() => setActive(null)}>
         {width > 0 ? (
           <svg
+            className="absolute left-0 top-0 block"
             width={width}
             height={height}
             role="img"
@@ -521,7 +530,7 @@ export function DaysOnMarketTrend({ rows }: { rows: Array<{ month: string; days:
               <circle cx={x(rows.length - 1)} cy={y(last.days)} r={4.5} fill={GOLD_DEEP} stroke="#fff" strokeWidth={2} />
             )}
             {rows.map((r, i) =>
-              i % every === 0 || i === rows.length - 1 ? (
+              showTick(i, rows.length, every) ? (
                 <text key={`l-${r.month}`} x={x(i)} y={height - 8} textAnchor={i === rows.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="11" fill={AXIS}>
                   {shortMonth(r.month)}
                 </text>

@@ -49,7 +49,7 @@ export function MarketSection({
 
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6", className)}>{children}</div>
+    <div className={cn("min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6", className)}>{children}</div>
   );
 }
 

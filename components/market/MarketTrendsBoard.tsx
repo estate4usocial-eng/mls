@@ -286,7 +286,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
         <PendingContent fallback={<BoardBodySkeleton />}>
           <div className="space-y-14">
             <MarketSection id="market-overview" eyebrow="Overview" title={`How ${scopeTitle} is doing`}>
-              <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
                 <InsightPanel
                   place={place}
                   insights={insights}
@@ -349,7 +349,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
               title="Supply and demand"
               description="How many homes sold and how many came up for sale each month."
             >
-              <div className={cn("grid gap-5", !soldLocked && "lg:grid-cols-[1.5fr_1fr]")}>
+              <div className={cn("grid gap-5", !soldLocked && "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
                 <Panel>
                   <PanelTitle
                     title="Sold and new listings"
@@ -401,7 +401,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
               title={`What's for sale in ${place}`}
               description="Homes listed for sale on this site today. Commercial, land and parking listings are left out."
             >
-              <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                 <Panel>
                   <PanelTitle title="By home type" />
                   <PropertyMix rows={homeTypesQuery.data ?? []} loading={homeTypesQuery.isPending} />
@@ -584,7 +584,7 @@ export function BoardSkeleton() {
 function BoardBodySkeleton() {
   return (
     <div className="space-y-8" role="status" aria-label="Loading market data">
-      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Skeleton className="h-64 rounded-2xl" />
         <Skeleton className="h-64 rounded-2xl" />
       </div>
