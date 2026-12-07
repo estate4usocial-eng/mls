@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -48,12 +48,23 @@ export function PropertyTabs({
   const [visited, setVisited] = useState<ReadonlySet<string>>(
     () => new Set(initialId ? [initialId] : []),
   );
+  const barRef = useRef<HTMLDivElement>(null);
+  const panelsRef = useRef<HTMLDivElement>(null);
 
   if (visible.length === 0) return null;
 
   const current = visible.find((tab) => tab.id === active) ?? visible[0];
 
   function selectTab(id: string) {
+    // Scrolled past the start of the panels (e.g. deep in Overview)? Jump back
+    // to where the content begins, just under the sticky bar. Otherwise the
+    // page shrinks to the shorter (or still loading) tab and the browser
+    // leaves the visitor at the footer.
+    const bar = barRef.current?.getBoundingClientRect();
+    const panels = panelsRef.current?.getBoundingClientRect();
+    if (bar && panels && panels.top < bar.bottom) {
+      window.scrollTo({ top: window.scrollY + panels.top - bar.bottom - 16, behavior: "instant" });
+    }
     setActive(id);
     setVisited((prev) => {
       if (prev.has(id)) return prev;
@@ -65,7 +76,7 @@ export function PropertyTabs({
 
   return (
     <div className="mt-2 min-w-0 sm:mt-3">
-      <div className="sticky top-[72px] z-40 max-w-full overflow-x-clip border-b border-line bg-surface lg:top-20">
+      <div ref={barRef} className="sticky top-[72px] z-40 max-w-full overflow-x-clip border-b border-line bg-surface lg:top-20">
         <div className="container-page flex min-w-0 flex-col lg:flex-row lg:items-center lg:justify-between">
           <div
             role="tablist"
@@ -108,6 +119,7 @@ export function PropertyTabs({
         <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0">
             {lead && <div className="mb-8">{lead}</div>}
+            <div ref={panelsRef} aria-hidden className="h-0" />
             {/*
               Several panel sections carry their own `mt-10` from when they
               were stacked down one long page. Inside a panel that margin is
