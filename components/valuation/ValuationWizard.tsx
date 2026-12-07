@@ -209,11 +209,11 @@ export function ValuationWizard() {
       <section className="border-b border-line bg-surface-alt">
         <div className="container-page grid gap-7 py-7 sm:py-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start lg:gap-12 lg:py-14">
           <div className="min-w-0 lg:sticky lg:top-28 lg:pt-3">
-            <Eyebrow>Free home evaluation</Eyebrow>
+            <Eyebrow className="!text-gold-ink">Free home evaluation</Eyebrow>
             <h1 className="mt-2 text-h1 text-ink">
               What is your home worth <span className="text-navy">today?</span>
             </h1>
-            <p className="mt-3 max-w-lg text-small text-ink-muted sm:text-body">
+            <p className="mt-3 max-w-lg text-small text-ink-soft sm:text-body">
               An instant estimate built from recent sales of similar homes nearby and local market
               trends across the GTA.
             </p>
@@ -221,18 +221,18 @@ export function ValuationWizard() {
             <ol className="mt-7 hidden space-y-4 lg:block" aria-label="How it works">
               {HOW_IT_WORKS.map((step, index) => (
                 <li key={step.title} className="flex gap-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-caption font-semibold text-navy">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-caption font-semibold text-navy">
                     {index + 1}
                   </span>
                   <div>
                     <p className="text-small font-semibold text-ink">{step.title}</p>
-                    <p className="mt-0.5 text-caption text-ink-muted">{step.body}</p>
+                    <p className="mt-0.5 text-caption text-ink-soft">{step.body}</p>
                   </div>
                 </li>
               ))}
             </ol>
 
-            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-caption text-ink-muted lg:mt-8">
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-caption text-ink-soft lg:mt-8">
               {TRUST_POINTS.map((point) => (
                 <li key={point} className="flex items-center gap-1.5">
                   <CheckIcon className="shrink-0 text-positive" />
@@ -246,7 +246,7 @@ export function ValuationWizard() {
             noValidate
             onSubmit={handleEstimate}
             aria-labelledby="val-form-title"
-            className="min-w-0 rounded-surface border border-line bg-surface shadow-card"
+            className="min-w-0 rounded-surface border border-line-strong bg-surface shadow-card"
           >
             <div className="border-b border-line px-4 py-4 sm:px-6">
               <h2 id="val-form-title" className="text-h3 text-ink">
@@ -356,8 +356,8 @@ export function ValuationWizard() {
               </div>
             </div>
 
-            <div className="relative z-0 flex flex-col-reverse gap-3 rounded-b-surface border-t border-line bg-surface-alt px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <p className="flex items-center gap-2 text-caption text-ink-muted">
+            <div className="relative z-0 flex flex-col-reverse gap-3 rounded-b-surface border-t border-line-strong bg-surface-alt px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p className="flex items-center gap-2 text-caption text-ink-soft">
                 <ShieldIcon className="shrink-0 text-navy" />
                 Your information is secure and never shared with buyers.
               </p>
@@ -387,7 +387,7 @@ export function ValuationWizard() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-caption text-ink-subtle">
+          <p className="mt-6 text-caption text-ink-muted">
             Sold prices and comparables need a free account under MLS® rules. Estimates are not a
             formal appraisal.
           </p>
@@ -658,7 +658,7 @@ function AddressStep({
           "mt-1.5 h-5 truncate text-caption",
           statusTone === "negative" && "text-negative",
           statusTone === "muted" && "text-ink-muted",
-          statusTone === "subtle" && "text-ink-subtle",
+          statusTone === "subtle" && "text-ink-muted",
           statusTone === "positive" && "font-medium text-positive",
         )}
       >
@@ -943,7 +943,7 @@ function ResultCard({
         {header}
         <section className="bg-surface-alt py-8 sm:py-12">
           <div className="container-page grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-            <div className="rounded-surface border border-line bg-surface p-6 sm:p-8">
+            <div className="rounded-surface border border-line-strong bg-surface p-6 sm:p-8">
               <h2 className="text-h3 text-ink">We can&rsquo;t estimate this home yet</h2>
               <p className="mt-2 max-w-xl text-small text-ink-muted">{friendlyEstimateMessage(result.message)}</p>
               <Button variant="secondary" onClick={onRestart} className="mt-5">
@@ -1002,7 +1002,7 @@ function ResultCard({
 
             <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
 
-            <p className="text-caption leading-relaxed text-ink-subtle">
+            <p className="text-caption leading-relaxed text-ink-muted">
               This automated estimate blends recent sold comparables and local sold-market trends
               {result.ai.used ? ", plus AI adjustments" : ""}. It is not a formal appraisal or an offer
               to purchase. Data is provided for consumers&rsquo; personal, non-commercial use.
@@ -1069,7 +1069,7 @@ function ValueSummary({
   ].filter(Boolean) as string[];
 
   return (
-    <section aria-labelledby="val-summary-title" className="overflow-hidden rounded-surface border border-line bg-surface">
+    <section aria-labelledby="val-summary-title" className="overflow-hidden rounded-surface border border-line-strong bg-surface">
       <div className="grid gap-6 px-5 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-end md:gap-10 lg:px-8 lg:py-8">
         <div>
           <h2 id="val-summary-title" className="text-small font-medium text-ink-muted">
@@ -1110,13 +1110,13 @@ function ValueSummary({
           >
             <dt className="text-caption text-ink-muted">{figure.label}</dt>
             <dd className="mt-1 text-small font-semibold text-ink">{figure.value}</dd>
-            {figure.note ? <dd className="mt-1 text-caption text-ink-subtle">{figure.note}</dd> : null}
+            {figure.note ? <dd className="mt-1 text-caption text-ink-muted">{figure.note}</dd> : null}
           </div>
         ))}
       </dl>
 
       {notes.length > 0 ? (
-        <div className="border-t border-line bg-surface-alt/60 px-5 py-3 text-caption text-ink-muted sm:px-6">
+        <div className="border-t border-line bg-surface-alt/60 px-5 py-3 text-caption text-ink-soft sm:px-6">
           {notes.map((note) => (
             <p key={note}>{note}</p>
           ))}
@@ -1144,7 +1144,7 @@ function ConfidenceMeter({ stars }: { stars: number }) {
 /** Advisor call to action: opens the sale or rent market analysis enquiry. */
 function AdvisorPanel({ onRequest }: { onRequest: () => void }) {
   return (
-    <div className="rounded-surface border border-line bg-surface p-5 sm:p-6">
+    <div className="rounded-surface border border-line-strong bg-surface p-5 sm:p-6">
       <h2 className="text-body font-semibold text-ink">Get a Realtor&rsquo;s opinion</h2>
       <p className="mt-1.5 text-small text-ink-muted">
         An automated estimate can&rsquo;t see your upgrades or the condition of your home. A local
@@ -1163,7 +1163,7 @@ function AdvisorPanel({ onRequest }: { onRequest: () => void }) {
       <Button variant="primary" block className="mt-5" onClick={onRequest}>
         Request a market analysis
       </Button>
-      <p className="mt-2.5 text-center text-caption text-ink-subtle">Free, with no obligation to list.</p>
+      <p className="mt-2.5 text-center text-caption text-ink-muted">Free, with no obligation to list.</p>
     </div>
   );
 }

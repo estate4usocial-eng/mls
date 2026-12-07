@@ -224,19 +224,19 @@ export function SellPageClient() {
 
       <section className="border-t border-line bg-surface py-12 sm:py-16">
         <div className="container-page">
-          <Eyebrow>Why sellers choose HomeAtlas</Eyebrow>
+          <Eyebrow className="!text-gold-ink">Why sellers choose HomeAtlas</Eyebrow>
           <h2 className="mt-2 max-w-2xl text-h2 text-ink">Your home deserves more than a listing.</h2>
-          <p className="mt-3 max-w-2xl text-body leading-relaxed text-ink-muted">
+          <p className="mt-3 max-w-2xl text-body leading-relaxed text-ink-soft">
             It deserves a smarter selling strategy. The right price. The right exposure. The right advice.
             HomeAtlas brings together local market expertise, modern marketing and personalized real estate
             guidance to help you make the most of your sale.
           </p>
           <ul className="mt-8 grid gap-px overflow-hidden rounded-surface border border-line bg-line sm:grid-cols-3">
             {WHY_POINTS.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="bg-surface-alt p-6 sm:p-7">
+              <li key={title} className="bg-surface p-6 sm:p-7">
                 <Icon className="size-6 text-ink" strokeWidth={1.75} aria-hidden />
                 <h3 className="mt-5 text-body font-semibold text-ink">{title}</h3>
-                <p className="mt-2 text-small leading-relaxed text-ink-muted">{body}</p>
+                <p className="mt-2 text-small leading-relaxed text-ink-soft">{body}</p>
               </li>
             ))}
           </ul>
@@ -257,7 +257,7 @@ export function SellPageClient() {
                 </span>
                 <div>
                   <h3 className="text-body font-semibold text-ink">{step.title}</h3>
-                  <p className="mt-1.5 text-small leading-relaxed text-ink-muted">{step.body}</p>
+                  <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{step.body}</p>
                 </div>
               </li>
             ))}
@@ -284,11 +284,11 @@ export function SellPageClient() {
                       aria-hidden
                     />
                   </summary>
-                  <p className="px-5 pb-5 text-small leading-relaxed text-ink-muted">{faq.answer}</p>
+                  <p className="px-5 pb-5 text-small leading-relaxed text-ink-soft">{faq.answer}</p>
                 </details>
               ))}
             </div>
-            <p className="mt-5 text-small text-ink-muted">
+            <p className="mt-5 text-small text-ink-soft">
               Curious what homes nearby have sold for?{" "}
               <Link href="/recently-sold" className="font-medium text-navy underline-offset-2 hover:underline">
                 See recent solds nearby →
@@ -346,7 +346,7 @@ function SellerQuotes() {
         </span>
         <div aria-live="polite">
           <blockquote className="text-small italic leading-relaxed text-ink">&ldquo;{quote.quote}&rdquo;</blockquote>
-          <figcaption className="mt-2 text-caption text-ink-muted">
+          <figcaption className="mt-2 text-caption text-ink-soft">
             — {quote.author}, {quote.place}
           </figcaption>
         </div>
@@ -394,7 +394,7 @@ function LinkPathCard({
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/20",
         emphasized
           ? "border-navy bg-navy text-white shadow-card hover:shadow-card-hover"
-          : "border-line bg-surface text-ink shadow-card hover:border-navy/25 hover:shadow-card-hover",
+          : "border-line-strong bg-surface text-ink shadow-card hover:border-navy/25 hover:shadow-card-hover",
       )}
     >
       <span>
@@ -406,7 +406,7 @@ function LinkPathCard({
         >
           {title}
         </span>
-        <span className={cn("mt-2 block text-small", emphasized ? "text-white/75" : "text-ink-muted")}>
+        <span className={cn("mt-2 block text-small", emphasized ? "text-white/75" : "text-ink-soft")}>
           {help}
         </span>
       </span>
@@ -444,14 +444,14 @@ function EnquiryPathCard({
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/20",
         active
           ? "border-navy bg-navy-tint shadow-card"
-          : "border-line bg-surface shadow-card hover:border-navy/25 hover:shadow-card-hover",
+          : "border-line-strong bg-surface shadow-card hover:border-navy/25 hover:shadow-card-hover",
       )}
     >
       <span>
         <span className="block text-body font-semibold leading-snug text-ink group-hover:text-navy">
           {title}
         </span>
-        <span className="mt-2 block text-small text-ink-muted">{help}</span>
+        <span className="mt-2 block text-small text-ink-soft">{help}</span>
       </span>
       <span className="inline-flex items-center gap-1 text-small font-medium text-navy transition-transform group-hover:translate-x-0.5">
         {active ? "Form open" : "Request a call"}

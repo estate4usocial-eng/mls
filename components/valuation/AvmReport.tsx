@@ -200,7 +200,7 @@ const ROWS: Row[] = [
       ) : (
         <>
           {formatPrice(c.comp.closePrice ?? c.comp.price ?? c.comp.details.lastSoldPrice)}
-          <span className="block text-caption text-ink-subtle">
+          <span className="block text-caption text-ink-muted">
             {c.comp.source === "sold_proxy" ? "Last asking (off market)" : "Sold (close price)"}
           </span>
         </>
@@ -215,7 +215,7 @@ const ROWS: Row[] = [
         <>
           {dash(c.comp.eventDate)}
           {c.comp.eventDate && (
-            <span className="block text-caption text-ink-subtle">
+            <span className="block text-caption text-ink-muted">
               {c.comp.source === "sold_proxy" ? "Left market" : "Closed"}
             </span>
           )}
@@ -292,7 +292,7 @@ export function AvmReport({
                 <div>
                   <p className="font-medium text-ink">{featureLabel(item.feature)}</p>
                   {item.note && <p className="text-caption text-ink-muted">{item.note}</p>}
-                  <p className="text-caption text-ink-subtle">
+                  <p className="text-caption text-ink-muted">
                     {item.source === "ai" ? "AI" : "Comparable model"}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export function AvmReport({
                   <tr className="bg-surface-alt">
                     <th
                       scope="col"
-                      className="sticky left-0 z-10 w-40 bg-surface-alt px-3 py-2.5 text-caption font-semibold uppercase tracking-wide text-ink-muted sm:w-56"
+                      className="sticky left-0 z-10 w-40 bg-surface-alt px-3 py-2.5 text-caption font-semibold uppercase tracking-wide text-ink-soft sm:w-56"
                     >
                       <span className="sr-only">Feature</span>
                     </th>
@@ -372,7 +372,7 @@ export function AvmReport({
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-caption text-ink-subtle">
+            <p className="mt-3 text-caption text-ink-muted">
               {anyProxy
                 ? "“Last asking (off market)” is the final list price before a home left the market, not a confirmed sale price. "
                 : ""}
@@ -413,7 +413,7 @@ export function ReportSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-surface border border-line bg-surface">
+    <section className="rounded-surface border border-line-strong bg-surface">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-ink">{title}</h2>
@@ -465,7 +465,7 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
   );
 
   const className =
-    "group flex h-full flex-col overflow-hidden rounded-control border border-line bg-surface transition-colors hover:border-navy/30";
+    "group flex h-full flex-col overflow-hidden rounded-control border border-line-strong bg-surface transition-colors hover:border-navy/30";
 
   if (href) {
     return (
