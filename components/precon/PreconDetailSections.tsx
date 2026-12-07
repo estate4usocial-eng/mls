@@ -258,7 +258,7 @@ function Tick() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Home types: one card per type, with every field the form has for it         */
+/* Home types: one column per type, one row per field the form has            */
 /* -------------------------------------------------------------------------- */
 
 /** Imports sometimes carry a label (e.g. "2 Storey") in the lot field, not a size. */
@@ -266,62 +266,65 @@ function lotSize(value: string | null) {
   return value && /\d/.test(value) && !/storey/i.test(value) ? value : null;
 }
 
-export function HomeTypeCards({ types, areaUnit }: { types: HomeCollection[]; areaUnit: string }) {
+export function HomeTypesTable({ types, areaUnit }: { types: HomeCollection[]; areaUnit: string }) {
   if (types.length === 0) return null;
+  const allRows: Array<{ label: string; value: (type: HomeCollection) => string | null; strong?: boolean }> = [
+    { label: "Home type", value: (t) => (t.homeType && t.homeType !== t.name ? t.homeType : null) },
+    { label: "Starting price", value: (t) => (t.startingPrice ? money(t.startingPrice) : null), strong: true },
+    { label: "Price notes", value: (t) => t.priceNotes },
+    { label: "Bedrooms", value: (t) => t.bedrooms },
+    { label: "Bathrooms", value: (t) => t.bathrooms },
+    { label: `Size (${areaUnit})`, value: (t) => (t.area ? t.area.replace(/\s*sq\.?\s*ft\.?$/i, "") : null) },
+    { label: "Closing", value: (t) => t.closing },
+    { label: "Ownership", value: (t) => t.ownership },
+    { label: "Lot size", value: (t) => lotSize(t.lotSize) },
+    { label: "Garage", value: (t) => t.garage },
+    { label: "Parking", value: (t) => t.parking },
+    { label: "Storeys", value: (t) => t.stories },
+    { label: "Basement", value: (t) => t.basement },
+    { label: "Locker", value: (t) => t.locker },
+    { label: "Signing amount", value: (t) => (t.signingAmount ? money(t.signingAmount) : null) },
+    { label: "Maintenance fee", value: (t) => t.maintenanceFee },
+    { label: "Notes", value: (t) => t.notes },
+  ];
+  // Only fields filled for at least one home type.
+  const rows = allRows.filter((row) => types.some((type) => row.value(type)?.trim()));
+
   return (
-    <SectionCard id="home-types" title={types.length === 1 ? "Home type" : `${types.length} home types`}>
-      <ul className={cn("grid gap-3", types.length > 1 && "md:grid-cols-2")}>
-        {types.map((type) => {
-          const specs = [
-            type.bedrooms ? `${type.bedrooms} bed` : null,
-            type.bathrooms ? `${type.bathrooms} bath` : null,
-            type.area ? `${type.area}${/[a-z]/i.test(type.area) ? "" : ` ${areaUnit}`}` : null,
-          ].filter(Boolean);
-          const facts = [
-            ["Closing", type.closing],
-            ["Ownership", type.ownership],
-            ["Lot", lotSize(type.lotSize)],
-            ["Garage", type.garage],
-            ["Parking", type.parking],
-            ["Storeys", type.stories],
-            ["Basement", type.basement],
-            ["Locker", type.locker],
-            ["Signing", type.signingAmount ? money(type.signingAmount) : null],
-            ["Maintenance", type.maintenanceFee],
-          ].filter((pair): pair is [string, string] => Boolean(pair[1]?.trim()));
-          return (
-            <li key={type.name} className="flex flex-col rounded-2xl border border-line bg-surface p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  {type.homeType && type.homeType !== type.name ? (
-                    <p className="text-[11px] font-semibold uppercase tracking-[1.5px] text-ink-subtle">{type.homeType}</p>
-                  ) : null}
-                  <h3 className="mt-0.5 text-[16px] font-semibold leading-snug text-ink">{type.name}</h3>
-                </div>
-                {type.startingPrice ? (
-                  <div className="shrink-0 text-right">
-                    <p className="text-[11px] text-ink-muted">From</p>
-                    <p className="text-[18px] font-semibold leading-tight text-ink">{money(type.startingPrice)}</p>
-                  </div>
-                ) : null}
-              </div>
-              {type.priceNotes ? <p className="mt-1 text-[12px] text-ink-muted">{type.priceNotes}</p> : null}
-              {specs.length ? <p className="mt-3 text-[14px] font-medium text-ink-soft">{specs.join(" · ")}</p> : null}
-              {facts.length ? (
-                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line-soft pt-3 text-[13px]">
-                  {facts.map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-[11px] text-ink-muted">{label}</dt>
-                      <dd className="font-medium text-ink">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-              {type.notes ? <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">{type.notes}</p> : null}
-            </li>
-          );
-        })}
-      </ul>
+    <SectionCard id="home-types" title={types.length === 1 ? "Home type" : `${types.length} home types`} bodyClassName="p-0 sm:p-0">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[28rem] border-collapse">
+          <thead className="border-b border-line">
+            <tr>
+              <th scope="col" className="px-5 py-3 text-left text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
+                <span className="sr-only">Detail</span>
+              </th>
+              {types.map((type) => (
+                <th key={type.name} scope="col" className="px-4 py-3 text-left align-bottom text-small font-semibold text-ink">
+                  {type.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <th scope="row" className={cn(TH, "whitespace-nowrap pl-5 align-top font-medium text-ink-muted sm:pl-6")}>
+                  {row.label}
+                </th>
+                {types.map((type) => {
+                  const value = row.value(type)?.trim();
+                  return (
+                    <td key={type.name} className={cn(TD, "align-top", row.strong && value && "text-[15px] font-semibold text-ink")}>
+                      {value || <span className="text-ink-subtle">—</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </SectionCard>
   );
 }

@@ -10,7 +10,7 @@ import {
   CheckSection,
   DepositSchedule,
   EnquiryBand,
-  HomeTypeCards,
+  HomeTypesTable,
   IncentiveHighlight,
   type SiteContact,
 } from "@/components/precon/PreconDetailSections";
@@ -118,7 +118,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const mapHref = preconMapHref(project);
   const allIncentives = [...project.incentives, ...types.flatMap((type) => type.incentives)];
 
-  // Project-wide facts. With home types, per-type values live on their cards.
+  // Project-wide facts. With home types, per-type values are in the home types table.
   const facts: PreconFactGroup[] = [
     {
       title: "Project",
@@ -233,7 +233,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
                   )}
                 </SectionCard>
               ) : null}
-              <HomeTypeCards types={types} areaUnit={unit} />
+              <HomeTypesTable types={types} areaUnit={unit} />
               <PreconFacts groups={facts} />
               <DepositSchedule plans={project.depositPlans} total={project.depositTotal} />
               <CheckSection id="incentives" title="Incentives" tone="gold" groups={incentiveGroups} />
