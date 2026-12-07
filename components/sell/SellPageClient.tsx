@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import {
   ChartNoAxesColumnIncreasing,
-  ChevronLeft,
-  ChevronRight,
   Handshake,
   Megaphone,
   Plus,
@@ -15,10 +13,12 @@ import {
   SellEnquiryDialog,
   type SellEnquiryKind,
 } from "@/components/sell/SellEnquiryDialog";
+import { SellerTestimonials } from "@/components/sell/SellerTestimonials";
 import { Eyebrow } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { isOptimizableImage } from "@/lib/api/homeMappers";
 import { sellingImage } from "@/lib/home/contentSections";
+import type { TestimonialsBlock } from "@/lib/site/types";
 import { cn } from "@/lib/utils/cn";
 
 type PathCard =
@@ -100,12 +100,6 @@ const HOW_STEPS = [
   },
 ] as const;
 
-/**
- * Seller quotes. Add only real, attributable client reviews; the section
- * stays hidden while this list is empty.
- */
-const TESTIMONIALS: ReadonlyArray<{ quote: string; author: string; place: string }> = [];
-
 const FAQS = [
   {
     question: "How is my home's value calculated?",
@@ -144,9 +138,11 @@ const noHash = () => "";
 
 /**
  * Seller conversion landing: four paths (evaluation, sale/rent market analysis,
- * assignment enquiry, assignment listing), then why HomeAtlas, how it works, FAQs and a closing call to action.
+ * assignment enquiry, assignment listing), then why HomeAtlas, how it works,
+ * seller reviews (from Studio; hidden while there are none), FAQs and a
+ * closing call to action.
  */
-export function SellPageClient() {
+export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlock }) {
   const [chosenEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
   const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
   const [dismissedHash, setDismissedHash] = useState<string | null>(null);
@@ -265,10 +261,10 @@ export function SellPageClient() {
         </div>
       </section>
 
+      <SellerTestimonials block={testimonials} />
+
       <section className="border-t border-line bg-surface py-12 sm:py-16">
         <div className="container-page space-y-12">
-          {TESTIMONIALS.length ? <SellerQuotes /> : null}
-
           <div>
             <h2 className="text-h2 text-ink">Frequently asked questions</h2>
             <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
@@ -329,49 +325,6 @@ export function SellPageClient() {
         </div>
       </section>
     </>
-  );
-}
-
-function SellerQuotes() {
-  const [index, setIndex] = useState(0);
-  const quote = TESTIMONIALS[index % TESTIMONIALS.length];
-  const step = (delta: number) =>
-    setIndex((current) => (current + delta + TESTIMONIALS.length) % TESTIMONIALS.length);
-  return (
-    <figure className="flex flex-col gap-5 rounded-surface bg-surface-alt px-6 py-7 sm:flex-row sm:items-center sm:gap-8 sm:px-10">
-      <h2 className="shrink-0 text-h3 text-ink sm:w-52">What our sellers say</h2>
-      <div className="flex min-w-0 flex-1 gap-4">
-        <span className="font-serif text-[3rem] leading-none text-gold" aria-hidden>
-          &ldquo;
-        </span>
-        <div aria-live="polite">
-          <blockquote className="text-small italic leading-relaxed text-ink">&ldquo;{quote.quote}&rdquo;</blockquote>
-          <figcaption className="mt-2 text-caption text-ink-soft">
-            — {quote.author}, {quote.place}
-          </figcaption>
-        </div>
-      </div>
-      {TESTIMONIALS.length > 1 ? (
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label="Previous review"
-            className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink hover:border-navy/40"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label="Next review"
-            className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink hover:border-navy/40"
-          >
-            <ChevronRight className="size-4" aria-hidden />
-          </button>
-        </div>
-      ) : null}
-    </figure>
   );
 }
 

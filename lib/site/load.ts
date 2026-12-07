@@ -22,6 +22,7 @@ import {
   type SeoDocument,
   type SiteKey,
   type SiteSection,
+  type TestimonialsBlock,
 } from "@/lib/site/types";
 
 interface PublicBody {
@@ -78,6 +79,27 @@ export async function getChromeDocument(): Promise<ChromeDocument | null> {
   // Fill keys added after an older publish (e.g. Blog in the nav) without
   // overwriting anything the team already set.
   return fillChromeDefaults(document);
+}
+
+/** Seller reviews for /sell, from the published chrome document. Empty when none are published. */
+export async function getSellTestimonials(): Promise<TestimonialsBlock> {
+  const fallback = defaults.chrome.testimonials as TestimonialsBlock;
+  const block = (await getChromeDocument())?.testimonials;
+  if (!block || !Array.isArray(block.items)) return { ...fallback, items: [] };
+  return {
+    eyebrow: block.eyebrow || fallback.eyebrow,
+    heading: block.heading || fallback.heading,
+    items: block.items
+      .filter((item) => isRecord(item) && typeof item.quote === "string" && typeof item.name === "string")
+      .map((item) => ({
+        quote: item.quote,
+        name: item.name,
+        detail: typeof item.detail === "string" ? item.detail : "",
+        source: typeof item.source === "string" ? item.source : "",
+        rating: typeof item.rating === "number" ? Math.min(5, Math.max(0, Math.round(item.rating))) : 0,
+        photoUrl: typeof item.photoUrl === "string" ? item.photoUrl : "",
+      })),
+  };
 }
 
 export async function getSeoDocument(): Promise<SeoDocument | null> {

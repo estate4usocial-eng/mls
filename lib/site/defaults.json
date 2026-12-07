@@ -748,6 +748,11 @@
         { "days": "Saturday", "hours": "10:00 AM – 5:00 PM" },
         { "days": "Sunday", "hours": "By appointment" }
       ]
+    },
+    "testimonials": {
+      "eyebrow": "Client stories",
+      "heading": "What our sellers say",
+      "items": []
     }
   },
   "seo": {

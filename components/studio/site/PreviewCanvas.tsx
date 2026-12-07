@@ -14,12 +14,13 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 import { KeywordLinks } from "@/components/search/KeywordLinks";
+import { SellerTestimonials } from "@/components/sell/SellerTestimonials";
 import { Section } from "@/components/ui/Section";
 import { mergeCuratedPages, type CuratedDocument } from "@/lib/seo/curatedPages";
 import type { ChromeDocument, HomepageDocument, SectionId, SeoDocument } from "@/lib/site/types";
 
 interface Payload {
-  kind: "homepage" | "header" | "footer" | "seo" | "curated";
+  kind: "homepage" | "header" | "footer" | "seo" | "curated" | "testimonials";
   document: HomepageDocument | ChromeDocument | SeoDocument | CuratedDocument;
   sectionId?: SectionId;
   fullPage?: boolean;
@@ -62,6 +63,18 @@ export function PreviewCanvas() {
   if (payload.kind === "footer") {
     const chrome = payload.document as ChromeDocument;
     return <Footer footer={chrome.footer} contact={chrome.contact} />;
+  }
+  if (payload.kind === "testimonials") {
+    const block = (payload.document as ChromeDocument).testimonials;
+    const items = block?.items ?? [];
+    if (!items.some((item) => item.quote?.trim() && item.name?.trim())) {
+      return (
+        <p className="p-6 text-small text-ink-muted">
+          Add a review with a quote and a name to preview the section. It stays hidden on the Sell page until then.
+        </p>
+      );
+    }
+    return <SellerTestimonials block={{ eyebrow: block?.eyebrow ?? "", heading: block?.heading ?? "", items }} />;
   }
   if (payload.kind === "seo") {
     const seo = payload.document as SeoDocument;

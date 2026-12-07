@@ -21,7 +21,7 @@ import {
   isHeroPriceValue,
   isHeroPropertyTypeValue,
 } from "@/lib/site/heroFilters";
-import { SECTION_IDS, type HomepageDocument, type SectionId } from "@/lib/site/types";
+import { SECTION_IDS, TESTIMONIALS_MAX, type HomepageDocument, type SectionId } from "@/lib/site/types";
 import { parsePostalList } from "@/lib/utils/postal";
 
 export type FieldErrors = Record<string, string>;
@@ -475,7 +475,33 @@ export function validateChrome(document: unknown): FieldErrors {
     ["days", 40],
     ["hours", 40],
   ]);
+  validateTestimonials(errors, document.testimonials);
   return errors;
+}
+
+/** Mirrors the backend's `_testimonials`; a missing block is fine (older publishes). */
+function validateTestimonials(errors: FieldErrors, value: unknown): void {
+  if (value === undefined || value === null) return;
+  const block = isRecord(value) ? value : {};
+  text(errors, "testimonials.eyebrow", block.eyebrow, 40);
+  text(errors, "testimonials.heading", block.heading, 80);
+  const items = Array.isArray(block.items) ? block.items : [];
+  if (items.length > TESTIMONIALS_MAX) {
+    errors["testimonials.items"] = `Use at most ${TESTIMONIALS_MAX} reviews.`;
+  }
+  items.forEach((item, index) => {
+    const row = isRecord(item) ? item : {};
+    const path = `testimonials.items.${index}`;
+    text(errors, `${path}.quote`, row.quote, 400);
+    text(errors, `${path}.name`, row.name, 60);
+    optionalText(errors, `${path}.detail`, row.detail, 80);
+    optionalText(errors, `${path}.source`, row.source, 40);
+    const rating = row.rating ?? 0;
+    if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 0 || rating > 5) {
+      errors[`${path}.rating`] = "Choose 0 to 5 stars.";
+    }
+    if (typeof row.photoUrl === "string" && row.photoUrl.trim()) link(errors, `${path}.photoUrl`, row.photoUrl);
+  });
 }
 
 function pair(errors: FieldErrors, path: string, item: unknown, labelMax: number): void {

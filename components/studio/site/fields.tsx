@@ -14,8 +14,11 @@ export function TextControl({
   onBlur,
   hint,
   multiline,
+  id: idProp,
 }: {
   label: string;
+  /** Needed when the same label repeats on one screen. */
+  id?: string;
   value: string;
   max: number;
   error?: string;
@@ -24,7 +27,7 @@ export function TextControl({
   hint?: string;
   multiline?: boolean;
 }) {
-  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const id = idProp ?? label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const over = value.length > max;
   return (
     <Field label={label} htmlFor={id} hint={hint || `${value.length}/${max}`} error={error || (over ? `Keep this to ${max} characters.` : null)}>
@@ -62,16 +65,22 @@ export function ImageControl({
   label: string;
   url: string;
   alt: string;
-  /** "logo" allows small marks and shows them uncropped on a dark tile. */
-  role: "hero" | "section" | "logo";
+  /**
+   * "logo" allows small marks and shows them uncropped on a dark tile.
+   * "avatar" is a square-ish portrait shown as a circle; it has no alt text
+   * because the person's name is printed beside it.
+   */
+  role: "hero" | "section" | "logo" | "avatar";
   error?: string;
   altError?: string;
   onChange: (next: { url: string; alt: string }) => void;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const min = role === "hero" ? [1600, 900] : role === "logo" ? [120, 40] : [800, 450];
+  const min =
+    role === "hero" ? [1600, 900] : role === "logo" ? [120, 40] : role === "avatar" ? [120, 120] : [800, 450];
   const isLogo = role === "logo";
+  const isAvatar = role === "avatar";
 
   async function upload(file: File) {
     setUploadError(null);
@@ -116,7 +125,8 @@ export function ImageControl({
       <div className="flex flex-col gap-4 min-[600px]:flex-row min-[600px]:items-start">
         <div
           className={cn(
-            "relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-lg border min-[600px]:w-44",
+            "relative grid shrink-0 place-items-center overflow-hidden border",
+            isAvatar ? "size-24 rounded-full" : "aspect-video w-full rounded-lg min-[600px]:w-44",
             isLogo ? "bg-[#151515] p-3" : "bg-white",
             hasImage ? "border-studio-line" : "border-dashed border-studio-input",
           )}
@@ -127,7 +137,7 @@ export function ImageControl({
           ) : (
             <span className="flex flex-col items-center gap-1 text-caption text-studio-subtle">
               <ImageIcon className="h-5 w-5" aria-hidden />
-              No image yet
+              {isAvatar ? "No photo" : "No image yet"}
             </span>
           )}
           {uploading ? (
@@ -153,7 +163,7 @@ export function ImageControl({
           </Field>
         </div>
       </div>
-      <TextControl label="Alt text" value={alt} max={140} error={altError} onChange={(next) => onChange({ url, alt: next })} hint={isLogo ? "Required. Name the brokerage as written on the logo." : "Required. Describe the photo for people who cannot see it."} />
+      {isAvatar ? null : <TextControl label="Alt text" value={alt} max={140} error={altError} onChange={(next) => onChange({ url, alt: next })} hint={isLogo ? "Required. Name the brokerage as written on the logo." : "Required. Describe the photo for people who cannot see it."} />}
       {uploading && <p className="sr-only" role="status">Uploading…</p>}
     </div>
   );

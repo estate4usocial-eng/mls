@@ -14,7 +14,8 @@ export async function POST(request: Request) {
   }
   const file = form.get("file");
   const requested = form.get("role");
-  const role = requested === "hero" ? "hero" : requested === "logo" ? "logo" : "section";
+  const role =
+    requested === "hero" || requested === "logo" || requested === "avatar" ? requested : "section";
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
   try {
     return NextResponse.json(await uploadSiteImage(session.token, file, role), { status: 201 });

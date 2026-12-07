@@ -14,6 +14,7 @@ import {
   PenLine,
   Repeat,
   Search,
+  MessageSquareQuote,
   Share2,
   Star,
   TrendingDown,
@@ -75,6 +76,7 @@ const SITE_SHORTCUTS = [
   { href: "/studio/site/header", label: "Header and menu", icon: PanelTop },
   { href: "/studio/site/footer", label: "Footer", icon: PanelBottom },
   { href: "/studio/site/contact", label: "Socials and contact", icon: Share2 },
+  { href: "/studio/site/testimonials", label: "Testimonials", icon: MessageSquareQuote },
   { href: "/studio/site/seo", label: "Search and sharing", icon: Search },
 ];
 

@@ -76,7 +76,30 @@ export interface ChromeDocument {
     mapUrl?: string;
     hours?: Array<{ days: string; hours: string }>;
   };
+  /** Seller reviews on /sell. Older publishes lack it; the section hides while empty. */
+  testimonials?: TestimonialsBlock;
 }
+
+export interface Testimonial {
+  quote: string;
+  name: string;
+  /** e.g. "Sold a detached home in Mississauga". */
+  detail: string;
+  /** Where the review was left, e.g. "Google review". */
+  source: string;
+  /** 1–5 stars; 0 shows no stars. */
+  rating: number;
+  /** Reviewer photo; blank shows their initials. */
+  photoUrl: string;
+}
+
+export interface TestimonialsBlock {
+  eyebrow: string;
+  heading: string;
+  items: Testimonial[];
+}
+
+export const TESTIMONIALS_MAX = 12;
 
 export interface SeoDocument {
   title: string;

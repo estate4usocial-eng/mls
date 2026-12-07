@@ -59,3 +59,32 @@ describe("site editor limits", () => {
     expect(errors.shareImageAlt).toBeTruthy();
   });
 });
+
+describe("validateChrome testimonials", () => {
+  const withReviews = (items: unknown[]) => ({
+    ...structuredClone(defaults.chrome),
+    testimonials: { eyebrow: "Client stories", heading: "What our sellers say", items },
+  });
+
+  it("accepts no block, an empty list, and a complete review", () => {
+    const { testimonials: _omit, ...older } = structuredClone(defaults.chrome);
+    expect(validateChrome(older)).toEqual({});
+    expect(validateChrome(withReviews([]))).toEqual({});
+    expect(
+      validateChrome(
+        withReviews([{ quote: "Great advice.", name: "A. Client", detail: "", source: "", rating: 5, photoUrl: "" }]),
+      ),
+    ).toEqual({});
+  });
+
+  it("flags a missing quote or name, a bad rating, an unsafe photo and too many reviews", () => {
+    const errors = validateChrome(
+      withReviews([{ quote: "", name: "", rating: 6, photoUrl: "javascript:alert(1)" }]),
+    );
+    for (const field of ["quote", "name", "rating", "photoUrl"]) {
+      expect(errors[`testimonials.items.0.${field}`]).toBeTruthy();
+    }
+    const many = Array.from({ length: 13 }, () => ({ quote: "Q", name: "N", rating: 5, photoUrl: "" }));
+    expect(validateChrome(withReviews(many))["testimonials.items"]).toBeTruthy();
+  });
+});
