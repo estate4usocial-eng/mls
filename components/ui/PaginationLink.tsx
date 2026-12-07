@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { PendingLink, useIsActiveHref } from "@/components/navigation/PendingNavigation";
 import { cn } from "@/lib/utils/cn";
 
@@ -27,9 +27,22 @@ export function PaginationLink({
 }) {
   const pendingActive = useIsActiveHref(href, current);
   const active = numbered ? pendingActive : false;
+
+  // The links sit under the results. Next keeps the scroll position while the
+  // page is still visible, and the shorter loading skeleton then left people at
+  // the footer, so a page change starts again from the top of the results.
+  function scrollToTop(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   return (
     <PendingLink
       href={href}
+      scroll={false}
+      onClick={scrollToTop}
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className={cn(
