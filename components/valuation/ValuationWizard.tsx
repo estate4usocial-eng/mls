@@ -1,16 +1,15 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { AvmReport } from "@/components/valuation/AvmReport";
+import { AvmReport, confidenceHint, confidenceLabel, Stars } from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
 import { Input, NumericInput } from "@/components/ui/Field";
 import { Badge, Eyebrow } from "@/components/ui/Badge";
-import { formatPrice, formatPercent } from "@/lib/utils/format";
+import { formatDate, formatPrice, formatPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { AUTOCOMPLETE_MIN_CHARS } from "@/lib/api/valuation";
 import type {
@@ -26,8 +25,6 @@ import {
   useValuationLookup,
 } from "@/lib/queries/valuation";
 import { toast, toastFormErrors } from "@/lib/ui/toast";
-
-const HERO_IMAGE = "/images/home/modern-toronto-residence.png";
 
 function parseRequiredNumber(
   raw: FormDataEntryValue | null,
@@ -157,6 +154,7 @@ export function ValuationWizard() {
       {
         onSuccess: (estimated) => {
           setResult(estimated);
+          window.scrollTo({ top: 0 });
           toast.success("Estimate ready.");
         },
         onError: () => {
@@ -179,163 +177,269 @@ export function ValuationWizard() {
 
   if (result) {
     return (
-      <section className="bg-surface-alt py-10 sm:py-14">
-        <div className="container-page">
-          <ResultCard
-            result={result}
-            subject={subject}
-            onRestart={() => {
-              setResult(null);
-              setSubject(null);
-              setFieldErrors({});
-            }}
-          />
-        </div>
-      </section>
+      <ResultCard
+        result={result}
+        subject={subject}
+        onRestart={() => {
+          setResult(null);
+          setSubject(null);
+          setFieldErrors({});
+        }}
+      />
     );
   }
+
+  const detailsLocked = !subject || busy;
 
   return (
     <>
       <section className="border-b border-line bg-surface-alt">
-        <div className="container-page flex items-center justify-between gap-6 py-5 sm:py-6">
-          <div className="min-w-0 max-w-xl">
-            <Eyebrow>Home evaluation</Eyebrow>
-            <h1 className="mt-1.5 text-h1 text-ink">
+        <div className="container-page grid gap-7 py-7 sm:py-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start lg:gap-12 lg:py-14">
+          <div className="min-w-0 lg:sticky lg:top-28 lg:pt-3">
+            <Eyebrow>Free home evaluation</Eyebrow>
+            <h1 className="mt-2 text-h1 text-ink">
               What is your home worth <span className="text-navy">today?</span>
             </h1>
-            <p className="mt-1.5 text-small text-ink-muted">
-              Instant estimate from comparable sales and local market data across the GTA.
+            <p className="mt-3 max-w-lg text-small text-ink-muted sm:text-body">
+              An instant estimate built from recent sales of similar homes nearby and local market
+              trends across the GTA.
             </p>
+
+            <ol className="mt-7 hidden space-y-4 lg:block" aria-label="How it works">
+              {HOW_IT_WORKS.map((step, index) => (
+                <li key={step.title} className="flex gap-3">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface text-caption font-semibold text-navy">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <p className="text-small font-semibold text-ink">{step.title}</p>
+                    <p className="mt-0.5 text-caption text-ink-muted">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-caption text-ink-muted lg:mt-8">
+              {TRUST_POINTS.map((point) => (
+                <li key={point} className="flex items-center gap-1.5">
+                  <CheckIcon className="shrink-0 text-positive" />
+                  {point}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="relative hidden h-24 w-40 shrink-0 overflow-hidden rounded-control border border-line sm:block lg:h-28 lg:w-48">
-            <Image
-              src={HERO_IMAGE}
-              alt="Modern Toronto residence"
-              fill
-              priority
-              sizes="192px"
-              className="object-cover object-center"
-            />
-          </div>
+          <form
+            noValidate
+            onSubmit={handleEstimate}
+            aria-labelledby="val-form-title"
+            className="min-w-0 rounded-surface border border-line bg-surface shadow-card"
+          >
+            <div className="border-b border-line px-4 py-4 sm:px-6">
+              <h2 id="val-form-title" className="text-h3 text-ink">
+                Get your estimate
+              </h2>
+              <p className="mt-0.5 text-caption text-ink-muted">Two quick steps. It takes about a minute.</p>
+            </div>
+
+            <div className="relative z-20 space-y-6 px-4 py-5 sm:px-6">
+              <fieldset className="min-w-0">
+                <StepLegend number={1} title="Find your home" done={subject !== null} />
+                <div className="mt-3">
+                  <AddressStep
+                    onSelect={handleSelectAddress}
+                    onClear={clearSubject}
+                    busy={busy}
+                    selected={subject}
+                    error={fieldErrors.address}
+                  />
+                </div>
+              </fieldset>
+
+              <div className="border-t border-line pt-5">
+              <fieldset className="min-w-0" aria-describedby="val-details-hint">
+                <StepLegend number={2} title="Confirm the details" done={false} muted={!subject} />
+                <p id="val-details-hint" className="mt-1 text-caption text-ink-muted">
+                  {subject
+                    ? "We filled in what the listing records show. Correct anything that has changed."
+                    : "Choose your address first. We'll fill in what we know about the home."}
+                </p>
+
+                <div
+                  className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 lg:grid-cols-4"
+                  key={subject?.listingKey ?? "empty"}
+                >
+                  <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds} icon={<BedIcon />}>
+                    <NumericInput
+                      id="val-beds"
+                      name="beds"
+                      size="sm"
+                      min={0}
+                      max={20}
+                      required
+                      placeholder="Beds"
+                      defaultValue={subject?.bedroomsTotal ?? ""}
+                      disabled={detailsLocked}
+                      aria-invalid={fieldErrors.beds ? true : undefined}
+                      className="!pl-9"
+                    />
+                  </SpecField>
+
+                  <SpecField label="Bathrooms" htmlFor="val-baths" required error={fieldErrors.baths} icon={<BathIcon />}>
+                    <NumericInput
+                      id="val-baths"
+                      name="baths"
+                      size="sm"
+                      min={0}
+                      max={20}
+                      required
+                      placeholder="Baths"
+                      defaultValue={subject?.bathroomsTotal ?? ""}
+                      disabled={detailsLocked}
+                      aria-invalid={fieldErrors.baths ? true : undefined}
+                      className="!pl-9"
+                    />
+                  </SpecField>
+
+                  <SpecField
+                    label="Area (sq ft)"
+                    htmlFor="val-area"
+                    required
+                    error={fieldErrors.livingArea}
+                    icon={<AreaIcon />}
+                  >
+                    <NumericInput
+                      id="val-area"
+                      name="livingArea"
+                      size="sm"
+                      min={0}
+                      max={100000}
+                      required
+                      placeholder="Sq ft"
+                      defaultValue={subject?.livingArea ?? ""}
+                      disabled={detailsLocked}
+                      aria-invalid={fieldErrors.livingArea ? true : undefined}
+                      className="!pl-9"
+                    />
+                  </SpecField>
+
+                  <SpecField label="Parking" htmlFor="val-parking" required error={fieldErrors.parking} icon={<CarIcon />}>
+                    <NumericInput
+                      id="val-parking"
+                      name="parking"
+                      size="sm"
+                      min={0}
+                      max={20}
+                      required
+                      placeholder="Spaces"
+                      defaultValue={subject?.parkingTotal ?? ""}
+                      disabled={detailsLocked}
+                      aria-invalid={fieldErrors.parking ? true : undefined}
+                      className="!pl-9"
+                    />
+                  </SpecField>
+                </div>
+              </fieldset>
+              </div>
+            </div>
+
+            <div className="relative z-0 flex flex-col-reverse gap-3 rounded-b-surface border-t border-line bg-surface-alt px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p className="flex items-center gap-2 text-caption text-ink-muted">
+                <ShieldIcon className="shrink-0 text-navy" />
+                Your information is secure and never shared with buyers.
+              </p>
+              <Button type="submit" variant="primary" className="w-full sm:w-auto sm:min-w-44" loading={busy}>
+                Get my estimate
+                <ArrowIcon />
+              </Button>
+            </div>
+          </form>
         </div>
       </section>
 
-      <section className="bg-surface pb-10 pt-5 sm:pb-12 sm:pt-6">
+      <section className="bg-surface py-10 sm:py-14" aria-labelledby="val-report-title">
         <div className="container-page">
-        <form
-          noValidate
-          onSubmit={handleEstimate}
-          className="rounded-surface border border-line bg-surface shadow-card"
-        >
-          <div className="rounded-t-surface border-b border-line bg-surface-alt px-4 py-3 sm:px-5">
-            <h2 className="text-small font-semibold text-ink">Property details</h2>
-            <p className="mt-0.5 text-caption text-ink-muted">
-              Select an address, confirm a few attributes, then get your estimate.
-            </p>
-          </div>
-
-          <div className="relative z-20 space-y-5 px-4 py-4 sm:px-5 sm:py-5">
-            <AddressStep
-              onSelect={handleSelectAddress}
-              onClear={clearSubject}
-              busy={busy}
-              selected={subject}
-              error={fieldErrors.address}
-            />
-
-            <div
-              className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4"
-              key={subject?.listingKey ?? "empty"}
-            >
-
-              <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds} icon={<BedIcon />}>
-                <NumericInput
-                  id="val-beds"
-                  name="beds"
-                  size="sm"
-                  min={0}
-                  max={20}
-                  required
-                  placeholder="Beds"
-                  defaultValue={subject?.bedroomsTotal ?? ""}
-                  disabled={!subject || busy}
-                  aria-invalid={fieldErrors.beds ? true : undefined}
-                  className="!pl-9"
-                />
-              </SpecField>
-
-              <SpecField label="Bathrooms" htmlFor="val-baths" required error={fieldErrors.baths} icon={<BathIcon />}>
-                <NumericInput
-                  id="val-baths"
-                  name="baths"
-                  size="sm"
-                  min={0}
-                  max={20}
-                  required
-                  placeholder="Baths"
-                  defaultValue={subject?.bathroomsTotal ?? ""}
-                  disabled={!subject || busy}
-                  aria-invalid={fieldErrors.baths ? true : undefined}
-                  className="!pl-9"
-                />
-              </SpecField>
-
-              <SpecField
-                label="Area (sq ft)"
-                htmlFor="val-area"
-                required
-                error={fieldErrors.livingArea}
-                icon={<AreaIcon />}
-              >
-                <NumericInput
-                  id="val-area"
-                  name="livingArea"
-                  size="sm"
-                  min={0}
-                  max={100000}
-                  required
-                  placeholder="Enter area"
-                  defaultValue={subject?.livingArea ?? ""}
-                  disabled={!subject || busy}
-                  aria-invalid={fieldErrors.livingArea ? true : undefined}
-                  className="!pl-9"
-                />
-              </SpecField>
-
-              <SpecField label="Parking" htmlFor="val-parking" required error={fieldErrors.parking} icon={<CarIcon />}>
-                <NumericInput
-                  id="val-parking"
-                  name="parking"
-                  size="sm"
-                  min={0}
-                  max={20}
-                  required
-                  placeholder="Spaces"
-                  defaultValue={subject?.parkingTotal ?? ""}
-                  disabled={!subject || busy}
-                  aria-invalid={fieldErrors.parking ? true : undefined}
-                  className="!pl-9"
-                />
-              </SpecField>
-            </div>
-          </div>
-
-          <div className="relative z-0 flex flex-col gap-3 rounded-b-surface border-t border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="flex items-center gap-2 text-caption text-ink-muted">
-              <ShieldIcon className="shrink-0 text-navy" />
-              Your information is secure and never shared with buyers.
-            </p>
-            <Button type="submit" variant="primary" size="sm" className="min-w-40" loading={busy}>
-              Get my estimate
-              <ArrowIcon />
-            </Button>
-          </div>
-        </form>
+          <h2 id="val-report-title" className="text-h2 text-ink">
+            What&apos;s in your report
+          </h2>
+          <p className="mt-1.5 max-w-2xl text-small text-ink-muted">
+            A market guide you can act on, not just a single number.
+          </p>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {REPORT_ITEMS.map((item) => (
+              <li key={item.title} className="rounded-surface border border-line bg-surface p-5">
+                <span className="grid size-9 place-items-center rounded-control bg-navy-tint text-navy">{item.icon}</span>
+                <p className="mt-4 text-small font-semibold text-ink">{item.title}</p>
+                <p className="mt-1 text-caption text-ink-muted">{item.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-caption text-ink-subtle">
+            Sold prices and comparables need a free account under MLS® rules. Estimates are not a
+            formal appraisal.
+          </p>
         </div>
       </section>
     </>
+  );
+}
+
+const HOW_IT_WORKS = [
+  { title: "Find your home", body: "Search your address and pick it from the list." },
+  { title: "Confirm a few details", body: "Bedrooms, bathrooms, size and parking. We prefill what we can." },
+  { title: "See your estimate", body: "Value, likely range and the nearby sales behind it." },
+];
+
+const TRUST_POINTS = ["Free, no obligation", "Instant result", "Never shared with buyers"];
+
+const REPORT_ITEMS: Array<{ title: string; body: string; icon: ReactNode }> = [
+  {
+    title: "Estimated value and range",
+    body: "A single best estimate, the range a sale would likely land in, and how confident the model is.",
+    icon: <TagIcon />,
+  },
+  {
+    title: "Sold comparables",
+    body: "Your home side by side with the closest recent sales, feature by feature.",
+    icon: <ColumnsIcon />,
+  },
+  {
+    title: "Local sold trend",
+    body: "How the median sold price for similar homes nearby has moved month by month.",
+    icon: <TrendIcon />,
+  },
+  {
+    title: "Homes for sale nearby",
+    body: "Similar homes on the market now, so you can see your competition.",
+    icon: <HomeIcon />,
+  },
+];
+
+function StepLegend({
+  number,
+  title,
+  done,
+  muted = false,
+}: {
+  number: number;
+  title: string;
+  done: boolean;
+  muted?: boolean;
+}) {
+  return (
+    <legend className={cn("flex items-center gap-2.5 text-small font-semibold", muted ? "text-ink-muted" : "text-ink")}>
+      <span
+        className={cn(
+          "grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold",
+          done ? "bg-positive text-white" : muted ? "bg-line-soft text-ink-muted" : "bg-navy text-white",
+        )}
+        aria-hidden="true"
+      >
+        {done ? <CheckIcon /> : number}
+      </span>
+      {title}
+      {done ? <span className="sr-only">(done)</span> : null}
+    </legend>
   );
 }
 
@@ -439,7 +543,7 @@ function AddressStep({
   }
 
   let status = "Choose an address from the suggestions — typed addresses are not accepted.";
-  let statusTone: "muted" | "subtle" | "negative" = "subtle";
+  let statusTone: "muted" | "subtle" | "negative" | "positive" = "subtle";
   if (error) {
     status = error;
     statusTone = "negative";
@@ -447,8 +551,8 @@ function AddressStep({
     status = "Looking up property details…";
     statusTone = "muted";
   } else if (selectedLabel) {
-    status = `Selected: ${selectedLabel}`;
-    statusTone = "muted";
+    status = `Matched: ${selectedLabel}`;
+    statusTone = "positive";
   } else if (loading) {
     status = "Searching…";
     statusTone = "muted";
@@ -542,8 +646,10 @@ function AddressStep({
           statusTone === "negative" && "text-negative",
           statusTone === "muted" && "text-ink-muted",
           statusTone === "subtle" && "text-ink-subtle",
+          statusTone === "positive" && "font-medium text-positive",
         )}
       >
+        {statusTone === "positive" ? <CheckIcon className="mr-1 inline-block align-[-3px]" /> : null}
         {status}
       </p>
     </div>
@@ -697,6 +803,47 @@ function ArrowIcon() {
   );
 }
 
+function CheckIcon({ className }: { className?: string }) {
+  return (
+    <svg {...iconProps(className)} width={14} height={14}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function TagIcon() {
+  return (
+    <svg {...iconProps()} width={18} height={18}>
+      <path d="M3 12V4h8l9 9-8 8-9-9Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="7.5" cy="8.5" r="1.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ColumnsIcon() {
+  return (
+    <svg {...iconProps()} width={18} height={18}>
+      <path d="M4 5h16v14H4V5Zm5.5 0v14m5-14v14" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function TrendIcon() {
+  return (
+    <svg {...iconProps()} width={18} height={18}>
+      <path d="m4 16 5-5 4 4 7-7m0 0h-5m5 0v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg {...iconProps()} width={18} height={18}>
+      <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 const NO_SUGGESTIONS: AddressSuggestion[] = [];
 
 function friendlyEstimateMessage(message: string | null | undefined): string {
@@ -771,34 +918,48 @@ function NextStepsPanel({
     );
   }
 
+  if (recovery) {
+    return (
+      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
+        <h3 className="text-h3 text-ink">Get help from an advisor</h3>
+        <p className="mt-1.5 max-w-xl text-small text-ink-muted">
+          An advisor can still review this property and call you with a professional opinion.
+        </p>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button variant="primary" onClick={onShowAdvisor}>
+            Request a free advisor review
+          </Button>
+          <LinkButton href={listHref} variant="secondary">
+            Start a listing anyway
+          </LinkButton>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-      <h3 className="text-h3 text-ink">{recovery ? "Get help from an advisor" : "Next steps"}</h3>
-      <p className="mt-1.5 max-w-xl text-small text-ink-muted">
-        {recovery
-          ? "An advisor can still review this property and call you with a professional opinion."
-          : "Ready to list, or want an advisor to review this estimate with you?"}
-      </p>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        {recovery ? (
-          <>
-            <Button variant="primary" onClick={onShowAdvisor}>
-              Request a free advisor review
-            </Button>
-            <LinkButton href={listHref} variant="secondary">
-              Start a listing anyway
-            </LinkButton>
-          </>
-        ) : (
-          <>
-            <LinkButton href={listHref} variant="primary">
-              Ready to sell? Start listing
-            </LinkButton>
-            <Button variant="secondary" onClick={onShowAdvisor}>
-              Request a free advisor review
-            </Button>
-          </>
-        )}
+    <div className="flex flex-col gap-5 rounded-surface bg-navy p-6 text-white shadow-card md:flex-row md:items-center md:justify-between md:p-8">
+      <div className="max-w-xl">
+        <h3 className="text-h3 text-white">Want a firmer number?</h3>
+        <p className="mt-1.5 text-small text-white/75">
+          An advisor can walk through this estimate with you, or help you list when you&apos;re ready.
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
+        <button
+          type="button"
+          onClick={onShowAdvisor}
+          className="inline-flex h-11 items-center justify-center rounded-control bg-gold px-5 text-small font-semibold text-ink transition-colors hover:bg-gold-deep hover:text-white"
+        >
+          Request a free advisor review
+        </button>
+        <LinkButton
+          href={listHref}
+          variant="secondary"
+          className="border-white/30 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white"
+        >
+          Start listing
+        </LinkButton>
       </div>
     </div>
   );
@@ -817,6 +978,7 @@ function ResultCard({
   const [showAdvisor, setShowAdvisor] = useState(false);
   const soldLocked = !user || result.soldLocked;
   const address = subject?.address ?? "";
+  const place = [subject?.city, subject?.postalCode].filter(Boolean).join(", ");
   const listHref = listHrefFromSubject(subject);
 
   const nextSteps = (recovery = false) => (
@@ -832,23 +994,47 @@ function ResultCard({
     />
   );
 
+  const header = (
+    <section className="border-b border-line bg-surface">
+      <div className="container-page flex flex-col gap-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:py-6">
+        <div className="min-w-0">
+          <Eyebrow>Home evaluation report</Eyebrow>
+          <h1 className="mt-1.5 break-words text-h2 text-ink sm:text-h1">{address || "Your home"}</h1>
+          {place || subject?.propertySubType ? (
+            <p className="mt-1 text-small text-ink-muted">
+              {[place, subject?.propertySubType].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
+        </div>
+        <Button variant="secondary" size="sm" onClick={onRestart} className="self-start sm:self-auto">
+          Evaluate another home
+        </Button>
+      </div>
+    </section>
+  );
+
   // A zero market value means every fallback (sold, proxy, active, trend) failed.
   if (result.market <= 0) {
     return (
-      <div className="mx-auto max-w-2xl space-y-5">
-        <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-          <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
-          <p className="mt-2 text-small text-ink-muted">
-            {friendlyEstimateMessage(result.message)}
-          </p>
-          <div className="mt-5">
-            <Button variant="secondary" onClick={onRestart}>
-              Try another address
-            </Button>
+      <>
+        {header}
+        <section className="bg-surface-alt py-8 sm:py-12">
+          <div className="container-page">
+            <div className="mx-auto max-w-2xl space-y-5">
+              <div className="rounded-surface border border-line bg-surface p-6 shadow-card md:p-8">
+                <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
+                <p className="mt-2 text-small text-ink-muted">{friendlyEstimateMessage(result.message)}</p>
+                <div className="mt-5">
+                  <Button variant="secondary" onClick={onRestart}>
+                    Try another address
+                  </Button>
+                </div>
+              </div>
+              {nextSteps(true)}
+            </div>
           </div>
-        </div>
-        {nextSteps(true)}
-      </div>
+        </section>
+      </>
     );
   }
 
@@ -864,86 +1050,133 @@ function ResultCard({
       : result.trendPct12m !== 0
         ? "12-month sold trend"
         : "30-day trend";
+  const hasTrendChart =
+    result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month).length >= 2;
+  const showTrendPanel = soldLocked || hasTrendChart;
+
   return (
-    <div className="space-y-8">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="rounded-surface border border-line bg-surface p-6 shadow-card sm:p-8 lg:p-10">
-          <Eyebrow>Estimated value</Eyebrow>
-          <p className="mt-4 text-display text-ink sm:text-[3.25rem] sm:leading-none">
-            {formatPrice(result.market)}
-          </p>
-          <p className="mt-3 text-body text-ink-muted">
-            Likely range {formatPrice(result.low)} – {formatPrice(result.high)}
-          </p>
-          <p className="mt-2 text-small text-ink-subtle">{address}</p>
+    <>
+      {header}
+      <section className="bg-surface-alt py-6 sm:py-10">
+        <div className="container-page space-y-6 lg:space-y-8">
+          <div className={cn("grid gap-6", showTrendPanel && "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]")}>
+            <ValueCard result={result} trendPct={trendPct} trendLabel={trendLabel} />
 
-          {result.ai.used && result.ai.suggested != null && (
-            <p className="mt-4 max-w-2xl text-small text-ink-soft">
-              AI suggested {formatPrice(result.ai.suggested)}
-              {result.ai.rationale ? ` — ${result.ai.rationale}` : ""}
-            </p>
-          )}
-
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            {result.beta && <Badge tone="warm">Beta model</Badge>}
-            {result.sparse && <Badge tone="negative">Low confidence</Badge>}
-            {result.confidence && !result.sparse && (
-              <Badge tone="positive">{result.confidence} confidence</Badge>
-            )}
-            {result.ai.used && <Badge tone="neutral">Hybrid estimate + AI</Badge>}
-            {trendPct !== 0 && (
-              <Badge tone="neutral">
-                {trendLabel} {formatPercent(trendPct)}
-              </Badge>
-            )}
+            {soldLocked ? (
+              <SoldLockedEmptyState
+                title="Sign in to view local sold trends"
+                description="Median sold prices for nearby homes are available after you sign in."
+              />
+            ) : hasTrendChart ? (
+              <div className="rounded-surface border border-line bg-surface p-5 shadow-card sm:p-8">
+                <h2 className="text-h3 text-ink">Local sold trend</h2>
+                <p className="mt-1 text-caption text-ink-muted">
+                  Median sold price for similar homes nearby, month by month.
+                </p>
+                <SoldTrendChart points={result.trendSeries} trendPct={trendPct} trendLabel={trendLabel} />
+              </div>
+            ) : null}
           </div>
 
-          {result.sparse && (
-            <p className="mt-5 rounded-control bg-surface-alt px-4 py-3 text-caption text-ink-muted">
-              Fewer than five comparable sales were found nearby, so treat this
-              range as indicative only. An advisor can give you a firmer number.
-            </p>
-          )}
-        </div>
+          {nextSteps()}
 
-        {soldLocked ? (
-          <SoldLockedEmptyState
-            title="Sign in to view local sold trends"
-            description="Median sold prices for nearby homes are available after you sign in."
+          <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
+
+          <p className="max-w-3xl border-t border-line pt-6 text-caption text-ink-subtle">
+            This automated estimate blends recent sold comparables, local sold-market trends and AI
+            adjustments. It is not a formal appraisal or an offer to purchase.
+          </p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** Headline value, where it sits in the likely range, and how far to trust it. */
+function ValueCard({
+  result,
+  trendPct,
+  trendLabel,
+}: {
+  result: ValuationResult;
+  trendPct: number;
+  trendLabel: string;
+}) {
+  const span = result.high - result.low;
+  // Marker position along the range; the middle when the range is degenerate.
+  const position = span > 0 ? Math.min(100, Math.max(0, ((result.market - result.low) / span) * 100)) : 50;
+  const confidence = confidenceLabel(result);
+
+  return (
+    <div className="rounded-surface border border-line bg-surface p-5 shadow-card sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <Eyebrow>Estimated market value</Eyebrow>
+        {result.valuationDate ? (
+          <p className="text-caption text-ink-subtle">As of {formatDate(result.valuationDate)}</p>
+        ) : null}
+      </div>
+      <p className="mt-3 text-[2.5rem] font-semibold leading-none tracking-tight text-ink sm:text-[3.25rem]">
+        {formatPrice(result.market)}
+      </p>
+
+      <div className="mt-6" aria-label={`Likely range ${formatPrice(result.low)} to ${formatPrice(result.high)}`} role="group">
+        <div className="relative h-2 rounded-full bg-navy-tint">
+          <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gradient-to-r from-navy/25 via-navy/60 to-navy/25" />
+          <span
+            className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-navy shadow-card"
+            style={{ left: `${position}%` }}
+            aria-hidden="true"
           />
-        ) : (
-          result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month)
-            .length >= 2 && (
-            <div className="rounded-surface border border-line bg-surface p-6 shadow-card sm:p-8">
-              <h3 className="text-h3 text-ink">Local sold trend</h3>
-              <p className="mt-1 text-caption text-ink-muted">
-                Median sold price for similar homes nearby. Use the chart to see how
-                that median moved month by month.
-              </p>
-              <SoldTrendChart
-                points={result.trendSeries}
-                trendPct={trendPct}
-                trendLabel={trendLabel}
-              />
-            </div>
-          )
+        </div>
+        <div className="mt-2 flex justify-between gap-3 text-caption">
+          <span>
+            <span className="block text-ink-subtle">Low</span>
+            <span className="font-semibold text-ink">{formatPrice(result.low)}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-ink-subtle">High</span>
+            <span className="font-semibold text-ink">{formatPrice(result.high)}</span>
+          </span>
+        </div>
+      </div>
+
+      <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-caption text-ink-subtle">Confidence</dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-2 text-small font-semibold capitalize text-ink">
+            <Stars count={result.confidenceStars} />
+            {confidence}
+          </dd>
+          <dd className="mt-1 text-caption text-ink-muted">{confidenceHint(result)}</dd>
+        </div>
+        {result.quickSaleLow > 0 || result.quickSaleHigh > 0 ? (
+          <div>
+            <dt className="text-caption text-ink-subtle">Faster-sale price</dt>
+            <dd className="mt-1 text-small font-semibold text-ink">
+              {formatPrice(result.quickSaleLow)} – {formatPrice(result.quickSaleHigh)}
+            </dd>
+            <dd className="mt-1 text-caption text-ink-muted">A quicker close usually means pricing toward the low end.</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {result.ai.used && result.ai.suggested != null && (
+        <p className="mt-5 rounded-control bg-surface-alt px-4 py-3 text-caption text-ink-soft">
+          <span className="font-semibold text-ink">AI suggested {formatPrice(result.ai.suggested)}.</span>
+          {result.ai.rationale ? ` ${result.ai.rationale}` : ""}
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        {result.beta && <Badge tone="warm">Beta model</Badge>}
+        {result.ai.used && <Badge tone="neutral">Comparables + AI</Badge>}
+        {trendPct !== 0 && (
+          <Badge tone={trendPct > 0 ? "positive" : "negative"}>
+            {trendLabel} {formatPercent(trendPct)}
+          </Badge>
         )}
       </div>
 
-      {nextSteps()}
-
-      <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
-
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
-        <p className="max-w-3xl text-caption text-ink-subtle">
-          This automated estimate blends recent sold comps, local sold-market
-          trends, and AI adjustments. It is not a formal appraisal or an offer
-          to purchase.
-        </p>
-        <Button variant="secondary" onClick={onRestart}>
-          Evaluate another home
-        </Button>
-      </div>
     </div>
   );
 }

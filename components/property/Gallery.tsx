@@ -22,8 +22,8 @@ export function Gallery({
   images: PropertyImage[];
   address: string;
 }) {
-  const [index, setIndex] = useState(0);
-  const [lightbox, setLightbox] = useState(false);
+  const [rawIndex, setIndex] = useState(0);
+  const [lightboxRequested, setLightbox] = useState(false);
   // URLs that failed to load — drop them so we never keep blank tiles in the set.
   const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
 
@@ -32,6 +32,10 @@ export function Gallery({
     [images, failedUrls],
   );
   const count = photos.length;
+  // Derived, not synced in an effect: when a photo fails and drops out, the
+  // index stays inside the surviving set and the lightbox closes if none remain.
+  const index = count === 0 ? 0 : Math.min(rawIndex, count - 1);
+  const lightbox = lightboxRequested && count > 0;
   useScrollLock(lightbox);
 
   const markFailed = useCallback((url: string) => {
@@ -43,20 +47,10 @@ export function Gallery({
     });
   }, []);
 
-  // Keep the lightbox index inside the surviving photo set; close if none left.
-  useEffect(() => {
-    if (count === 0) {
-      setIndex(0);
-      setLightbox(false);
-      return;
-    }
-    setIndex((current) => Math.min(current, count - 1));
-  }, [count]);
-
   const go = useCallback(
     (delta: number) => {
       if (count <= 1) return;
-      setIndex((current) => (current + delta + count) % count);
+      setIndex((current) => (Math.min(current, count - 1) + delta + count) % count);
     },
     [count],
   );
@@ -115,16 +109,28 @@ export function Gallery({
 
   const current = photos[index] ?? photos[0];
 
+  const open = (photoIndex: number) => {
+    setIndex(photoIndex);
+    setLightbox(true);
+  };
+  // Supporting tiles beside the hero: up to four, laid out by how many exist.
+  const thumbs = photos.slice(1, 5);
+  const remaining = count - 1 - thumbs.length;
+
   return (
     <>
-      <div className="grid gap-2 sm:grid-cols-[2fr_1fr] sm:h-[360px] lg:h-[440px]">
+      <div
+        className={cn(
+          "grid gap-2 sm:h-[360px] lg:h-[440px]",
+          // 1: hero alone. 2: two equal halves. 3+: hero with a side block.
+          count === 2 ? "sm:grid-cols-2" : count >= 3 ? "sm:grid-cols-[2fr_1fr]" : "",
+          count === 1 && "sm:h-[420px] lg:h-[520px]",
+        )}
+      >
         <button
           type="button"
-          onClick={() => {
-            setIndex(0);
-            setLightbox(true);
-          }}
-          className="relative h-[220px] overflow-hidden rounded-surface bg-surface-alt sm:h-full"
+          onClick={() => open(0)}
+          className="group relative h-[240px] overflow-hidden rounded-surface bg-surface-alt sm:h-full"
           aria-label={`View photo 1 of ${count} full screen`}
         >
           <SafeImage
@@ -132,40 +138,42 @@ export function Gallery({
             alt={`${address} — main photo`}
             fill
             priority
-            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 900px"
-            className="object-cover transition-transform duration-500 hover:scale-[1.02]"
+            sizes={
+              count === 1
+                ? "(max-width: 1280px) 100vw, 1280px"
+                : count === 2
+                  ? "(max-width: 640px) 100vw, 50vw"
+                  : "(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 900px"
+            }
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
             onError={() => markFailed(photos[0].url)}
           />
-          <span className="absolute bottom-3 left-3 rounded-full bg-ink/75 px-2.5 py-1 text-[12px] font-medium tabular-nums text-white backdrop-blur-sm">
-            1 / {count}
-          </span>
-          {count > 1 && (
-            <span className="absolute bottom-3 right-3 rounded-full bg-ink/75 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur-sm sm:hidden">
-              View all photos
-            </span>
-          )}
+          <PhotoCount count={count} />
         </button>
 
-        {count > 1 && (
-          // A 2×2 thumbnail block, as in HomeAtlasUI: one hero photo with four
-          // supporting shots reads as a gallery, where two read as an offcut.
-          <div className="hidden h-full grid-cols-2 grid-rows-2 gap-2 sm:grid">
-            {photos.slice(1, 5).map((image, i) => {
-              const shown = Math.min(count - 1, 4);
-              const isLast = i === shown - 1;
-              const remaining = count - 1 - shown;
+        {thumbs.length > 0 && (
+          <div
+            className={cn(
+              "hidden h-full min-h-0 gap-2 sm:grid",
+              thumbs.length === 1 && "grid-cols-1 grid-rows-1",
+              thumbs.length === 2 && "grid-cols-1 grid-rows-2",
+              // Four photos: one tall tile beside two stacked, so no cell sits empty.
+              thumbs.length === 3 && "grid-cols-2 grid-rows-2 [&>*:first-child]:row-span-2",
+              thumbs.length === 4 && "grid-cols-2 grid-rows-2",
+            )}
+          >
+            {thumbs.map((image, i) => {
               const photoIndex = i + 1;
+              const isLast = i === thumbs.length - 1;
+              const more = isLast && remaining > 0;
               return (
                 <button
                   key={`${photoIndex}-${image.url}`}
                   type="button"
-                  onClick={() => {
-                    setIndex(photoIndex);
-                    setLightbox(true);
-                  }}
-                  className="relative min-h-0 overflow-hidden rounded-surface bg-surface-alt"
+                  onClick={() => open(photoIndex)}
+                  className="group relative min-h-0 overflow-hidden rounded-surface bg-surface-alt"
                   aria-label={
-                    isLast && remaining > 0
+                    more
                       ? `View all ${count} photos full screen`
                       : `View photo ${photoIndex + 1} of ${count} full screen`
                   }
@@ -174,11 +182,11 @@ export function Gallery({
                     src={image.url}
                     alt={`${address} — photo ${photoIndex + 1}`}
                     fill
-                    sizes="(max-width: 1280px) 30vw, 320px"
-                    className="object-cover transition-transform duration-500 hover:scale-[1.02]"
+                    sizes={count === 2 ? "(max-width: 640px) 100vw, 50vw" : "(max-width: 1280px) 30vw, 420px"}
+                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     onError={() => markFailed(image.url)}
                   />
-                  {isLast && remaining > 0 && (
+                  {more && (
                     <span className="absolute inset-0 flex items-center justify-center bg-ink/55 text-small font-semibold text-white">
                       +{remaining} more
                     </span>
@@ -242,6 +250,24 @@ export function Gallery({
           document.body,
         )}
     </>
+  );
+}
+
+/** Photo count chip on the hero; on phones it doubles as the "see all" cue. */
+function PhotoCount({ count }: { count: number }) {
+  return (
+    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-ink/75 px-2.5 py-1 text-[12px] font-medium tabular-nums text-white backdrop-blur-sm">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <path d="m3 16 5-5 4 4 3-3 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+      {count === 1 ? "1 photo" : (
+        <>
+          <span className="sm:hidden">View all {count} photos</span>
+          <span className="hidden sm:inline">{count} photos</span>
+        </>
+      )}
+    </span>
   );
 }
 

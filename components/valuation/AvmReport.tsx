@@ -7,7 +7,7 @@ import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { SafeImage } from "@/components/ui/SafeImage";
 import type { AvmDetails, ValuationComp, ValuationResult } from "@/lib/api/valuation";
 import { cn } from "@/lib/utils/cn";
-import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
+import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
 
 /** WOWA targets at least five sold comps beside the subject. */
 export const AVM_COMP_COLUMNS = 5;
@@ -261,62 +261,12 @@ export function AvmReport({
 
   return (
     <div className="space-y-6 lg:space-y-8">
-      <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="text-h3 text-navy">How to read this estimate</h3>
-            <p className="mt-1 max-w-2xl text-caption text-ink-muted">
-              Four plain-language numbers from the automated valuation model
-              This is a market guide, not a formal appraisal.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <InsightCard
-            label="Estimated market value"
-            value={formatPrice(result.market)}
-            hint="Best single-number estimate from nearby solds and local trends."
-          />
-          <InsightCard
-            label="Likely selling range"
-            value={`${formatPrice(result.low)} – ${formatPrice(result.high)}`}
-            hint="Where a sale is most likely if the market stays similar."
-          />
-          <InsightCard
-            label="Confidence"
-            value={
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <Stars count={result.confidenceStars} />
-                <span className="text-small font-medium text-ink">
-                  {confidenceLabel(result)}
-                </span>
-              </span>
-            }
-            hint={confidenceHint(result)}
-          />
-          <InsightCard
-            label="Estimate as of"
-            value={formatDate(result.valuationDate)}
-            hint="Date this model ran. Refresh later for a newer reading."
-          />
-        </div>
-
-        {(result.quickSaleLow > 0 || result.quickSaleHigh > 0) && (
-          <p className="mt-4 rounded-control border border-line bg-surface-alt/60 px-4 py-3 text-caption text-ink-muted">
-            <span className="font-semibold text-ink">Faster-sale band: </span>
-            {formatPrice(result.quickSaleLow)} – {formatPrice(result.quickSaleHigh)}. A
-            quicker close often means pricing toward the lower end of the range.
-          </p>
-        )}
-      </section>
-
       {(hedonic.length > 0 || aiAdj.length > 0) && (
         <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
           <h3 className="text-h3 text-navy">Value adjustments</h3>
           <p className="mt-1 text-caption text-ink-muted">
-            Feature deltas from sold comps
-            {aiAdj.length > 0 ? " plus AI-suggested adjustments" : ""}.
+            How your home&apos;s features moved the estimate compared with nearby sales
+            {aiAdj.length > 0 ? ", plus AI-suggested adjustments" : ""}.
           </p>
           <ul className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
             {[...hedonic, ...aiAdj].map((item) => (
@@ -325,15 +275,14 @@ export function AvmReport({
                 className="flex items-start justify-between gap-4 border-b border-line py-2.5 text-small"
               >
                 <div>
-                  <p className="font-medium text-ink">{item.feature.replace(/_/g, " ")}</p>
+                  <p className="font-medium text-ink">{featureLabel(item.feature)}</p>
                   {item.note && <p className="text-caption text-ink-muted">{item.note}</p>}
                   <p className="text-caption text-ink-subtle">
                     {item.source === "ai" ? "AI" : "Comparable model"}
                   </p>
                 </div>
-                <p className={item.delta >= 0 ? "text-positive" : "text-negative"}>
-                  {item.delta >= 0 ? "+" : ""}
-                  {formatPrice(item.delta)}
+                <p className={cn("shrink-0 font-semibold tabular-nums", item.delta >= 0 ? "text-positive" : "text-negative")}>
+                  {signedPrice(item.delta)}
                 </p>
               </li>
             ))}
@@ -489,25 +438,7 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
   return <article className={className}>{body}</article>;
 }
 
-function InsightCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: ReactNode;
-  hint: string;
-}) {
-  return (
-    <div className="rounded-control border border-line bg-surface-alt/40 px-4 py-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[1.2px] text-ink-muted">{label}</p>
-      <div className="mt-2 text-[1.15rem] font-semibold leading-snug text-ink sm:text-h3">{value}</div>
-      <p className="mt-2 text-caption leading-relaxed text-ink-muted">{hint}</p>
-    </div>
-  );
-}
-
-function confidenceLabel(result: ValuationResult): string {
+export function confidenceLabel(result: ValuationResult): string {
   if (result.sparse) return "Low";
   if (result.confidence) return result.confidence;
   if (result.confidenceStars >= 4) return "High";
@@ -516,7 +447,7 @@ function confidenceLabel(result: ValuationResult): string {
   return "Limited";
 }
 
-function confidenceHint(result: ValuationResult): string {
+export function confidenceHint(result: ValuationResult): string {
   if (result.sparse) {
     return "Fewer than five nearby solds matched, so treat the number as indicative only.";
   }
@@ -529,7 +460,7 @@ function confidenceHint(result: ValuationResult): string {
   return "Thin sold evidence nearby. Ask an advisor for a firmer review.";
 }
 
-function Stars({ count }: { count: number }) {
+export function Stars({ count }: { count: number }) {
   const filled = Math.max(0, Math.min(5, Math.round(count)));
   return (
     <span role="img" aria-label={`${filled} out of 5 stars`} className="tracking-wider text-gold">
@@ -537,4 +468,32 @@ function Stars({ count }: { count: number }) {
       <span className="text-line">{"★".repeat(5 - filled)}</span>
     </span>
   );
+}
+
+const FEATURE_LABELS: Record<string, string> = {
+  bedrooms_total: "Bedrooms",
+  bedrooms: "Bedrooms",
+  bathrooms_total: "Bathrooms",
+  bathrooms: "Bathrooms",
+  living_area: "Interior area",
+  parking_total: "Parking",
+  garage_spaces: "Garage spaces",
+  lot_area: "Lot size",
+  year_built: "Year built",
+  property_age: "Property age",
+  basement: "Basement",
+  pool: "Pool",
+};
+
+/** Readable label for a model feature key such as "bedrooms_total". */
+export function featureLabel(feature: string): string {
+  const key = feature.trim().toLowerCase();
+  if (FEATURE_LABELS[key]) return FEATURE_LABELS[key];
+  const words = key.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : feature;
+}
+
+/** "+$12,000" / "−$16,894" (true minus sign, sign before the dollar). */
+export function signedPrice(delta: number): string {
+  return `${delta < 0 ? "−" : "+"}${formatPrice(Math.abs(Math.round(delta)))}`;
 }
