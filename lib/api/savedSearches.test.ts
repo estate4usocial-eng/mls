@@ -237,3 +237,20 @@ describe("toAlertCadence", () => {
     expect(toAlertCadence("hourly")).toBe("off");
   });
 });
+
+describe("saved searches keep type filters", () => {
+  it("round-trips storeys, unit floor, units, lot size, parking and new home types", async () => {
+    const { parseListingSearch } = await import("@/lib/utils/searchParams");
+    const { toSavedFilters, fromBackendParams } = await import("./savedSearches");
+    const query = parseListingSearch(
+      "home_type=condo&home_type=multiplex&home_type=land&unit_floor=21-30&units=2&lot_acres=1-5&storeys=2&has_parking=1",
+    );
+    const restored = fromBackendParams(toSavedFilters(query));
+    expect(restored.homeTypes).toEqual(["condo", "multiplex", "land"]);
+    expect(restored.unitFloors).toEqual(["21-30"]);
+    expect(restored.units).toEqual(["2"]);
+    expect(restored.lotAcres).toEqual(["1-5"]);
+    expect(restored.storeys).toEqual(["2"]);
+    expect(restored.hasParking).toBe(true);
+  });
+});

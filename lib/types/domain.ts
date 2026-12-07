@@ -47,7 +47,15 @@ export type ListingTransaction = "sale" | "rent" | "sold" | "precon" | "assignme
 export type InventoryKind = "mls" | "precon" | "assignment";
 
 /** Backend `home_type` keys for Level 2 property type chips. */
-export type HomeTypeKey = "detached" | "semi" | "townhouse" | "condo";
+export type HomeTypeKey =
+  | "detached"
+  | "semi"
+  | "townhouse"
+  | "condo"
+  // MLS only (sale / rent / sold); commercial shows only when picked.
+  | "multiplex"
+  | "land"
+  | "commercial";
 
 export interface PropertyBadge {
   label: string;
@@ -368,6 +376,10 @@ export interface ListingQuery {
   storeys?: string[];
   /** MLS condos: floor the unit is on (URL `unit_floor=21-30,ph`). */
   unitFloors?: string[];
+  /** MLS multiplex unit counts: "2", "3", "4", "5+". */
+  units?: string[];
+  /** MLS land lot size buckets in acres: "0-1", "1-5", "5-10", "10-50", "50+". */
+  lotAcres?: string[];
   /**
    * Basement preference. URL `basement=yes|finished|unfinished|apartment|none`.
    */

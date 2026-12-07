@@ -9,6 +9,7 @@ import { parseTransactionParam } from "@/lib/queries/listingsSearch";
 import {
   ALL_SHEET_FIELDS,
   allowedHomeTypes,
+  isHomeTypeKey,
   isMlsTransaction,
   isPropertyTypeApplicable,
   panelVisibleFields as visibleSheetFields,
@@ -78,6 +79,8 @@ export const PANEL_FIELDS = [
   { draft: "floorsMax", url: "stories_max" },
   { draft: "storeys", url: "storeys" },
   { draft: "unitFloors", url: "unit_floor" },
+  { draft: "units", url: "units" },
+  { draft: "lotAcres", url: "lot_acres" },
   { draft: "feeMin", url: "maintenance_fee_min" },
   { draft: "feeMax", url: "maintenance_fee_max" },
   { draft: "listedSince", url: "listed_since" },
@@ -151,6 +154,8 @@ export const EMPTY_DETAILS: DetailDraft = {
   floorsMax: "",
   storeys: "",
   unitFloors: "",
+  units: "",
+  lotAcres: "",
   feeMin: "",
   feeMax: "",
   listedSince: "",
@@ -182,6 +187,8 @@ export const SHEET_FIELD_DRAFT_KEYS: Partial<
   garages: ["garages"],
   storeys: ["floors", "floorsMax", "storeys"],
   unit_floor: ["unitFloors"],
+  units: ["units"],
+  lot_acres: ["lotAcres"],
   year_built: ["yearBuiltMin", "yearBuiltMax"],
   maintenance: ["feeMin", "feeMax"],
   listed_since: ["listedSince"],
@@ -235,6 +242,9 @@ export const UI_TO_HOME_TYPE: Record<string, string> = {
   "Semi-Detached": "semi",
   Townhome: "townhouse",
   Condo: "condo",
+  Multiplex: "multiplex",
+  Land: "land",
+  Commercial: "commercial",
 };
 
 export const HOME_TYPE_TO_UI: Record<string, string> = {
@@ -242,6 +252,9 @@ export const HOME_TYPE_TO_UI: Record<string, string> = {
   semi: "Semi-Detached",
   townhouse: "Townhome",
   condo: "Condo",
+  multiplex: "Multiplex",
+  land: "Land",
+  commercial: "Commercial",
 };
 
 export function resolveHomeTypesFromParams(params: URLSearchParams): string[] {
@@ -250,13 +263,7 @@ export function resolveHomeTypesFromParams(params: URLSearchParams): string[] {
     .getAll("home_type")
     .flatMap((value) => value.split(","))
     .map((value) => value.trim().toLowerCase())
-    .filter(
-      (value) =>
-        value === "detached" ||
-        value === "semi" ||
-        value === "townhouse" ||
-        value === "condo",
-    );
+    .filter(isHomeTypeKey);
   if (fromHomeType.length > 0) return Array.from(new Set(fromHomeType));
   const legacyType = paramGet(params, "type");
   if (!legacyType) return [];
@@ -299,6 +306,8 @@ export function draftFromParams(params: URLSearchParams): Draft {
           ).join(",")
         : ""),
     unitFloors: params.getAll("unit_floor").join(","),
+    units: params.getAll("units").join(","),
+    lotAcres: params.getAll("lot_acres").join(","),
     feeMin: paramGet(
       params,
       "maintenance_fee_min",
@@ -357,6 +366,8 @@ export const SHEET_FIELD_URL_KEYS: Partial<Record<SheetFieldKey, string[]>> = {
   garages: ["garages_min"],
   storeys: ["stories_min", "stories_max", "storeys"],
   unit_floor: ["unit_floor"],
+  units: ["units"],
+  lot_acres: ["lot_acres"],
   year_built: ["year_built_min", "year_built_max"],
   maintenance: ["maintenance_fee_min", "maintenance_fee_max"],
   listed_since: ["listed_since"],
@@ -578,6 +589,8 @@ export function draftToParamChanges(
     stories_max: mls ? null : draft.floorsMax || null,
     storeys: mls ? draft.storeys || null : null,
     unit_floor: mls ? draft.unitFloors || null : null,
+    units: mls ? draft.units || null : null,
+    lot_acres: mls ? draft.lotAcres || null : null,
     basement: draft.basement || null,
     year_built_min: years.yearBuiltMin || null,
     year_built_max: years.yearBuiltMax || null,

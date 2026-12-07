@@ -2,7 +2,7 @@ import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
 import { parsePolygonParam, serializePolygonParam } from "@/lib/map/polygon";
 import { parsePostalList } from "@/lib/utils/postal";
-import { parseStoreys, parseUnitFloors } from "@/lib/search/mlsFilters";
+import { parseLotAcres, parseStoreys, parseUnitFloors, parseUnits } from "@/lib/search/mlsFilters";
 
 /**
  * URL search params are the single source of truth for listing filters, so any
@@ -83,7 +83,15 @@ const ORDERBY_TO_SORT: Record<string, ListingSort> = {
 const HOME_TYPE_TO_UI: Record<string, string> = Object.fromEntries(
   Object.entries(HOME_TYPE_PARAM).map(([ui, home]) => [home, ui]),
 );
-const HOME_TYPE_VALUES = new Set(["detached", "semi", "townhouse", "condo"]);
+const HOME_TYPE_VALUES = new Set([
+  "detached",
+  "semi",
+  "townhouse",
+  "condo",
+  "multiplex",
+  "land",
+  "commercial",
+]);
 
 function parseHomeTypes(value: string | string[] | undefined): string[] | undefined {
   const raw = Array.isArray(value) ? value : value ? [value] : [];
@@ -212,6 +220,8 @@ export function parseListingParams(params: RawParams): ListingQuery {
     storiesMax: int(pick(params, "stories_max", "floorsMax")),
     storeys: parseStoreys(all(params.storeys)),
     unitFloors: parseUnitFloors(all(params.unit_floor)),
+    units: parseUnits(all(params.units)),
+    lotAcres: parseLotAcres(all(params.lot_acres)),
     feeMin: int(pick(params, "maintenance_fee_min", "association_fee_min", "feeMin")),
     feeMax: int(pick(params, "maintenance_fee_max", "association_fee_max", "feeMax")),
     listedSince: /^\d{4}-\d{2}-\d{2}$/.test(pick(params, "listed_since", "listedSince") ?? "")
@@ -317,6 +327,8 @@ export function buildListingQueryString(
   if (query.storiesMax) params.set("stories_max", String(query.storiesMax));
   if (query.storeys?.length) params.set("storeys", query.storeys.join(","));
   if (query.unitFloors?.length) params.set("unit_floor", query.unitFloors.join(","));
+  if (query.units?.length) params.set("units", query.units.join(","));
+  if (query.lotAcres?.length) params.set("lot_acres", query.lotAcres.join(","));
   if (query.feeMin) params.set("maintenance_fee_min", String(query.feeMin));
   if (query.feeMax) params.set("maintenance_fee_max", String(query.feeMax));
   if (query.listedSince) params.set("listed_since", query.listedSince);
@@ -392,6 +404,8 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.storiesMax ||
       query.storeys?.length ||
       query.unitFloors?.length ||
+      query.units?.length ||
+      query.lotAcres?.length ||
       query.feeMin ||
       query.feeMax ||
       query.listedSince ||

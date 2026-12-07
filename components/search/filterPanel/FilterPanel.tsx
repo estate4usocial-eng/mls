@@ -59,6 +59,10 @@ import {
   STOREY_OPTIONS,
   UNIT_FLOOR_OPTIONS,
   mlsFieldScopeNote,
+  LOT_ACRE_OPTIONS,
+  MLS_HOME_TYPES,
+  MLS_NON_HOME_TYPES,
+  UNIT_OPTIONS,
 } from "@/lib/search/mlsFilters";
 import {
   LISTING_SORTS,
@@ -253,8 +257,34 @@ export function FilterPanel({
   };
 
   const supportedHomeTypes: HomeTypeKey[] = mls
-    ? (["detached", "semi", "townhouse", "condo"] as HomeTypeKey[])
+    ? [...MLS_HOME_TYPES]
     : supportedPropertyTypesFor(schema, draft.transaction);
+  const homeTypeChip = (homeType: HomeTypeKey) => {
+    const count = mls
+      ? draftMlsFacets?.homeTypes[homeType]
+      : draftFacets?.propertyTypes[homeType];
+    const active = draft.homeTypes.includes(homeType);
+    return (
+      <ChipToggle
+        key={homeType}
+        active={active}
+        onClick={() =>
+          setDraftHomeTypes(
+            active
+              ? draft.homeTypes.filter((value) => value !== homeType)
+              : [...draft.homeTypes, homeType],
+          )
+        }
+      >
+        {HOME_TYPE_TO_UI[homeType] ?? homeType}
+        {typeof count === "number" ? (
+          <span className={cn("ml-1", active ? "text-white/80" : "text-ink-muted")}>
+            ({formatNumber(count)})
+          </span>
+        ) : null}
+      </ChipToggle>
+    );
+  };
   const propertyTypeApplicable =
     mls || isPropertyTypeApplicable(schema, draft.transaction);
   const priceOptions = priceOptionsForTransaction(schema, draft.transaction);
@@ -421,40 +451,21 @@ export function FilterPanel({
                   active={draft.homeTypes.length === 0}
                   onClick={() => setDraftHomeTypes([])}
                 >
-                  All
+                  {mls ? "All homes" : "All"}
                 </ChipToggle>
-                {supportedHomeTypes.map((homeType) => {
-                  const count = mls
-                    ? draftMlsFacets?.homeTypes[homeType]
-                    : draftFacets?.propertyTypes[homeType];
-                  return (
-                    <ChipToggle
-                      key={homeType}
-                      active={draft.homeTypes.includes(homeType)}
-                      onClick={() =>
-                        setDraftHomeTypes(
-                          draft.homeTypes.includes(homeType)
-                            ? draft.homeTypes.filter(
-                                (value) => value !== homeType,
-                              )
-                            : [...draft.homeTypes, homeType],
-                        )
-                      }
-                    >
-                      {HOME_TYPE_TO_UI[homeType] ?? homeType}
-                      {typeof count === "number" ? (
-                        <span className="ml-1 text-ink-muted">
-                          ({formatNumber(count)})
-                        </span>
-                      ) : null}
-                    </ChipToggle>
-                  );
-                })}
+                {supportedHomeTypes.map(homeTypeChip)}
               </div>
+              {mls ? (
+                <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
+                  <span className="text-caption text-ink-muted">Not homes:</span>
+                  {MLS_NON_HOME_TYPES.map(homeTypeChip)}
+                </div>
+              ) : null}
               {mls && draft.homeTypes.length === 0 ? (
                 <p className="text-caption text-ink-muted">
-                  Pick a home type for more filters: unit floor for condos,
-                  storeys for houses.
+                  Pick a home type for more filters: unit floor for condos, storeys for
+                  houses, units for multiplexes, lot size for land. Shops, offices and
+                  businesses show only when you pick Commercial.
                 </p>
               ) : null}
             </section>
@@ -843,6 +854,28 @@ function FilterFields({
             value={draft.unitFloors}
             counts={optionCounts("unit_floor")}
             onChange={(unitFloors) => setDraft((d) => ({ ...d, unitFloors }))}
+          />
+        );
+
+      case "units":
+        return (
+          <MultiChipField
+            label={<>Units{scope("units")}</>}
+            options={UNIT_OPTIONS}
+            value={draft.units}
+            counts={optionCounts("units")}
+            onChange={(units) => setDraft((d) => ({ ...d, units }))}
+          />
+        );
+
+      case "lot_acres":
+        return (
+          <MultiChipField
+            label={<>Lot size{scope("lot_acres")}</>}
+            options={LOT_ACRE_OPTIONS}
+            value={draft.lotAcres}
+            counts={optionCounts("lot_acres")}
+            onChange={(lotAcres) => setDraft((d) => ({ ...d, lotAcres }))}
           />
         );
 
@@ -1301,6 +1334,8 @@ function FilterFields({
     floorsMax: draft.floorsMax,
     storeys: splitCsv(draft.storeys),
     unitFloors: splitCsv(draft.unitFloors),
+    units: splitCsv(draft.units),
+    lotAcres: splitCsv(draft.lotAcres),
     basementLabel,
     yearBuiltMin: draft.yearBuiltMin,
     yearBuiltMax: draft.yearBuiltMax,

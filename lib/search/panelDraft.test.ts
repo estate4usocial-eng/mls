@@ -51,3 +51,19 @@ describe("filter panel draft", () => {
     expect(next.get("postal_code")).toContain("L7A");
   });
 });
+
+describe("new home types", () => {
+  it("keeps multiplex, land and commercial in the URL", () => {
+    const next = apply("home_type=multiplex&home_type=land&units=2", () => {});
+    expect(next.getAll("home_type")).toEqual(["multiplex", "land"]);
+    expect(next.get("units")).toBe("2");
+    expect(draftFromParams(new URLSearchParams("home_type=commercial")).homeTypes).toEqual([
+      "commercial",
+    ]);
+  });
+
+  it("drops lot size when land is unpicked", () => {
+    const next = apply("home_type=land&lot_acres=1-5", (d) => (d.homeTypes = ["detached"]));
+    expect(next.get("lot_acres")).toBeNull();
+  });
+});

@@ -61,6 +61,9 @@ export const HOME_TYPE_PARAM: Readonly<Record<string, string>> = {
   "Semi-Detached": "semi",
   Townhome: "townhouse",
   Condo: "condo",
+  Multiplex: "multiplex",
+  Land: "land",
+  Commercial: "commercial",
 };
 /**
  * Luxury = effective living area ≥ 3500 sq ft.
@@ -269,6 +272,8 @@ export function toBackendParams(
     stories_min: query.storeys?.length ? undefined : query.storiesMin,
     storeys: query.storeys?.length ? query.storeys.join(",") : undefined,
     unit_floor: query.unitFloors?.length ? query.unitFloors.join(",") : undefined,
+    units: query.units?.length ? query.units.join(",") : undefined,
+    lot_acres: query.lotAcres?.length ? query.lotAcres.join(",") : undefined,
     parking_min: query.hasParking ? 1 : undefined,
     has_locker: query.hasLocker ? "1" : undefined,
     basement: query.basement,

@@ -7,7 +7,12 @@
 
 import { SALES_STAGE_OPTIONS, type SheetFieldKey } from "@/lib/search/filterSchema";
 import { KEYWORD_OPTIONS, matchPropertyAgePreset } from "@/lib/search/listingFilterOptions";
-import { storeysSummary, unitFloorSummary } from "@/lib/search/mlsFilters";
+import {
+  lotAcresSummary,
+  storeysSummary,
+  unitFloorSummary,
+  unitsSummary,
+} from "@/lib/search/mlsFilters";
 
 export type FilterGroupId =
   | "location"
@@ -29,7 +34,7 @@ export const FILTER_GROUPS: readonly FilterGroupDef[] = [
   {
     id: "size",
     title: "Size & layout",
-    fields: ["sqft", "land", "storeys", "unit_floor", "garages", "basement"],
+    fields: ["sqft", "land", "lot_acres", "storeys", "unit_floor", "units", "garages", "basement"],
   },
   {
     id: "building",
@@ -62,6 +67,8 @@ export const WIDE_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFieldKey>([
   "land",
   "storeys",
   "unit_floor",
+  "units",
+  "lot_acres",
   "basement",
   "year_built",
   "maintenance",
@@ -81,6 +88,8 @@ export const FIELD_SHORT_LABELS: Record<SheetFieldKey, string> = {
   land: "Lot size",
   storeys: "Storeys",
   unit_floor: "Unit floor",
+  units: "Units",
+  lot_acres: "Lot size",
   garages: "Garages",
   basement: "Basement",
   building_type: "Building type",
@@ -191,6 +200,8 @@ export interface FilterSummaryValues {
   storeys?: readonly string[];
   /** MLS condo unit floor buckets ("21-30", "ph"). */
   unitFloors?: readonly string[];
+  units?: readonly string[];
+  lotAcres?: readonly string[];
   /** Label already resolved by the panel (MLS vs precon option lists differ). */
   basementLabel?: string;
   yearBuiltMin?: Num;
@@ -236,6 +247,10 @@ export function summarizeFilterField(
       return storeysSummary(v.storeys) ?? rangeSummary(v.floorsMin, v.floorsMax, plain, " storeys");
     case "unit_floor":
       return unitFloorSummary(v.unitFloors);
+    case "units":
+      return unitsSummary(v.units);
+    case "lot_acres":
+      return lotAcresSummary(v.lotAcres);
     case "basement":
       return v.basementLabel ? `Basement: ${v.basementLabel}` : null;
     case "year_built": {

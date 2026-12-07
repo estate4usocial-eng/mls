@@ -41,6 +41,16 @@ import { useListingFacets } from "@/lib/queries/properties";
 import { presetTokens, splitKeywords } from "@/components/search/KeywordPicker";
 import { EVENT_OPTIONS } from "@/lib/search/filterGroups";
 import {
+  lotAcresSummary,
+  parseLotAcres,
+  parseStoreys,
+  parseUnitFloors,
+  parseUnits,
+  storeysSummary,
+  unitFloorSummary,
+  unitsSummary,
+} from "@/lib/search/mlsFilters";
+import {
   LISTING_SORTS,
   RELEVANCE_SORT,
   type ListingTransaction,
@@ -849,6 +859,14 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
       const km = params.get("schoolKm")?.trim();
       return km ? `Near ${school} (${km} km)` : `Near ${school}`;
     }
+    case "storeys":
+      return storeysSummary(parseStoreys([value])) ?? value;
+    case "unit_floor":
+      return unitFloorSummary(parseUnitFloors([value])) ?? value;
+    case "units":
+      return unitsSummary(parseUnits([value])) ?? value;
+    case "lot_acres":
+      return lotAcresSummary(parseLotAcres([value])) ?? value;
     default:
       return value;
   }

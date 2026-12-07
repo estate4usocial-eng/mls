@@ -15,7 +15,19 @@
 import type { SheetFieldKey } from "@/lib/search/filterSchema";
 import type { HomeTypeKey, ListingQuery } from "@/lib/types/domain";
 
-const HOUSES: readonly HomeTypeKey[] = ["detached", "semi", "townhouse"];
+const HOUSES: readonly HomeTypeKey[] = ["detached", "semi", "townhouse", "multiplex"];
+
+/** Home types the MLS search offers, in chip order. */
+export const MLS_HOME_TYPES: readonly HomeTypeKey[] = [
+  "detached",
+  "semi",
+  "townhouse",
+  "condo",
+  "multiplex",
+  "land",
+];
+/** Not homes: left out of "All" and offered on their own. */
+export const MLS_NON_HOME_TYPES: readonly HomeTypeKey[] = ["commercial"];
 
 /** Sheet fields that belong to some home types only (MLS). */
 export const MLS_TYPE_FIELDS: Partial<
@@ -28,6 +40,8 @@ export const MLS_TYPE_FIELDS: Partial<
   has_parking: ["condo"],
   has_locker: ["condo"],
   maintenance: ["condo", "townhouse"],
+  units: ["multiplex"],
+  lot_acres: ["land"],
 };
 
 /** Backend facet group (listing_search.FILTER_GROUPS) → sheet field. */
@@ -39,6 +53,8 @@ export const FACET_GROUP_TO_FIELD: Record<string, SheetFieldKey> = {
   parking: "has_parking",
   locker: "has_locker",
   maintenance_fee: "maintenance",
+  units: "units",
+  lot_acres: "lot_acres",
 };
 
 /** True when `field` applies to at least one picked home type (rule 1). */
@@ -56,6 +72,9 @@ const TYPE_NOUNS: Record<HomeTypeKey, string> = {
   semi: "semi-detached",
   townhouse: "townhouses",
   condo: "condos",
+  multiplex: "multiplexes",
+  land: "land",
+  commercial: "commercial",
 };
 
 /**
@@ -91,6 +110,21 @@ export const UNIT_FLOOR_OPTIONS = [
   { value: "21-30", label: "21–30" },
   { value: "31+", label: "31+" },
   { value: "ph", label: "Penthouse" },
+] as const;
+
+export const UNIT_OPTIONS = [
+  { value: "2", label: "Duplex" },
+  { value: "3", label: "Triplex" },
+  { value: "4", label: "Fourplex" },
+  { value: "5+", label: "5+ units" },
+] as const;
+
+export const LOT_ACRE_OPTIONS = [
+  { value: "0-1", label: "Under 1 acre" },
+  { value: "1-5", label: "1–5 acres" },
+  { value: "5-10", label: "5–10 acres" },
+  { value: "10-50", label: "10–50 acres" },
+  { value: "50+", label: "50+ acres" },
 ] as const;
 
 const STOREY_VALUES = new Set<string>(
@@ -138,6 +172,10 @@ export function storeysFromRange(
 }
 export const parseUnitFloors = (values: readonly string[]) =>
   parseList(values, UNIT_FLOOR_VALUES);
+const UNIT_VALUES = new Set<string>(UNIT_OPTIONS.map((option) => option.value));
+const LOT_ACRE_VALUES = new Set<string>(LOT_ACRE_OPTIONS.map((option) => option.value));
+export const parseUnits = (values: readonly string[]) => parseList(values, UNIT_VALUES);
+export const parseLotAcres = (values: readonly string[]) => parseList(values, LOT_ACRE_VALUES);
 
 function labelList(
   values: readonly string[] | undefined,
@@ -154,6 +192,9 @@ function labelList(
 
 export const storeysSummary = (values?: readonly string[]) =>
   labelList(values, STOREY_OPTIONS);
+export const unitsSummary = (values?: readonly string[]) => labelList(values, UNIT_OPTIONS);
+export const lotAcresSummary = (values?: readonly string[]) =>
+  labelList(values, LOT_ACRE_OPTIONS);
 export function unitFloorSummary(values?: readonly string[]) {
   const text = labelList(values, UNIT_FLOOR_OPTIONS);
   return text ? `Floor ${text}` : null;
@@ -175,6 +216,8 @@ export const FILTER_GROUP_REMOVAL: Record<
   basement: { label: "basement", clear: ["basement"] },
   garages: { label: "garages", clear: ["garagesMin"] },
   unit_floor: { label: "unit floor", clear: ["unitFloors"] },
+  units: { label: "units", clear: ["units"] },
+  lot_acres: { label: "lot size", clear: ["lotAcres"] },
   parking: { label: "parking", clear: ["hasParking"] },
   locker: { label: "locker", clear: ["hasLocker"] },
   maintenance_fee: { label: "maintenance fee", clear: ["feeMin", "feeMax"] },

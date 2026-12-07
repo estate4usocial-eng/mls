@@ -21,6 +21,16 @@
  * it runs as daily; the UI offers only what actually happens.
  */
 
+import {
+  lotAcresSummary,
+  parseLotAcres,
+  parseStoreys,
+  parseUnitFloors,
+  parseUnits,
+  storeysSummary,
+  unitFloorSummary,
+  unitsSummary,
+} from "@/lib/search/mlsFilters";
 import { apiFetch } from "@/lib/api/client";
 import { SORT_TO_ORDERBY, toBackendParams } from "@/lib/api/properties";
 import { matchPropertyAgePreset } from "@/lib/search/listingFilterOptions";
@@ -231,6 +241,9 @@ export function fromBackendParams(
     semi: "Semi-Detached",
     townhouse: "Townhome",
     condo: "Condo",
+    multiplex: "Multiplex",
+    land: "Land",
+    commercial: "Commercial",
   };
   const parsedHomeTypes = (filters.home_type ?? "")
     .split(",")
@@ -288,7 +301,10 @@ export function fromBackendParams(
     occupancyYearMin: intParam(filters.occupancy_year_min),
     occupancyYearMax: intParam(filters.occupancy_year_max),
     hasParking:
-      filters.has_parking === "1" || filters.has_parking === "true" || undefined,
+      filters.has_parking === "1" ||
+      filters.has_parking === "true" ||
+      Number(filters.parking_min) > 0 ||
+      undefined,
     hasLocker:
       filters.has_locker === "1" || filters.has_locker === "true" || undefined,
     yearBuiltMin: intParam(filters.year_built_min),
@@ -296,6 +312,10 @@ export function fromBackendParams(
     garagesMin: intParam(filters.garages_min),
     storiesMin: intParam(filters.stories_min),
     storiesMax: intParam(filters.stories_max),
+    storeys: parseStoreys([filters.storeys ?? ""]),
+    unitFloors: parseUnitFloors([filters.unit_floor ?? ""]),
+    units: parseUnits([filters.units ?? ""]),
+    lotAcres: parseLotAcres([filters.lot_acres ?? ""]),
     basement: parseBasementFilter(filters.basement),
     feeMin:
       intParam(filters.maintenance_fee_min) ??
@@ -424,6 +444,9 @@ export function describeCriteria(query: ListingQuery): string[] {
       semi: "Semi-Detached",
       townhouse: "Townhome",
       condo: "Condo",
+      multiplex: "Multiplex",
+      land: "Land",
+      commercial: "Commercial",
     };
     for (const ht of query.homeTypes) chips.push(labels[ht] ?? ht);
   } else if (query.type) {
@@ -449,6 +472,14 @@ export function describeCriteria(query: ListingQuery): string[] {
   }
   if (query.garagesMin) chips.push(`${query.garagesMin}+ garage`);
   if (query.storiesMin) chips.push(`${query.storiesMin}+ floors`);
+  for (const text of [
+    storeysSummary(query.storeys),
+    unitFloorSummary(query.unitFloors),
+    unitsSummary(query.units),
+    lotAcresSummary(query.lotAcres),
+  ]) {
+    if (text) chips.push(text);
+  }
   if (query.basement) {
     const labels: Record<NonNullable<ListingQuery["basement"]>, string> = {
       yes: "Has basement",

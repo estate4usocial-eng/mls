@@ -41,7 +41,9 @@ export type SheetFieldKey =
   | "occupancy_year"
   | "has_parking"
   | "has_locker"
-  | "unit_floor";
+  | "unit_floor"
+  | "units"
+  | "lot_acres";
 
 export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
   "property_type",
@@ -70,6 +72,8 @@ export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
   "has_parking",
   "has_locker",
   "unit_floor",
+  "units",
+  "lot_acres",
 ] as const;
 
 export const ALL_HOME_TYPES: readonly HomeTypeKey[] = [
@@ -556,7 +560,15 @@ export function mapApiFieldsToSheet(fields: readonly string[]): SheetFieldKey[] 
 }
 
 export function isHomeTypeKey(value: string): value is HomeTypeKey {
-  return value === "detached" || value === "semi" || value === "townhouse" || value === "condo";
+  return (
+    value === "detached" ||
+    value === "semi" ||
+    value === "townhouse" ||
+    value === "condo" ||
+    value === "multiplex" ||
+    value === "land" ||
+    value === "commercial"
+  );
 }
 
 export function isPropertyTypeApplicable(
