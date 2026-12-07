@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Plus, Printer, Trash2, UploadCloud } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
@@ -9,7 +9,10 @@ import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
+import { DepositPlansEditor } from "@/components/studio/precon/DepositPlansEditor";
+import { HomeTypesEditor } from "@/components/studio/precon/HomeTypesEditor";
 import { ProjectLoader } from "@/components/studio/precon/ProjectLoader";
+import { WebsiteImport } from "@/components/studio/precon/WebsiteImport";
 import {
   Banner,
   Card,
@@ -41,6 +44,19 @@ import {
   type StudioPreconInput,
 } from "@/lib/api/studioAdmin";
 import type { PreconSalesStage } from "@/lib/api/preconstruction";
+import type { PreconSourceProject } from "@/lib/api/preconSource";
+import {
+  DEPOSIT_PLANS_META_KEY,
+  HOME_TYPES_META_KEY,
+  parseDepositPlans,
+  parseHomeTypes,
+  serializeDepositPlans,
+  serializeHomeTypes,
+  type DepositPlan,
+  type HomeTypeRecord,
+} from "@/lib/precon/form";
+import { isPreconSalesStage } from "@/lib/precon/stages";
+import { fetchJson } from "@/lib/queries/fetcher";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useDeletePrecon, useSavePrecon } from "@/lib/queries/studioAdmin";
 import { uploadPreconAssetWithProgress, MAX_UPLOAD_BYTES } from "@/lib/studio/uploadAsset";
@@ -80,7 +96,15 @@ interface FormState {
   /** Unnamed meta keys, editable as rows. */
   extra: Array<{ key: string; value: string }>;
   attachments: StudioPreconAttachment[];
+  /** `home_collections_json`, one card per home type. */
+  homeTypes: HomeTypeRecord[];
+  /** `deposit_plans_json`. */
+  depositPlans: DepositPlan[];
 }
+
+/** Meta keys edited through their own structured sections (never in "Other details"). */
+const STRUCTURED_META_KEYS = new Set<string>([HOME_TYPES_META_KEY, DEPOSIT_PLANS_META_KEY]);
+const isFormMetaKey = (key: string) => isNamedMetaKey(key) || STRUCTURED_META_KEYS.has(key);
 
 const numText = (value: number | null) => (value === null ? "" : String(value));
 
@@ -109,9 +133,54 @@ function initialState(project: StudioPrecon | null): FormState {
     },
     meta: Object.fromEntries(Object.entries(meta).filter(([key]) => isNamedMetaKey(key))),
     extra: Object.entries(meta)
-      .filter(([key]) => !isNamedMetaKey(key))
+      .filter(([key]) => !isFormMetaKey(key))
       .map(([key, value]) => ({ key, value })),
     attachments: project?.attachments ?? [],
+    homeTypes: parseHomeTypes(meta[HOME_TYPES_META_KEY]),
+    depositPlans: parseDepositPlans(meta[DEPOSIT_PLANS_META_KEY]),
+  };
+}
+
+const importedNumber = (value: unknown) =>
+  value === null || value === undefined || value === "" ? "" : String(value);
+
+/**
+ * Fill the form from a website project (nothing is saved). On an existing
+ * project the publish status and homepage placement are kept; photos and
+ * floor plans are replaced by the website's.
+ */
+export function applyImport(form: FormState, source: PreconSourceProject, isNew: boolean): FormState {
+  const payload = source.payload;
+  const meta = Object.fromEntries(
+    Object.entries(payload.meta ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
+  const extra = form.extra.filter((row) => !(row.key in meta));
+  for (const [key, value] of Object.entries(meta)) {
+    if (!isFormMetaKey(key)) extra.push({ key, value });
+  }
+  const named = Object.fromEntries(Object.entries(meta).filter(([key]) => isNamedMetaKey(key)));
+  const numbers = { ...form.numbers };
+  for (const key of ["price", "bedrooms", "bathrooms", "garages", "area", "lot_size", "latitude", "longitude"] as const) {
+    const value = importedNumber(payload[key]);
+    if (value) numbers[key] = value;
+  }
+  return {
+    ...form,
+    title: payload.title?.trim() || form.title,
+    slug: isNew ? (payload.slug ?? form.slug) : form.slug,
+    status: isNew ? "draft" : form.status,
+    body: payload.body?.trim() ? payload.body : form.body,
+    address: payload.address?.trim() || form.address,
+    developer: payload.developer_name?.trim() || form.developer,
+    salesStage: isPreconSalesStage(payload.sales_stage) ? payload.sales_stage : form.salesStage,
+    numbers,
+    meta: { ...form.meta, ...named },
+    extra,
+    attachments: payload.attachments?.length
+      ? payload.attachments.map((a) => ({ url: a.url, title: a.title, mimeType: a.mime_type }))
+      : form.attachments,
+    homeTypes: meta[HOME_TYPES_META_KEY] ? parseHomeTypes(meta[HOME_TYPES_META_KEY]) : form.homeTypes,
+    depositPlans: meta[DEPOSIT_PLANS_META_KEY] ? parseDepositPlans(meta[DEPOSIT_PLANS_META_KEY]) : form.depositPlans,
   };
 }
 
@@ -141,8 +210,23 @@ export function buildPreconPayload(form: FormState, original: Record<string, str
     if (row.value !== (original[key] ?? "")) meta[key] = row.value.trim() || null;
   }
   for (const key of Object.keys(original)) {
-    if (!isNamedMetaKey(key) && !kept.has(key)) meta[key] = null;
+    if (!isFormMetaKey(key) && !kept.has(key)) meta[key] = null;
   }
+  const structured: Record<string, string> = {
+    [HOME_TYPES_META_KEY]: serializeHomeTypes(form.homeTypes),
+    [DEPOSIT_PLANS_META_KEY]: serializeDepositPlans(form.depositPlans),
+  };
+  for (const [key, value] of Object.entries(structured)) {
+    // Compare parsed shapes so a stored value that is only formatted differently isn't re-sent.
+    const before =
+      key === HOME_TYPES_META_KEY
+        ? serializeHomeTypes(parseHomeTypes(original[key]))
+        : serializeDepositPlans(parseDepositPlans(original[key]));
+    if (value !== before) meta[key] = value || null;
+  }
+  // With home types, the "Home types" list follows their names.
+  const typeNames = form.homeTypes.map((t) => t.name.trim()).filter(Boolean).join(", ");
+  if (typeNames && typeNames !== (original.property_types ?? "")) meta.property_types = typeNames;
 
   const n = form.numbers;
   return {
@@ -213,15 +297,25 @@ const DETAIL_META_FIELDS = PRECON_META_FIELDS.filter((f) => !OWN_SECTION_META.ha
 const SECTIONS = [
   { id: "overview", label: "Project overview" },
   { id: "location", label: "Location" },
-  { id: "specs", label: "Homes and pricing" },
-  { id: "deposit", label: "Deposit structure" },
+  { id: "home-types", label: "Home types and pricing" },
+  { id: "specs", label: "Project summary" },
+  { id: "deposit", label: "Deposit structures" },
   { id: "incentives", label: "Incentives" },
-  { id: "amenities", label: "Amenities" },
+  { id: "amenities", label: "Location highlights" },
   { id: "photos", label: "Photos and files" },
   { id: "documents", label: "Gated documents" },
   { id: "seo", label: "SEO and publishing" },
   { id: "other", label: "Other details" },
 ];
+
+/** Host of the website a project was imported from (its files get copied on save). */
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host.toLowerCase();
+  } catch {
+    return "";
+  }
+};
 
 /** Share of the key buyer-facing fields that are filled in (drives the progress bar). */
 function completion(form: FormState): number {
@@ -229,8 +323,8 @@ function completion(form: FormState): number {
     form.title.trim(),
     form.salesStage,
     form.developer.trim(),
-    form.numbers.price.trim(),
-    (form.meta.property_types ?? "").trim(),
+    form.numbers.price.trim() || form.homeTypes.some((t) => t.starting_price.trim()),
+    (form.meta.property_types ?? "").trim() || form.homeTypes.length > 0,
     form.body.replace(/<[^>]*>/g, "").trim() || form.excerpt.trim(),
     form.address.trim(),
     (form.meta.city ?? "").trim(),
@@ -258,6 +352,42 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [triedSave, setTriedSave] = useState(false);
+  const [loaderTab, setLoaderTab] = useState<"ours" | "website">("ours");
+  const [imported, setImported] = useState<{ title: string; link: string; host: string } | null>(null);
+  const [copying, setCopying] = useState(false);
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const importParam = searchParams.get("import");
+  const importId = Number.parseInt(importParam ?? "", 10);
+  const [importState, setImportState] = useState<"idle" | "loading" | "error">(() =>
+    Number.isFinite(importId) && importId > 0 ? "loading" : "idle",
+  );
+  const [importError, setImportError] = useState<string | null>(null);
+
+  // ?import=<website id>: fill the form from the client's website (unsaved).
+  useEffect(() => {
+    const wpId = importId;
+    if (!Number.isFinite(wpId) || wpId <= 0) return;
+    const controller = new AbortController();
+    fetchJson<{ project: PreconSourceProject }>(`/api/studio/precon/source/${wpId}`, {
+      signal: controller.signal,
+      fallback: "Could not read that project from the website.",
+    })
+      .then(({ project: source }) => {
+        setForm((f) => applyImport(f, source, !project));
+        setImported({ title: source.payload.title ?? "", link: source.link, host: hostOf(source.link) });
+        setImportState("idle");
+        // Drop the query without a server round trip, so a reload doesn't re-import.
+        window.history.replaceState(null, "", pathname);
+      })
+      .catch((caught) => {
+        if (controller.signal.aborted) return;
+        setImportState("error");
+        setImportError(caught instanceof Error ? caught.message : "Could not read that project from the website.");
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per ?import value
+  }, [importParam]);
 
   const original = useMemo(() => saved?.meta ?? {}, [saved]);
   const errors = fieldErrorsOf(save.error);
@@ -279,10 +409,18 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       document.getElementById(fid("title"))?.focus();
       return;
     }
+    let toSave = next;
     try {
-      const result = await save.mutateAsync({ id: saved?.id ?? null, payload: buildPreconPayload(next, original) });
+      toSave = await copyWebsiteFiles(next);
+    } catch (caught) {
+      feedback.toast(caught instanceof Error ? caught.message : "Could not copy the website's files.", { error: true });
+      return;
+    }
+    try {
+      const result = await save.mutateAsync({ id: saved?.id ?? null, payload: buildPreconPayload(toSave, original) });
       setSaved(result);
       setForm(initialState(result));
+      setImported(null);
       const message =
         result.status === "publish" ? "Saved. The public page updates within a few seconds." : "Saved.";
       setNotice(message);
@@ -292,6 +430,36 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       feedback.toast(error instanceof Error ? error.message : "Could not save project.", { error: true });
     }
   }
+
+  /**
+   * Imported photos and floor plans still live on the client's website (a
+   * temporary host); copy them into our storage before they are saved.
+   */
+  async function copyWebsiteFiles(state: FormState): Promise<FormState> {
+    if (!imported?.host) return state;
+    const urls = state.attachments.map((a) => a.url).filter((url) => hostOf(url) === imported.host);
+    if (!urls.length) return state;
+    setCopying(true);
+    try {
+      const copied: Record<string, { url: string; mime_type: string }> = {};
+      for (let i = 0; i < urls.length; i += 40) {
+        const data = await fetchJson<{ files: Record<string, { url: string; mime_type: string }> }>(
+          "/api/studio/precon/source/copy",
+          { method: "POST", body: { urls: urls.slice(i, i + 40) }, fallback: "Could not copy the website's files." },
+        );
+        Object.assign(copied, data.files);
+      }
+      const attachments = state.attachments.map((a) =>
+        copied[a.url] ? { ...a, url: copied[a.url].url, mimeType: copied[a.url].mime_type || a.mimeType } : a,
+      );
+      setForm((f) => ({ ...f, attachments }));
+      return { ...state, attachments };
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  const planUrlOf = (title: string) => form.attachments.find((a) => a.title === title)?.url ?? null;
 
   const photoQueue = useUploadQueue({
     optimize: optimizePhotos,
@@ -445,9 +613,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               type="submit"
               variant={form.status === "publish" ? "primary" : "secondary"}
               size="md"
-              loading={save.isPending}
+              loading={save.isPending || copying}
             >
-              {form.status === "draft" ? "Save draft" : "Save changes"}
+              {copying ? "Copying files…" : form.status === "draft" ? "Save draft" : "Save changes"}
             </StudioButton>
             {form.status !== "publish" ? (
               <StudioButton
@@ -488,10 +656,63 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </div>
 
         {/* Open another project (navigation only — not a project field) ------ */}
+        {importState === "loading" ? <Banner tone="info">Loading the project from the website…</Banner> : null}
+        {importState === "error" ? (
+          <Banner tone="critical" title="Not imported">
+            {importError}
+          </Banner>
+        ) : null}
+        {imported ? (
+          <Banner tone="info" title="Imported from the website">
+            {imported.title || "This project"} was filled in from the website and is not saved yet. Review each section, then
+            save. Its photos and floor plans are copied into our storage when you save.
+            {imported.link ? (
+              <>
+                {" "}
+                <a href={imported.link} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+                  View it on the website
+                </a>
+              </>
+            ) : null}
+          </Banner>
+        ) : null}
+
         <Card className="studio-no-print">
-          <CardHeader title="Open another project" description="Jump to a different project, or start a blank one." headingLevel={3} />
-          <div className="mt-4">
-            <ProjectLoader currentId={saved?.id ?? null} confirmLeave={confirmLeave} />
+          <CardHeader
+            title="Open another project"
+            description="Jump to one of our projects, start a blank one, or bring one in from the website."
+            headingLevel={3}
+          />
+          <div role="tablist" aria-label="Where to open a project from" className="mt-4 inline-flex rounded-lg border border-studio-line p-0.5">
+            {(
+              [
+                ["ours", "Our projects"],
+                ["website", "From the website"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                id={fid(`tab-${value}`)}
+                aria-selected={loaderTab === value}
+                aria-controls={fid(`panel-${value}`)}
+                onClick={() => setLoaderTab(value)}
+                className={cn(
+                  "min-h-9 rounded-md px-3 text-caption font-medium transition-colors",
+                  loaderTab === value ? "bg-studio-ink text-white" : "text-studio-muted hover:text-studio-ink",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id={fid(`panel-${loaderTab}`)} aria-labelledby={fid(`tab-${loaderTab}`)} className="mt-4">
+            {loaderTab === "ours" ? (
+              <ProjectLoader currentId={saved?.id ?? null} confirmLeave={confirmLeave} />
+            ) : (
+              <WebsiteImport currentId={saved?.id ?? null} confirmLeave={confirmLeave} />
+            )}
           </div>
         </Card>
 
@@ -557,8 +778,42 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           </FieldGrid>
         </CardSection>
 
-        {/* 03 Homes and pricing ------------------------------------------ */}
-        <CardSection id="specs" number={3} title="Homes and pricing" description="Unit mix and asking price.">
+        {/* 03 Home types (the client's per-type form) --------------------- */}
+        <CardSection
+          id="home-types"
+          number={3}
+          title="Home types and pricing"
+          description="One card per home type. Search filters and the project's price, size and closing range are worked out from these."
+        >
+          <HomeTypesEditor
+            records={form.homeTypes}
+            onChange={(homeTypes) => set("homeTypes", homeTypes)}
+            error={errors[HOME_TYPES_META_KEY]}
+            planUrlOf={planUrlOf}
+            onPlanUploaded={(title, file) =>
+              setForm((f) => ({
+                ...f,
+                attachments: [
+                  ...f.attachments.filter((a) => a.title !== title),
+                  { url: file.url, mimeType: file.mimeType, title },
+                ],
+              }))
+            }
+            onPlanRemoved={(title) => setForm((f) => ({ ...f, attachments: f.attachments.filter((a) => a.title !== title) }))}
+          />
+        </CardSection>
+
+        {/* 04 Project summary -------------------------------------------- */}
+        <CardSection
+          id="specs"
+          number={4}
+          title="Project summary"
+          description={
+            form.homeTypes.length
+              ? "Project-wide values. With home types above, the price, size and closing used by search come from the types."
+              : "Unit mix and asking price for the whole project."
+          }
+        >
           <FieldGrid>
             {NUMBER_FIELDS.map((field) => (
               <Fragment key={field.key}>{numberInput(field.key, field.label)}</Fragment>
@@ -572,22 +827,44 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </CardSection>
 
         {/* 04–06 Long-form meta fields, exactly as stored ----------------- */}
-        <CardSection id="deposit" number={4} title="Deposit structure" description={META_FIELD.deposit_structure.hint}>
-          {metaField(META_FIELD.deposit_structure)}
+        <CardSection
+          id="deposit"
+          number={5}
+          title="Deposit structures"
+          description="Any number of schedules, one per home type or one for all homes. Shown as a table on the project page."
+        >
+          <DepositPlansEditor
+            plans={form.depositPlans}
+            homeTypeNames={form.homeTypes.map((t) => t.name.trim()).filter(Boolean)}
+            onChange={(depositPlans) => set("depositPlans", depositPlans)}
+            error={errors[DEPOSIT_PLANS_META_KEY]}
+          />
+          {(form.meta.deposit_structure ?? "").trim() ? (
+            <details className="rounded-[10px] border border-studio-line p-3">
+              <summary className="cursor-pointer text-caption font-medium text-studio-ink">Older one-line deposit text</summary>
+              <div className="mt-3">{metaField(META_FIELD.deposit_structure)}</div>
+              <p className="mt-2 text-caption text-studio-muted">Used only when there are no deposit structures above.</p>
+            </details>
+          ) : null}
         </CardSection>
 
-        <CardSection id="incentives" number={5} title="Incentives" description={META_FIELD.incentives.hint}>
+        <CardSection
+          id="incentives"
+          number={6}
+          title="Incentives"
+          description={`Project-wide offers. Offers for one home type go on its card. ${META_FIELD.incentives.hint}`}
+        >
           {metaField(META_FIELD.incentives)}
         </CardSection>
 
-        <CardSection id="amenities" number={6} title="Amenities" description={META_FIELD.amenities.hint}>
+        <CardSection id="amenities" number={7} title="Location highlights" description={`Nearby parks, schools, shopping and transit. ${META_FIELD.amenities.hint}`}>
           {metaField(META_FIELD.amenities)}
         </CardSection>
 
         {/* 07 Photos ----------------------------------------------------- */}
         <CardSection
           id="photos"
-          number={7}
+          number={8}
           title="Photos and files"
           description="The first photo is the cover image on cards and the project page. Drag photos to reorder."
           actions={images ? <StatusBadge tone="neutral" dot={false}>{images} photo{images === 1 ? "" : "s"}</StatusBadge> : null}
@@ -650,7 +927,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         {/* 08 Documents -------------------------------------------------- */}
         <CardSection
           id="documents"
-          number={8}
+          number={9}
           title="Gated documents"
           description="Released only to signed-in visitors with a verified phone. Paste a link, or drop / upload a PDF."
         >
@@ -668,7 +945,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </CardSection>
 
         {/* 09 SEO & publish ---------------------------------------------- */}
-        <CardSection id="seo" number={9} title="SEO and publishing" description="Page address, search title, status, and homepage placement.">
+        <CardSection id="seo" number={10} title="SEO and publishing" description="Page address, search title, status, and homepage placement.">
           <FieldGrid>
             <FieldCell span="half">
               <Field label="URL slug" htmlFor={fid("slug")} hint={`Leave blank to generate it from the name. Page address: ${urlPreview}`} error={errors.slug}>
@@ -755,7 +1032,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         {/* 10 Other ------------------------------------------------------ */}
         <CardSection
           id="other"
-          number={10}
+          number={11}
           title="Other details"
           description="Extra fields from imports (floor plan collections, etc.). Keys use lowercase and underscores."
         >

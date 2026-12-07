@@ -52,6 +52,10 @@ export type HomeTypeKey =
   | "semi"
   | "townhouse"
   | "condo"
+  // Pre-construction only: the client's townhome kinds (each is also a "townhouse").
+  | "freehold_townhouse"
+  | "condo_townhouse"
+  | "stacked_townhouse"
   // MLS only (sale / rent / sold); commercial shows only when picked.
   | "multiplex"
   | "land"

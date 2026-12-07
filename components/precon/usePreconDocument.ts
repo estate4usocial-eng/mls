@@ -8,19 +8,24 @@ import { usePhoneGate } from "@/lib/hooks/usePhoneGate";
 
 export type DocumentState =
   | { status: "idle" }
-  | { status: "loading"; type: PreconDocumentType }
-  | { status: "ready"; type: PreconDocumentType; url: string }
-  | { status: "error"; type: PreconDocumentType; message: string };
+  | { status: "loading"; type: PreconDocumentType; homeType?: string }
+  | { status: "ready"; type: PreconDocumentType; homeType?: string; url: string }
+  | { status: "error"; type: PreconDocumentType; homeType?: string; message: string };
 
 const OPEN_FAILED = "Could not open the document. Please try again.";
 
 async function fetchAccessUrl(vars: {
   projectId: number;
   type: PreconDocumentType;
+  homeType?: string;
 }): Promise<string> {
   const body = await fetchJson<{ access_url?: string }>(
     `/api/precon/${vars.projectId}/document`,
-    { method: "POST", body: { type: vars.type }, fallback: OPEN_FAILED },
+    {
+      method: "POST",
+      body: vars.homeType ? { type: vars.type, home_type: vars.homeType } : { type: vars.type },
+      fallback: OPEN_FAILED,
+    },
   );
   if (!body?.access_url) throw new Error(OPEN_FAILED);
   return body.access_url;
@@ -50,25 +55,26 @@ export function usePreconDocument(projectId: number) {
   const { mutateAsync: requestAccessUrl } = useMutation({ mutationFn: fetchAccessUrl });
 
   const run = useCallback(
-    async (type: PreconDocumentType) => {
+    async (type: PreconDocumentType, homeType?: string) => {
       // Must stay the first statement, before any await: the tab can only be
       // reserved while the click is still on the stack.
       const tab = inGesture.current ? window.open("", "_blank") : null;
-      setState({ status: "loading", type });
+      setState({ status: "loading", type, homeType });
       try {
-        const url = await requestAccessUrl({ projectId, type });
+        const url = await requestAccessUrl({ projectId, type, homeType });
         if (tab && !tab.closed) {
           tab.opener = null;
           tab.location.replace(url);
           setState({ status: "idle" });
           return;
         }
-        setState({ status: "ready", type, url });
+        setState({ status: "ready", type, homeType, url });
       } catch (error) {
         tab?.close();
         setState({
           status: "error",
           type,
+          homeType,
           message: error instanceof Error ? error.message : "Could not open the document.",
         });
       }
@@ -77,10 +83,10 @@ export function usePreconDocument(projectId: number) {
   );
 
   const open = useCallback(
-    (type: PreconDocumentType) => {
+    (type: PreconDocumentType, homeType?: string) => {
       inGesture.current = true;
       try {
-        gate(() => run(type));
+        gate(() => run(type, homeType));
       } finally {
         inGesture.current = false;
       }

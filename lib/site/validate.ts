@@ -566,6 +566,8 @@ const CURATED_OWNERSHIP_SET = new Set<string>([
   ...OWNERSHIP_OPTIONS,
   ...DEFAULT_FILTER_SCHEMA.option_sets.precon_ownership_titles,
   ...DEFAULT_FILTER_SCHEMA.option_sets.assignment_ownership_titles,
+  // Pre-construction's older "Condo" (now "Condominium"); pages saved with it still filter the same.
+  "Condo",
 ]);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MLS_KEY_RE = /^[A-Z0-9][A-Z0-9._-]{2,39}$/i;

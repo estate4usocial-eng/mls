@@ -4,6 +4,7 @@
  * fall back to these defaults when the endpoint is missing or still on v1-v3.
  */
 
+import { PRECON_OWNERSHIP_VALUES, PRECON_SALES_STAGES } from "@/lib/precon/stages";
 import { MLS_TYPE_FIELDS, mlsFieldApplies } from "@/lib/search/mlsFilters";
 import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
 
@@ -80,6 +81,17 @@ export const ALL_HOME_TYPES: readonly HomeTypeKey[] = [
   "detached",
   "semi",
   "townhouse",
+  "condo",
+] as const;
+
+/** Pre-construction home types, in the client's form order (Condo = Condo Apartment). */
+export const PRECON_HOME_TYPES: readonly HomeTypeKey[] = [
+  "detached",
+  "semi",
+  "townhouse",
+  "freehold_townhouse",
+  "condo_townhouse",
+  "stacked_townhouse",
   "condo",
 ] as const;
 
@@ -202,11 +214,7 @@ export const DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES: string[] = [
   "Other",
 ];
 
-export const DEFAULT_PRECON_OWNERSHIP_TITLES: string[] = [
-  "Freehold",
-  "Condo",
-  "Leasehold",
-];
+export const DEFAULT_PRECON_OWNERSHIP_TITLES: string[] = [...PRECON_OWNERSHIP_VALUES];
 
 export const DEFAULT_PRECON_BASEMENT: FilterSchemaSelectOption[] = [
   { value: "yes", label: "Yes" },
@@ -356,7 +364,7 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
     },
     precon: {
       property_type_applicable: true,
-      supported_property_types: ["detached", "semi", "townhouse", "condo"],
+      supported_property_types: [...PRECON_HOME_TYPES],
       common_filters: [
         "city",
         "neighbourhood",
@@ -371,6 +379,9 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
         detached: ["land", "garages", "storeys", "basement"],
         semi: ["land", "garages", "storeys", "basement"],
         townhouse: ["garages", "storeys", "basement", "maintenance"],
+        freehold_townhouse: ["garages", "storeys", "basement", "maintenance"],
+        condo_townhouse: ["garages", "storeys", "basement", "maintenance"],
+        stacked_townhouse: ["garages", "storeys", "basement", "maintenance"],
         condo: ["maintenance"],
       },
       show: [
@@ -460,12 +471,7 @@ export const TRANSACTION_OPTIONS: ReadonlyArray<{
   { value: "assignment", label: "Assignments" },
 ];
 
-export const SALES_STAGE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "coming_soon", label: "Coming Soon" },
-  { value: "vip_release", label: "VIP Release" },
-  { value: "now_selling", label: "Now Selling" },
-  { value: "sold_out", label: "Sold Out" },
-];
+export const SALES_STAGE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = PRECON_SALES_STAGES;
 
 const API_FIELD_TO_SHEET: Record<string, SheetFieldKey | SheetFieldKey[]> = {
   property_type_group: "property_type",
@@ -565,6 +571,9 @@ export function isHomeTypeKey(value: string): value is HomeTypeKey {
     value === "semi" ||
     value === "townhouse" ||
     value === "condo" ||
+    value === "freehold_townhouse" ||
+    value === "condo_townhouse" ||
+    value === "stacked_townhouse" ||
     value === "multiplex" ||
     value === "land" ||
     value === "commercial"

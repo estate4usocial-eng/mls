@@ -23,19 +23,37 @@ export function PreconDocumentCards({
   projectId,
   documents,
   files,
+  typePlans = [],
 }: {
   projectId: number;
   documents: PreconDocuments;
   files: PreconAttachment[];
+  /** Home types with their own (gated) floor plan: name, and the plan's stored title. */
+  typePlans?: Array<{ name: string; plan: string }>;
 }) {
   const { open, state, reset } = usePreconDocument(projectId);
-  const anyGated = GATED.some((doc) => documents[doc.key]);
+  // With per-type floor plans, one card per type replaces the single "Floor plans" card.
+  const cards: Array<{ type: PreconDocumentType; homeType?: string; title: string; subtitle: string }> = GATED.filter(
+    (doc) => documents[doc.key] && !(doc.type === "floor_plan" && typePlans.length > 0),
+  ).map(({ type, title, subtitle }) => ({ type, title, subtitle }));
+  if (documents.floorPlan) {
+    const at = cards.findIndex((card) => card.type === "brochure");
+    cards.splice(at < 0 ? cards.length : at, 0, ...typePlans.map(({ name, plan }) => ({
+      type: "floor_plan" as const,
+      homeType: plan,
+      title: `${name} floor plans`,
+      subtitle: "PDF document · Layouts for this home type",
+    })));
+  }
+  const anyGated = cards.length > 0;
   if (!anyGated && files.length === 0) return null;
 
-  function download(type: PreconDocumentType) {
+  function download(type: PreconDocumentType, homeType?: string) {
     if (type !== "brochure") trackPreconActivity(projectId, type === "floor_plan" ? "floor_plans" : "pricing");
-    open(type);
+    open(type, homeType);
   }
+  const isFor = (doc: { type: PreconDocumentType; homeType?: string }) =>
+    state.status !== "idle" && state.type === doc.type && (state.homeType ?? "") === (doc.homeType ?? "");
 
   return (
     <SectionCard id="documents" title="Download project documents" description="Price lists and floor plans unlock after a one-time phone verification.">
@@ -45,17 +63,17 @@ export function PreconDocumentCards({
             <h3 className="text-small font-semibold text-ink">Price list &amp; floor plans</h3>
             <p className="mt-0.5 text-caption text-ink-muted">The latest pricing and layouts from the developer.</p>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {GATED.filter((doc) => documents[doc.key]).map((doc) => {
-                const loading = state.status === "loading" && state.type === doc.type;
-                const ready = state.status === "ready" && state.type === doc.type ? state.url : null;
+              {cards.map((doc) => {
+                const loading = state.status === "loading" && isFor(doc);
+                const ready = state.status === "ready" && isFor(doc) ? state.url : null;
                 return (
-                  <DocCard key={doc.type} title={doc.title} subtitle={doc.subtitle}>
+                  <DocCard key={`${doc.type}-${doc.homeType ?? ""}`} title={doc.title} subtitle={doc.subtitle}>
                     {ready ? (
                       <a href={ready} target="_blank" rel="noopener noreferrer" onClick={reset} className={buttonClass("ready")}>
                         Open {doc.title.toLowerCase()} ↗
                       </a>
                     ) : (
-                      <button type="button" onClick={() => download(doc.type)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
+                      <button type="button" onClick={() => download(doc.type, doc.homeType)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
                         {loading ? "Opening…" : "Download ↓"}
                       </button>
                     )}

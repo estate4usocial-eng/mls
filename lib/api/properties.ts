@@ -19,6 +19,7 @@ import { ApiError, apiFetch, type RequestOptions } from "@/lib/api/client";
 import { mapPropertyDetail, mapPropertySummary, mapPropertyTypeFacet, matchesUiType } from "@/lib/api/mappers";
 import {
   DEFAULT_FILTER_SCHEMA,
+  PRECON_HOME_TYPES,
   allowedHomeTypes,
   isHomeTypeKey,
   normalizeFilterSchema,
@@ -61,6 +62,9 @@ export const HOME_TYPE_PARAM: Readonly<Record<string, string>> = {
   "Semi-Detached": "semi",
   Townhome: "townhouse",
   Condo: "condo",
+  "Freehold Townhome": "freehold_townhouse",
+  "Condo Townhome": "condo_townhouse",
+  "Stacked Townhome": "stacked_townhouse",
   Multiplex: "multiplex",
   Land: "land",
   Commercial: "commercial",
@@ -512,7 +516,7 @@ export async function getTransactionFacets(
     const ptRaw = data.property_types;
     const propertyTypes: Partial<Record<HomeTypeKey, number>> = {};
     if (ptRaw && typeof ptRaw === "object") {
-      for (const key of ["detached", "semi", "townhouse", "condo"] as HomeTypeKey[]) {
+      for (const key of PRECON_HOME_TYPES) {
         const count = Number((ptRaw as Record<string, unknown>)[key]);
         if (Number.isFinite(count)) propertyTypes[key] = count;
       }

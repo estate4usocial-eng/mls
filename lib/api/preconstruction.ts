@@ -22,26 +22,12 @@ import {
   type PreconDocuments,
   type PreconMetaFields,
 } from "@/lib/precon/parse";
+import { isPreconSalesStage, type PreconSalesStage } from "@/lib/precon/stages";
 
 const MLS = "/api/mls";
 
 /** Backend enum; the UI renders the label, never the raw key. */
-export type PreconSalesStage =
-  | "coming_soon"
-  | "vip_release"
-  | "now_selling"
-  | "sold_out";
-
-const SALES_STAGE_LABELS: Record<PreconSalesStage, string> = {
-  coming_soon: "Coming Soon",
-  vip_release: "VIP Release",
-  now_selling: "Now Selling",
-  sold_out: "Sold Out",
-};
-
-export function salesStageLabel(stage: PreconSalesStage | null): string | null {
-  return stage ? SALES_STAGE_LABELS[stage] : null;
-}
+export { salesStageLabel, type PreconSalesStage } from "@/lib/precon/stages";
 
 export type PreconDealSource = "pinned" | "history" | "local" | "newest" | string;
 
@@ -92,10 +78,7 @@ function mapPrecon(raw: BackendPrecon): PreconProject {
     address: raw.address?.trim() || null,
     developer: raw.developer_name?.trim() || null,
     // Guarded: an unrecognised value is dropped rather than shown raw.
-    salesStage:
-      raw.sales_stage && raw.sales_stage in SALES_STAGE_LABELS
-        ? (raw.sales_stage as PreconSalesStage)
-        : null,
+    salesStage: isPreconSalesStage(raw.sales_stage) ? raw.sales_stage : null,
     price: toNumber(raw.price),
     bedrooms: raw.bedrooms ?? null,
     bathrooms: raw.bathrooms ?? null,
@@ -389,9 +372,11 @@ export async function requestPreconDocument(
   token: string,
   id: number,
   type: PreconDocumentType,
+  /** A home type's name: its own floor plan instead of the project's. */
+  homeType?: string,
 ): Promise<{ access_url: string }> {
   return apiFetch<{ access_url: string }>(
     `${MLS}/precon-properties/${id}/document-intent/`,
-    { method: "POST", token, body: { type } },
+    { method: "POST", token, body: homeType ? { type, home_type: homeType } : { type } },
   );
 }

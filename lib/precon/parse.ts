@@ -16,6 +16,8 @@ export type PreconMeta = Record<string, string>;
 
 export interface DepositInstallment {
   milestone: string;
+  /** When it is due, e.g. "30 days" (the client's form). */
+  timing: string | null;
   amount: string | null;
   percentage: string | null;
 }
@@ -43,6 +45,22 @@ export interface HomeCollection {
   bathrooms: string | null;
   area: string | null;
   startingPrice: string | null;
+  priceNotes: string | null;
+  closing: string | null;
+  ownership: string | null;
+  lotSize: string | null;
+  garage: string | null;
+  parking: string | null;
+  stories: string | null;
+  basement: string | null;
+  locker: string | null;
+  maintenanceFee: string | null;
+  signingAmount: string | null;
+  notes: string | null;
+  incentives: string[];
+  keyFeatures: string[];
+  /** Title of this type's gated floor plan, when it has one. */
+  floorPlan: string | null;
 }
 
 export interface PreconDocuments {
@@ -140,7 +158,7 @@ function installment(item: unknown): DepositInstallment | null {
     amount = null;
   }
   if (percentage && /^\d+(?:\.\d+)?$/.test(percentage)) percentage = `${percentage}%`;
-  return { milestone, amount, percentage };
+  return { milestone, timing: text(row.timing), amount, percentage };
 }
 
 /**
@@ -170,7 +188,7 @@ export function parseDepositPlans(
   return [
     {
       title: "Deposit structure",
-      installments: steps.map((step) => ({ milestone: step, amount: null, percentage: null })),
+      installments: steps.map((step) => ({ milestone: step, timing: null, amount: null, percentage: null })),
     },
   ];
 }
@@ -201,6 +219,21 @@ export function parseLabelValues(value: string | null | undefined): LabelValue[]
     .filter((row): row is LabelValue => row !== null);
 }
 
+/** "3" / "3"+"5" → "3" / "3–5" (with an optional unit). */
+function span(low: unknown, high: unknown, unit = ""): string | null {
+  const a = text(low);
+  const b = text(high);
+  if (!a && !b) return null;
+  if (a && b && a !== b) return `${a}–${b}${unit}`;
+  return `${a ?? b}${unit}`;
+}
+
+function listOf(value: unknown): string[] {
+  return Array.isArray(value)
+    ? unique(value.map((item) => text(item)).filter((item): item is string => item !== null))
+    : [];
+}
+
 export function parseHomeCollections(value: string | null | undefined): HomeCollection[] {
   return parseJsonArray(value)
     .map((item): HomeCollection | null => {
@@ -210,10 +243,25 @@ export function parseHomeCollections(value: string | null | undefined): HomeColl
       return {
         name,
         homeType: text(row.home_type),
-        bedrooms: text(row.bedrooms),
-        bathrooms: text(row.bathrooms),
-        area: text(row.area),
+        bedrooms: span(row.bedrooms_min, row.bedrooms_max) ?? text(row.bedrooms),
+        bathrooms: span(row.bathrooms_min, row.bathrooms_max) ?? text(row.bathrooms),
+        area: span(row.area_min, row.area_max, " sq ft") ?? text(row.area),
         startingPrice: text(row.starting_price),
+        priceNotes: text(row.price_notes),
+        closing: text(row.closing),
+        ownership: text(row.ownership),
+        lotSize: text(row.lot_size),
+        garage: text(row.garage),
+        parking: text(row.parking),
+        stories: text(row.stories),
+        basement: text(row.basement),
+        locker: text(row.locker),
+        maintenanceFee: text(row.maintenance_fee),
+        signingAmount: text(row.signing_amount),
+        notes: text(row.notes),
+        incentives: listOf(row.incentives),
+        keyFeatures: listOf(row.key_features),
+        floorPlan: text(row.floor_plan),
       };
     })
     .filter((row): row is HomeCollection => row !== null);
@@ -397,4 +445,26 @@ export function parseDocuments(
     priceList: flag(raw.has_price_list, "price_list_url"),
     brochure: flag(raw.has_brochure, "brochure_url"),
   };
+}
+
+/**
+ * Incentives / key features grouped by home type for the public page.
+ * Identical lists on every type show once; project-wide items not repeated on
+ * a type come first under "All homes".
+ */
+export function groupByHomeType(
+  projectItems: string[],
+  types: HomeCollection[],
+  pick: (type: HomeCollection) => string[],
+): Array<{ heading?: string; items: string[] }> {
+  const typed = types.filter((type) => pick(type).length > 0);
+  if (typed.length === 0) return [{ items: projectItems }];
+  const key = (items: string[]) => items.join("\u0000");
+  const same = typed.length === types.length && typed.every((type) => key(pick(type)) === key(pick(typed[0])));
+  const covered = new Set(typed.flatMap(pick));
+  const rest = projectItems.filter((item) => !covered.has(item));
+  const groups = same
+    ? [{ heading: "All home types", items: pick(typed[0]) }]
+    : typed.map((type) => ({ heading: type.name, items: pick(type) }));
+  return rest.length ? [{ heading: "All homes", items: rest }, ...groups] : groups;
 }

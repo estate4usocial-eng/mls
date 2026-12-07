@@ -42,8 +42,11 @@ const STATUS_TONE: Record<string, StudioTone> = {
 
 const STAGE_TONE: Record<string, StudioTone> = {
   coming_soon: "info",
+  registering_now: "info",
   vip_release: "accent",
   now_selling: "success",
+  under_construction: "warning",
+  move_in_ready: "success",
   sold_out: "neutral",
 };
 

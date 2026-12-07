@@ -6,7 +6,7 @@
  */
 
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
-import type { PreconSalesStage } from "@/lib/api/preconstruction";
+import { PRECON_OWNERSHIP_VALUES, PRECON_SALES_STAGES, type PreconSalesStage } from "@/lib/precon/stages";
 import { toNumber } from "@/lib/utils/format";
 
 const STUDIO = "/api/mls/studio";
@@ -39,12 +39,7 @@ export const PRECON_STATUSES = [
 ] as const;
 export type PreconStatus = (typeof PRECON_STATUSES)[number]["value"];
 
-export const SALES_STAGES: Array<{ value: PreconSalesStage; label: string }> = [
-  { value: "coming_soon", label: "Coming Soon" },
-  { value: "vip_release", label: "VIP Release" },
-  { value: "now_selling", label: "Now Selling" },
-  { value: "sold_out", label: "Sold Out" },
-];
+export const SALES_STAGES: ReadonlyArray<{ value: PreconSalesStage; label: string }> = PRECON_SALES_STAGES;
 
 /**
  * Meta keys the form edits as named fields. Keys are the ones the public page
@@ -60,12 +55,7 @@ export const PRECON_LOCATION_META_FIELDS = [
   { key: "location_display", label: "Location shown to visitors", hint: "Optional, e.g. Vaughan Metropolitan Centre" },
 ] as const;
 
-export const PRECON_OWNERSHIP_OPTIONS = [
-  "Freehold",
-  "Condominium",
-  "Leasehold",
-  "Other",
-] as const;
+export const PRECON_OWNERSHIP_OPTIONS = [...PRECON_OWNERSHIP_VALUES, "Other"] as const;
 
 export const PRECON_BASEMENT_OPTIONS = [
   "Finished",

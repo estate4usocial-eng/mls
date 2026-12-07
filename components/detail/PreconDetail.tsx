@@ -37,6 +37,7 @@ import {
   preconDescription,
   preconJsonLd,
 } from "@/lib/precon/seo";
+import { groupByHomeType } from "@/lib/precon/parse";
 import { getChromeDocument } from "@/lib/site/load";
 import { formatDate, formatPrice, formatSqft } from "@/lib/utils/format";
 
@@ -105,7 +106,14 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const unit = project.areaUnit;
   const hasMap = project.latitude !== null && project.longitude !== null;
   const sizeLabel = project.areaRange ? `${project.areaRange} ${unit}` : project.area ? formatSqft(project.area) : null;
-  const features = project.interiorFeatures.length > 0 || project.exteriorFeatures.length > 0;
+  const typeFeatures = project.homeCollections.some((type) => type.keyFeatures.length > 0);
+  const features = project.interiorFeatures.length > 0 || project.exteriorFeatures.length > 0 || typeFeatures;
+  const incentiveGroups = groupByHomeType(project.incentives, project.homeCollections, (type) => type.incentives);
+  const featureGroups = [
+    { heading: "Interior", items: project.interiorFeatures },
+    { heading: "Exterior", items: project.exteriorFeatures },
+    ...(typeFeatures ? groupByHomeType([], project.homeCollections, (type) => type.keyFeatures) : []),
+  ];
   const amenities = project.amenities.length > 0 || project.communityHighlights.length > 0 || project.nearbyPlaces.length > 0;
   const hasDocuments = Object.values(project.documents).some(Boolean) || project.attachmentsDocuments.length > 0;
 
@@ -113,7 +121,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
     { id: "about", label: "Description", show: Boolean(project.overviewHtml || project.excerpt) },
     { id: "details", label: "Project details", show: true },
     { id: "deposit", label: "Deposits", show: project.depositPlans.length > 0 },
-    { id: "incentives", label: "Incentives", show: project.incentives.length > 0 },
+    { id: "incentives", label: "Incentives", show: incentiveGroups.some((group) => group.items.length > 0) },
     { id: "features", label: "Key features", show: features },
     { id: "amenities", label: "Amenities", show: amenities },
     { id: "location", label: "Location", show: hasMap },
@@ -195,15 +203,12 @@ export async function PreconDetail({ segment }: { segment: string }) {
               title="Included incentives"
               description="Offered by the developer for this release."
               tone="gold"
-              groups={[{ items: project.incentives }]}
+              groups={incentiveGroups}
             />
             <CheckSection
               id="features"
               title="Key features"
-              groups={[
-                { heading: "Interior", items: project.interiorFeatures },
-                { heading: "Exterior", items: project.exteriorFeatures },
-              ]}
+              groups={featureGroups}
             />
             <AmenityCards amenities={project.amenities} highlights={project.communityHighlights} nearby={project.nearbyPlaces} />
 
@@ -218,7 +223,12 @@ export async function PreconDetail({ segment }: { segment: string }) {
               </SectionCard>
             )}
 
-            <PreconDocumentCards projectId={project.id} documents={project.documents} files={project.attachmentsDocuments} />
+            <PreconDocumentCards
+              projectId={project.id}
+              documents={project.documents}
+              files={project.attachmentsDocuments}
+              typePlans={project.homeCollections.flatMap((type) => (type.floorPlan ? [{ name: type.name, plan: type.floorPlan }] : []))}
+            />
             <BuyerInfoSection info={project.buyerInformation} notes={project.purchaseNotes} />
           </div>
 

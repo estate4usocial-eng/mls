@@ -17,7 +17,8 @@ function toPublicUrl(url: string): string {
 }
 
 /**
- * POST /api/precon/<id>/document {type} — releases a gated pre-con document.
+ * POST /api/precon/<id>/document {type, home_type?} — releases a gated pre-con
+ * document (`home_type` picks one home type's own floor plan).
  *
  * The backend requires a verified phone (403) and a published project with
  * that document (404); both messages are passed through so the action bar can
@@ -36,7 +37,7 @@ export async function POST(
     return NextResponse.json({ error: "Invalid project." }, { status: 400 });
   }
 
-  let body: { type?: unknown };
+  let body: { type?: unknown; home_type?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -46,7 +47,9 @@ export async function POST(
   if (!type) return NextResponse.json({ error: "Unknown document type." }, { status: 400 });
 
   try {
-    const { access_url } = await requestPreconDocument(token, id, type);
+    const homeType =
+      type === "floor_plan" && typeof body.home_type === "string" ? body.home_type.trim().slice(0, 255) : "";
+    const { access_url } = await requestPreconDocument(token, id, type, homeType || undefined);
     return NextResponse.json({ access_url: toPublicUrl(access_url) });
   } catch (error) {
     if (error instanceof ApiError) {

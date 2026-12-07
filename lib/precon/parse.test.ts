@@ -67,9 +67,9 @@ describe("deposit plans", () => {
       {
         title: "Standard",
         installments: [
-          { milestone: "On signing", amount: "$5,000", percentage: null },
-          { milestone: "In 30 days", amount: null, percentage: "5%" },
-          { milestone: "In 90 days", amount: "$10,000", percentage: "2.5%" },
+          { milestone: "On signing", timing: null, amount: "$5,000", percentage: null },
+          { milestone: "In 30 days", timing: null, amount: null, percentage: "5%" },
+          { milestone: "In 90 days", timing: null, amount: "$10,000", percentage: "2.5%" },
         ],
       },
     ]);
@@ -79,8 +79,8 @@ describe("deposit plans", () => {
       {
         title: "Deposit structure",
         installments: [
-          { milestone: "$5,000 on signing", amount: null, percentage: null },
-          { milestone: "5% in 30 days", amount: null, percentage: null },
+          { milestone: "$5,000 on signing", timing: null, amount: null, percentage: null },
+          { milestone: "5% in 30 days", timing: null, amount: null, percentage: null },
         ],
       },
     ]);
@@ -95,14 +95,17 @@ describe("structured rows", () => {
   });
   it("home collections accept numeric fields", () => {
     expect(parseHomeCollections('[{"name":"The Oak","home_type":"Townhome","bedrooms":3,"starting_price":"$899,900"}]')).toEqual([
-      {
+      expect.objectContaining({
         name: "The Oak",
         homeType: "Townhome",
         bedrooms: "3",
         bathrooms: null,
         area: null,
         startingPrice: "$899,900",
-      },
+        closing: null,
+        incentives: [],
+        floorPlan: null,
+      }),
     ]);
   });
   it("buyer information needs label and value", () => {

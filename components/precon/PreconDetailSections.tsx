@@ -4,7 +4,7 @@ import { SectionCard } from "@/components/ui/SectionCard";
 import type { PreconProjectDetail } from "@/lib/api/preconstruction";
 import type { DepositPlan, NearbyPlace } from "@/lib/precon/parse";
 import { cn } from "@/lib/utils/cn";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, formatPrice } from "@/lib/utils/format";
 
 /*
  * Sections of the pre-con detail page, laid out like the project sheet the
@@ -56,6 +56,12 @@ interface Column {
  * column for the project. Project-wide facts (signing amount, ownership…)
  * repeat in every column, as on the developer's sheet.
  */
+/** "779990" → "$779,990"; text such as "$1.2M" or "Contact us" is kept as typed. */
+function money(value: string): string {
+  const plain = value.replace(/[$,\s]/g, "");
+  return /^\d+(?:\.\d+)?$/.test(plain) ? formatPrice(Number(plain)) : value;
+}
+
 export function ProjectDetailsTable({ project, price, sizeLabel }: { project: PreconProjectDetail; price: string | null; sizeLabel: string | null }) {
   const shared: Record<string, string | null> = {
     signing: project.signingAmount,
@@ -72,12 +78,24 @@ export function ProjectDetailsTable({ project, price, sizeLabel }: { project: Pr
     ? project.homeCollections.map((collection) => ({
         heading: collection.name,
         values: {
+          ...shared,
           type: collection.homeType,
           size: collection.area ? `${collection.area}${/[a-z]/i.test(collection.area) ? "" : ` ${project.areaUnit}`}` : null,
           beds: collection.bedrooms,
           baths: collection.bathrooms,
-          price: collection.startingPrice ?? "Contact for price",
-          ...shared,
+          price: collection.startingPrice
+            ? [money(collection.startingPrice), collection.priceNotes].filter(Boolean).join(" · ")
+            : "Contact for price",
+          closing: collection.closing ?? project.occupancy,
+          // A home type's own values win; project-wide ones fill the gaps.
+          signing: collection.signingAmount ? money(collection.signingAmount) : shared.signing,
+          lot: collection.lotSize ?? shared.lot,
+          garage: [collection.garage, collection.parking && `${collection.parking} parking`].filter(Boolean).join(" · ") || shared.garage,
+          ownership: collection.ownership ?? shared.ownership,
+          floors: collection.stories ?? shared.floors,
+          basement: collection.basement ?? shared.basement,
+          locker: collection.locker,
+          maintenance: collection.maintenanceFee ?? shared.maintenance,
         },
       }))
     : [
@@ -100,12 +118,14 @@ export function ProjectDetailsTable({ project, price, sizeLabel }: { project: Pr
     { key: "beds", label: "Bedrooms" },
     { key: "baths", label: "Bathrooms" },
     { key: "price", label: "Starting price" },
+    { key: "closing", label: "Closing" },
     { key: "signing", label: "Signing amount" },
     { key: "lot", label: "Lot size" },
     { key: "garage", label: "Garage / parking" },
     { key: "ownership", label: "Ownership" },
     { key: "floors", label: "Floors" },
     { key: "basement", label: "Basement" },
+    { key: "locker", label: "Locker" },
     { key: "style", label: "Style" },
     { key: "maintenance", label: "Maintenance fee" },
   ].filter((row) => columns.some((column) => column.values[row.key]));
@@ -163,16 +183,20 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
   if (plans.length === 0) return null;
   const structured = plans.some((plan) => plan.installments.some((step) => step.amount || step.percentage));
 
+  // A row per milestone (with its timing, e.g. "Balance to 5% · 30 days").
+  const rowOf = (step: DepositPlan["installments"][number]) =>
+    step.timing ? `${step.milestone} · ${step.timing}` : step.milestone;
   const milestones: string[] = [];
   for (const plan of plans) {
     for (const step of plan.installments) {
-      if (!milestones.some((m) => m.toLowerCase() === step.milestone.toLowerCase())) milestones.push(step.milestone);
+      const label = rowOf(step);
+      if (!milestones.some((m) => m.toLowerCase() === label.toLowerCase())) milestones.push(label);
     }
   }
   const cell = (plan: DepositPlan, milestone: string) => {
-    const step = plan.installments.find((s) => s.milestone.toLowerCase() === milestone.toLowerCase());
+    const step = plan.installments.find((s) => rowOf(s).toLowerCase() === milestone.toLowerCase());
     if (!step) return null;
-    return [step.amount, step.percentage].filter(Boolean).join(" · ") || null;
+    return [step.amount && money(step.amount), step.percentage].filter(Boolean).join(" · ") || null;
   };
 
   return (
@@ -221,7 +245,7 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
           {plans.flatMap((plan) => plan.installments).map((step, index) => (
             <li key={`${step.milestone}-${index}`} className="flex items-start gap-3 rounded-control border border-line px-4 py-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-navy text-caption font-semibold text-white">{index + 1}</span>
-              <span className="text-small text-ink">{step.milestone}</span>
+              <span className="text-small text-ink">{rowOf(step)}</span>
             </li>
           ))}
         </ol>
