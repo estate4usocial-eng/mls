@@ -4,11 +4,16 @@ import type { ListingEngagement } from "@/lib/api/neighbourhood";
 /** Listing Details card — Overview / More details two-column fact grids. */
 export function KeyFacts({ groups }: { groups: PropertyDetail["factGroups"] }) {
   if (groups.length === 0) return null;
+  const total = groups.reduce((sum, group) => sum + group.left.length + group.right.length, 0);
+  const provided = groups.reduce((sum, group) => sum + group.facts.length, 0);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line">
-      <div className="border-b border-line bg-surface-alt px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-alt px-4 py-4 sm:px-6">
         <h2 className="text-[18px] font-semibold text-ink">Listing Details</h2>
+        <p className="text-[12px] text-ink-muted">
+          {provided} of {total} fields provided · — means not in the feed
+        </p>
       </div>
       {groups.map((group) => (
         <div key={group.title}>
@@ -50,7 +55,14 @@ function FactColumn({
           className="flex items-baseline justify-between gap-3 border-b border-line-soft px-4 py-3 text-[13px] sm:px-6"
         >
           <dt className="shrink-0 text-ink-muted">{item.label}</dt>
-          <dd className="min-w-0 break-words text-right font-medium text-ink">{item.value}</dd>
+          {item.missing ? (
+            <dd className="min-w-0 text-right text-ink-muted">
+              <span aria-hidden="true">{item.value}</span>
+              <span className="sr-only">Not provided</span>
+            </dd>
+          ) : (
+            <dd className="min-w-0 break-words text-right font-medium text-ink">{item.value}</dd>
+          )}
         </div>
       ))}
     </dl>

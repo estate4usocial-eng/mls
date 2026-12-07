@@ -784,3 +784,25 @@ describe("mapPropertyDetail listing fields", () => {
     expect(facts["Size"]).toBe("3000-3500 sq ft");
   });
 });
+
+describe("mapPropertyDetail listing details coverage", () => {
+  it("keeps every mapped field, marking the ones the feed left out", () => {
+    const detail = mapPropertyDetail({
+      listing_key: "1",
+      listing_id: "C1",
+      list_price: "500000",
+      standard_status: "Active",
+      city: "Toronto",
+      unparsed_address: "1 Example Street",
+      media: [],
+      rooms: [],
+    } as unknown as BackendPropertyDetail);
+    const rows = detail.factGroups.flatMap((g) => [...g.left, ...g.right]);
+    const heating = rows.find((row) => row.label === "Heating");
+    expect(heating).toEqual({ label: "Heating", value: "—", missing: true });
+    expect(rows.find((row) => row.label === "Municipality")?.missing).toBeUndefined();
+    const provided = detail.factGroups.flatMap((g) => g.facts);
+    expect(provided.every((row) => !row.missing)).toBe(true);
+    expect(provided.length).toBeLessThan(rows.length);
+  });
+});

@@ -646,25 +646,23 @@ export function deriveRentalItems(
 }
 
 /** A row only when the feed has a value; empty facts are left out, not "-". */
-function fact(label: string, value: string | number | null | undefined): PropertyFact | null {
-  if (value === null || value === undefined) return null;
-  const text = String(value).trim();
-  if (!text || text === EMPTY || text === "-") return null;
+/**
+ * Every mapped row is kept so the Listing Details table shows which fields the
+ * feed sends: a field with no value comes back as `missing` with an em dash.
+ */
+function fact(label: string, value: string | number | null | undefined): PropertyFact {
+  const text = value === null || value === undefined ? "" : String(value).trim();
+  if (!text || text === EMPTY || text === "-") return { label, value: EMPTY, missing: true };
   return { label, value: text };
 }
 
-function groupColumns(
-  title: string,
-  leftRows: Array<PropertyFact | null>,
-  rightRows: Array<PropertyFact | null>,
-) {
-  const left = leftRows.filter((row): row is PropertyFact => row !== null);
-  const right = rightRows.filter((row): row is PropertyFact => row !== null);
+function groupColumns(title: string, left: PropertyFact[], right: PropertyFact[]) {
   return {
     title,
     left,
     right,
-    facts: [...left, ...right],
+    // Only the fields that have a value.
+    facts: [...left, ...right].filter((row) => !row.missing),
   };
 }
 
@@ -1117,7 +1115,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     typeof raw.bathrooms_full === "number" ? raw.bathrooms_full : null;
 
   // Listing Details — Overview / More details columns match the mockup order.
-  // Missing values show "-" (temporary; omit-empty can be restored later).
+  // Missing values are kept as "—" rows so feed coverage is visible.
   const allGroups = [
     groupColumns(
       "Overview",
@@ -1198,7 +1196,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
       ],
     ),
   ];
-  const factGroups = allGroups.filter((group) => group.facts.length > 0);
+  const factGroups = allGroups;
 
   const features = collectFeatures(raw);
 

@@ -193,6 +193,8 @@ export interface PropertyImage {
 export interface PropertyFact {
   label: string;
   value: string;
+  /** True when the feed sent nothing for this field; `value` is then "—". */
+  missing?: boolean;
 }
 
 export interface PropertyDetail extends PropertySummary {
@@ -255,7 +257,7 @@ export interface PropertyDetail extends PropertySummary {
     title: string;
     left: PropertyFact[];
     right: PropertyFact[];
-    /** Flat union of left+right — handy for tests and simple consumers. */
+    /** Fields with a value from left+right (missing rows left out). */
     facts: PropertyFact[];
   }>;
   /** http(s) virtual-tour link from the feed. Absent when the listing has none. */
