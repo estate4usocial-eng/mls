@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils/cn";
  * The number comes from the published site contact, with the deployment number as a fallback.
  */
 
-const ACTION =
+export const LISTING_ACTION_CLASS =
   "inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3.5 " +
   "text-caption font-medium text-ink transition-colors hover:border-navy hover:text-navy";
 
@@ -53,7 +53,7 @@ export function ListingShareActions({
           href={virtualTourUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(ACTION, "border-gold text-navy hover:border-navy")}
+          className={cn(LISTING_ACTION_CLASS, "border-gold text-navy hover:border-navy")}
         >
           Virtual Tour
           <span className="sr-only">(opens in a new tab)</span>
@@ -80,7 +80,7 @@ export function ListingShareActions({
  * Native share sheet where available (mobile, Safari), otherwise copy the
  * link. A cancelled share sheet is not an error, so it stays silent.
  */
-function ShareButton({ title, url }: { title: string; url: string }) {
+export function ShareButton({ title, url }: { title: string; url: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -113,7 +113,7 @@ function ShareButton({ title, url }: { title: string; url: string }) {
 
   return (
     <span className="relative inline-flex">
-      <button type="button" onClick={share} className={ACTION}>
+      <button type="button" onClick={share} className={LISTING_ACTION_CLASS}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="18" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.6" />
           <circle cx="6" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.6" />

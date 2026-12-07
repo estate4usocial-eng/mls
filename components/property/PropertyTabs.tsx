@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils/cn";
  *
  * Visited panels stay mounted (hidden when inactive) so local UI state —
  * e.g. mortgage calculator inputs on Comparables — survives tab switches.
+ *
+ * A link to `#<tab id>` anywhere on the page (e.g. "See pricing" in the
+ * header) opens that tab and brings its panel into view.
  */
 export interface PropertyTab {
   id: string;
@@ -51,19 +54,34 @@ export function PropertyTabs({
   const barRef = useRef<HTMLDivElement>(null);
   const panelsRef = useRef<HTMLDivElement>(null);
 
+  const onHash = useEffectEvent(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!visible.some((tab) => tab.id === id)) return;
+    selectTab(id, true);
+    // Drop the hash so the same link works again (and Back stays on the page).
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  });
+
+  useEffect(() => {
+    const handler = () => onHash();
+    window.addEventListener("hashchange", handler);
+    return () => window.removeEventListener("hashchange", handler);
+  }, []);
+
   if (visible.length === 0) return null;
 
   const current = visible.find((tab) => tab.id === active) ?? visible[0];
 
-  function selectTab(id: string) {
+  /** `reveal`: also scroll down to the panels when they are below the fold. */
+  function selectTab(id: string, reveal = false) {
     // Scrolled past the start of the panels (e.g. deep in Overview)? Jump back
     // to where the content begins, just under the sticky bar. Otherwise the
     // page shrinks to the shorter (or still loading) tab and the browser
     // leaves the visitor at the footer.
     const bar = barRef.current?.getBoundingClientRect();
     const panels = panelsRef.current?.getBoundingClientRect();
-    if (bar && panels && panels.top < bar.bottom) {
-      window.scrollTo({ top: window.scrollY + panels.top - bar.bottom - 16, behavior: "instant" });
+    if (bar && panels && (panels.top < bar.bottom || reveal)) {
+      window.scrollTo({ top: window.scrollY + panels.top - bar.bottom - 16, behavior: reveal ? "smooth" : "instant" });
     }
     setActive(id);
     setVisited((prev) => {

@@ -68,6 +68,7 @@ import {
 } from "@/lib/api/schools";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { mapFocusId } from "@/lib/precon/mapLink";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
 import { PLACE_SEARCH_MIN_CHARS, usePlaceSearch } from "@/lib/queries/geo";
@@ -245,8 +246,10 @@ export function MapSearch() {
   const { isComparing } = useWatched();
   const hideSoldPrices = !user;
   const [map, setMap] = useState<L.Map | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `?focus=precon-7` (a project page's "View on map") opens that pin's card
+  // as soon as it loads; until then nothing is shown.
+  const [activeId, setActiveId] = useState<string | null>(() => mapFocusId(params));
+  const [selectedId, setSelectedId] = useState<string | null>(() => mapFocusId(params));
   const [hoverPreviewId, setHoverPreviewId] = useState<string | null>(null);
   const hoverClearRef = useRef<number | null>(null);
   const rowRefs = useRef(new Map<string, HTMLElement>());

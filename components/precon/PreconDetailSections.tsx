@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionCard } from "@/components/ui/SectionCard";
 import type { PreconProjectDetail } from "@/lib/api/preconstruction";
-import type { DepositPlan, NearbyPlace } from "@/lib/precon/parse";
+import type { DepositPlan, HomeCollection, NearbyPlace } from "@/lib/precon/parse";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber, formatPrice } from "@/lib/utils/format";
 
@@ -16,31 +16,6 @@ import { formatNumber, formatPrice } from "@/lib/utils/format";
 
 const TH = "px-4 py-3 text-left text-caption font-semibold text-ink";
 const TD = "px-4 py-3 text-small text-ink-soft";
-
-/* -------------------------------------------------------------------------- */
-/* Stats strip                                                                 */
-/* -------------------------------------------------------------------------- */
-
-export function PreconStats({ items }: { items: Array<{ label: string; value: string | null }> }) {
-  const shown = items.filter((item): item is { label: string; value: string } => Boolean(item.value));
-  if (shown.length === 0) return null;
-  return (
-    <dl
-      className={cn(
-        "grid divide-line overflow-hidden rounded-surface border border-line bg-surface",
-        shown.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : shown.length === 3 ? "grid-cols-3" : "grid-cols-2",
-        "divide-x [&>*:nth-child(n+3)]:border-t sm:[&>*:nth-child(n+3)]:border-t-0",
-      )}
-    >
-      {shown.map((item) => (
-        <div key={item.label} className="px-4 py-4 text-center">
-          <dd className="text-h3 font-semibold tabular-nums text-ink">{item.value}</dd>
-          <dt className="mt-0.5 text-caption text-ink-muted">{item.label}</dt>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /* -------------------------------------------------------------------------- */
 /* Project details: home-type comparison table                                 */
@@ -57,7 +32,7 @@ interface Column {
  * repeat in every column, as on the developer's sheet.
  */
 /** "779990" → "$779,990"; text such as "$1.2M" or "Contact us" is kept as typed. */
-function money(value: string): string {
+export function money(value: string): string {
   const plain = value.replace(/[$,\s]/g, "");
   return /^\d+(?:\.\d+)?$/.test(plain) ? formatPrice(Number(plain)) : value;
 }
@@ -423,5 +398,104 @@ function Tick() {
         <path d="M2.5 6.2 4.9 8.5 9.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Overview: one card per home type                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * "Choose your home": each home type at a glance (price, size, closing), with
+ * a link into the pricing tab for the full comparison and deposits.
+ */
+export function HomeTypeCards({ types }: { types: HomeCollection[] }) {
+  if (types.length === 0) return null;
+  return (
+    <section aria-labelledby="home-types-heading">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="home-types-heading" className="text-[18px] font-semibold text-ink">
+          {types.length === 1 ? "The home" : `${types.length} home types`}
+        </h2>
+        <a href="#pricing" className="text-[13px] font-medium text-navy underline-offset-4 hover:underline">
+          Compare pricing &amp; deposits
+        </a>
+      </div>
+      <ul className={cn("grid gap-3", types.length > 1 && "sm:grid-cols-2", types.length > 2 && "xl:grid-cols-3")}>
+        {types.map((type) => {
+          const specs = [
+            type.bedrooms ? `${type.bedrooms} bd` : null,
+            type.bathrooms ? `${type.bathrooms} ba` : null,
+            type.area,
+          ].filter(Boolean);
+          return (
+            <li key={type.name} className="flex flex-col rounded-2xl border border-line bg-surface p-4">
+              {type.homeType && type.homeType !== type.name ? (
+                <p className="text-[11px] font-semibold uppercase tracking-[1.5px] text-ink-subtle">{type.homeType}</p>
+              ) : null}
+              <h3 className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{type.name}</h3>
+              <p className="mt-2 text-[12px] text-ink-muted">Starting from</p>
+              <p className="text-[20px] font-semibold leading-tight text-ink">
+                {type.startingPrice ? money(type.startingPrice) : "Price TBA"}
+              </p>
+              {specs.length ? <p className="mt-2 text-[13px] text-ink-soft">{specs.join(" · ")}</p> : null}
+              <dl className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
+                {[
+                  ["Closing", type.closing],
+                  ["Lot", type.lotSize],
+                  ["Garage", type.garage],
+                ]
+                  .filter((pair): pair is [string, string] => Boolean(pair[1]))
+                  .map(([label, value]) => (
+                    <div key={label} className="inline-flex gap-1 rounded-lg bg-surface-alt px-2 py-1">
+                      <dt className="text-ink-muted">{label}</dt>
+                      <dd className="font-medium text-ink">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+              {type.incentives.length ? (
+                <p className="mt-3 flex items-start gap-1.5 text-[12px] font-medium text-ink">
+                  <span aria-hidden="true" className="mt-0.5 text-gold-deep">★</span>
+                  <span>
+                    {type.incentives[0]}
+                    {type.incentives.length > 1 ? <span className="text-ink-muted"> +{type.incentives.length - 1} more</span> : null}
+                  </span>
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Header: incentives highlight                                                */
+/* -------------------------------------------------------------------------- */
+
+/** Gold strip under the price: the lead incentive, linking to the full list. */
+export function IncentiveHighlight({ items }: { items: string[] }) {
+  const unique = [...new Set(items.map((item) => item.trim()).filter(Boolean))];
+  if (unique.length === 0) return null;
+  return (
+    <a
+      href="#pricing"
+      className="mt-4 flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-[13px] text-ink transition-colors hover:border-gold"
+    >
+      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold text-navy">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+          <path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Limited-time incentives</span>
+        <span className="block truncate text-ink-muted">
+          {unique[0]}
+          {unique.length > 1 ? ` · +${unique.length - 1} more` : ""}
+        </span>
+      </span>
+      <span className="shrink-0 font-medium text-navy">View all</span>
+    </a>
   );
 }
