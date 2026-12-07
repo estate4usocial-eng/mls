@@ -21,7 +21,7 @@ describe("saved search filters codec", () => {
       search: "King",
       city: "Vaughan",
       price_max: "900000",
-      beds_min: "2",
+      bedrooms: "2",
       postal_code: "L7A,L6P2K1",
       has_open_house: "1",
       allow_fallback: "false",

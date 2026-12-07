@@ -2,6 +2,7 @@ import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
 import { parsePolygonParam, serializePolygonParam } from "@/lib/map/polygon";
 import { parsePostalList } from "@/lib/utils/postal";
+import { parseStoreys, parseUnitFloors } from "@/lib/search/mlsFilters";
 
 /**
  * URL search params are the single source of truth for listing filters, so any
@@ -18,6 +19,11 @@ import { parsePostalList } from "@/lib/utils/postal";
 export const PAGE_SIZE = 12;
 
 type RawParams = Record<string, string | string[] | undefined>;
+
+function all(value: string | string[] | undefined): string[] {
+  if (Array.isArray(value)) return value;
+  return value ? [value] : [];
+}
 
 function first(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
@@ -204,6 +210,8 @@ export function parseListingParams(params: RawParams): ListingQuery {
     basement: parseBasement(pick(params, "basement")),
     yearBuiltMax: int(pick(params, "year_built_max", "yearBuiltMax")),
     storiesMax: int(pick(params, "stories_max", "floorsMax")),
+    storeys: parseStoreys(all(params.storeys)),
+    unitFloors: parseUnitFloors(all(params.unit_floor)),
     feeMin: int(pick(params, "maintenance_fee_min", "association_fee_min", "feeMin")),
     feeMax: int(pick(params, "maintenance_fee_max", "association_fee_max", "feeMax")),
     listedSince: /^\d{4}-\d{2}-\d{2}$/.test(pick(params, "listed_since", "listedSince") ?? "")
@@ -280,15 +288,9 @@ export function buildListingQueryString(
   }
   if (query.priceMin) params.set("price_min", String(query.priceMin));
   if (query.priceMax) params.set("price_max", String(query.priceMax));
-  // Canonical MLS names + legacy beds_min/baths_min for older bookmarks.
-  if (query.bedsMin) {
-    params.set("bedrooms", String(query.bedsMin));
-    params.set("beds_min", String(query.bedsMin));
-  }
-  if (query.bathsMin) {
-    params.set("bathrooms", String(query.bathsMin));
-    params.set("baths_min", String(query.bathsMin));
-  }
+  // Canonical names only; readers still accept beds_min / baths_min.
+  if (query.bedsMin) params.set("bedrooms", String(query.bedsMin));
+  if (query.bathsMin) params.set("bathrooms", String(query.bathsMin));
   if (query.soldWithinDays) {
     params.set("sold_within_days", String(query.soldWithinDays));
   }
@@ -313,6 +315,8 @@ export function buildListingQueryString(
   if (query.basement) params.set("basement", query.basement);
   if (query.yearBuiltMax) params.set("year_built_max", String(query.yearBuiltMax));
   if (query.storiesMax) params.set("stories_max", String(query.storiesMax));
+  if (query.storeys?.length) params.set("storeys", query.storeys.join(","));
+  if (query.unitFloors?.length) params.set("unit_floor", query.unitFloors.join(","));
   if (query.feeMin) params.set("maintenance_fee_min", String(query.feeMin));
   if (query.feeMax) params.set("maintenance_fee_max", String(query.feeMax));
   if (query.listedSince) params.set("listed_since", query.listedSince);
@@ -386,6 +390,8 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.basement ||
       query.yearBuiltMax ||
       query.storiesMax ||
+      query.storeys?.length ||
+      query.unitFloors?.length ||
       query.feeMin ||
       query.feeMax ||
       query.listedSince ||

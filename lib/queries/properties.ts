@@ -9,7 +9,9 @@ import {
 } from "@tanstack/react-query";
 import {
   compareProperties,
+  getListingFacets,
   searchProperties,
+  type ListingFacets,
   type ListingsResult,
 } from "@/lib/api/properties";
 import type { PropertyDetail } from "@/lib/types/domain";
@@ -40,6 +42,23 @@ export function listingsSearchQuery(search: string | URLSearchParams) {
 /** Client listings search; keeps the previous page painted while filters change. */
 export function useListingsSearch(search: string | URLSearchParams, enabled = true) {
   return useQuery({ ...listingsSearchQuery(search), enabled });
+}
+
+/**
+ * Tab counts + option counts for an MLS search (GET facets?v=2). Keyed like
+ * the results, minus paging and sort, which do not change counts.
+ */
+export function useListingFacets(search: string | URLSearchParams, enabled = true) {
+  const params = new URLSearchParams(listingsSearchKey(search));
+  for (const key of ["page", "sort", "orderby"]) params.delete(key);
+  const filters = params.toString();
+  return useQuery<ListingFacets | null>({
+    queryKey: ["listings", "facets-v2", filters],
+    queryFn: () => getListingFacets(listingQueryFromSearch(filters), { cache: "no-store" }),
+    staleTime: LISTINGS_STALE_TIME,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
 }
 
 /**

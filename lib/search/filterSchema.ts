@@ -4,6 +4,7 @@
  * fall back to these defaults when the endpoint is missing or still on v1-v3.
  */
 
+import { MLS_TYPE_FIELDS, mlsFieldApplies } from "@/lib/search/mlsFilters";
 import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
 
 export type FilterSchemaPriceOption = { value: number; label: string };
@@ -39,7 +40,8 @@ export type SheetFieldKey =
   | "precon_property"
   | "occupancy_year"
   | "has_parking"
-  | "has_locker";
+  | "has_locker"
+  | "unit_floor";
 
 export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
   "property_type",
@@ -67,6 +69,7 @@ export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
   "occupancy_year",
   "has_parking",
   "has_locker",
+  "unit_floor",
 ] as const;
 
 export const ALL_HOME_TYPES: readonly HomeTypeKey[] = [
@@ -586,8 +589,6 @@ export const NON_MLS_ONLY_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFiel
   "neighbourhood",
   "builder_name",
   "occupancy_year",
-  "has_parking",
-  "has_locker",
   "sales_stage",
   "developer_name",
   "precon_property",
@@ -665,8 +666,12 @@ export function visibleFieldsFor(
 
 /**
  * Fields a filter panel shows (listings, map, Studio). Same as
- * visibleFieldsFor, plus MLS never shows precon/assignment-only fields or lot
- * size, even if a sparse schema lists them.
+ * visibleFieldsFor, plus for MLS:
+ * - never precon/assignment-only fields or lot size;
+ * - home-type fields (unit floor, storeys, fees, ...) only once a home type
+ *   they belong to is picked (lib/search/mlsFilters.ts);
+ * - `availableFields` (sheet keys from GET facets?v=2 `visible_fields`)
+ *   hides home-type fields with no data for this search.
  */
 export function panelVisibleFields(
   schema: FilterSchema,
@@ -674,10 +679,17 @@ export function panelVisibleFields(
   homeTypes: readonly string[],
   availableFields?: readonly string[] | null,
 ): Set<SheetFieldKey> {
-  const visible = visibleFieldsFor(schema, transaction, homeTypes, availableFields);
-  if (isMlsTransaction(transaction)) {
-    for (const field of NON_MLS_ONLY_FIELDS) visible.delete(field);
-    visible.delete("land");
+  if (!isMlsTransaction(transaction)) {
+    return visibleFieldsFor(schema, transaction, homeTypes, availableFields);
+  }
+  const visible = visibleFieldsFor(schema, transaction, homeTypes);
+  for (const field of NON_MLS_ONLY_FIELDS) visible.delete(field);
+  visible.delete("land");
+  const available = Array.isArray(availableFields) ? new Set(availableFields) : null;
+  for (const key of Object.keys(MLS_TYPE_FIELDS) as SheetFieldKey[]) {
+    const keep = mlsFieldApplies(key, homeTypes) && (!available || available.has(key));
+    if (keep) visible.add(key);
+    else visible.delete(key);
   }
   return visible;
 }

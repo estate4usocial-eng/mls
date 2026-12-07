@@ -16,8 +16,11 @@ import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import {
   listingQueryFromSearch,
   listingsSearchQuery,
+  useListingFacets,
   useListingsSearch,
 } from "@/lib/queries/properties";
+import { isMlsTransaction } from "@/lib/search/filterSchema";
+import { FILTER_GROUP_REMOVAL, queryWithoutGroup } from "@/lib/search/mlsFilters";
 import { requireAuthForSold } from "@/lib/sold/gate";
 import {
   PAGE_SIZE,
@@ -78,6 +81,13 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
     search,
     !soldNeedsAuth,
   );
+
+  // On an empty MLS result, facets name the filter whose removal helps most.
+  const emptyMls =
+    Boolean(result && result.items.length === 0) && isMlsTransaction(query.transaction ?? "sale");
+  const { data: emptyFacets } = useListingFacets(search, emptyMls && hasActiveFilters(query));
+  const hint = emptyMls ? emptyFacets?.emptyHint : null;
+  const hintQuery = hint ? queryWithoutGroup(query, hint.group) : null;
 
   // Prefetch the next page while the user scans this one.
   useEffect(() => {
@@ -157,6 +167,24 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
             view: undefined,
           })
         : null;
+
+    if (hint && hintQuery) {
+      const label = FILTER_GROUP_REMOVAL[hint.group]?.label ?? hint.group;
+      return (
+        <EmptyState
+          title="No homes match all these filters"
+          description={`The ${label} filter rules out every home. Without it, ${hint.wouldGive.toLocaleString("en-CA")} ${hint.wouldGive === 1 ? "home matches" : "homes match"}.`}
+          action={{
+            label: `Remove ${label} (${hint.wouldGive.toLocaleString("en-CA")})`,
+            href: buildListingHref(hintQuery),
+          }}
+          secondaryAction={{
+            label: "Clear filters",
+            href: rent ? "/listings?transaction_type=rent" : "/listings?transaction_type=sale",
+          }}
+        />
+      );
+    }
 
     return (
       <EmptyState

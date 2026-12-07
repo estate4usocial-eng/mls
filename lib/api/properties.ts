@@ -24,8 +24,10 @@ import {
   normalizeFilterSchema,
   visibleFieldsFor,
   type FilterSchema,
+  type SheetFieldKey,
 } from "@/lib/search/filterSchema";
-import { backendStatusGroup, type BackendStatusGroup } from "@/lib/utils/status";
+import { FACET_GROUP_TO_FIELD } from "@/lib/search/mlsFilters";
+import { backendStatusGroup } from "@/lib/utils/status";
 import type {
   BackendListResponse,
   BackendPropertyDetail,
@@ -41,7 +43,6 @@ import type {
   ListingTransaction,
   Paginated,
   PropertyDetail,
-  PropertyFacets,
   PropertySummary,
   PropertyTypeFacet,
   TransactionFacets,
@@ -257,17 +258,19 @@ export function toBackendParams(
     price_max: query.priceMax,
     bedrooms: query.bedsMin,
     bathrooms: query.bathsMin,
-    beds_min: query.bedsMin,
-    baths_min: query.bathsMin,
     sold_within_days:
       transaction === "sold" ? query.soldWithinDays : undefined,
     sqft_min: effectiveSqftMin(query),
     sqft_max: query.sqftMax,
-    building_area_min: effectiveSqftMin(query),
-    building_area_max: query.sqftMax,
     year_built_min: query.yearBuiltMin,
+    // Home-type filters: the backend narrows only the picked types each one
+    // belongs to (see lib/search/mlsFilters.ts).
     garages_min: query.garagesMin,
-    stories_min: query.storiesMin,
+    stories_min: query.storeys?.length ? undefined : query.storiesMin,
+    storeys: query.storeys?.length ? query.storeys.join(",") : undefined,
+    unit_floor: query.unitFloors?.length ? query.unitFloors.join(",") : undefined,
+    parking_min: query.hasParking ? 1 : undefined,
+    has_locker: query.hasLocker ? "1" : undefined,
     basement: query.basement,
     // Repeatable: buildQuery() appends one key per entry, which DRF reads via
     // getlist(). Only sent when the caller passes real feed values.
@@ -281,7 +284,7 @@ export function toBackendParams(
     // appliances and parking/lot/interior/property features.
     keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
     year_built_max: query.yearBuiltMax,
-    stories_max: query.storiesMax,
+    stories_max: query.storeys?.length ? undefined : query.storiesMax,
     maintenance_fee_min: query.feeMin,
     maintenance_fee_max: query.feeMax,
     listed_since: query.listedSince,
@@ -545,75 +548,104 @@ export async function getTransactionFacets(
   }
 }
 
-export async function getPropertyFacets(
-  query: ListingQuery = {},
+export interface FacetOption {
+  value: string;
+  count: number;
+}
+
+/** GET facets?v=2 — the listings page's tab counts and option counts. */
+export interface ListingFacets {
+  /** Result count per transaction tab for the current filters (sold null when locked). */
+  tabs: { sale: number; rent: number; sold: number | null };
+  /** Same number as the results count. */
+  total: number;
+  homeTypes: Partial<Record<HomeTypeKey, number>>;
+  /** Option counts by sheet field: beds, baths, storeys, unit_floor, basement, garages, has_parking, has_locker. */
+  options: Partial<Record<string, FacetOption[]>>;
+  /** Sheet fields with data for this search (home-type fields only). */
+  visibleFields: SheetFieldKey[] | null;
+  /** On an empty result: the filter whose removal gives the most homes. */
+  emptyHint: { group: string; wouldGive: number } | null;
+}
+
+function asFacetOptions(raw: unknown): FacetOption[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const value = String((item as { value?: unknown }).value ?? "");
+    const count = Number((item as { count?: unknown }).count);
+    return value && Number.isFinite(count) ? [{ value, count }] : [];
+  });
+}
+
+/**
+ * Tab counts, result total and per-option counts for an MLS search, from the
+ * same backend filter as the results (mls/services/listing_search.py), so
+ * every number on the page agrees. Null on error or for precon / assignment.
+ */
+export async function getListingFacets(
+  query: ListingQuery,
   options: RequestOptions = {},
-): Promise<PropertyFacets | null> {
+): Promise<ListingFacets | null> {
+  const transaction = query.transaction ?? "sale";
+  if (transaction === "precon" || transaction === "assignment") return null;
+  // Paging, sorting and AI ranking do not change counts.
+  const {
+    limit: _limit,
+    offset: _offset,
+    orderby: _orderby,
+    semantic: _semantic,
+    allow_fallback: _fallback,
+    ...params
+  } = toBackendParams(query) as Record<string, unknown>;
+  void _limit;
+  void _offset;
+  void _orderby;
+  void _semantic;
+  void _fallback;
   try {
-    const group = backendStatusGroup(query.status);
-    const data = await apiFetch<{
-      status?: Record<string, number>;
-      status_group?: Partial<Record<BackendStatusGroup, number>>;
-      property_sub_type?: Record<string, number>;
-      price_buckets?: Array<{ min: number; max: number | null; count: number }>;
-      open_house?: number;
-      livestream?: number;
-      livestreams?: number;
-    }>(`${MLS}/properties/facets/`, {
+    const data = await apiFetch<Record<string, unknown>>(`${MLS}/properties/facets/`, {
       revalidate: 300,
       ...options,
-      params: {
-        search: query.search,
-        city: query.city,
-        status: group ? undefined : query.status,
-        status_group: group ?? undefined,
-        transaction_type: query.transaction,
-        has_lease: query.hasLease ? "true" : undefined,
-        price_min: query.priceMin,
-        price_max: query.priceMax,
-        beds_min: query.bedsMin,
-        baths_min: query.bathsMin,
-        sqft_min: effectiveSqftMin(query),
-        sqft_max: query.sqftMax,
-        year_built_min: query.yearBuiltMin,
-        garages_min: query.garagesMin,
-        stories_min: query.storiesMin,
-        basement: query.basement,
-        property_sub_type: query.propertySubTypes?.length
-          ? query.propertySubTypes
-          : undefined,
-        home_type: query.homeTypes?.length
-          ? query.homeTypes
-          : query.type
-            ? HOME_TYPE_PARAM[query.type]
-            : undefined,
-        keywords: query.keywords?.length ? query.keywords.join(",") : undefined,
-        year_built_max: query.yearBuiltMax,
-        stories_max: query.storiesMax,
-        maintenance_fee_min: query.feeMin,
-        maintenance_fee_max: query.feeMax,
-        listed_since: query.listedSince,
-        structure_type: query.buildingType,
-        common_interest: query.ownership,
-        postal_code: query.postalCodes?.length ? query.postalCodes.join(",") : undefined,
-        has_open_house: query.livestream ? undefined : query.openHouse ? "1" : undefined,
-        has_livestream: query.livestream ? "1" : undefined,
-      },
+      params: { ...(params as NonNullable<RequestOptions["params"]>), v: "2" },
     });
+    if (!data || typeof data !== "object" || !data.tabs) return null;
+    const tabs = data.tabs as Record<string, unknown>;
+    const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    const homeTypes: Partial<Record<HomeTypeKey, number>> = {};
+    for (const option of asFacetOptions(data.home_type)) {
+      homeTypes[option.value as HomeTypeKey] = option.count;
+    }
+    const fields =
+      data.fields && typeof data.fields === "object"
+        ? (data.fields as Record<string, { options?: unknown }>)
+        : {};
+    const optionsByField: Partial<Record<string, FacetOption[]>> = {};
+    for (const [group, value] of Object.entries(fields)) {
+      if (!value?.options) continue;
+      const field = FACET_GROUP_TO_FIELD[group] ?? group;
+      optionsByField[field] = asFacetOptions(value.options);
+    }
+    const visibleFields = Array.isArray(data.visible_fields)
+      ? (data.visible_fields as unknown[]).flatMap((group) =>
+          typeof group === "string" ? [FACET_GROUP_TO_FIELD[group] ?? (group as SheetFieldKey)] : [],
+        )
+      : null;
+    const hint = data.empty_hint as { remove?: unknown; would_give?: unknown } | null;
     return {
-      status: data.status ?? {},
-      // Older backends omit it; null keeps the tabs but drops their counts.
-      statusGroup: data.status_group ?? null,
-      propertySubType: data.property_sub_type ?? {},
-      priceBuckets: data.price_buckets ?? [],
-      // Older backends omit it; null hides the tab rather than showing "0".
-      openHouse: typeof data.open_house === "number" ? data.open_house : null,
-      livestream:
-        typeof data.livestream === "number"
-          ? data.livestream
-          : typeof data.livestreams === "number"
-            ? data.livestreams
-            : null,
+      tabs: {
+        sale: num(tabs.sale),
+        rent: num(tabs.rent),
+        sold: tabs.sold === null || tabs.sold === undefined ? null : num(tabs.sold),
+      },
+      total: num(data.total),
+      homeTypes,
+      options: optionsByField,
+      visibleFields,
+      emptyHint:
+        hint && typeof hint.remove === "string"
+          ? { group: hint.remove, wouldGive: num(hint.would_give) }
+          : null,
     };
   } catch {
     return null;

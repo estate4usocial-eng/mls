@@ -359,8 +359,15 @@ export interface ListingQuery {
   listedSince?: string;
   /** Minimum garage spaces (backend `garages_min`). */
   garagesMin?: number;
-  /** Minimum floors / stories (backend `stories_min`). */
+  /** Minimum floors / stories (backend `stories_min`). Precon / assignment. */
   storiesMin?: number;
+  /**
+   * MLS houses: storey types picked (URL `storeys=2,1.5`): "1" (bungalow),
+   * "1.5", "2", "2.5", "3+", "split".
+   */
+  storeys?: string[];
+  /** MLS condos: floor the unit is on (URL `unit_floor=21-30,ph`). */
+  unitFloors?: string[];
   /**
    * Basement preference. URL `basement=yes|finished|unfinished|apartment|none`.
    */
