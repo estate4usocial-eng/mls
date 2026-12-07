@@ -100,14 +100,19 @@ export async function getPreconSource(token: string, wpId: number, refresh = fal
   };
 }
 
-export async function copyPreconSourceFiles(
-  token: string,
-  urls: string[],
-): Promise<Record<string, { url: string; mime_type: string }>> {
-  const data = await apiFetch<{ files?: Record<string, { url: string; mime_type: string }> }>(`${SOURCE}/copy/`, {
+export type CopiedFiles = {
+  files: Record<string, { url: string; mime_type: string }>;
+  /** Files left on the website, with the reason (too large, too slow…). */
+  skipped: Record<string, string>;
+};
+
+export async function copyPreconSourceFiles(token: string, urls: string[]): Promise<CopiedFiles> {
+  const data = await apiFetch<Partial<CopiedFiles>>(`${SOURCE}/copy/`, {
     method: "POST",
     token,
     body: { urls },
+    // Floor-plan PDFs on the website can be over 100 MB.
+    timeoutMs: 170_000,
   });
-  return data.files ?? {};
+  return { files: data.files ?? {}, skipped: data.skipped ?? {} };
 }

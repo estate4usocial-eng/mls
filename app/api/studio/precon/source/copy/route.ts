@@ -3,8 +3,10 @@ import { errorResponse, guardStaff, isGuardFailure } from "@/app/api/studio/_gua
 import { copyPreconSourceFiles } from "@/lib/api/preconSource";
 
 const MAX_FILES = 40;
+// Large floor-plan PDFs take a while to copy; the editor sends one file at a time.
+export const maxDuration = 180;
 
-/** POST /api/studio/precon/source/copy {urls} — copy website files into our storage. */
+/** POST /api/studio/precon/source/copy {urls} — copy website files into our storage → {files, skipped}. */
 export async function POST(request: Request) {
   const session = await guardStaff();
   if (isGuardFailure(session)) return session;
@@ -18,7 +20,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `Send between 1 and ${MAX_FILES} file links.` }, { status: 400 });
   }
   try {
-    return NextResponse.json({ files: await copyPreconSourceFiles(session.token, urls) });
+    return NextResponse.json(await copyPreconSourceFiles(session.token, urls));
   } catch (error) {
     return errorResponse(error, "Could not copy the files from the website.");
   }

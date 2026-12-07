@@ -44,7 +44,7 @@ import {
   type StudioPreconInput,
 } from "@/lib/api/studioAdmin";
 import type { PreconSalesStage } from "@/lib/api/preconstruction";
-import type { PreconSourceProject } from "@/lib/api/preconSource";
+import type { CopiedFiles, PreconSourceProject } from "@/lib/api/preconSource";
 import {
   DEPOSIT_PLANS_META_KEY,
   HOME_TYPES_META_KEY,
@@ -344,6 +344,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const [form, setForm] = useState<FormState>(() => initialState(project));
   const [saved, setSaved] = useState<StudioPrecon | null>(project);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Imported files that could not be copied and still point at the website. */
+  const [filesLeft, setFilesLeft] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [optimizePhotos, setOptimizePhotos] = useState(true);
   const [cropIndex, setCropIndex] = useState<number | null>(null);
@@ -354,7 +356,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const [triedSave, setTriedSave] = useState(false);
   const [loaderTab, setLoaderTab] = useState<"ours" | "website">("ours");
   const [imported, setImported] = useState<{ title: string; link: string; host: string } | null>(null);
-  const [copying, setCopying] = useState(false);
+  /** Website files copied so far, while saving an import. */
+  const [copying, setCopying] = useState<{ done: number; total: number } | null>(null);
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const importParam = searchParams.get("import");
@@ -403,6 +406,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
 
   async function submit(statusOverride?: PreconStatus) {
     setNotice(null);
+    setFilesLeft([]);
     setTriedSave(true);
     const next = statusOverride ? { ...form, status: statusOverride } : form;
     if (!next.title.trim()) {
@@ -410,8 +414,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       return;
     }
     let toSave = next;
+    let leftOnWebsite: string[] = [];
     try {
-      toSave = await copyWebsiteFiles(next);
+      ({ state: toSave, skipped: leftOnWebsite } = await copyWebsiteFiles(next));
     } catch (caught) {
       feedback.toast(caught instanceof Error ? caught.message : "Could not copy the website's files.", { error: true });
       return;
@@ -424,7 +429,10 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
       const message =
         result.status === "publish" ? "Saved. The public page updates within a few seconds." : "Saved.";
       setNotice(message);
-      feedback.toast(message);
+      setFilesLeft(leftOnWebsite);
+      feedback.toast(
+        leftOnWebsite.length ? `${message} ${leftOnWebsite.length} file${leftOnWebsite.length === 1 ? "" : "s"} still link to the website.` : message,
+      );
       if (!saved) router.replace(`/studio/precon/${result.id}`);
     } catch (error) {
       feedback.toast(error instanceof Error ? error.message : "Could not save project.", { error: true });
@@ -435,28 +443,43 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
    * Imported photos and floor plans still live on the client's website (a
    * temporary host); copy them into our storage before they are saved.
    */
-  async function copyWebsiteFiles(state: FormState): Promise<FormState> {
-    if (!imported?.host) return state;
-    const urls = state.attachments.map((a) => a.url).filter((url) => hostOf(url) === imported.host);
-    if (!urls.length) return state;
-    setCopying(true);
+  async function copyWebsiteFiles(state: FormState): Promise<{ state: FormState; skipped: string[] }> {
+    if (!imported?.host) return { state, skipped: [] };
+    const urls = [...new Set(state.attachments.map((a) => a.url).filter((url) => hostOf(url) === imported.host))];
+    if (!urls.length) return { state, skipped: [] };
+    // One file per request: some floor-plan PDFs are over 100 MB.
+    const copied: CopiedFiles["files"] = {};
+    const skipped: CopiedFiles["skipped"] = {};
+    setCopying({ done: 0, total: urls.length });
     try {
-      const copied: Record<string, { url: string; mime_type: string }> = {};
-      for (let i = 0; i < urls.length; i += 40) {
-        const data = await fetchJson<{ files: Record<string, { url: string; mime_type: string }> }>(
-          "/api/studio/precon/source/copy",
-          { method: "POST", body: { urls: urls.slice(i, i + 40) }, fallback: "Could not copy the website's files." },
-        );
-        Object.assign(copied, data.files);
+      for (const [i, url] of urls.entries()) {
+        try {
+          const data = await fetchJson<CopiedFiles>("/api/studio/precon/source/copy", {
+            method: "POST",
+            body: { urls: [url] },
+            fallback: "Could not copy the website's files.",
+          });
+          Object.assign(copied, data.files);
+          Object.assign(skipped, data.skipped ?? {});
+        } catch (caught) {
+          // A very large file can outlast the server's time limit: keep its
+          // website link. Anything else (no storage, signed out) stops the save.
+          if (!(caught instanceof HttpError) || ![502, 504].includes(caught.status)) throw caught;
+          skipped[url] = "copying it took too long";
+        }
+        setCopying({ done: i + 1, total: urls.length });
       }
-      const attachments = state.attachments.map((a) =>
-        copied[a.url] ? { ...a, url: copied[a.url].url, mimeType: copied[a.url].mime_type || a.mimeType } : a,
-      );
-      setForm((f) => ({ ...f, attachments }));
-      return { ...state, attachments };
     } finally {
-      setCopying(false);
+      setCopying(null);
     }
+    const attachments = state.attachments.map((a) =>
+      copied[a.url] ? { ...a, url: copied[a.url].url, mimeType: copied[a.url].mime_type || a.mimeType } : a,
+    );
+    setForm((f) => ({ ...f, attachments }));
+    const left = state.attachments
+      .filter((a) => skipped[a.url])
+      .map((a) => `${a.title || a.url.split("/").pop()} (${skipped[a.url]})`);
+    return { state: { ...state, attachments }, skipped: [...new Set(left)] };
   }
 
   const planUrlOf = (title: string) => form.attachments.find((a) => a.title === title)?.url ?? null;
@@ -613,9 +636,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               type="submit"
               variant={form.status === "publish" ? "primary" : "secondary"}
               size="md"
-              loading={save.isPending || copying}
+              loading={save.isPending || copying !== null}
             >
-              {copying ? "Copying files…" : form.status === "draft" ? "Save draft" : "Save changes"}
+              {copying ? `Copying files ${Math.min(copying.done + 1, copying.total)} of ${copying.total}…` : form.status === "draft" ? "Save draft" : "Save changes"}
             </StudioButton>
             {form.status !== "publish" ? (
               <StudioButton
@@ -653,6 +676,17 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           ) : null}
           {titleMissing ? <Banner tone="warning">Add a project name before saving.</Banner> : null}
           {notice && !dirty ? <Banner tone="success">{notice}</Banner> : null}
+          {filesLeft.length && !dirty ? (
+            <Banner tone="warning" title="Some files were not copied">
+              These still link to the client&apos;s website, which is on a temporary address. Download and upload them
+              here so they keep working:
+              <ul className="mt-1 list-disc pl-5">
+                {filesLeft.map((file) => (
+                  <li key={file}>{file}</li>
+                ))}
+              </ul>
+            </Banner>
+          ) : null}
         </div>
 
         {/* Open another project (navigation only — not a project field) ------ */}
