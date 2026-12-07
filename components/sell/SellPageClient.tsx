@@ -43,27 +43,27 @@ const PATHS: PathCard[] = [
     kind: "link",
     href: "/home-evaluation",
     title: "Get a free home evaluation",
-    help: "Instant estimate from nearby solds — no phone call required.",
+    help: "An instant estimate from recent nearby sales. No phone call needed.",
     emphasized: true,
   },
   {
     id: "cma",
     kind: "enquiry",
-    title: "Get a comparative market analysis of your home from a professional Realtor",
-    help: "A HomeAtlas advisor reviews comps and calls you with a firmer number.",
+    title: "Get a market analysis from a professional Realtor",
+    help: "Planning to sell or rent out your home? A Realtor reviews comparable homes nearby and calls you with a price or rent range.",
   },
   {
     id: "general",
     kind: "enquiry",
-    title: "Sell your assignment",
-    help: "Share your pre-construction contract details and an advisor will follow up.",
+    title: "Talk to us about selling your assignment",
+    help: "Not ready to list yet? Share your pre-construction contract details and an advisor will call you.",
   },
   {
     id: "list",
     kind: "link",
     href: "/sell/list",
-    title: "List your property free",
-    help: "Sale, rental, or assignment — pick the type in the listing form for staff review.",
+    title: "List your assignment free",
+    help: "Post your pre-construction assignment with photos and pricing. Our team reviews it before it goes live.",
   },
 ];
 
@@ -143,8 +143,8 @@ const readHash = () => window.location.hash;
 const noHash = () => "";
 
 /**
- * Seller conversion landing: four paths (evaluation, CMA, combined enquiry,
- * combined listing), then why HomeAtlas, how it works, FAQs and a closing call to action.
+ * Seller conversion landing: four paths (evaluation, sale/rent market analysis,
+ * assignment enquiry, assignment listing), then why HomeAtlas, how it works, FAQs and a closing call to action.
  */
 export function SellPageClient() {
   const [chosenEnquiry, setActiveEnquiry] = useState<SellEnquiryKind | null>(null);
@@ -185,8 +185,8 @@ export function SellPageClient() {
           <Eyebrow>Sell with HomeAtlas</Eyebrow>
           <h1 className="mt-2 max-w-xl text-h1 text-white">Ready to sell?</h1>
           <p className="mt-2 max-w-lg text-small text-white/80">
-            Free evaluation, a Realtor market analysis, a quick enquiry, or a full listing — choose
-            how you want to start.
+            Start with a free evaluation, ask a Realtor for a sale or rental market analysis, or sell
+            your pre-construction assignment.
           </p>
         </div>
       </section>

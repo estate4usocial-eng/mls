@@ -4,29 +4,22 @@ import { useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { ErrorState, Skeleton } from "@/components/ui/States";
-import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { ListCard } from "@/components/sell/ListField";
 import { ListingWizardForm } from "@/components/sell/ListingWizardForm";
 import type { ListingFormPrefs } from "@/components/sell/form";
-import { PURPOSE_OPTIONS, purposeLabel } from "@/components/sell/purposeOptions";
 import { usePhoneGate } from "@/lib/hooks/usePhoneGate";
-import {
-  isEditable,
-  type ListingSubmission,
-  type SubmissionPurpose,
-} from "@/lib/api/listingSubmissions";
+import { isEditable, type ListingSubmission } from "@/lib/api/listingSubmissions";
 import { formatDate } from "@/lib/utils/format";
 import { useMySubmissions, useSubmission } from "@/lib/queries/submissions";
-import { toast } from "@/lib/ui/toast";
 
 /**
- * List-your-property entry point.
+ * List-your-assignment entry point (assignments are the only listing type).
  *
  * 1. Gate: phone verification via usePhoneGate before the wizard opens.
  * 2. Resolve draft: `?id=` or offer to resume the newest editable draft.
  * 3. Hand off to ListingWizardForm keyed by submission id.
  *
- * `prefs` come from `?purpose=` / address query params for a smooth handoff.
+ * `prefs` come from address query params for a smooth handoff.
  */
 export function ListingWizard({
   submissionId,
@@ -38,26 +31,12 @@ export function ListingWizard({
   const { user } = useAuth();
   const { gate, verified } = usePhoneGate();
   const [started, setStarted] = useState(false);
-  const [localPurpose, setLocalPurpose] = useState<SubmissionPurpose | null>(
-    prefs?.purpose ?? null,
-  );
   const active = Boolean(user) && (started || verified);
 
-  const effectivePrefs: ListingFormPrefs = {
-    ...prefs,
-    purpose: localPurpose ?? prefs?.purpose ?? null,
-  };
+  const effectivePrefs: ListingFormPrefs = { ...prefs, purpose: "assignment" };
 
   if (!active) {
-    return (
-      <IntroCard
-        signedIn={Boolean(user)}
-        purpose={localPurpose}
-        purposeFromQuery={Boolean(prefs?.purpose)}
-        onSelectPurpose={setLocalPurpose}
-        onStart={() => gate(() => setStarted(true))}
-      />
-    );
+    return <IntroCard signedIn={Boolean(user)} onStart={() => gate(() => setStarted(true))} />;
   }
 
   return submissionId ? (
@@ -67,26 +46,14 @@ export function ListingWizard({
   );
 }
 
-function IntroCard({
-  signedIn,
-  purpose,
-  purposeFromQuery,
-  onSelectPurpose,
-  onStart,
-}: {
-  signedIn: boolean;
-  purpose: SubmissionPurpose | null;
-  purposeFromQuery: boolean;
-  onSelectPurpose: (value: SubmissionPurpose) => void;
-  onStart: () => void;
-}) {
+function IntroCard({ signedIn, onStart }: { signedIn: boolean; onStart: () => void }) {
   return (
     <ListCard
-      title="Get started"
+      title="List your pre-construction assignment"
       description={
         signedIn
-          ? "Choose a listing type. We’ll confirm your phone number first so buyer inquiries reach a real person."
-          : "Choose a listing type, then sign in and confirm your phone number to continue."
+          ? "We’ll confirm your phone number first so buyer enquiries reach a real person."
+          : "Sign in and confirm your phone number to continue, so buyer enquiries reach a real person."
       }
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-surface border-t border-line bg-surface-alt px-4 py-3 sm:px-5">
@@ -94,31 +61,27 @@ function IntroCard({
             variant="primary"
             size="sm"
             className="min-w-36"
-            onClick={() => {
-              if (!purpose) {
-                toast.error("Choose a listing type to continue.");
-                return;
-              }
-              onStart();
-            }}
+            onClick={onStart}
           >
             Get started
           </Button>
         </div>
       }
     >
-      {purposeFromQuery && purpose && (
-        <p className="text-caption text-ink-muted">
-          Starting a {purposeLabel(purpose).toLowerCase()} listing
-        </p>
-      )}
-      <OptionCardGroup
-        name="list-intro-purpose"
-        label="What are you listing?"
-        options={PURPOSE_OPTIONS}
-        value={purpose}
-        onChange={onSelectPurpose}
-      />
+      <ul className="grid gap-2 text-small text-ink-soft sm:grid-cols-3">
+        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+          <span className="block font-semibold text-ink">Contract details</span>
+          Project, builder, unit and key dates
+        </li>
+        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+          <span className="block font-semibold text-ink">Pricing</span>
+          Asking price, deposit paid and assignment fee
+        </li>
+        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+          <span className="block font-semibold text-ink">Photos and plans</span>
+          Renderings, floor plans and declarations
+        </li>
+      </ul>
     </ListCard>
   );
 }
@@ -164,7 +127,7 @@ function ResumeById({ id, prefs }: { id: number; prefs: ListingFormPrefs }) {
             My listings
           </LinkButton>
           <LinkButton href="/sell/list" variant="primary">
-            Start a new listing
+            List another assignment
           </LinkButton>
         </div>
       </div>

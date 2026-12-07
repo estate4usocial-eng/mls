@@ -221,9 +221,9 @@ const ROWS: Row[] = [
 ];
 
 /**
- * The home evaluation as an AVM report (scope #10): a details strip, then the
- * subject beside its three closest comparables, row by row. Scrolls sideways
- * on narrow screens; the first column stays pinned.
+ * The lower half of the evaluation report: value adjustments, the subject
+ * beside its closest sold comparables row by row (scrolls sideways on narrow
+ * screens with the label column pinned), then similar homes for sale.
  */
 export function AvmReport({
   result,
@@ -260,19 +260,19 @@ export function AvmReport({
   const aiAdj = result.breakdown.filter((b) => b.source === "ai").slice(0, 8);
 
   return (
-    <div className="space-y-6 lg:space-y-8">
+    <div className="space-y-6">
       {(hedonic.length > 0 || aiAdj.length > 0) && (
-        <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
-          <h3 className="text-h3 text-navy">Value adjustments</h3>
-          <p className="mt-1 text-caption text-ink-muted">
-            How your home&apos;s features moved the estimate compared with nearby sales
-            {aiAdj.length > 0 ? ", plus AI-suggested adjustments" : ""}.
-          </p>
-          <ul className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        <ReportSection
+          title="Value adjustments"
+          description={`How your home's features moved the estimate compared with nearby sales${
+            aiAdj.length > 0 ? ", plus AI-suggested adjustments" : ""
+          }.`}
+        >
+          <ul className="grid gap-x-10 sm:grid-cols-2">
             {[...hedonic, ...aiAdj].map((item) => (
               <li
                 key={`${item.source}-${item.feature}`}
-                className="flex items-start justify-between gap-4 border-b border-line py-2.5 text-small"
+                className="flex items-start justify-between gap-4 border-b border-line-soft py-3 text-small last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
               >
                 <div>
                   <p className="font-medium text-ink">{featureLabel(item.feature)}</p>
@@ -287,35 +287,34 @@ export function AvmReport({
               </li>
             ))}
           </ul>
-        </section>
+        </ReportSection>
       )}
 
-      <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
-        <h3 className="text-h3 text-navy">Comparable information</h3>
+      <ReportSection
+        title="Comparable sales"
+        description={
+          !soldLocked && soldComps.length > 0
+            ? `Your home beside the ${soldComps.length} closest sales used in this estimate. Scroll sideways to see every column.`
+            : undefined
+        }
+      >
         {soldLocked ? (
-          <div className="mt-4">
-            <SoldLockedEmptyState
-              title="Sign in to view sold comparables"
-              description="MLS® rules require a free account before sold comps and close prices can be shown. Active listings nearby still appear below when available."
-            />
-          </div>
+          <SoldLockedEmptyState
+            className="!border-0 !px-0 !py-6 !shadow-none"
+            title="Sign in to view sold comparables"
+            description="MLS® rules require a free account before sold comparables and close prices can be shown."
+          />
         ) : soldComps.length === 0 ? (
-          <p className="mt-3 text-small text-ink-muted">
-            No nearby sold comparables found.
-          </p>
+          <p className="text-small text-ink-muted">No nearby sold comparables found.</p>
         ) : (
           <>
-            <p className="mt-1 text-caption text-ink-muted">
-              Your home beside the {soldComps.length} closest sold comparables used in this
-              estimate.
-            </p>
-            <div className="mt-4 overflow-x-auto rounded-control border border-line">
-              <table className="w-full min-w-[960px] text-left text-small lg:min-w-full">
+            <div className="-mx-5 overflow-x-auto border-y border-line sm:mx-0 sm:rounded-control sm:border">
+              <table className="w-full min-w-[760px] text-left text-small">
                 <thead>
                   <tr className="bg-surface-alt">
                     <th
                       scope="col"
-                      className="sticky left-0 z-10 bg-surface-alt px-3 py-2.5 text-caption font-semibold uppercase tracking-wide text-ink-muted"
+                      className="sticky left-0 z-10 w-40 bg-surface-alt px-3 py-2.5 text-caption font-semibold uppercase tracking-wide text-ink-muted sm:w-56"
                     >
                       <span className="sr-only">Feature</span>
                     </th>
@@ -328,7 +327,7 @@ export function AvmReport({
                           column.kind === "subject" ? "bg-navy text-white" : "text-ink-muted",
                         )}
                       >
-                        {column.kind === "subject" ? "Your home" : `Comparable ${index}`}
+                        {column.kind === "subject" ? "Your home" : `Sale ${index}`}
                       </th>
                     ))}
                   </tr>
@@ -338,7 +337,7 @@ export function AvmReport({
                     <tr key={row.label}>
                       <th
                         scope="row"
-                        className="sticky left-0 z-10 whitespace-nowrap bg-surface-alt px-3 py-2 align-top text-caption font-semibold text-ink"
+                        className="sticky left-0 z-10 bg-surface-alt px-3 py-2 align-top text-caption font-medium text-ink-soft"
                       >
                         {row.label}
                       </th>
@@ -366,24 +365,49 @@ export function AvmReport({
             </p>
           </>
         )}
-      </section>
+      </ReportSection>
 
       {active.length > 0 && (
-        <section className="rounded-surface border border-line bg-surface p-5 sm:p-6 lg:p-8">
-          <h3 className="text-h3 text-navy">Currently for sale</h3>
-          <p className="mt-1 text-caption text-ink-muted">
-            Similar homes for sale nearby — asking prices and days on market, not sold comps.
-          </p>
-          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <ReportSection
+          title="Homes for sale nearby"
+          description="Similar homes on the market now. These are asking prices, not sales."
+        >
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {active.map((comp) => (
               <li key={comp.listingKey ?? `${comp.address}-${comp.price}`}>
                 <ActiveListingCard comp={comp} />
               </li>
             ))}
           </ul>
-        </section>
+        </ReportSection>
       )}
     </div>
+  );
+}
+
+/** One titled panel of the evaluation report. Shared so every section reads the same. */
+export function ReportSection({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-surface border border-line bg-surface">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="text-body font-semibold text-ink">{title}</h2>
+          {description ? <p className="mt-0.5 text-caption text-ink-muted">{description}</p> : null}
+        </div>
+        {action}
+      </header>
+      <div className="px-5 py-5 sm:px-6">{children}</div>
+    </section>
   );
 }
 
@@ -426,7 +450,7 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
   );
 
   const className =
-    "group flex h-full flex-col overflow-hidden rounded-control border border-line bg-surface shadow-card transition-shadow hover:shadow-card-hover";
+    "group flex h-full flex-col overflow-hidden rounded-control border border-line bg-surface transition-colors hover:border-navy/30";
 
   if (href) {
     return (

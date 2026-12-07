@@ -54,9 +54,9 @@ const SELL_TOOLS: {
   {
     href: "/sell/list",
     tag: "Free listing",
-    title: "List your property",
-    body: "Sale, rental or assignment. Submit it in minutes; our team reviews it before buyers see it.",
-    cta: "Start my listing",
+    title: "List your assignment",
+    body: "Selling a pre-construction contract? Submit it in minutes; our team reviews it before buyers see it.",
+    cta: "List my assignment",
     icon: (
       <path
         d="M6 3.5h6l3.5 3.5v9.5H6zM12 3.5V7h3.5M8.5 10.5h4.5M8.5 13.5h3"

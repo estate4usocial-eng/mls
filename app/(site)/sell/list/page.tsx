@@ -3,16 +3,13 @@ import type { Metadata } from "next";
 import { ListPropertyHero } from "@/components/sell/ListPropertyHero";
 import { ListingWizard } from "@/components/sell/ListingWizard";
 import type { ListingFormPrefs } from "@/components/sell/form";
-import type { SubmissionPurpose } from "@/lib/api/listingSubmissions";
 import { getQueryClient, getServerSession, prefetchSubmission } from "@/lib/queries/server";
 
 export const metadata: Metadata = {
-  title: "List your property",
-  description: "Submit a home for sale, a rental or a pre-construction assignment for review.",
+  title: "List your assignment",
+  description: "Submit a pre-construction assignment for review.",
   robots: { index: false, follow: true },
 };
-
-const PURPOSES = new Set<SubmissionPurpose>(["sale", "rent", "assignment"]);
 
 function firstParam(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? "";
@@ -22,12 +19,10 @@ function firstParam(value: string | string[] | undefined): string {
 function prefsFromSearch(
   params: Record<string, string | string[] | undefined>,
 ): ListingFormPrefs {
-  const purposeRaw = firstParam(params.purpose).trim().toLowerCase();
-  const purpose = PURPOSES.has(purposeRaw as SubmissionPurpose)
-    ? (purposeRaw as SubmissionPurpose)
-    : null;
+  // Only pre-construction assignments are listed here; sale and rent owners
+  // go through the market analysis enquiry on /sell instead.
   return {
-    purpose,
+    purpose: "assignment",
     address_line_1: firstParam(params.address).trim() || undefined,
     city: firstParam(params.city).trim() || undefined,
     postal_code: firstParam(params.postal).trim() || undefined,
@@ -35,8 +30,8 @@ function prefsFromSearch(
 }
 
 /**
- * /sell/list — thin server wrapper. `?id=` and `?purpose=` / address handoff
- * are read here and passed down (no client useSearchParams / Suspense).
+ * /sell/list — thin server wrapper for the assignment listing form. `?id=`
+ * and the address handoff are read here and passed down (no client useSearchParams / Suspense).
  */
 export default async function ListPropertyPage({
   searchParams,

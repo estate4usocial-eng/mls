@@ -4,22 +4,75 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Modal } from "@/components/ui/Modal";
 import { Stepper } from "@/components/ui/Stepper";
 import { PROPERTY_TYPES as LISTING_PROPERTY_TYPES } from "@/components/sell/form";
+import { PURPOSE_OPTIONS } from "@/components/sell/purposeOptions";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { formatPrice } from "@/lib/utils/format";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
 import { toast } from "@/lib/ui/toast";
 
-/** CMA = Realtor analysis. General = assignment selling enquiry. */
+/** CMA = Realtor market analysis (sale or rent). General = assignment selling enquiry. */
 export type SellEnquiryKind = "cma" | "general";
 
-const CMA_STEPS = ["Property", "Contact"];
+/** Whether the owner wants to sell the home or lease it out. */
+export type EnquiryListingType = "sale" | "rent";
+
+/** Details already known (e.g. from a home evaluation) to prefill the property step. */
+export interface EnquiryPrefill {
+  address?: string;
+  propertyType?: string;
+  beds?: string;
+  baths?: string;
+  sqft?: string;
+}
+
+/** Where the enquiry came from, recorded on the lead. */
+export interface EnquirySource {
+  page: string;
+  entry: string;
+  /** Extra lines appended to the lead message (e.g. the estimate). */
+  messageLines?: string[];
+  /** Extra keys merged into metadata.property_context. */
+  context?: Record<string, unknown>;
+}
+
+const CMA_STEPS = ["Listing type", "Property", "Contact"];
 const GENERAL_STEPS = ["Assignment", "Contact"];
 
 const PROPERTY_TYPES = ["", ...LISTING_PROPERTY_TYPES];
+
+const LISTING_TYPE_OPTIONS = PURPOSE_OPTIONS.filter(
+  (option): option is (typeof PURPOSE_OPTIONS)[number] & { value: EnquiryListingType } =>
+    option.value === "sale" || option.value === "rent",
+).map((option) => ({
+  ...option,
+  description:
+    option.value === "sale"
+      ? "Find out what your home could sell for."
+      : "Find out what your home could rent for.",
+}));
+
+const SALE_TIMELINES = ["", "As soon as possible", "Within 3 months", "3 to 6 months", "6 months or more", "Just exploring"];
+const FURNISHING = ["", "Unfurnished", "Partially furnished", "Furnished"];
+
+type PropertyState = {
+  address: string;
+  propertyType: string;
+  beds: string;
+  baths: string;
+  sqft: string;
+  price: string;
+  timeline: string;
+  furnished: string;
+  availableFrom: string;
+  condition: string;
+};
+
+type PropertyKey = keyof PropertyState;
 
 function splitName(full: string) {
   const [first = "", ...rest] = full.trim().split(/\s+/);
@@ -34,15 +87,22 @@ function parseMoney(raw: string): number | null {
 }
 
 /**
- * Stepped enquiry dialog for sell-page cards.
- * CMA: property → contact. General (assignments only): assignment details → contact.
+ * Stepped enquiry dialog used on /sell and /home-evaluation.
+ * CMA: sale or rent → property (fields follow the choice) → contact.
+ * General (assignments only): assignment details → contact.
  */
 export function SellEnquiryDialog({
   kind,
   onClose,
+  prefill,
+  source,
+  initialListingType = null,
 }: {
   kind: SellEnquiryKind;
   onClose: () => void;
+  prefill?: EnquiryPrefill;
+  source?: EnquirySource;
+  initialListingType?: EnquiryListingType | null;
 }) {
   const { user } = useAuth();
   const submitInquiry = useSubmitInquiry();
@@ -54,16 +114,27 @@ export function SellEnquiryDialog({
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [note, setNote] = useState("");
 
-  const [address, setAddress] = useState("");
-  const [propertyType, setPropertyType] = useState("");
-  const [beds, setBeds] = useState("");
-  const [baths, setBaths] = useState("");
-  const [sqft, setSqft] = useState("");
-  const [condition, setCondition] = useState("");
+  const [listingType, setListingType] = useState<EnquiryListingType | null>(initialListingType);
+  const [property, setProperty] = useState<PropertyState>({
+    address: prefill?.address ?? "",
+    propertyType: prefill?.propertyType && LISTING_PROPERTY_TYPES.includes(prefill.propertyType) ? prefill.propertyType : "",
+    beds: prefill?.beds ?? "",
+    baths: prefill?.baths ?? "",
+    sqft: prefill?.sqft ?? "",
+    price: "",
+    timeline: "",
+    furnished: "",
+    availableFrom: "",
+    condition: "",
+  });
+  const setPropertyField = (key: PropertyKey, value: string) =>
+    setProperty((current) => ({ ...current, [key]: value }));
 
   const [project, setProject] = useState("");
   const [builder, setBuilder] = useState("");
   const [unit, setUnit] = useState("");
+  const [assignmentType, setAssignmentType] = useState("");
+  const [assignmentSqft, setAssignmentSqft] = useState("");
   const [agreementDate, setAgreementDate] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [depositPaid, setDepositPaid] = useState("");
@@ -72,12 +143,24 @@ export function SellEnquiryDialog({
 
   const steps = kind === "cma" ? CMA_STEPS : GENERAL_STEPS;
   const lastStep = steps.length - 1;
+  const rent = listingType === "rent";
+
   const title =
-    kind === "cma" ? "Request a comparative market analysis" : "Sell your assignment";
+    kind === "general"
+      ? "Sell your assignment"
+      : listingType === null || step === 0
+        ? "Request a market analysis"
+        : rent
+          ? "Request a rental market analysis"
+          : "Request a comparative market analysis";
   const description =
-    kind === "cma"
-      ? "A professional Realtor will review nearby solds and follow up within one business day."
-      : "Share your pre-construction contract details and our team will follow up.";
+    kind === "general"
+      ? "Share your pre-construction contract details and our team will follow up."
+      : step === 0
+        ? "Tell us whether you plan to sell or rent out the home. A Realtor will review nearby comparables and follow up within one business day."
+        : rent
+          ? "A Realtor will review nearby leases and follow up with a rent range within one business day."
+          : "A Realtor will review nearby sales and follow up with a price range within one business day.";
 
   function validateContact(): string | null {
     return validateName(name) ?? validateEmail(email) ?? validatePhone(phone);
@@ -85,37 +168,40 @@ export function SellEnquiryDialog({
 
   function validateStep(current: number): string | null {
     if (kind === "cma") {
-      if (current === 0) {
+      if (current === 0) return listingType ? null : "Choose whether you want to sell or rent out the home.";
+      if (current === 1) {
+        const { address, beds, baths, sqft, price } = property;
         if (!address.trim()) return "Enter the property address.";
         if (beds.trim() && !Number.isFinite(Number(beds))) return "Enter a valid bedroom count.";
         if (baths.trim() && !Number.isFinite(Number(baths))) return "Enter a valid bathroom count.";
         if (sqft.trim() && (!Number.isFinite(Number(sqft)) || Number(sqft) <= 0)) {
           return "Enter a valid interior area.";
         }
+        if (price.trim() && parseMoney(price) === null) {
+          return rent ? "Enter a valid monthly rent." : "Enter a valid price.";
+        }
         return null;
       }
-      if (current === 1) return validateContact();
-      return null;
+      return validateContact();
     }
 
     if (current === 0) {
       if (!project.trim()) return "Enter the project name.";
       if (!builder.trim()) return "Enter the builder name.";
       if (!unit.trim()) return "Enter the unit / lot number.";
-      if (!propertyType.trim()) return "Choose a property type.";
+      if (!assignmentType.trim()) return "Choose a property type.";
       if (!agreementDate.trim()) return "Enter the date of agreement.";
       if (!occupancy.trim()) return "Enter the expected occupancy date.";
       if (parseMoney(originalPrice) === null) return "Enter a valid original purchase price.";
       if (parseMoney(depositPaid) === null) return "Enter a valid deposit paid to date.";
       if (parseMoney(assignmentFee) === null) return "Enter a valid assignment fee.";
-      if (sqft.trim() && (!Number.isFinite(Number(sqft)) || Number(sqft) <= 0)) {
+      if (assignmentSqft.trim() && (!Number.isFinite(Number(assignmentSqft)) || Number(assignmentSqft) <= 0)) {
         return "Enter a valid interior area.";
       }
       return null;
     }
 
-    if (current === 1) return validateContact();
-    return null;
+    return validateContact();
   }
 
   function goBack() {
@@ -132,6 +218,109 @@ export function SellEnquiryDialog({
     setStep((current) => Math.min(lastStep, current + 1));
   }
 
+  async function submitMarketAnalysis(names: { first_name: string; last_name: string }) {
+    const p = property;
+    const price = parseMoney(p.price);
+    const typeLabel = rent ? "For rent" : "For sale";
+    await submitInquiry.mutateAsync({
+      ...names,
+      email: email.trim(),
+      phone: phone.trim(),
+      intent: "sell_valuation",
+      message: [
+        rent ? "Rental market analysis request." : "Comparative market analysis request.",
+        `Listing type: ${typeLabel}`,
+        `Property: ${p.address.trim()}`,
+        p.propertyType ? `Type: ${p.propertyType}` : null,
+        p.beds ? `Beds: ${p.beds}` : null,
+        p.baths ? `Baths: ${p.baths}` : null,
+        p.sqft ? `Interior: ${p.sqft} sq ft` : null,
+        price != null ? `${rent ? "Expected rent" : "Expected price"}: ${formatPrice(price)}${rent ? "/month" : ""}` : null,
+        !rent && p.timeline ? `Timeline: ${p.timeline}` : null,
+        rent && p.furnished ? `Furnishing: ${p.furnished}` : null,
+        rent && p.availableFrom ? `Available from: ${p.availableFrom}` : null,
+        p.condition.trim() ? `Notes: ${p.condition.trim()}` : null,
+        ...(source?.messageLines ?? []),
+        note.trim() || null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      preferred_locations: "",
+      page_url: typeof window !== "undefined" ? window.location.href : undefined,
+      listing_key: "",
+      metadata_json: {
+        flow: "valuation",
+        source_page: source?.page ?? "/sell",
+        entry: source?.entry ?? "cma_card",
+        listing_type: listingType,
+        property_context: {
+          address: p.address.trim(),
+          type: p.propertyType || null,
+          beds: p.beds || null,
+          baths: p.baths || null,
+          sqft: p.sqft || null,
+          expected_price: !rent ? price : null,
+          expected_rent: rent ? price : null,
+          timeline: !rent ? p.timeline || null : null,
+          furnished: rent ? p.furnished || null : null,
+          available_from: rent ? p.availableFrom || null : null,
+          condition: p.condition.trim() || null,
+          ...(source?.context ?? {}),
+        },
+      },
+    });
+  }
+
+  async function submitAssignment(names: { first_name: string; last_name: string }) {
+    const original = parseMoney(originalPrice);
+    const deposit = parseMoney(depositPaid);
+    const fee = parseMoney(assignmentFee);
+    await submitInquiry.mutateAsync({
+      ...names,
+      email: email.trim(),
+      phone: phone.trim(),
+      intent: "sell_assignment",
+      message: [
+        "[Sell page — assignment enquiry]",
+        `Project: ${project.trim()}`,
+        builder.trim() ? `Builder: ${builder.trim()}` : null,
+        `Unit / Lot: ${unit.trim()}`,
+        assignmentType ? `Property type: ${assignmentType}` : null,
+        agreementDate.trim() ? `Date of agreement: ${agreementDate.trim()}` : null,
+        occupancy.trim() ? `Expected occupancy: ${occupancy.trim()}` : null,
+        original != null ? `Original purchase price: ${formatPrice(original)}` : null,
+        deposit != null ? `Deposit paid to date: ${formatPrice(deposit)}` : null,
+        fee != null ? `Assignment fee: ${formatPrice(fee)}` : null,
+        assignmentSqft ? `Interior area: ${assignmentSqft} sq ft` : null,
+        note.trim() ? `Message: ${note.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      preferred_locations: "",
+      page_url: typeof window !== "undefined" ? window.location.href : undefined,
+      listing_key: "",
+      metadata_json: {
+        flow: "assignment",
+        source_page: source?.page ?? "/sell",
+        entry: source?.entry ?? "general_enquiry_card",
+        purpose: "assignment",
+        property_context: {
+          project_name: project.trim(),
+          builder_name: builder.trim(),
+          unit_lot: unit.trim(),
+          property_type: assignmentType || null,
+          agreement_date: agreementDate.trim() || null,
+          expected_occupancy: occupancy.trim() || null,
+          original_purchase_price: original,
+          deposit_paid: deposit,
+          assignment_fee: fee,
+          interior_area_sqft: assignmentSqft || null,
+          message: note.trim() || null,
+        },
+      },
+    });
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const issue = validateStep(lastStep);
@@ -139,94 +328,10 @@ export function SellEnquiryDialog({
       toast.error(issue);
       return;
     }
-
     const names = splitName(name);
-    const original = parseMoney(originalPrice);
-    const deposit = parseMoney(depositPaid);
-    const fee = parseMoney(assignmentFee);
-
     try {
-      if (kind === "cma") {
-        await submitInquiry.mutateAsync({
-          ...names,
-          email: email.trim(),
-          phone: phone.trim(),
-          intent: "sell_valuation",
-          message: [
-            "Sell page — Realtor comparative market analysis request.",
-            `Property: ${address.trim()}`,
-            propertyType ? `Type: ${propertyType}` : null,
-            beds ? `Beds: ${beds}` : null,
-            baths ? `Baths: ${baths}` : null,
-            sqft ? `Interior: ${sqft} sq ft` : null,
-            condition ? `Condition: ${condition}` : null,
-            note.trim() || null,
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          preferred_locations: "",
-          page_url: typeof window !== "undefined" ? window.location.href : undefined,
-          listing_key: "",
-          metadata_json: {
-            flow: "valuation",
-            source_page: "/sell",
-            entry: "cma_card",
-            property_context: {
-              address: address.trim(),
-              type: propertyType || null,
-              beds: beds || null,
-              baths: baths || null,
-              sqft: sqft || null,
-              condition: condition || null,
-            },
-          },
-        });
-      } else {
-        await submitInquiry.mutateAsync({
-          ...names,
-          email: email.trim(),
-          phone: phone.trim(),
-          intent: "sell_assignment",
-          message: [
-            "[Sell page — assignment enquiry]",
-            `Project: ${project.trim()}`,
-            builder.trim() ? `Builder: ${builder.trim()}` : null,
-            `Unit / Lot: ${unit.trim()}`,
-            propertyType ? `Property type: ${propertyType}` : null,
-            agreementDate.trim() ? `Date of agreement: ${agreementDate.trim()}` : null,
-            occupancy.trim() ? `Expected occupancy: ${occupancy.trim()}` : null,
-            original != null ? `Original purchase price: ${formatPrice(original)}` : null,
-            deposit != null ? `Deposit paid to date: ${formatPrice(deposit)}` : null,
-            fee != null ? `Assignment fee: ${formatPrice(fee)}` : null,
-            sqft ? `Interior area: ${sqft} sq ft` : null,
-            note.trim() ? `Message: ${note.trim()}` : null,
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          preferred_locations: "",
-          page_url: typeof window !== "undefined" ? window.location.href : undefined,
-          listing_key: "",
-          metadata_json: {
-            flow: "assignment",
-            source_page: "/sell",
-            entry: "general_enquiry_card",
-            purpose: "assignment",
-            property_context: {
-              project_name: project.trim(),
-              builder_name: builder.trim(),
-              unit_lot: unit.trim(),
-              property_type: propertyType || null,
-              agreement_date: agreementDate.trim() || null,
-              expected_occupancy: occupancy.trim() || null,
-              original_purchase_price: original,
-              deposit_paid: deposit,
-              assignment_fee: fee,
-              interior_area_sqft: sqft || null,
-              message: note.trim() || null,
-            },
-          },
-        });
-      }
+      if (kind === "cma") await submitMarketAnalysis(names);
+      else await submitAssignment(names);
       toast.success("Request sent.", "A HomeAtlas advisor will follow up within one business day.");
       setDone(true);
     } catch (caught) {
@@ -281,7 +386,7 @@ export function SellEnquiryDialog({
               type="submit"
               loading={submitInquiry.isPending}
             >
-              {kind === "cma" ? "Request market analysis" : "Send enquiry"}
+              {kind === "general" ? "Send enquiry" : rent ? "Request rental analysis" : "Request market analysis"}
             </Button>
           ) : (
             <Button variant="primary" form="sell-enquiry-form" type="submit">
@@ -300,21 +405,18 @@ export function SellEnquiryDialog({
         className="space-y-5"
       >
         {kind === "cma" && step === 0 && (
-          <PropertyFields
-            address={address}
-            setAddress={setAddress}
-            propertyType={propertyType}
-            setPropertyType={setPropertyType}
-            beds={beds}
-            setBeds={setBeds}
-            baths={baths}
-            setBaths={setBaths}
-            sqft={sqft}
-            setSqft={setSqft}
-            condition={condition}
-            setCondition={setCondition}
-            autofocus
+          <OptionCardGroup
+            name="enq-listing-type"
+            label="Are you planning to sell or rent out this home?"
+            options={LISTING_TYPE_OPTIONS}
+            value={listingType}
+            onChange={setListingType}
+            columns={2}
           />
+        )}
+
+        {kind === "cma" && step === 1 && listingType && (
+          <PropertyFields listingType={listingType} value={property} onChange={setPropertyField} />
         )}
 
         {kind === "general" && step === 0 && (
@@ -325,8 +427,8 @@ export function SellEnquiryDialog({
             setBuilder={setBuilder}
             unit={unit}
             setUnit={setUnit}
-            propertyType={propertyType}
-            setPropertyType={setPropertyType}
+            propertyType={assignmentType}
+            setPropertyType={setAssignmentType}
             agreementDate={agreementDate}
             setAgreementDate={setAgreementDate}
             occupancy={occupancy}
@@ -337,14 +439,14 @@ export function SellEnquiryDialog({
             setDepositPaid={setDepositPaid}
             assignmentFee={assignmentFee}
             setAssignmentFee={setAssignmentFee}
-            sqft={sqft}
-            setSqft={setSqft}
+            sqft={assignmentSqft}
+            setSqft={setAssignmentSqft}
             note={note}
             setNote={setNote}
           />
         )}
 
-        {step === 1 && (
+        {step === lastStep && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Full name" htmlFor="enq-name" required>
               <Input
@@ -375,7 +477,7 @@ export function SellEnquiryDialog({
                   id="enq-note"
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  placeholder="Best time to call, timeline, questions"
+                  placeholder="Best time to call, questions"
                 />
               </Field>
             )}
@@ -386,59 +488,32 @@ export function SellEnquiryDialog({
   );
 }
 
+/** Property step: shared basics, then sale-only or rent-only fields. */
 function PropertyFields({
-  address,
-  setAddress,
-  propertyType,
-  setPropertyType,
-  beds,
-  setBeds,
-  baths,
-  setBaths,
-  sqft,
-  setSqft,
-  condition,
-  setCondition,
-  askingPrice,
-  setAskingPrice,
-  askingLabel,
-  autofocus,
+  listingType,
+  value,
+  onChange,
 }: {
-  address: string;
-  setAddress: (value: string) => void;
-  propertyType: string;
-  setPropertyType: (value: string) => void;
-  beds: string;
-  setBeds: (value: string) => void;
-  baths: string;
-  setBaths: (value: string) => void;
-  sqft: string;
-  setSqft: (value: string) => void;
-  condition: string;
-  setCondition: (value: string) => void;
-  askingPrice?: string;
-  setAskingPrice?: (value: string) => void;
-  askingLabel?: string;
-  autofocus?: boolean;
+  listingType: EnquiryListingType;
+  value: PropertyState;
+  onChange: (key: PropertyKey, value: string) => void;
 }) {
+  const rent = listingType === "rent";
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      <Field label="Property address" htmlFor="enq-address" required className="sm:col-span-2">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5">
+      <Field label="Property address" htmlFor="enq-address" required className="col-span-2">
         <Input
           id="enq-address"
-          data-autofocus={autofocus || undefined}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
+          data-autofocus
+          value={value.address}
+          onChange={(event) => onChange("address", event.target.value)}
           placeholder="Street, city, postal code"
+          autoComplete="street-address"
           required
         />
       </Field>
-      <Field label="Property type" htmlFor="enq-type">
-        <Select
-          id="enq-type"
-          value={propertyType}
-          onChange={(event) => setPropertyType(event.target.value)}
-        >
+      <Field label="Property type" htmlFor="enq-type" className="col-span-2 sm:col-span-1">
+        <Select id="enq-type" value={value.propertyType} onChange={(event) => onChange("propertyType", event.target.value)}>
           {PROPERTY_TYPES.map((type) => (
             <option key={type || "any"} value={type}>
               {type || "Select type"}
@@ -446,12 +521,12 @@ function PropertyFields({
           ))}
         </Select>
       </Field>
-      <Field label="Approx. interior (sq ft)" htmlFor="enq-sqft">
+      <Field label="Approx. interior (sq ft)" htmlFor="enq-sqft" className="col-span-2 sm:col-span-1">
         <Input
           id="enq-sqft"
           inputMode="numeric"
-          value={sqft}
-          onChange={(event) => setSqft(event.target.value.replace(/[^0-9]/g, ""))}
+          value={value.sqft}
+          onChange={(event) => onChange("sqft", event.target.value.replace(/[^0-9]/g, ""))}
           placeholder="e.g. 1800"
         />
       </Field>
@@ -459,8 +534,8 @@ function PropertyFields({
         <Input
           id="enq-beds"
           inputMode="decimal"
-          value={beds}
-          onChange={(event) => setBeds(event.target.value)}
+          value={value.beds}
+          onChange={(event) => onChange("beds", event.target.value)}
           placeholder="e.g. 3"
         />
       </Field>
@@ -468,28 +543,74 @@ function PropertyFields({
         <Input
           id="enq-baths"
           inputMode="decimal"
-          value={baths}
-          onChange={(event) => setBaths(event.target.value)}
+          value={value.baths}
+          onChange={(event) => onChange("baths", event.target.value)}
           placeholder="e.g. 2"
         />
       </Field>
-      {setAskingPrice && askingPrice !== undefined && (
-        <Field label={askingLabel ?? "Asking price"} htmlFor="enq-asking" className="sm:col-span-2">
-          <Input
-            id="enq-asking"
-            inputMode="decimal"
-            value={askingPrice}
-            onChange={(event) => setAskingPrice(event.target.value)}
-            placeholder="$"
-          />
-        </Field>
+
+      {rent ? (
+        <>
+          <Field label="Expected monthly rent (optional)" htmlFor="enq-price" className="col-span-2 sm:col-span-1">
+            <Input
+              id="enq-price"
+              inputMode="decimal"
+              value={value.price}
+              onChange={(event) => onChange("price", event.target.value)}
+              placeholder="$ per month"
+            />
+          </Field>
+          <Field label="Furnishing" htmlFor="enq-furnished" className="col-span-2 sm:col-span-1">
+            <Select id="enq-furnished" value={value.furnished} onChange={(event) => onChange("furnished", event.target.value)}>
+              {FURNISHING.map((option) => (
+                <option key={option || "none"} value={option}>
+                  {option || "Select"}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Available from" htmlFor="enq-available" className="col-span-2">
+            <Input
+              id="enq-available"
+              type="date"
+              value={value.availableFrom}
+              onChange={(event) => onChange("availableFrom", event.target.value)}
+            />
+          </Field>
+        </>
+      ) : (
+        <>
+          <Field label="Price you have in mind (optional)" htmlFor="enq-price" className="col-span-2 sm:col-span-1">
+            <Input
+              id="enq-price"
+              inputMode="decimal"
+              value={value.price}
+              onChange={(event) => onChange("price", event.target.value)}
+              placeholder="$"
+            />
+          </Field>
+          <Field label="When do you plan to sell?" htmlFor="enq-timeline" className="col-span-2 sm:col-span-1">
+            <Select id="enq-timeline" value={value.timeline} onChange={(event) => onChange("timeline", event.target.value)}>
+              {SALE_TIMELINES.map((option) => (
+                <option key={option || "none"} value={option}>
+                  {option || "Select timeline"}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
       )}
-      <Field label="Condition / notes" htmlFor="enq-condition" className="sm:col-span-2">
+
+      <Field label={rent ? "Notes for the Realtor" : "Condition / notes"} htmlFor="enq-condition" className="col-span-2">
         <Input
           id="enq-condition"
-          value={condition}
-          onChange={(event) => setCondition(event.target.value)}
-          placeholder="Renovations, timing, anything an advisor should know"
+          value={value.condition}
+          onChange={(event) => onChange("condition", event.target.value)}
+          placeholder={
+            rent
+              ? "Parking, utilities, pets, anything a tenant would ask about"
+              : "Renovations, upgrades, anything an advisor should know"
+          }
         />
       </Field>
     </div>

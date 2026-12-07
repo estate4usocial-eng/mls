@@ -51,22 +51,25 @@ export function DetailsStep({ form, errors, set }: StepProps) {
     <div className="space-y-4">
       <ListCard
         title="Listing basics"
-        description="What you're listing and who is submitting it."
+        description={assignment ? "Who is submitting this assignment." : "What you're listing and who is submitting it."}
       >
-        <div>
-          <OptionCardGroup
-            name="purpose"
-            label="What are you listing?"
-            options={PURPOSE_OPTIONS}
-            value={form.purpose}
-            onChange={(value) => set("purpose", value)}
-          />
-          {errors.purpose && (
-            <p className="mt-1.5 h-5 text-caption text-negative" role="alert">
-              {errors.purpose}
-            </p>
-          )}
-        </div>
+        {/* Assignments are the only new listing type; older sale or rent drafts keep the choice. */}
+        {!assignment && (
+          <div>
+            <OptionCardGroup
+              name="purpose"
+              label="What are you listing?"
+              options={PURPOSE_OPTIONS}
+              value={form.purpose}
+              onChange={(value) => set("purpose", value)}
+            />
+            {errors.purpose && (
+              <p className="mt-1.5 h-5 text-caption text-negative" role="alert">
+                {errors.purpose}
+              </p>
+            )}
+          </div>
+        )}
 
         <div>
           <OptionCardGroup

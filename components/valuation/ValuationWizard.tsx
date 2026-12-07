@@ -2,13 +2,18 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { CallMeLeadForm } from "@/components/sell/CallMeLeadForm";
+import { SellEnquiryDialog } from "@/components/sell/SellEnquiryDialog";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
-import { Button, LinkButton } from "@/components/ui/Button";
-import { AvmReport, confidenceHint, confidenceLabel, Stars } from "@/components/valuation/AvmReport";
+import { Button } from "@/components/ui/Button";
+import {
+  AvmReport,
+  confidenceHint,
+  confidenceLabel,
+  ReportSection,
+} from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
 import { Input, NumericInput } from "@/components/ui/Field";
-import { Badge, Eyebrow } from "@/components/ui/Badge";
+import { Eyebrow } from "@/components/ui/Badge";
 import { formatDate, formatPrice, formatPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { AUTOCOMPLETE_MIN_CHARS } from "@/lib/api/valuation";
@@ -856,115 +861,6 @@ function friendlyEstimateMessage(message: string | null | undefined): string {
   return message;
 }
 
-function listHrefFromSubject(subject: ValuationSubject | null): string {
-  const params = new URLSearchParams({ purpose: "sale" });
-  if (subject?.address) params.set("address", subject.address);
-  if (subject?.city) params.set("city", subject.city);
-  if (subject?.postalCode) params.set("postal", subject.postalCode);
-  return `/sell/list?${params.toString()}`;
-}
-
-function NextStepsPanel({
-  listHref,
-  showAdvisor,
-  onShowAdvisor,
-  onHideAdvisor,
-  address,
-  subject,
-  result,
-  recovery = false,
-}: {
-  listHref: string;
-  showAdvisor: boolean;
-  onShowAdvisor: () => void;
-  onHideAdvisor: () => void;
-  address: string;
-  subject: ValuationSubject | null;
-  result: ValuationResult;
-  /** Estimate failed — lead with advisor review. */
-  recovery?: boolean;
-}) {
-  if (showAdvisor) {
-    return (
-      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-        <CallMeLeadForm
-          bare
-          intent="sell_valuation"
-          sourcePage="/home-evaluation"
-          headline="Request a free advisor review"
-          blurb="An advisor will review nearby solds and follow up with a firmer number within one business day."
-          submitLabel="Request advisor review"
-          messageLines={[
-            "Home evaluation — advisor review request.",
-            address ? `Property: ${address}` : null,
-            result.market > 0 ? `Estimate mid: ${formatPrice(result.market)}` : null,
-            result.market > 0
-              ? `Estimate range: ${formatPrice(result.low)} – ${formatPrice(result.high)}`
-              : null,
-          ].filter(Boolean) as string[]}
-          metadata={{
-            property_context: {
-              address: address || null,
-              city: subject?.city || null,
-              postal_code: subject?.postalCode || null,
-              estimate_market: result.market > 0 ? result.market : null,
-              estimate_low: result.market > 0 ? result.low : null,
-              estimate_high: result.market > 0 ? result.high : null,
-            },
-          }}
-          onCancel={onHideAdvisor}
-        />
-      </div>
-    );
-  }
-
-  if (recovery) {
-    return (
-      <div className="rounded-surface border border-line bg-surface p-6 md:p-8">
-        <h3 className="text-h3 text-ink">Get help from an advisor</h3>
-        <p className="mt-1.5 max-w-xl text-small text-ink-muted">
-          An advisor can still review this property and call you with a professional opinion.
-        </p>
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <Button variant="primary" onClick={onShowAdvisor}>
-            Request a free advisor review
-          </Button>
-          <LinkButton href={listHref} variant="secondary">
-            Start a listing anyway
-          </LinkButton>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-5 rounded-surface bg-navy p-6 text-white shadow-card md:flex-row md:items-center md:justify-between md:p-8">
-      <div className="max-w-xl">
-        <h3 className="text-h3 text-white">Want a firmer number?</h3>
-        <p className="mt-1.5 text-small text-white/75">
-          An advisor can walk through this estimate with you, or help you list when you&apos;re ready.
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-        <button
-          type="button"
-          onClick={onShowAdvisor}
-          className="inline-flex h-11 items-center justify-center rounded-control bg-gold px-5 text-small font-semibold text-ink transition-colors hover:bg-gold-deep hover:text-white"
-        >
-          Request a free advisor review
-        </button>
-        <LinkButton
-          href={listHref}
-          variant="secondary"
-          className="border-white/30 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white"
-        >
-          Start listing
-        </LinkButton>
-      </div>
-    </div>
-  );
-}
-
 function ResultCard({
   result,
   subject,
@@ -975,36 +871,52 @@ function ResultCard({
   onRestart: () => void;
 }) {
   const { user } = useAuth();
-  const [showAdvisor, setShowAdvisor] = useState(false);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
   const soldLocked = !user || result.soldLocked;
   const address = subject?.address ?? "";
-  const place = [subject?.city, subject?.postalCode].filter(Boolean).join(", ");
-  const listHref = listHrefFromSubject(subject);
+  const meta = [[subject?.city, subject?.postalCode].filter(Boolean).join(", "), subject?.propertySubType]
+    .filter(Boolean)
+    .join(" · ");
+  const hasEstimate = result.market > 0;
 
-  const nextSteps = (recovery = false) => (
-    <NextStepsPanel
-      listHref={listHref}
-      showAdvisor={showAdvisor}
-      onShowAdvisor={() => setShowAdvisor(true)}
-      onHideAdvisor={() => setShowAdvisor(false)}
-      address={address}
-      subject={subject}
-      result={result}
-      recovery={recovery}
+  const enquiry = enquiryOpen ? (
+    <SellEnquiryDialog
+      kind="cma"
+      onClose={() => setEnquiryOpen(false)}
+      prefill={{
+        address: [subject?.address, subject?.city, subject?.postalCode].filter(Boolean).join(", "),
+        propertyType: subject?.propertySubType ?? undefined,
+        beds: subject?.bedroomsTotal != null ? String(subject.bedroomsTotal) : undefined,
+        baths: subject?.bathroomsTotal != null ? String(subject.bathroomsTotal) : undefined,
+        sqft: subject?.livingArea != null ? String(Math.round(subject.livingArea)) : undefined,
+      }}
+      source={{
+        page: "/home-evaluation",
+        entry: "evaluation_report",
+        messageLines: hasEstimate
+          ? [
+              `Home evaluation estimate: ${formatPrice(result.market)}`,
+              `Estimate range: ${formatPrice(result.low)} – ${formatPrice(result.high)}`,
+            ]
+          : ["Home evaluation: no automated estimate available."],
+        context: {
+          city: subject?.city || null,
+          postal_code: subject?.postalCode || null,
+          estimate_market: hasEstimate ? result.market : null,
+          estimate_low: hasEstimate ? result.low : null,
+          estimate_high: hasEstimate ? result.high : null,
+        },
+      }}
     />
-  );
+  ) : null;
 
   const header = (
     <section className="border-b border-line bg-surface">
-      <div className="container-page flex flex-col gap-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:py-6">
+      <div className="container-page flex flex-col gap-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:py-7">
         <div className="min-w-0">
-          <Eyebrow>Home evaluation report</Eyebrow>
-          <h1 className="mt-1.5 break-words text-h2 text-ink sm:text-h1">{address || "Your home"}</h1>
-          {place || subject?.propertySubType ? (
-            <p className="mt-1 text-small text-ink-muted">
-              {[place, subject?.propertySubType].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
+          <p className="text-caption font-medium text-ink-muted">Home evaluation report</p>
+          <h1 className="mt-1 break-words text-h2 text-ink sm:text-h1">{address || "Your home"}</h1>
+          {meta ? <p className="mt-1 text-small text-ink-muted">{meta}</p> : null}
         </div>
         <Button variant="secondary" size="sm" onClick={onRestart} className="self-start sm:self-auto">
           Evaluate another home
@@ -1013,25 +925,24 @@ function ResultCard({
     </section>
   );
 
+  const advisor = <AdvisorPanel onRequest={() => setEnquiryOpen(true)} />;
+
   // A zero market value means every fallback (sold, proxy, active, trend) failed.
-  if (result.market <= 0) {
+  if (!hasEstimate) {
     return (
       <>
+        {enquiry}
         {header}
         <section className="bg-surface-alt py-8 sm:py-12">
-          <div className="container-page">
-            <div className="mx-auto max-w-2xl space-y-5">
-              <div className="rounded-surface border border-line bg-surface p-6 shadow-card md:p-8">
-                <h2 className="text-h2 text-ink">We can&rsquo;t estimate this home yet</h2>
-                <p className="mt-2 text-small text-ink-muted">{friendlyEstimateMessage(result.message)}</p>
-                <div className="mt-5">
-                  <Button variant="secondary" onClick={onRestart}>
-                    Try another address
-                  </Button>
-                </div>
-              </div>
-              {nextSteps(true)}
+          <div className="container-page grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="rounded-surface border border-line bg-surface p-6 sm:p-8">
+              <h2 className="text-h3 text-ink">We can&rsquo;t estimate this home yet</h2>
+              <p className="mt-2 max-w-xl text-small text-ink-muted">{friendlyEstimateMessage(result.message)}</p>
+              <Button variant="secondary" onClick={onRestart} className="mt-5">
+                Try another address
+              </Button>
             </div>
+            {advisor}
           </div>
         </section>
       </>
@@ -1052,48 +963,53 @@ function ResultCard({
         : "30-day trend";
   const hasTrendChart =
     result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month).length >= 2;
-  const showTrendPanel = soldLocked || hasTrendChart;
 
   return (
     <>
+      {enquiry}
       {header}
-      <section className="bg-surface-alt py-6 sm:py-10">
-        <div className="container-page space-y-6 lg:space-y-8">
-          <div className={cn("grid gap-6", showTrendPanel && "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]")}>
-            <ValueCard result={result} trendPct={trendPct} trendLabel={trendLabel} />
+      <div className="bg-surface-alt py-6 sm:py-8 lg:py-10">
+        <div className="container-page grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-6">
+            <ValueSummary result={result} trendPct={trendPct} trendLabel={trendLabel} />
+
+            <div className="lg:hidden">{advisor}</div>
 
             {soldLocked ? (
-              <SoldLockedEmptyState
-                title="Sign in to view local sold trends"
-                description="Median sold prices for nearby homes are available after you sign in."
-              />
+              <ReportSection title="Local sold trend">
+                <SoldLockedEmptyState
+                  className="!border-0 !px-0 !py-6 !shadow-none"
+                  title="Sign in to view local sold trends"
+                  description="Median sold prices for similar homes nearby are available with a free account."
+                />
+              </ReportSection>
             ) : hasTrendChart ? (
-              <div className="rounded-surface border border-line bg-surface p-5 shadow-card sm:p-8">
-                <h2 className="text-h3 text-ink">Local sold trend</h2>
-                <p className="mt-1 text-caption text-ink-muted">
-                  Median sold price for similar homes nearby, month by month.
-                </p>
+              <ReportSection
+                title="Local sold trend"
+                description="Median sold price for similar homes nearby, month by month."
+              >
                 <SoldTrendChart points={result.trendSeries} trendPct={trendPct} trendLabel={trendLabel} />
-              </div>
+              </ReportSection>
             ) : null}
+
+            <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
+
+            <p className="text-caption leading-relaxed text-ink-subtle">
+              This automated estimate blends recent sold comparables and local sold-market trends
+              {result.ai.used ? ", plus AI adjustments" : ""}. It is not a formal appraisal or an offer
+              to purchase. Data is provided for consumers&rsquo; personal, non-commercial use.
+            </p>
           </div>
 
-          {nextSteps()}
-
-          <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
-
-          <p className="max-w-3xl border-t border-line pt-6 text-caption text-ink-subtle">
-            This automated estimate blends recent sold comparables, local sold-market trends and AI
-            adjustments. It is not a formal appraisal or an offer to purchase.
-          </p>
+          <aside className="hidden lg:sticky lg:top-28 lg:block">{advisor}</aside>
         </div>
-      </section>
+      </div>
     </>
   );
 }
 
-/** Headline value, where it sits in the likely range, and how far to trust it. */
-function ValueCard({
+/** Report headline: the estimate, where it sits in the range, and the key figures. */
+function ValueSummary({
   result,
   trendPct,
   trendLabel,
@@ -1103,80 +1019,143 @@ function ValueCard({
   trendLabel: string;
 }) {
   const span = result.high - result.low;
-  // Marker position along the range; the middle when the range is degenerate.
   const position = span > 0 ? Math.min(100, Math.max(0, ((result.market - result.low) / span) * 100)) : 50;
-  const confidence = confidenceLabel(result);
+
+  const figures: Array<{ label: string; value: ReactNode; note?: string }> = [
+    {
+      label: "Confidence",
+      value: (
+        <span className="flex items-center gap-2">
+          <ConfidenceMeter stars={result.confidenceStars} />
+          <span className="capitalize">{confidenceLabel(result)}</span>
+        </span>
+      ),
+      note: confidenceHint(result),
+    },
+  ];
+  if (result.quickSaleLow > 0 || result.quickSaleHigh > 0) {
+    figures.push({
+      label: "Faster-sale price",
+      value: `${formatPrice(result.quickSaleLow)} – ${formatPrice(result.quickSaleHigh)}`,
+      note: "A quicker close usually means pricing toward the low end.",
+    });
+  }
+  if (trendPct !== 0) {
+    figures.push({
+      label: trendLabel.charAt(0).toUpperCase() + trendLabel.slice(1),
+      value: (
+        <span className={trendPct > 0 ? "text-positive" : "text-negative"}>{formatPercent(trendPct)}</span>
+      ),
+      note: "Change in the median sold price of similar homes nearby.",
+    });
+  }
+  if (result.valuationDate) {
+    figures.push({ label: "Valuation date", value: formatDate(result.valuationDate) });
+  }
+
+  const notes = [
+    result.ai.used && result.ai.suggested != null
+      ? `AI review suggested ${formatPrice(result.ai.suggested)}${result.ai.rationale ? `: ${result.ai.rationale}` : "."}`
+      : null,
+    result.beta ? "This estimate comes from a model still in beta." : null,
+  ].filter(Boolean) as string[];
 
   return (
-    <div className="rounded-surface border border-line bg-surface p-5 shadow-card sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <Eyebrow>Estimated market value</Eyebrow>
-        {result.valuationDate ? (
-          <p className="text-caption text-ink-subtle">As of {formatDate(result.valuationDate)}</p>
-        ) : null}
-      </div>
-      <p className="mt-3 text-[2.5rem] font-semibold leading-none tracking-tight text-ink sm:text-[3.25rem]">
-        {formatPrice(result.market)}
-      </p>
-
-      <div className="mt-6" aria-label={`Likely range ${formatPrice(result.low)} to ${formatPrice(result.high)}`} role="group">
-        <div className="relative h-2 rounded-full bg-navy-tint">
-          <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gradient-to-r from-navy/25 via-navy/60 to-navy/25" />
-          <span
-            className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-navy shadow-card"
-            style={{ left: `${position}%` }}
-            aria-hidden="true"
-          />
-        </div>
-        <div className="mt-2 flex justify-between gap-3 text-caption">
-          <span>
-            <span className="block text-ink-subtle">Low</span>
-            <span className="font-semibold text-ink">{formatPrice(result.low)}</span>
-          </span>
-          <span className="text-right">
-            <span className="block text-ink-subtle">High</span>
-            <span className="font-semibold text-ink">{formatPrice(result.high)}</span>
-          </span>
-        </div>
-      </div>
-
-      <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+    <section aria-labelledby="val-summary-title" className="overflow-hidden rounded-surface border border-line bg-surface">
+      <div className="grid gap-6 px-5 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-end md:gap-10 lg:px-8 lg:py-8">
         <div>
-          <dt className="text-caption text-ink-subtle">Confidence</dt>
-          <dd className="mt-1 flex flex-wrap items-center gap-2 text-small font-semibold capitalize text-ink">
-            <Stars count={result.confidenceStars} />
-            {confidence}
-          </dd>
-          <dd className="mt-1 text-caption text-ink-muted">{confidenceHint(result)}</dd>
+          <h2 id="val-summary-title" className="text-small font-medium text-ink-muted">
+            Estimated market value
+          </h2>
+          <p className="mt-2 text-[2.25rem] font-semibold leading-none tracking-tight text-ink tabular-nums sm:text-[2.75rem]">
+            {formatPrice(result.market)}
+          </p>
         </div>
-        {result.quickSaleLow > 0 || result.quickSaleHigh > 0 ? (
-          <div>
-            <dt className="text-caption text-ink-subtle">Faster-sale price</dt>
-            <dd className="mt-1 text-small font-semibold text-ink">
-              {formatPrice(result.quickSaleLow)} – {formatPrice(result.quickSaleHigh)}
-            </dd>
-            <dd className="mt-1 text-caption text-ink-muted">A quicker close usually means pricing toward the low end.</dd>
+
+        <div aria-label={`Likely range ${formatPrice(result.low)} to ${formatPrice(result.high)}`} role="group">
+          <p className="text-caption font-medium text-ink-muted">Likely selling range</p>
+          <div className="relative mt-3 h-1.5 rounded-full bg-navy/15">
+            <span
+              className="absolute -top-1.5 h-[18px] w-0.5 -translate-x-1/2 rounded-full bg-navy"
+              style={{ left: `${position}%` }}
+              aria-hidden="true"
+            />
           </div>
-        ) : null}
+          <div className="mt-2 flex justify-between gap-3 text-small font-semibold tabular-nums text-ink">
+            <span>{formatPrice(result.low)}</span>
+            <span>{formatPrice(result.high)}</span>
+          </div>
+        </div>
+      </div>
+
+      <dl
+        className="grid grid-cols-1 gap-px border-t border-line bg-line sm:grid-cols-2 lg:grid-cols-[repeat(var(--figures),minmax(0,1fr))]"
+        style={{ "--figures": figures.length } as React.CSSProperties}
+      >
+        {figures.map((figure, index) => (
+          <div
+            key={figure.label}
+            className={cn(
+              "bg-surface px-5 py-4 sm:px-6",
+              figures.length % 2 === 1 && index === figures.length - 1 && "sm:col-span-2 lg:col-span-1",
+            )}
+          >
+            <dt className="text-caption text-ink-muted">{figure.label}</dt>
+            <dd className="mt-1 text-small font-semibold text-ink">{figure.value}</dd>
+            {figure.note ? <dd className="mt-1 text-caption text-ink-subtle">{figure.note}</dd> : null}
+          </div>
+        ))}
       </dl>
 
-      {result.ai.used && result.ai.suggested != null && (
-        <p className="mt-5 rounded-control bg-surface-alt px-4 py-3 text-caption text-ink-soft">
-          <span className="font-semibold text-ink">AI suggested {formatPrice(result.ai.suggested)}.</span>
-          {result.ai.rationale ? ` ${result.ai.rationale}` : ""}
-        </p>
-      )}
+      {notes.length > 0 ? (
+        <div className="border-t border-line bg-surface-alt/60 px-5 py-3 text-caption text-ink-muted sm:px-6">
+          {notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        {result.beta && <Badge tone="warm">Beta model</Badge>}
-        {result.ai.used && <Badge tone="neutral">Comparables + AI</Badge>}
-        {trendPct !== 0 && (
-          <Badge tone={trendPct > 0 ? "positive" : "negative"}>
-            {trendLabel} {formatPercent(trendPct)}
-          </Badge>
+/** Five short bars instead of stars: reads as a measure, not a review. */
+function ConfidenceMeter({ stars }: { stars: number }) {
+  const filled = Math.max(0, Math.min(5, Math.round(stars)));
+  return (
+    <span className="flex gap-0.5" role="img" aria-label={`${filled} of 5`}>
+      {Array.from({ length: 5 }, (_, index) => (
+        <span
+          key={index}
+          className={cn("h-2 w-3.5 rounded-[2px]", index < filled ? "bg-navy" : "bg-line")}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Advisor call to action: opens the sale or rent market analysis enquiry. */
+function AdvisorPanel({ onRequest }: { onRequest: () => void }) {
+  return (
+    <div className="rounded-surface border border-line bg-surface p-5 sm:p-6">
+      <h2 className="text-body font-semibold text-ink">Get a Realtor&rsquo;s opinion</h2>
+      <p className="mt-1.5 text-small text-ink-muted">
+        An automated estimate can&rsquo;t see your upgrades or the condition of your home. A local
+        Realtor can, and will give you a firmer price, or a rent range if you plan to lease.
+      </p>
+      <ul className="mt-4 space-y-2 text-small text-ink-soft">
+        {["For selling or renting out", "Reviewed by a licensed Realtor", "Reply within one business day"].map(
+          (item) => (
+            <li key={item} className="flex items-center gap-2">
+              <CheckIcon className="shrink-0 text-navy" />
+              {item}
+            </li>
+          ),
         )}
-      </div>
-
+      </ul>
+      <Button variant="primary" block className="mt-5" onClick={onRequest}>
+        Request a market analysis
+      </Button>
+      <p className="mt-2.5 text-center text-caption text-ink-subtle">Free, with no obligation to list.</p>
     </div>
   );
 }

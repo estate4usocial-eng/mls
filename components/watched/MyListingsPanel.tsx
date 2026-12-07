@@ -77,8 +77,8 @@ export function MyListingsPanel() {
     return (
       <EmptyState
         title="No listings yet"
-        description="List a home for sale or rent, or a pre-construction assignment. Our team reviews every submission before it goes live."
-        action={{ label: "List your property", href: "/sell/list" }}
+        description="List a pre-construction assignment. Our team reviews every submission before it goes live."
+        action={{ label: "List your assignment", href: "/sell/list" }}
       />
     );
   }
@@ -90,7 +90,7 @@ export function MyListingsPanel() {
           {query.data.length} {query.data.length === 1 ? "submission" : "submissions"}
         </p>
         <LinkButton href="/sell/list" variant="secondary" size="sm">
-          New listing
+          New assignment
         </LinkButton>
       </div>
 

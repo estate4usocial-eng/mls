@@ -45,7 +45,7 @@ export default async function HtmlSitemapPage() {
   const sell: LinkItem[] = [
     { label: "Home evaluation", href: "/home-evaluation" },
     { label: "Sell with us", href: "/sell" },
-    { label: "List your property or assignment", href: "/sell/list" },
+    { label: "List your assignment", href: "/sell/list" },
   ];
 
   return (
