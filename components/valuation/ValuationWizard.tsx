@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SellEnquiryDialog } from "@/components/sell/SellEnquiryDialog";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
@@ -12,6 +12,12 @@ import {
   ReportSection,
 } from "@/components/valuation/AvmReport";
 import { SoldTrendChart } from "@/components/valuation/SoldTrendChart";
+import {
+  clearReport,
+  readReport,
+  saveReport,
+  subscribeReport,
+} from "@/components/valuation/reportStore";
 import { Input, NumericInput } from "@/components/ui/Field";
 import { Eyebrow } from "@/components/ui/Badge";
 import { formatDate, formatPrice, formatPercent } from "@/lib/utils/format";
@@ -53,7 +59,9 @@ function parseRequiredNumber(
  */
 export function ValuationWizard() {
   const [subject, setSubject] = useState<ValuationSubject | null>(null);
-  const [result, setResult] = useState<ValuationResult | null>(null);
+  // The report lives in sessionStorage so it survives leaving the page and coming back.
+  const stored = useSyncExternalStore(subscribeReport, readReport, () => null);
+  const result = stored?.result ?? null;
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const lookup = useValuationLookup();
   const estimate = useValuationEstimate();
@@ -61,7 +69,7 @@ export function ValuationWizard() {
 
   function handleSelectAddress(suggestion: AddressSuggestion) {
     estimate.reset();
-    setResult(null);
+    clearReport();
     setFieldErrors({});
     lookup.mutate(suggestion, {
       onSuccess: async (data) => {
@@ -158,7 +166,7 @@ export function ValuationWizard() {
       },
       {
         onSuccess: (estimated) => {
-          setResult(estimated);
+          saveReport(subject, estimated);
           window.scrollTo({ top: 0 });
           toast.success("Estimate ready.");
         },
@@ -184,9 +192,9 @@ export function ValuationWizard() {
     return (
       <ResultCard
         result={result}
-        subject={subject}
+        subject={stored?.subject ?? subject}
         onRestart={() => {
-          setResult(null);
+          clearReport();
           setSubject(null);
           setFieldErrors({});
         }}

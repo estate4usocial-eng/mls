@@ -28,9 +28,24 @@ function AddressCell({ column }: { column: Column }) {
   return (
     <Link
       href={href}
+      target="_blank"
+      rel="noopener noreferrer"
       className="font-medium text-navy underline decoration-navy/30 underline-offset-2 transition-colors hover:decoration-navy"
     >
       {address}
+      <svg
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="ml-1 inline-block size-3 align-[-1px] opacity-70"
+      >
+        <path d="M9 3h4v4M13 3 7.5 8.5M12 9.5V13H3V4h3.5" />
+      </svg>
+      <span className="sr-only"> (opens in a new tab)</span>
     </Link>
   );
 }
@@ -454,8 +469,9 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
 
   if (href) {
     return (
-      <Link href={href} className={className}>
+      <Link href={href} target="_blank" rel="noopener noreferrer" className={className}>
         {body}
+        <span className="sr-only"> (opens in a new tab)</span>
       </Link>
     );
   }
