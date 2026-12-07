@@ -154,6 +154,8 @@ type CompanyView = {
   title: string;
   email: string;
   brokerage: string;
+  brokerageLogoUrl: string;
+  brokerageLogoAlt: string;
   phones: Array<{ label: string; display: string }>;
   address: string;
   mapUrl: string;
@@ -187,6 +189,10 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
     email: typeof contact?.email === "string" ? contact.email : COMPANY_CONTACT.email,
     brokerage: typeof contact?.brokerage === "string" ? contact.brokerage : COMPANY_CONTACT.brokerage,
+    brokerageLogoUrl:
+      typeof contact?.brokerageLogoUrl === "string" ? contact.brokerageLogoUrl : COMPANY_CONTACT.brokerageLogoUrl,
+    brokerageLogoAlt:
+      typeof contact?.brokerageLogoAlt === "string" ? contact.brokerageLogoAlt : COMPANY_CONTACT.brokerageLogoAlt,
     phones,
     address: typeof contact?.address === "string" ? contact.address : COMPANY_CONTACT.address,
     mapUrl: typeof contact?.mapUrl === "string" ? contact.mapUrl : COMPANY_CONTACT.mapUrl,
@@ -214,6 +220,8 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
       title: view.title,
       email: view.email,
       brokerage: view.brokerage,
+      brokerageLogoUrl: view.brokerageLogoUrl.trim(),
+      brokerageLogoAlt: view.brokerageLogoAlt,
       phones,
       address: view.address,
       mapUrl: view.mapUrl.trim(),
@@ -241,6 +249,8 @@ function companyMatches(chrome: ChromeDocument, view: CompanyView) {
     (contact?.title ?? "") === view.title &&
     (contact?.email ?? "") === view.email &&
     (contact?.brokerage ?? "") === view.brokerage &&
+    (contact?.brokerageLogoUrl ?? "") === view.brokerageLogoUrl.trim() &&
+    (contact?.brokerageLogoAlt ?? "") === view.brokerageLogoAlt &&
     (contact?.address ?? "") === view.address &&
     (contact?.mapUrl ?? "") === view.mapUrl.trim() &&
     savedPhones.length === next.contact.phones!.length &&
@@ -255,7 +265,7 @@ export function SocialsContactEditor() {
     <DocumentEditor
       siteKey="chrome"
       title="Socials and contact"
-      lede="Manage social profiles and the agent, brokerage and office details shown in the site footer. Save draft, preview, then publish."
+      lede="Manage social profiles and the agent, brokerage logo and office details shown in the site footer. Save draft, preview, then publish."
       validate={validateChrome}
       previewOf={(draft) => ({ kind: "footer", document: draft })}
     >
@@ -441,6 +451,21 @@ function SocialsContactForm({
                   onChange={(whatsapp) => write({ ...view, whatsapp })}
                 />
               </FieldGrid>
+            </StudioFormSection>
+
+            <StudioFormSection
+              title="Brokerage logo"
+              description="Shown beside the agent details in the footer, on a dark background, so a white or light logo reads best. Clear the URL to hide it."
+            >
+              <ImageControl
+                label="Logo"
+                url={view.brokerageLogoUrl}
+                alt={view.brokerageLogoAlt}
+                role="logo"
+                error={errors["contact.brokerageLogoUrl"]}
+                altError={errors["contact.brokerageLogoAlt"]}
+                onChange={({ url, alt }) => write({ ...view, brokerageLogoUrl: url, brokerageLogoAlt: alt })}
+              />
             </StudioFormSection>
 
             <StudioFormSection title="Phone numbers" description="Include country code the way a visitor would dial.">

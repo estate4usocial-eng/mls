@@ -13,7 +13,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid upload." }, { status: 400 });
   }
   const file = form.get("file");
-  const role = form.get("role") === "hero" ? "hero" : "section";
+  const requested = form.get("role");
+  const role = requested === "hero" ? "hero" : requested === "logo" ? "logo" : "section";
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
   try {
     return NextResponse.json(await uploadSiteImage(session.token, file, role), { status: 201 });

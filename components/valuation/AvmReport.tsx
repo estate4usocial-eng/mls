@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
@@ -236,9 +236,74 @@ const ROWS: Row[] = [
 ];
 
 /**
+ * Phones and tablets: one sale at a time beside the subject, two value columns
+ * per field, so nothing scrolls sideways. Desktop uses the full table instead.
+ */
+function ComparisonList({ columns }: { columns: Column[] }) {
+  const [selected, setSelected] = useState(1);
+  const subject = columns[0]!;
+  const sale = columns[Math.min(selected, columns.length - 1)]!;
+  const saleIndex = columns.indexOf(sale);
+
+  return (
+    <div className="lg:hidden">
+      <p id="comp-picker-label" className="text-caption font-medium text-ink-soft">
+        Compare your home with
+      </p>
+      <div role="tablist" aria-labelledby="comp-picker-label" className="mt-2 flex flex-wrap gap-2">
+        {columns.slice(1).map((column, i) => {
+          const index = i + 1;
+          const active = index === saleIndex;
+          return (
+            <button
+              key={index}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="comp-compare-panel"
+              onClick={() => setSelected(index)}
+              className={cn(
+                "min-h-10 rounded-full border px-4 text-small font-medium transition-colors",
+                active
+                  ? "border-navy bg-navy text-white"
+                  : "border-line-strong bg-surface text-ink-soft hover:border-navy/40",
+              )}
+            >
+              Sale {index}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id="comp-compare-panel"
+        role="tabpanel"
+        className="-mx-5 mt-4 border-y border-line sm:mx-0 sm:overflow-hidden sm:rounded-control sm:border"
+      >
+        <div className="grid grid-cols-2 gap-3 bg-surface-alt px-5 py-2.5 text-caption font-semibold uppercase tracking-wide sm:px-4">
+          <span className="text-navy">Your home</span>
+          <span className="text-ink-soft">Sale {saleIndex}</span>
+        </div>
+        <dl className="divide-y divide-line">
+          {ROWS.map((row) => (
+            <div key={row.label} className="px-5 py-2.5 sm:px-4">
+              <dt className="text-caption text-ink-muted">{row.label}</dt>
+              <dd className="mt-0.5 grid grid-cols-2 gap-3 text-small">
+                <span className="min-w-0 break-words font-medium text-ink">{row.value(subject)}</span>
+                <span className="min-w-0 break-words text-ink-soft">{row.value(sale)}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The lower half of the evaluation report: value adjustments, the subject
- * beside its closest sold comparables row by row (scrolls sideways on narrow
- * screens with the label column pinned), then similar homes for sale.
+ * beside its closest sold comparables row by row (a one-sale picker on narrow
+ * screens), then similar homes for sale.
  */
 export function AvmReport({
   result,
@@ -309,7 +374,7 @@ export function AvmReport({
         title="Comparable sales"
         description={
           !soldLocked && soldComps.length > 0
-            ? `Your home beside the ${soldComps.length} closest sales used in this estimate. Scroll sideways to see every column.`
+            ? `Your home beside the ${soldComps.length} closest sales used in this estimate.`
             : undefined
         }
       >
@@ -323,7 +388,8 @@ export function AvmReport({
           <p className="text-small text-ink-muted">No nearby sold comparables found.</p>
         ) : (
           <>
-            <div className="-mx-5 overflow-x-auto border-y border-line sm:mx-0 sm:rounded-control sm:border">
+            <ComparisonList columns={columns} />
+            <div className="hidden overflow-x-auto rounded-control border border-line lg:block">
               <table className="w-full min-w-[760px] text-left text-small">
                 <thead>
                   <tr className="bg-surface-alt">

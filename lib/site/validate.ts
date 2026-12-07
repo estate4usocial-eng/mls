@@ -453,6 +453,13 @@ export function validateChrome(document: unknown): FieldErrors {
   optionalText(errors, "contact.title", contact.title, 80);
   optionalText(errors, "contact.brokerage", contact.brokerage, 120);
   optionalText(errors, "contact.address", contact.address, 160);
+  optionalText(errors, "contact.brokerageLogoAlt", contact.brokerageLogoAlt, 140);
+  if (typeof contact.brokerageLogoUrl === "string" && contact.brokerageLogoUrl.trim()) {
+    link(errors, "contact.brokerageLogoUrl", contact.brokerageLogoUrl);
+    if (typeof contact.brokerageLogoAlt === "string" && !contact.brokerageLogoAlt.trim()) {
+      errors["contact.brokerageLogoAlt"] = "Describe the logo for people who cannot see it.";
+    }
+  }
   if (typeof contact.email === "string" && contact.email.trim()) {
     const email = contact.email.trim();
     if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

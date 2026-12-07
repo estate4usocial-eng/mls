@@ -7,6 +7,8 @@ export const COMPANY_CONTACT = {
   title: "REALTOR®",
   email: "info@homeatlas.ca",
   brokerage: "RE/MAX EXCELLENCE REAL ESTATE. BROKERAGE",
+  brokerageLogoUrl: "/images/company/remax-excellence-logo.png",
+  brokerageLogoAlt: "RE/MAX Excellence Real Estate Brokerage",
   phones: [
     { label: "Direct", display: "+1 (416) 821-4200", tel: "+14168214200" },
     { label: "Sales", display: "+1 (647) 515-2000", tel: "+16475152000" },
@@ -57,6 +59,8 @@ export function resolveCompanyContact(contact?: {
   title?: string;
   email?: string;
   brokerage?: string;
+  brokerageLogoUrl?: string;
+  brokerageLogoAlt?: string;
   phones?: Array<{ label?: string; display?: string }>;
   address?: string;
   mapUrl?: string;
@@ -86,6 +90,9 @@ export function resolveCompanyContact(contact?: {
     email: contact.email?.trim() || COMPANY_CONTACT.email,
     // Missing means never set (older publish): keep the default. Blank hides it.
     brokerage: typeof contact.brokerage === "string" ? contact.brokerage.trim() : COMPANY_CONTACT.brokerage,
+    brokerageLogoUrl:
+      typeof contact.brokerageLogoUrl === "string" ? contact.brokerageLogoUrl.trim() : COMPANY_CONTACT.brokerageLogoUrl,
+    brokerageLogoAlt: contact.brokerageLogoAlt?.trim() || COMPANY_CONTACT.brokerageLogoAlt,
     phones: phones.length ? phones : COMPANY_CONTACT.phones,
     address: contact.address?.trim() || COMPANY_CONTACT.address,
     mapUrl: contact.mapUrl?.trim() || COMPANY_CONTACT.mapUrl,

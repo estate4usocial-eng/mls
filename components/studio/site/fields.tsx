@@ -62,14 +62,16 @@ export function ImageControl({
   label: string;
   url: string;
   alt: string;
-  role: "hero" | "section";
+  /** "logo" allows small marks and shows them uncropped on a dark tile. */
+  role: "hero" | "section" | "logo";
   error?: string;
   altError?: string;
   onChange: (next: { url: string; alt: string }) => void;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const min = role === "hero" ? [1600, 900] : [800, 450];
+  const min = role === "hero" ? [1600, 900] : role === "logo" ? [120, 40] : [800, 450];
+  const isLogo = role === "logo";
 
   async function upload(file: File) {
     setUploadError(null);
@@ -114,13 +116,14 @@ export function ImageControl({
       <div className="flex flex-col gap-4 min-[600px]:flex-row min-[600px]:items-start">
         <div
           className={cn(
-            "relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-lg border bg-white min-[600px]:w-44",
+            "relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-lg border min-[600px]:w-44",
+            isLogo ? "bg-[#151515] p-3" : "bg-white",
             hasImage ? "border-studio-line" : "border-dashed border-studio-input",
           )}
         >
           {hasImage ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt="" className="h-full w-full object-cover" />
+            <img src={url} alt="" className={cn("h-full w-full", isLogo ? "object-contain" : "object-cover")} />
           ) : (
             <span className="flex flex-col items-center gap-1 text-caption text-studio-subtle">
               <ImageIcon className="h-5 w-5" aria-hidden />
@@ -150,7 +153,7 @@ export function ImageControl({
           </Field>
         </div>
       </div>
-      <TextControl label="Alt text" value={alt} max={140} error={altError} onChange={(next) => onChange({ url, alt: next })} hint="Required. Describe the photo for people who cannot see it." />
+      <TextControl label="Alt text" value={alt} max={140} error={altError} onChange={(next) => onChange({ url, alt: next })} hint={isLogo ? "Required. Name the brokerage as written on the logo." : "Required. Describe the photo for people who cannot see it."} />
       {uploading && <p className="sr-only" role="status">Uploading…</p>}
     </div>
   );

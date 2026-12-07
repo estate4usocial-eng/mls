@@ -68,6 +68,9 @@ export interface ChromeDocument {
     email?: string;
     /** Brokerage of record, shown with the agent details in the footer. */
     brokerage?: string;
+    /** Brokerage logo beside the agent details in the footer. Blank hides it. */
+    brokerageLogoUrl?: string;
+    brokerageLogoAlt?: string;
     phones?: Array<{ label: string; display: string }>;
     address?: string;
     mapUrl?: string;

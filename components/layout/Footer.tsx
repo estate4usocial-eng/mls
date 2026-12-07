@@ -153,6 +153,19 @@ export function Footer({
                   {agent.email}
                 </a>
               ) : null}
+              {agent.brokerageLogoUrl ? (
+                // Uploaded from Studio to any https host, so a plain img rather than next/image.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={agent.brokerageLogoUrl}
+                  alt={agent.brokerageLogoAlt}
+                  width={480}
+                  height={412}
+                  loading="lazy"
+                  decoding="async"
+                  className="mt-4 h-20 w-auto max-w-[200px] object-contain object-left"
+                />
+              ) : null}
               {agent.brokerage ? (
                 <p className="mt-2 text-caption font-semibold uppercase tracking-[0.06em] text-white/80">
                   {agent.brokerage}

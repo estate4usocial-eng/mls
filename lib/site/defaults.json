@@ -735,6 +735,8 @@
       "title": "REALTOR®",
       "email": "info@homeatlas.ca",
       "brokerage": "RE/MAX EXCELLENCE REAL ESTATE. BROKERAGE",
+      "brokerageLogoUrl": "/images/company/remax-excellence-logo.png",
+      "brokerageLogoAlt": "RE/MAX Excellence Real Estate Brokerage",
       "phones": [
         { "label": "Direct", "display": "+1 (416) 821-4200" },
         { "label": "Sales", "display": "+1 (647) 515-2000" }
