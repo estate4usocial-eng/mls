@@ -3,6 +3,13 @@
 import { useMemo, useState } from "react";
 import { Field, NumericInput } from "@/components/ui/Field";
 import { formatPrice } from "@/lib/utils/format";
+import {
+  AMORTIZATION_MAX,
+  AMORTIZATION_MIN,
+  DEFAULT_AMORTIZATION_YEARS,
+  DEFAULT_MORTGAGE_RATE,
+  monthlyMortgagePayment,
+} from "@/lib/utils/mortgage";
 
 /**
  * Mortgage payment estimator.
@@ -15,10 +22,10 @@ import { formatPrice } from "@/lib/utils/format";
  * the nominal annual rate accordingly rather than dividing by 12 — dividing
  * would understate the payment.
  */
-const DEFAULT_RATE = 4.79;
-const DEFAULT_YEARS = 25;
-const YEARS_MIN = 1;
-const YEARS_MAX = 30;
+const DEFAULT_RATE = DEFAULT_MORTGAGE_RATE;
+const DEFAULT_YEARS = DEFAULT_AMORTIZATION_YEARS;
+const YEARS_MIN = AMORTIZATION_MIN;
+const YEARS_MAX = AMORTIZATION_MAX;
 
 function clampYears(raw: string): number {
   const parsed = Number(raw);
@@ -63,12 +70,8 @@ export function MortgageCalculator({
     if (loan <= 0) return { monthly: 0, principal: 0, totalInterest: 0 };
     if (rate <= 0) return { monthly: loan / n, principal: loan, totalInterest: 0 };
 
-    // Semi-annual compounding → effective monthly rate.
-    const semiAnnual = rate / 100 / 2;
-    const monthlyRate = Math.pow(1 + semiAnnual, 2 / 12) - 1;
-
-    const payment =
-      (loan * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -n));
+    // Semi-annual compounding (Canadian convention), shared with Compare.
+    const payment = monthlyMortgagePayment(loan, rate, years);
 
     return {
       monthly: payment,

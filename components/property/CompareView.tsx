@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CompareTable } from "@/components/property/CompareTable";
 import { CompareSingle } from "@/components/property/CompareSingle";
+import { COMPARE_BAR_TOP } from "@/components/property/compareGrid";
+import { cn } from "@/lib/utils/cn";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
@@ -248,8 +250,10 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
 function Shell({ count, children }: { count: number; children: React.ReactNode }) {
   return (
     <div className="min-h-[60vh] bg-surface-alt">
-      <div className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="container-page flex items-center gap-3 py-3 sm:gap-4">
+      {/* Pinned under the site header (which is itself sticky); a fixed 56px
+          height so the compare column header can sit right below it. */}
+      <div className={cn("sticky z-30 border-b border-line bg-surface", COMPARE_BAR_TOP)}>
+        <div className="container-page flex h-14 items-center gap-3 sm:gap-4">
           <Link
             href="/listings?transaction_type=sale"
             className="flex shrink-0 items-center gap-1.5 text-caption text-ink-muted transition-colors hover:text-ink"
