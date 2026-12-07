@@ -127,6 +127,8 @@ export interface PriceSnapshot {
   status: string | null;
   /** @deprecated Prefer `dateStart`. */
   recordedAt: string | null;
+  /** An earlier listing of the same home (past sale, expiry, ...), not this listing. */
+  fromAddress?: boolean;
 }
 
 function toHistoryPrice(value: unknown): number | null {
@@ -149,6 +151,7 @@ export async function getPropertySnapshots(
       price?: number | string | null;
       event?: string | null;
       listing_id?: string | null;
+      source?: string | null;
     }>;
     snapshots?: Array<{
       list_price?: number | null;
@@ -187,6 +190,7 @@ export async function getPropertySnapshots(
           listingId,
           status: event,
           recordedAt: dateStart,
+          fromAddress: row.source === "address",
         };
       })
       .filter((row) => row.dateStart !== null || row.listPrice !== null)

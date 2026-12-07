@@ -35,8 +35,11 @@ export function PriceHistory({
     (a.dateStart ?? a.recordedAt ?? "") < (b.dateStart ?? b.recordedAt ?? "") ? -1 : 1,
   );
   const newestFirst = [...ordered].reverse();
-  const changes = ordered.filter((row, index) => {
-    const previous = ordered[index - 1];
+  // Price changes of this listing only; earlier sales of the same home are
+  // separate listings, not price changes.
+  const ownRows = ordered.filter((row) => !row.fromAddress);
+  const changes = ownRows.filter((row, index) => {
+    const previous = ownRows[index - 1];
     return previous?.listPrice != null && row.listPrice != null && row.listPrice !== previous.listPrice;
   });
 
