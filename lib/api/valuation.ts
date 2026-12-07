@@ -95,6 +95,16 @@ export interface AvmDetails {
   garageSpaces: number | null;
   parkingTotal: number | null;
   parkingFeatures: string | null;
+  /** Freehold, Condo… (CREA CommonInterest). */
+  ownership: string | null;
+  frontingOn: string | null;
+  exterior: string | null;
+  laundryLevel: string | null;
+  fireplace: boolean | null;
+  /** Feed status (Closed, Active…). */
+  status: string | null;
+  /** MLS® number (listing_id). */
+  mlsNumber: string | null;
 }
 
 /**
@@ -459,5 +469,12 @@ export function mapAvmDetails(raw: unknown): AvmDetails {
     garageSpaces: num(row.garage_spaces),
     parkingTotal: num(row.parking_total),
     parkingFeatures: text(row.parking_features),
+    ownership: text(row.ownership),
+    frontingOn: text(row.fronting_on),
+    exterior: text(row.exterior),
+    laundryLevel: text(row.laundry_level),
+    fireplace: bool(row.fireplace),
+    status: text(row.status),
+    mlsNumber: text(row.mls_number),
   };
 }

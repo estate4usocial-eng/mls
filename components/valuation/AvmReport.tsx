@@ -45,9 +45,21 @@ const pair = (a: ReactNode | null, b: ReactNode | null) =>
   a === null && b === null ? EMPTY : `${a ?? "—"}/${b ?? "—"}`;
 const money = (value: number | null) => (value === null ? EMPTY : formatPrice(value));
 
+/** Status for a column: the feed's own status, else what the comp source implies. */
+function statusOf(c: Column): string | null {
+  if (c.details.status) return c.details.status;
+  if (c.kind === "subject") return null;
+  if (c.comp.source === "sold") return "Sold";
+  if (c.comp.source === "sold_proxy") return "Off market";
+  if (c.comp.source === "active_listing") return "Active";
+  return null;
+}
+
 /**
- * Comparison rows: client-requested listing fields first, then the remaining
- * AVM sample rows. Missing feed values render as a dash.
+ * Comparison rows in the order the team set (the same 36 fields as Compare
+ * homes): Municipality through Pool, then the AVM fields (garage, heating,
+ * air, site and floor areas, sold price and date, distance, province, postal
+ * code), then Property Taxes, Status and MLS®. Missing values render as a dash.
  */
 const ROWS: Row[] = [
   {
@@ -55,50 +67,35 @@ const ROWS: Row[] = [
     value: (c) => dash(c.details.city ?? (c.kind === "comp" ? c.comp.city || null : null)),
   },
   { label: "Community", value: (c) => dash(c.details.community) },
-  {
-    label: "Address",
-    value: (c) => <AddressCell column={c} />,
-  },
+  { label: "Address", value: (c) => <AddressCell column={c} /> },
+  { label: "Ownership / Title", value: (c) => dash(c.details.ownership) },
+  { label: "Property Type", value: (c) => dash(c.details.propertyType) },
+  { label: "Style", value: (c) => dash(c.details.propertyStyle) },
   { label: "Level", value: (c) => dash(c.details.level) },
   { label: "Unit #", value: (c) => dash(c.details.unitNumber) },
-  { label: "Locker", value: (c) => yesNo(c.details.locker) },
   {
-    label: "POTL monthly fees (if applicable)",
-    value: (c) => (c.details.potlMonthlyFees === null ? EMPTY : money(c.details.potlMonthlyFees)),
+    label: "Lot Frontage",
+    value: (c) => dash(c.details.frontageFt ? `${num(c.details.frontageFt, 2)} ft` : null),
+  },
+  { label: "Lot Depth", value: (c) => dash(c.details.depthFt ? `${num(c.details.depthFt, 2)} ft` : null) },
+  {
+    label: "List Price",
+    value: (c) => money(c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null)),
   },
   {
-    label: "Maintenance",
-    value: (c) => (c.details.maintenance === null ? EMPTY : money(c.details.maintenance)),
-  },
-  { label: "Included in maintenance costs", value: (c) => dash(c.details.maintenanceIncludes) },
-  { label: "Property type", value: (c) => dash(c.details.propertyType) },
-  { label: "Style", value: (c) => dash(c.details.propertyStyle) },
-  { label: "Lot frontage", value: (c) => dash(c.details.frontageFt === null ? null : `${num(c.details.frontageFt, 2)} ft`) },
-  { label: "Lot depth", value: (c) => dash(c.details.depthFt === null ? null : `${num(c.details.depthFt, 2)} ft`) },
-  {
-    label: "List price",
+    label: "Last Sold Price",
     value: (c) =>
-      money(c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null)),
+      money(c.details.lastSoldPrice ?? (c.kind === "comp" ? c.comp.closePrice ?? c.comp.price : null)),
   },
   {
-    label: "Last sold price",
-    value: (c) =>
-      money(
-        c.details.lastSoldPrice ??
-          (c.kind === "comp" ? c.comp.closePrice ?? c.comp.price : null),
-      ),
-  },
-  { label: "Property taxes", value: (c) => money(c.details.taxAnnualAmount) },
-  {
-    label: "Days on market",
+    label: "Days on Market",
     value: (c) => {
-      const days =
-        c.details.daysOnMarket ?? (c.kind === "comp" ? c.comp.daysOnMarket : null);
+      const days = c.details.daysOnMarket ?? (c.kind === "comp" ? c.comp.daysOnMarket : null);
       return dash(days === null ? null : String(days));
     },
   },
   {
-    label: "Square feet above ground",
+    label: "Square Feet Above Ground",
     value: (c) =>
       dash(
         num(
@@ -108,21 +105,17 @@ const ROWS: Row[] = [
         ),
       ),
   },
-  { label: "Garage parking spaces", value: (c) => dash(num(c.details.garageSpaces)) },
-  { label: "Total parking spaces", value: (c) => dash(num(c.details.parkingTotal)) },
-  { label: "Year built", value: (c) => dash(c.details.yearBuilt === null ? null : String(c.details.yearBuilt)) },
   {
-    label: "Number of bedrooms",
+    label: "Number of Bedrooms",
     value: (c) => {
-      const bedrooms =
-        c.details.bedrooms ?? (c.kind === "comp" ? c.comp.beds : null);
+      const bedrooms = c.details.bedrooms ?? (c.kind === "comp" ? c.comp.beds : null);
       const { bedroomsBelowGrade } = c.details;
       if (bedrooms === null) return EMPTY;
       return bedroomsBelowGrade ? `${bedrooms} + ${bedroomsBelowGrade}` : String(bedrooms);
     },
   },
   {
-    label: "Number of washrooms",
+    label: "Number of Washrooms",
     value: (c) => {
       if (c.details.bathroomsFull !== null || c.details.bathroomsHalf !== null) {
         return pair(num(c.details.bathroomsFull), num(c.details.bathroomsHalf));
@@ -130,23 +123,68 @@ const ROWS: Row[] = [
       return dash(c.kind === "comp" ? num(c.comp.baths) : null);
     },
   },
-  { label: "Family room", value: (c) => yesNo(c.details.familyRoom) },
-  { label: "Basement (finished/unfinished)", value: (c) => dash(c.details.basement) },
-  { label: "Number of kitchens", value: (c) => dash(num(c.details.kitchens)) },
-  { label: "Rental items under contract", value: (c) => dash(c.details.rentalItems) },
-
-  // Remaining AVM sample fields not covered above.
-  { label: "Roll Number", value: (c) => dash(c.details.rollNumber) },
+  { label: "Number of Kitchens", value: (c) => dash(num(c.details.kitchens)) },
+  { label: "Family Room", value: (c) => yesNo(c.details.familyRoom) },
+  { label: "Year Built", value: (c) => dash(c.details.yearBuilt === null ? null : String(c.details.yearBuilt)) },
   {
-    label: "Sale Price",
+    label: "Property Age",
+    value: (c) => {
+      const built = c.details.yearBuilt;
+      if (built === null || built < 1800) return EMPTY;
+      const age = new Date().getFullYear() - built;
+      return age < 0 ? EMPTY : `${age} year${age === 1 ? "" : "s"}`;
+    },
+  },
+  { label: "Basement (Finished/Unfinished)", value: (c) => dash(c.details.basement) },
+  { label: "Garage Parking Spaces", value: (c) => dash(num(c.details.garageSpaces)) },
+  { label: "Total Parking Spaces", value: (c) => dash(num(c.details.parkingTotal)) },
+  { label: "Locker", value: (c) => yesNo(c.details.locker) },
+  {
+    label: "POTL Monthly Fees",
+    value: (c) => (c.details.potlMonthlyFees === null ? EMPTY : money(c.details.potlMonthlyFees)),
+  },
+  {
+    label: "Maintenance",
+    value: (c) => (c.details.maintenance === null ? EMPTY : money(c.details.maintenance)),
+  },
+  { label: "Included in Maintenance Costs", value: (c) => dash(c.details.maintenanceIncludes) },
+  { label: "Rental Items Under Contract", value: (c) => dash(c.details.rentalItems) },
+  { label: "Fronting On", value: (c) => dash(c.details.frontingOn) },
+  { label: "Exterior", value: (c) => dash(c.details.exterior) },
+  { label: "Laundry Level", value: (c) => dash(c.details.laundryLevel) },
+  {
+    label: "Fire Place",
+    value: (c) =>
+      yesNo(c.details.fireplace ?? (c.details.fireplaces === null ? null : c.details.fireplaces > 0)),
+  },
+  { label: "Pool", value: (c) => yesNo(c.details.pool) },
+
+  // AVM fields, in the order of the team's reference sheet.
+  { label: "Garage Type", value: (c) => dash(c.details.garageType ?? c.details.parkingFeatures) },
+  { label: "Heating Type", value: (c) => dash(c.details.heating) },
+  { label: "Air Conditioning", value: (c) => yesNo(c.details.airConditioning) },
+  {
+    label: "Site Area (A)",
+    value: (c) => {
+      if (c.details.lotArea === null) return EMPTY;
+      const units = c.details.lotAreaUnits ? ` ${c.details.lotAreaUnits}` : "";
+      return `${num(c.details.lotArea, 2)}${units}`;
+    },
+  },
+  {
+    // The feed carries finished below-grade area only.
+    label: "Total Finished Basement Area (sqft)",
+    value: (c) => dash(num(c.details.basementFinishedSqft)),
+  },
+  { label: "Total Floor Area (sqft)", value: (c) => dash(num(c.details.floorAreaSqft)) },
+  {
+    label: "Sold Price",
     value: (c) =>
       c.kind === "subject" ? (
         "Subject"
       ) : (
         <>
-          {formatPrice(
-            c.comp.closePrice ?? c.comp.price ?? c.comp.details.lastSoldPrice,
-          )}
+          {formatPrice(c.comp.closePrice ?? c.comp.price ?? c.comp.details.lastSoldPrice)}
           <span className="block text-caption text-ink-subtle">
             {c.comp.source === "sold_proxy" ? "Last asking (off market)" : "Sold (close price)"}
           </span>
@@ -154,7 +192,7 @@ const ROWS: Row[] = [
       ),
   },
   {
-    label: "Sale Date (yyyy-mm-dd)",
+    label: "Sold Date",
     value: (c) =>
       c.kind === "subject" ? (
         EMPTY
@@ -172,58 +210,14 @@ const ROWS: Row[] = [
   {
     label: "Distance (km)",
     value: (c) =>
-      c.kind === "subject"
-        ? EMPTY
-        : dash(c.comp.distanceKm === null ? null : num(c.comp.distanceKm, 2)),
+      c.kind === "subject" ? EMPTY : dash(c.comp.distanceKm === null ? null : num(c.comp.distanceKm, 2)),
   },
   { label: "Province", value: (c) => dash(c.details.province) },
   { label: "Postal Code", value: (c) => dash(c.details.postalCode) },
-  {
-    label: "Site Area (A)",
-    value: (c) => {
-      if (c.details.lotArea === null) return EMPTY;
-      const units = c.details.lotAreaUnits ? ` ${c.details.lotAreaUnits}` : "";
-      return `${num(c.details.lotArea, 2)}${units}`;
-    },
-  },
-  { label: "Total Floor Area (sqft)", value: (c) => dash(num(c.details.floorAreaSqft)) },
-  {
-    label: "Total/Finished Basement Area (sqft)",
-    value: (c) => {
-      const total = num(c.details.basementTotalSqft);
-      const finished = num(c.details.basementFinishedSqft);
-      if (total === null && finished === null) return EMPTY;
-      return pair(total, finished);
-    },
-  },
-  {
-    label: "Full/Partial Storeys",
-    value: (c) => (c.details.storeys === null ? EMPTY : `${num(c.details.storeys)}/—`),
-  },
-  { label: "Structure Condition", value: (c) => dash(c.details.structureCondition) },
-  { label: "No. Fireplaces", value: (c) => dash(num(c.details.fireplaces)) },
-  {
-    label: "Renovation Year/Type",
-    value: (c) =>
-      pair(
-        c.details.renovationYear === null ? null : String(c.details.renovationYear),
-        c.details.renovationType,
-      ),
-  },
-  { label: "Heating Type", value: (c) => dash(c.details.heating) },
-  { label: "Air Conditioning", value: (c) => yesNo(c.details.airConditioning) },
-  { label: "Inground Pool", value: (c) => yesNo(c.details.pool) },
-  {
-    label: "Garage Type/Area",
-    value: (c) => {
-      const type = c.details.garageType ?? c.details.parkingFeatures;
-      const area = c.details.garageArea !== null ? num(c.details.garageArea) : null;
-      if (!type && area === null) return EMPTY;
-      if (!type) return String(area);
-      if (area === null) return type;
-      return `${type}/${area}`;
-    },
-  },
+
+  { label: "Property Taxes", value: (c) => money(c.details.taxAnnualAmount) },
+  { label: "Status", value: (c) => dash(statusOf(c)) },
+  { label: "MLS®", value: (c) => dash(c.details.mlsNumber) },
 ];
 
 /**
