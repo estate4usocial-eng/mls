@@ -16,11 +16,15 @@ import {
 import type { PropertyDetail } from "@/lib/types/domain";
 
 /**
- * Rows rendered in the comparison matrix, in display order.
+ * Rows rendered in the comparison matrix, in display order (the order the
+ * team specified, Municipality through MLS®).
  *
  * `numeric` marks rows where a "best" value is meaningful, so the cheapest
  * price or the largest floor area can be called out.
  */
+/** Row whose value is hidden until sign-in (sold data gate). */
+const LAST_SOLD_LABEL = "Last Sold Price";
+
 export const COMPARE_ROWS: Array<{
   label: string;
   value: (p: PropertyDetail) => string;
@@ -31,14 +35,95 @@ export const COMPARE_ROWS: Array<{
   { label: "Community", value: (p) => p.neighbourhood ?? EMPTY },
   { label: "Address", value: (p) => p.address || EMPTY },
   { label: "Ownership / Title", value: (p) => p.ownership ?? EMPTY },
+  { label: "Property Type", value: (p) => p.type ?? EMPTY },
+  { label: "Style", value: (p) => p.style ?? EMPTY },
   { label: "Level", value: (p) => p.level ?? EMPTY },
   { label: "Unit #", value: (p) => p.unitNumber ?? EMPTY },
+  {
+    label: "Lot Frontage",
+    value: (p) => (p.lotFrontage === null ? EMPTY : `${formatNumber(p.lotFrontage)} ft`),
+    numeric: (p) => p.lotFrontage,
+  },
+  { label: "Lot Depth", value: (p) => p.lotDepth ?? EMPTY },
+  {
+    label: "List Price",
+    value: (p) =>
+      p.price === null ? EMPTY : p.isLease ? formatLeasePrice(p.price) : formatPrice(p.price),
+    numeric: (p) => p.price,
+    lowerIsBetter: true,
+  },
+  {
+    label: LAST_SOLD_LABEL,
+    value: (p) =>
+      p.closePrice === null
+        ? EMPTY
+        : p.isLease
+          ? formatLeasePrice(p.closePrice)
+          : formatPrice(p.closePrice),
+    numeric: (p) => p.closePrice,
+    lowerIsBetter: true,
+  },
+  {
+    label: "Days on Market",
+    value: (p) =>
+      p.daysOnMarket === null
+        ? EMPTY
+        : `${p.daysOnMarket} day${p.daysOnMarket === 1 ? "" : "s"}`,
+    numeric: (p) => p.daysOnMarket,
+    lowerIsBetter: true,
+  },
+  {
+    label: "Square Feet Above Ground",
+    value: (p) =>
+      p.sqftAboveGrade === null ? EMPTY : `${formatNumber(p.sqftAboveGrade)} sq ft`,
+    numeric: (p) => p.sqftAboveGrade,
+  },
+  {
+    label: "Number of Bedrooms",
+    value: (p) => p.bedsLabel ?? (p.beds === null ? EMPTY : formatNumber(p.beds)),
+    numeric: (p) => p.beds,
+  },
+  {
+    label: "Number of Washrooms",
+    value: (p) => (p.baths === null ? EMPTY : formatNumber(p.baths)),
+    numeric: (p) => p.baths,
+  },
+  {
+    label: "Number of Kitchens",
+    value: (p) => (p.kitchens === null ? EMPTY : formatNumber(p.kitchens)),
+    numeric: (p) => p.kitchens,
+  },
+  {
+    label: "Family Room",
+    value: (p) => (p.familyRoom === null ? EMPTY : p.familyRoom ? "Yes" : "No"),
+  },
+  { label: "Year Built", value: (p) => (p.yearBuilt === null ? EMPTY : String(p.yearBuilt)) },
+  {
+    label: "Property Age",
+    value: (p) =>
+      p.propertyAge === null
+        ? EMPTY
+        : `${p.propertyAge} year${p.propertyAge === 1 ? "" : "s"}`,
+    numeric: (p) => p.propertyAge,
+    lowerIsBetter: true,
+  },
+  { label: "Basement (Finished/Unfinished)", value: (p) => p.basement ?? EMPTY },
+  {
+    label: "Garage Parking Spaces",
+    value: (p) => (p.garageSpaces === null ? EMPTY : formatNumber(p.garageSpaces)),
+    numeric: (p) => p.garageSpaces,
+  },
+  {
+    label: "Total Parking Spaces",
+    value: (p) => (p.parkingTotal === null ? EMPTY : formatNumber(p.parkingTotal)),
+    numeric: (p) => p.parkingTotal,
+  },
   {
     label: "Locker",
     value: (p) => (p.locker === null ? EMPTY : p.locker ? "Yes" : "No"),
   },
   {
-    label: "POTL monthly fees",
+    label: "POTL Monthly Fees",
     value: (p) => (p.potlMonthlyFees === null ? EMPTY : formatPrice(p.potlMonthlyFees)),
     numeric: (p) => p.potlMonthlyFees,
     lowerIsBetter: true,
@@ -52,103 +137,19 @@ export const COMPARE_ROWS: Array<{
     numeric: (p) => p.associationFee,
     lowerIsBetter: true,
   },
+  { label: "Included in Maintenance Costs", value: (p) => p.associationFeeIncludes ?? EMPTY },
+  { label: "Rental Items Under Contract", value: (p) => p.rentalItems ?? EMPTY },
+  { label: "Fronting On", value: (p) => p.frontingOn ?? EMPTY },
+  { label: "Exterior", value: (p) => p.exterior ?? EMPTY },
+  { label: "Laundry Level", value: (p) => p.laundryLevel ?? EMPTY },
+  { label: "Fire Place", value: (p) => p.fireplace ?? EMPTY },
+  { label: "Pool", value: (p) => p.pool ?? EMPTY },
   {
-    label: "Included in maintenance costs",
-    value: (p) => p.associationFeeIncludes ?? EMPTY,
-  },
-  { label: "Property type", value: (p) => p.type ?? EMPTY },
-  { label: "Style", value: (p) => p.style ?? EMPTY },
-  {
-    label: "Lot frontage",
-    value: (p) => (p.lotFrontage === null ? EMPTY : `${formatNumber(p.lotFrontage)} ft`),
-    numeric: (p) => p.lotFrontage,
-  },
-  { label: "Lot depth", value: (p) => p.lotDepth ?? EMPTY },
-  {
-    label: "List price",
-    value: (p) =>
-      p.price === null ? EMPTY : p.isLease ? formatLeasePrice(p.price) : formatPrice(p.price),
-    numeric: (p) => p.price,
-    lowerIsBetter: true,
-  },
-  {
-    label: "Last sold price",
-    value: (p) =>
-      p.closePrice === null
-        ? EMPTY
-        : p.isLease
-          ? formatLeasePrice(p.closePrice)
-          : formatPrice(p.closePrice),
-    numeric: (p) => p.closePrice,
-    lowerIsBetter: true,
-  },
-  {
-    label: "Property taxes",
+    label: "Property Taxes",
     value: (p) => (p.taxAnnualAmount === null ? EMPTY : formatPrice(p.taxAnnualAmount)),
     numeric: (p) => p.taxAnnualAmount,
     lowerIsBetter: true,
   },
-  {
-    label: "Days on market",
-    value: (p) =>
-      p.daysOnMarket === null
-        ? EMPTY
-        : `${p.daysOnMarket} day${p.daysOnMarket === 1 ? "" : "s"}`,
-    numeric: (p) => p.daysOnMarket,
-    lowerIsBetter: true,
-  },
-  {
-    label: "Square feet above ground",
-    value: (p) =>
-      p.sqftAboveGrade === null ? EMPTY : `${formatNumber(p.sqftAboveGrade)} sq ft`,
-    numeric: (p) => p.sqftAboveGrade,
-  },
-  {
-    label: "Garage parking spaces",
-    value: (p) => (p.garageSpaces === null ? EMPTY : formatNumber(p.garageSpaces)),
-    numeric: (p) => p.garageSpaces,
-  },
-  {
-    label: "Total parking spaces",
-    value: (p) => (p.parkingTotal === null ? EMPTY : formatNumber(p.parkingTotal)),
-    numeric: (p) => p.parkingTotal,
-  },
-  { label: "Year built", value: (p) => (p.yearBuilt === null ? EMPTY : String(p.yearBuilt)) },
-  {
-    label: "Property age",
-    value: (p) =>
-      p.propertyAge === null
-        ? EMPTY
-        : `${p.propertyAge} year${p.propertyAge === 1 ? "" : "s"}`,
-    numeric: (p) => p.propertyAge,
-    lowerIsBetter: true,
-  },
-  {
-    label: "Number of floors",
-    value: (p) => (p.stories === null ? EMPTY : formatNumber(p.stories)),
-    numeric: (p) => p.stories,
-  },
-  {
-    label: "Number of bedrooms",
-    value: (p) => p.bedsLabel ?? (p.beds === null ? EMPTY : formatNumber(p.beds)),
-    numeric: (p) => p.beds,
-  },
-  {
-    label: "Number of washrooms",
-    value: (p) => (p.baths === null ? EMPTY : formatNumber(p.baths)),
-    numeric: (p) => p.baths,
-  },
-  {
-    label: "Family room",
-    value: (p) => (p.familyRoom === null ? EMPTY : p.familyRoom ? "Yes" : "No"),
-  },
-  { label: "Basement (finished/unfinished)", value: (p) => p.basement ?? EMPTY },
-  {
-    label: "Number of kitchens",
-    value: (p) => (p.kitchens === null ? EMPTY : formatNumber(p.kitchens)),
-    numeric: (p) => p.kitchens,
-  },
-  { label: "Rental items under contract", value: (p) => p.rentalItems ?? EMPTY },
   { label: "Status", value: (p) => statusLabel(p.status) },
   { label: "MLS®", value: (p) => p.mls },
 ];
@@ -183,7 +184,7 @@ export function CompareTable({
 }) {
   const { user } = useAuth();
   const rows = COMPARE_ROWS.map((row) => {
-    if (row.label !== "Last sold price") return row;
+    if (row.label !== LAST_SOLD_LABEL) return row;
     return {
       ...row,
       value: (p: PropertyDetail) => {

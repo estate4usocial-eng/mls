@@ -227,6 +227,13 @@ export interface PropertyDetail extends PropertySummary {
   propertyAge: number | null;
   potlMonthlyFees: number | null;
   rentalItems: string | null;
+  /** Direction the lot faces (North, South, …). */
+  frontingOn: string | null;
+  exterior: string | null;
+  laundryLevel: string | null;
+  /** "Yes", "Yes (2)", "No", or null when the feed doesn't say. */
+  fireplace: string | null;
+  pool: string | null;
   /** Inclusion chips (appliances / listed inclusions) — separate from Features. */
   inclusionsList: string[];
   /** Raw inclusions sentence when the feed sends prose instead of a list. */
