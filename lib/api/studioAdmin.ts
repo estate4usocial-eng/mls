@@ -387,6 +387,7 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   province: string;
   postalCode: string;
   propertyType: string;
+  ownershipTitle: string;
   bedrooms: number | null;
   bathrooms: number | null;
   storeys: number | null;
@@ -467,6 +468,7 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
     province: text(raw.province),
     postalCode: text(raw.postal_code),
     propertyType: text(raw.property_type),
+    ownershipTitle: text(raw.ownership_title),
     bedrooms: toNumber(raw.bedrooms as string | number | null),
     bathrooms: toNumber(raw.bathrooms as string | number | null),
     storeys: toNumber(raw.storeys as string | number | null),
@@ -597,6 +599,7 @@ export type SubmissionEditInput = Partial<{
   province: string;
   postal_code: string;
   property_type: string;
+  ownership_title: string;
   bedrooms: number | null;
   bathrooms: number | null;
   storeys: number | null;

@@ -5,15 +5,27 @@ import { Pencil } from "lucide-react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { Banner } from "@/components/studio/ui/Banner";
-import { PROPERTY_TYPES } from "@/components/sell/form";
-import { Field, Input, NumericInput, Textarea } from "@/components/ui/Field";
+import { isCondoApartment, PROPERTY_TYPES } from "@/components/sell/form";
+import { Field, Input, NumericInput, Select, Textarea } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { SideSheet } from "@/components/ui/SideSheet";
+import { getFilterSchema } from "@/lib/api/properties";
 import type { ReviewSubmission, SubmissionEditInput } from "@/lib/api/studioAdmin";
+import { PRECON_OWNERSHIP_VALUES } from "@/lib/precon/stages";
+import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSchema";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useUpdateSubmission } from "@/lib/queries/studioAdmin";
 
-type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "date" | "email" | "tel";
+type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "date" | "email" | "tel" | "select";
+
+/**
+ * Same layout as the public assignment form (components/sell/form.ts): a condo
+ * apartment has a floor and a locker (both required); any other home has
+ * storeys and a garage. Lot size is no longer asked, so it shows only on a
+ * house that already has one.
+ */
+type Layout = "condo" | "house" | "house-if-set";
 
 type FieldDef = {
   key: keyof SubmissionEditInput;
@@ -23,7 +35,10 @@ type FieldDef = {
   wide?: boolean;
   hint?: string;
   options?: readonly string[];
+  /** For "select": the empty choice's label; omit to make a value required. */
+  emptyLabel?: string;
   assignmentOnly?: boolean;
+  layout?: Layout;
 };
 
 type SectionDef = { title: string; note?: string; assignmentOnly?: boolean; fields: FieldDef[] };
@@ -37,15 +52,23 @@ const SECTIONS: SectionDef[] = [
       { key: "city", label: "City", kind: "text", required: true },
       { key: "province", label: "Province", kind: "text" },
       { key: "postal_code", label: "Postal code", kind: "text" },
-      { key: "property_type", label: "Property type", kind: "text", required: true, options: PROPERTY_TYPES },
+      { key: "property_type", label: "Property type", kind: "select", required: true },
+      {
+        key: "ownership_title",
+        label: "Ownership",
+        kind: "select",
+        assignmentOnly: true,
+        options: PRECON_OWNERSHIP_VALUES,
+        emptyLabel: "Not specified",
+      },
       { key: "bedrooms", label: "Bedrooms", kind: "decimal" },
       { key: "bathrooms", label: "Bathrooms", kind: "decimal" },
-      { key: "storeys", label: "Storeys", kind: "int", assignmentOnly: true, hint: "Houses and townhomes." },
-      { key: "floors", label: "Floor", kind: "text", assignmentOnly: true, hint: "Condo apartments." },
+      { key: "storeys", label: "Storeys", kind: "int", assignmentOnly: true, layout: "house", hint: "Levels in the home, e.g. 2." },
+      { key: "floors", label: "Floor", kind: "text", required: true, assignmentOnly: true, layout: "condo", hint: "The floor the unit is on." },
       { key: "parking", label: "Parking", kind: "text", assignmentOnly: true },
-      { key: "locker", label: "Locker", kind: "text", assignmentOnly: true },
-      { key: "garage", label: "Garage", kind: "text", assignmentOnly: true },
-      { key: "lot_size", label: "Lot size", kind: "text", assignmentOnly: true },
+      { key: "locker", label: "Locker", kind: "text", required: true, assignmentOnly: true, layout: "condo", hint: "Locker details, or None." },
+      { key: "garage", label: "Garage", kind: "text", assignmentOnly: true, layout: "house" },
+      { key: "lot_size", label: "Lot size", kind: "text", assignmentOnly: true, layout: "house-if-set" },
       { key: "interior_area_sqft", label: "Interior area (sq ft)", kind: "int" },
       { key: "available_from", label: "Available from", kind: "date" },
       { key: "description", label: "Description", kind: "textarea", wide: true },
@@ -106,6 +129,7 @@ function initialValues(s: ReviewSubmission): Record<string, string> {
     province: s.province,
     postal_code: s.postalCode,
     property_type: s.propertyType,
+    ownership_title: s.ownershipTitle,
     bedrooms: n(s.bedrooms),
     bathrooms: n(s.bathrooms),
     storeys: n(s.storeys),
@@ -165,17 +189,51 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
   const isAssignment = submission.purpose === "assignment";
   const original = useMemo(() => initialValues(submission), [submission]);
 
+  const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
+    ["listings", "filter-schema"],
+    () => getFilterSchema(),
+    DEFAULT_FILTER_SCHEMA,
+  );
+  // The same property type list the public form offers.
+  const propertyTypes =
+    isAssignment && schema.option_sets.assignment_property_types.length
+      ? schema.option_sets.assignment_property_types
+      : PROPERTY_TYPES;
+
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(original);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const sections = SECTIONS.filter((section) => isAssignment || !section.assignmentOnly).map((section) => ({
-    ...section,
-    fields: section.fields.filter((field) => isAssignment || !field.assignmentOnly),
-  }));
+  const condo = isCondoApartment(values.property_type);
+  const wasCondo = isCondoApartment(original.property_type);
+  const shows = (field: FieldDef) => {
+    if (!isAssignment && field.assignmentOnly) return false;
+    if (!isAssignment || !field.layout) return true;
+    if (field.layout === "condo") return condo;
+    if (field.layout === "house") return !condo;
+    return !condo && original[field.key].trim() !== "";
+  };
+  const sections = SECTIONS.filter((section) => isAssignment || !section.assignmentOnly)
+    .map((section) => ({
+      ...section,
+      fields: section.fields
+        .filter(shows)
+        .map((field) => (field.key === "property_type" ? { ...field, options: propertyTypes } : field)),
+    }))
+    .filter((section) => section.fields.length > 0);
   const allFields = sections.flatMap((section) => section.fields);
   const changed = allFields.filter((field) => values[field.key].trim() !== original[field.key].trim());
+  // Switching between a condo apartment and a house clears the details the
+  // new type doesn't have, as the public form does, so the public page never
+  // shows a condo with storeys or a house with a locker.
+  const layoutClears: Record<string, string | number | null> = {};
+  if (isAssignment && condo !== wasCondo) {
+    const stale = condo ? ["storeys", "garage", "lot_size"] : ["floors", "locker"];
+    for (const key of stale) {
+      if (original[key].trim() !== "") layoutClears[key] = key === "storeys" ? null : "";
+    }
+  }
 
   function openSheet() {
     setValues(original);
@@ -211,7 +269,11 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
   async function save() {
     setFormError(null);
     const nextErrors: Record<string, string> = {};
+    // Floor and locker are checked when the edit touches the type or them, so
+    // an older condo missing them can still get an unrelated fix.
+    const layoutTouched = changed.some((field) => ["property_type", "floors", "locker"].includes(field.key));
     for (const field of allFields) {
+      if (field.layout && !layoutTouched) continue;
       if (field.required && !values[field.key].trim()) nextErrors[field.key] = `${field.label} is required.`;
     }
     if (Object.keys(nextErrors).length) {
@@ -223,7 +285,7 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
       setOpen(false);
       return;
     }
-    const payload: Record<string, string | number | string[] | null> = {};
+    const payload: Record<string, string | number | string[] | null> = { ...layoutClears };
     for (const field of changed) payload[field.key] = toPayloadValue(field.kind, values[field.key]);
 
     try {
@@ -336,6 +398,26 @@ function EditField({
     control = <Textarea id={id} rows={5} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} />;
   } else if (field.kind === "tel") {
     control = <PhoneInput id={id} value={value} onValueChange={onChange} aria-invalid={Boolean(error)} />;
+  } else if (field.kind === "select") {
+    const options = field.options ?? [];
+    control = (
+      <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)}>
+        {field.emptyLabel !== undefined ? (
+          <option value="">{field.emptyLabel}</option>
+        ) : (
+          <option value="" disabled>
+            Choose…
+          </option>
+        )}
+        {/* A value saved earlier that is not in the list stays selectable. */}
+        {value && !options.includes(value) ? <option value={value}>{value}</option> : null}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </Select>
+    );
   } else if (NUMERIC.has(field.kind)) {
     control = (
       <NumericInput

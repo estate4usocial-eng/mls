@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/studio/ui/Badge";
 import { CardSection } from "@/components/studio/ui/Card";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { ApiError } from "@/lib/api/client";
+import { isCondoApartment } from "@/components/sell/form";
 import { getReviewSubmission, type ReviewSubmission } from "@/lib/api/studioAdmin";
 import { requireStudioAccess } from "@/lib/auth/session";
 import { formatDate, formatPrice } from "@/lib/utils/format";
@@ -170,13 +171,22 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
                 { label: "Property type", value: submission.propertyType },
                 ...(isAssignment
                   ? [
+                      { label: "Ownership", value: submission.ownershipTitle || "—" },
                       { label: "Bedrooms / bathrooms", value: bedsBaths },
-                      { label: "Storeys", value: submission.storeys == null ? "—" : String(submission.storeys) },
-                      { label: "Floor", value: submission.floors || "—" },
-                      { label: "Parking", value: submission.parking || "—" },
-                      { label: "Locker", value: submission.locker || "—" },
-                      { label: "Garage", value: submission.garage || "—" },
-                      { label: "Lot size", value: submission.lotSize || "—" },
+                      // Same layout as the public form: a condo apartment has a
+                      // floor and a locker; any other home has storeys and a garage.
+                      ...(isCondoApartment(submission.propertyType)
+                        ? [
+                            { label: "Floor", value: submission.floors || "—" },
+                            { label: "Parking", value: submission.parking || "—" },
+                            { label: "Locker", value: submission.locker || "—" },
+                          ]
+                        : [
+                            { label: "Storeys", value: submission.storeys == null ? "—" : String(submission.storeys) },
+                            { label: "Garage", value: submission.garage || "—" },
+                            { label: "Parking", value: submission.parking || "—" },
+                            ...(submission.lotSize ? [{ label: "Lot size", value: submission.lotSize }] : []),
+                          ]),
                       { label: "Maintenance fees", value: money(submission.maintenanceFees) },
                     ]
                   : [{ label: "Bedrooms / bathrooms", value: bedsBaths }]),
