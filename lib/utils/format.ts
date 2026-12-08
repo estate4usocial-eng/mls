@@ -49,6 +49,14 @@ export function formatSqft(value: number | null | undefined): string {
   return `${Math.round(value).toLocaleString("en-CA")} sq ft`;
 }
 
+/** Listing dates are Toronto dates (the boards' own), whatever the viewer's
+ * time zone. A bare date ("2026-12-07") is that calendar day as written. */
+export const LISTING_TIME_ZONE = "America/Toronto";
+
+function listingTimeZone(value: string): string {
+  return /^\d{4}-\d{2}(-\d{2})?$/.test(value) ? "UTC" : LISTING_TIME_ZONE;
+}
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) return EMPTY;
   const d = new Date(value);
@@ -57,6 +65,7 @@ export function formatDate(value: string | null | undefined): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: listingTimeZone(value),
   });
 }
 
@@ -66,7 +75,7 @@ export function formatMonthLabel(value: string | null | undefined): string {
   const iso = /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : value;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString("en-CA", { month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: listingTimeZone(iso) });
 }
 
 /** "3 days ago" — used for New badges and listing recency. */
