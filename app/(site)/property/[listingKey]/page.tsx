@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { BackToListingsLink } from "@/components/property/BackToListingsLink";
+import { OpenHouseBanner } from "@/components/property/OpenHouseBanner";
 import { ExpandableText } from "@/components/property/ExpandableText";
 import { InquiryForm } from "@/components/property/InquiryForm";
 import {
@@ -49,7 +50,6 @@ import {
   formatDate,
   formatLeasePrice,
   formatNumber,
-  formatOpenHouse,
   formatPrice,
 } from "@/lib/utils/format";
 import type { PropertyDetail } from "@/lib/types/domain";
@@ -179,10 +179,7 @@ export default async function PropertyPage({
     property.status === "active" &&
     property.nextOpenHouse &&
     openHouseNotOver(property.nextOpenHouse)
-      ? {
-          when: formatOpenHouse(property.nextOpenHouse.start, property.nextOpenHouse.end),
-          livestreamUrl: property.nextOpenHouse.livestreamUrl,
-        }
+      ? property.nextOpenHouse
       : null;
   const priceContext: { label: string; value: string }[] = [];
   if (property.daysOnMarket !== null) {
@@ -275,24 +272,14 @@ export default async function PropertyPage({
         />
         <h1 className="mt-1 text-[15px] font-medium text-ink">{property.address}</h1>
         <p className="text-[13px] text-ink-muted">{location || EMPTY}</p>
-        {openHouse?.when && (
-          <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface-alt px-3 py-1.5 text-[13px] text-ink">
-            <span className="font-semibold">
-              {openHouse.livestreamUrl ? "Livestream open house" : "Open house"}
-            </span>
-            <span>{openHouse.when}</span>
-            {openHouse.livestreamUrl && (
-              <a
-                href={openHouse.livestreamUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium underline"
-              >
-                Join
-              </a>
-            )}
-          </p>
-        )}
+        {openHouse ? (
+          <OpenHouseBanner
+            start={openHouse.start}
+            end={openHouse.end}
+            livestreamUrl={openHouse.livestreamUrl}
+            address={[property.address, location].filter(Boolean).join(", ")}
+          />
+        ) : null}
 
         <SoldLockedPriceContext
           status={property.status}

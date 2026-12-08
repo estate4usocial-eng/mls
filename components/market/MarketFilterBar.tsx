@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ChevronDown, MapPin } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { MapPin, Search, X } from "lucide-react";
 import {
   usePendingNavigation,
   usePendingSearchParams,
@@ -97,32 +97,24 @@ export function MarketFilterBar({
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
         <div className="grid grid-cols-2 gap-2 lg:w-[26rem] lg:shrink-0">
-          <PickerSelect
+          <PickerSearch
+            key={`city:${shownCity}`}
             label="City"
             icon={<MapPin className="size-3.5" aria-hidden />}
             value={shownCity}
-            onChange={(value) => go(`city:${value}`)}
-          >
-            {cityOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </PickerSelect>
-          <PickerSelect
+            options={cityOptions}
+            placeholder="Search cities"
+            onPick={(value) => go(`city:${value}`)}
+          />
+          <PickerSearch
+            key={`community:${shownCommunity ?? ""}`}
             label="Community"
             value={shownCommunity ?? ""}
-            onChange={(value) => go(`community:${value}`)}
-            disabled={communities.length === 0}
-            title={communities.length === 0 ? "Communities load with sold data (sign in)" : undefined}
-          >
-            <option value="">All communities</option>
-            {communities.map((option) => (
-              <option key={option.name} value={option.name}>
-                {option.name}
-              </option>
-            ))}
-          </PickerSelect>
+            options={communities.map((option) => option.name)}
+            placeholder={communities.length ? "All communities" : "No communities"}
+            onPick={(value) => go(`community:${value}`)}
+            onClear={() => go("community:")}
+          />
         </div>
 
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -218,45 +210,111 @@ function Chip({
   );
 }
 
-function PickerSelect({
+/**
+ * Labelled search box with suggestions (a native datalist), for lists too long
+ * for a dropdown: every Ontario city, every community in a city. Choosing a
+ * suggestion opens it; Enter takes the first match.
+ * Leaving the box with an unknown name puts the current value back. With
+ * `onClear`, an empty box means "all" (e.g. All communities).
+ */
+function PickerSearch({
   label,
   icon,
   value,
-  onChange,
-  disabled,
-  title,
-  children,
+  options,
+  placeholder,
+  onPick,
+  onClear,
 }: {
   label: string;
   icon?: ReactNode;
   value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  title?: string;
-  children: ReactNode;
+  options: string[];
+  placeholder: string;
+  onPick: (value: string) => void;
+  onClear?: () => void;
 }) {
+  const listId = useId();
+  const [draft, setDraft] = useState(value);
+  const exact = (text: string) => options.find((option) => option.toLowerCase() === text.trim().toLowerCase());
+
+  function commit(text: string) {
+    const match = exact(text);
+    if (match) {
+      if (match !== value) onPick(match);
+      setDraft(match);
+      return true;
+    }
+    return false;
+  }
+
   return (
-    <label
-      title={title}
-      className={cn(
-        "relative flex h-11 min-w-0 flex-col justify-center rounded-xl border border-line bg-surface pl-3 pr-8 transition-colors focus-within:border-ink hover:border-ink/40",
-        disabled && "opacity-60",
-      )}
-    >
+    <label className="relative flex h-11 min-w-0 flex-col justify-center rounded-xl border border-line bg-surface pl-3 pr-8 transition-colors focus-within:border-ink hover:border-ink/40">
       <span className="flex items-center gap-1 text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-ink-subtle">
         {icon}
         {label}
       </span>
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+      <input
+        type="search"
+        list={listId}
+        value={draft}
+        placeholder={placeholder}
         aria-label={label}
-        className="mt-0.5 w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent text-[14px] font-semibold leading-tight text-ink outline-none disabled:cursor-not-allowed"
-      >
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+        autoComplete="off"
+        spellCheck={false}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          // Open a suggestion picked from the list at once. Typing waits for
+          // Enter or leaving the box, so "Annex" doesn't jump before "Annex West".
+          const inputType = (event.nativeEvent as InputEvent).inputType ?? "";
+          const typed = inputType.startsWith("delete") || (inputType.startsWith("insert") && inputType !== "insertReplacementText");
+          if (!typed) commit(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          const term = draft.trim().toLowerCase();
+          if (!term && onClear) {
+            if (value) onClear();
+            return;
+          }
+          const first =
+            options.find((option) => option.toLowerCase().startsWith(term)) ??
+            options.find((option) => option.toLowerCase().includes(term));
+          if (first) commit(first);
+        }}
+        onBlur={() => {
+          if (!draft.trim() && onClear) {
+            if (value) onClear();
+            return;
+          }
+          if (!commit(draft)) setDraft(value);
+        }}
+        className="mt-0.5 w-full min-w-0 truncate bg-transparent text-[14px] font-semibold leading-tight text-ink outline-none placeholder:font-semibold placeholder:text-ink [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-search-cancel-button]:hidden"
+      />
+      <datalist id={listId}>
+        {options.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+      {onClear && value ? (
+        <button
+          type="button"
+          aria-label={`Clear ${label.toLowerCase()}`}
+          title="Show all"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setDraft("");
+            onClear();
+          }}
+          className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-ink-muted hover:bg-surface-alt hover:text-ink"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      ) : (
+        <Search className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+      )}
     </label>
   );
 }

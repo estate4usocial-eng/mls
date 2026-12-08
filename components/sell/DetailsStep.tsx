@@ -15,6 +15,7 @@ import {
 } from "@/components/sell/form";
 import { ListCard, ListField } from "@/components/sell/ListField";
 import { PURPOSE_OPTIONS } from "@/components/sell/purposeOptions";
+import { sectionAnchor, sectionNumber } from "@/components/sell/sections";
 
 const SUBMITTER_OPTIONS = SUBMITTER_TYPES.map((option) => ({
   value: option.value,
@@ -50,6 +51,8 @@ export function DetailsStep({ form, errors, set }: StepProps) {
   return (
     <div className="space-y-4">
       <ListCard
+        id={sectionAnchor("basics")}
+        step={sectionNumber("basics", form)}
         title="Listing basics"
         description={assignment ? "Who is submitting this assignment." : "What you're listing and who is submitting it."}
       >
@@ -136,7 +139,12 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         </div>
       </ListCard>
 
-      <ListCard title="Address" description="Where the property is located.">
+      <ListCard
+        id={sectionAnchor("address")}
+        step={sectionNumber("address", form)}
+        title="Address"
+        description="Where the property is located."
+      >
         <ListField
           label="Street address"
           htmlFor={controlProps("address_line_1", errors).id}
@@ -205,7 +213,12 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         </div>
       </ListCard>
 
-      <ListCard title="Size & rooms" description="Confirm the key attributes.">
+      <ListCard
+        id={sectionAnchor("size")}
+        step={sectionNumber("size", form)}
+        title="Size & rooms"
+        description="Confirm the key attributes."
+      >
         <div className={`grid gap-3 sm:grid-cols-2 ${assignment ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
           <ListField
             label="Interior sq ft"
@@ -372,6 +385,8 @@ export function DetailsStep({ form, errors, set }: StepProps) {
 function AssignmentFields({ form, errors, set }: StepProps) {
   return (
     <ListCard
+      id={sectionAnchor("contract")}
+      step={sectionNumber("contract", form)}
       title="Assignment contract"
       description="Pre-construction purchase details for review."
     >

@@ -93,10 +93,20 @@ export function marketCityName(raw: string): string {
   return value;
 }
 
-/** Ontario cities present in the MLS feed, ordered by active inventory. */
+/**
+ * Every Ontario city with active listings, busiest first (the same list the
+ * Communities page uses). Falls back to `/market/cities/` (top 40) on an
+ * older backend, then to the fixed list.
+ */
 export const getMarketCities = cache(async function getMarketCities(
-  limit = 24,
+  limit = 40,
 ): Promise<string[]> {
+  try {
+    const all = await getAllCityStats();
+    if (all.length > 0) return all.map((row) => row.city);
+  } catch {
+    // Older backend without scope=all: use the top-cities endpoint below.
+  }
   try {
     const data = await apiFetch<{
       cities?: Array<{ name?: string; active_count?: number; listing_count?: number }>;
@@ -446,6 +456,20 @@ export async function getAllCityStats(options: RequestOptions = {}): Promise<Cit
       medianSoldPrice90d: null,
     }))
     .filter((row) => row.city && row.activeCount > 0);
+}
+
+/**
+ * Every community (TRREB CityRegion) with active listings in a city, busiest
+ * first. Public, from the catalogue, so the Market Trends picker lists
+ * communities even for visitors who cannot see sold data.
+ */
+export async function getMarketCommunities(city: string, options: RequestOptions = {}): Promise<string[]> {
+  const data = await apiFetch<{ communities?: Array<{ name?: string }> }>(`${MLS}/market/communities/`, {
+    revalidate: 1800,
+    ...options,
+    params: { city },
+  });
+  return (data.communities ?? []).map((row) => (typeof row.name === "string" ? row.name.trim() : "")).filter(Boolean);
 }
 
 /** 90-day sold summary per city, fetched apart from the fast active stats. */

@@ -25,6 +25,7 @@ import {
   getBulkCatalogStats,
   getHomeTypeDistribution,
   getListingActivity,
+  getMarketCommunities,
   getSoldTrends,
   GTA_HEATMAP_CITIES,
   MARKET_RANGES,
@@ -123,6 +124,13 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
     () => (user && filtered ? getSoldTrends(city, range.months, {}, {}) : Promise.resolve(null)),
     null,
   );
+  // Every community with active listings (public), so the picker is complete
+  // for everyone; sold communities are added on top when the viewer has them.
+  const activeCommunitiesQuery = useMlsQuery<string[]>(
+    ["market", "communities", city],
+    () => getMarketCommunities(city),
+    [],
+  );
   const compareNames = Array.from(new Set([...GTA_HEATMAP_CITIES, city]));
   const citiesQuery = useMlsQuery<CityCatalogStat[]>(
     ["market", "cities", compareNames.join(","), viewer],
@@ -149,11 +157,10 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
   });
   const latest = reading.latestSold;
 
-  const communitySource = (filtered ? citySoldQuery.data : sold)?.communities ?? [];
-  const communities =
-    community && !communitySource.some((row) => row.name === community)
-      ? [{ name: community, unitsSold: 0 }, ...communitySource]
-      : communitySource;
+  const soldCommunities = (filtered ? citySoldQuery.data : sold)?.communities ?? [];
+  const communities = mergeCommunities(
+    [...soldCommunities.map((row) => row.name), ...(activeCommunitiesQuery.data ?? []), ...(community ? [community] : [])],
+  );
 
   const hrefFor: Record<string, string> = {};
   for (const option of cityOptions) hrefFor[`city:${option}`] = trendsHref(filters, { city: option });
@@ -183,7 +190,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
   const domRows = soldMonths
     .filter((month): month is typeof month & { avgDaysOnMarket: number } => month.avgDaysOnMarket !== null)
     .map((month) => ({ month: month.month, days: month.avgDaysOnMarket }));
-  const reports = [...communitySource].sort((a, b) => b.unitsSold - a.unitsSold).slice(0, 9);
+  const reports = [...soldCommunities].sort((a, b) => b.unitsSold - a.unitsSold).slice(0, 9);
   const reportMax = Math.max(...reports.map((row) => row.unitsSold), 1);
   const asOf = sold.generatedAt ?? activity?.generatedAt ?? null;
   const periodLabel = `last ${range.months} months`;
@@ -592,4 +599,16 @@ function BoardBodySkeleton() {
       <Skeleton className="h-72 rounded-2xl" />
     </div>
   );
+}
+
+/** Unique community names (first spelling wins), A to Z, for the picker. */
+function mergeCommunities(names: string[]): Array<{ name: string; unitsSold: number }> {
+  const byKey = new Map<string, string>();
+  for (const raw of names) {
+    const name = raw.trim();
+    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  return [...byKey.values()]
+    .sort((a, b) => a.localeCompare(b, "en-CA", { sensitivity: "base" }))
+    .map((name) => ({ name, unitsSold: 0 }));
 }

@@ -32,7 +32,7 @@ export function ListField({
       {children}
       <p
         className={cn(
-          "h-5 truncate text-caption",
+          "min-h-5 text-caption leading-snug",
           error ? "text-negative" : hint ? "text-ink-subtle" : "invisible",
         )}
         role={error ? "alert" : undefined}
@@ -43,28 +43,49 @@ export function ListField({
   );
 }
 
-/** Section card shell matching home-evaluation property details. */
+/**
+ * Section card on /sell/list. With `step`, the header carries the section's
+ * number and the card is an anchor (`id`) for the progress panel's links.
+ */
 export function ListCard({
+  id,
+  step,
   title,
   description,
   children,
   footer,
 }: {
+  id?: string;
+  step?: number;
   title: string;
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   return (
-    <div className="rounded-surface border border-line bg-surface shadow-card">
-      <div className="rounded-t-surface border-b border-line bg-surface-alt px-4 py-3 sm:px-5">
-        <h2 className="text-small font-semibold text-ink">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-caption text-ink-muted">{description}</p>
-        )}
+    <section
+      id={id}
+      aria-labelledby={id ? `${id}-title` : undefined}
+      className="scroll-mt-28 rounded-surface border border-line bg-surface shadow-card"
+    >
+      <div className="flex items-start gap-3 rounded-t-surface border-b border-line bg-surface-alt px-4 py-3.5 sm:px-5">
+        {step ? (
+          <span
+            aria-hidden="true"
+            className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-navy text-[13px] font-bold text-white"
+          >
+            {step}
+          </span>
+        ) : null}
+        <div className="min-w-0">
+          <h2 id={id ? `${id}-title` : undefined} className="text-[16px] font-semibold leading-snug text-ink">
+            {title}
+          </h2>
+          {description && <p className="mt-0.5 text-caption text-ink-muted">{description}</p>}
+        </div>
       </div>
       <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">{children}</div>
       {footer}
-    </div>
+    </section>
   );
 }
