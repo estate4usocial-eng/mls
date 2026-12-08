@@ -11,7 +11,7 @@
  */
 
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
-import { CURATED_BASEMENT_VALUES } from "@/lib/search/listingFilterOptions";
+import { parseBasements } from "@/lib/search/basement";
 import type { ListingQuery } from "@/lib/types/domain";
 import { formatPostal, parsePostalList } from "@/lib/utils/postal";
 
@@ -353,9 +353,9 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
     const value = queryRaw[key];
     if (typeof value === "string" && value.trim()) query[key] = value.trim();
   }
-  if (typeof queryRaw.basement === "string" && CURATED_BASEMENT_VALUES.has(queryRaw.basement)) {
-    query.basement = queryRaw.basement as NonNullable<ListingQuery["basement"]>;
-  }
+  // Older saved pages hold one string; newer ones a list.
+  const basement = parseBasements(queryRaw.basement);
+  if (basement) query.basement = basement;
   if (typeof queryRaw.listedSince === "string" && /^\d{4}-\d{2}-\d{2}$/.test(queryRaw.listedSince)) {
     query.listedSince = queryRaw.listedSince;
   }

@@ -298,7 +298,7 @@ export function draftFromParams(params: URLSearchParams): Draft {
     lotSizeMax: paramGet(params, "lot_size_max"),
     garages: paramGet(params, "garages_min", "garages"),
     floors: paramGet(params, "stories_min", "floors"),
-    basement: paramGet(params, "basement"),
+    basement: params.getAll("basement").join(","),
     yearBuiltMin: paramGet(params, "year_built_min", "yearBuiltMin"),
     yearBuiltMax: paramGet(params, "year_built_max", "yearBuiltMax"),
     floorsMax: paramGet(params, "stories_max", "floorsMax"),

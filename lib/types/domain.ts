@@ -1,3 +1,4 @@
+import type { BasementKind } from "@/lib/search/basement";
 /**
  * UI-facing domain types.
  *
@@ -385,9 +386,10 @@ export interface ListingQuery {
   /** MLS land lot size buckets in acres: "0-1", "1-5", "5-10", "10-50", "50+". */
   lotAcres?: string[];
   /**
-   * Basement preference. URL `basement=yes|finished|unfinished|apartment|none`.
+   * Basement kinds picked, any of which matches. URL
+   * `basement=finished,walkout` (yes|finished|unfinished|apartment|walkout|none).
    */
-  basement?: "yes" | "finished" | "unfinished" | "apartment" | "none";
+  basement?: BasementKind[];
   /**
    * Raw feed `property_sub_type` values, passed straight to the backend's
    * repeatable filter. Distinct from `type`, which is a canonical UI label

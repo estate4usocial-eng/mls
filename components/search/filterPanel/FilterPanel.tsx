@@ -672,8 +672,8 @@ function FilterFields({
     typeof storiesMax === "number"
       ? FLOOR_OPTIONS.filter((option) => option <= Math.max(1, storiesMax))
       : FLOOR_OPTIONS;
-  const basementOptions = nonMls
-    ? [{ value: "", label: "Any" }, ...schema.option_sets.precon_basement]
+  const basementOptions: ReadonlyArray<{ value: string; label: string }> = nonMls
+    ? schema.option_sets.precon_basement
     : BASEMENT_OPTIONS;
   const ownershipOptions: string[] = nonMls
     ? facets?.ownershipTypes.length
@@ -947,36 +947,13 @@ function FilterFields({
 
       case "basement":
         return (
-          <div className="space-y-1.5">
-            <span className="block text-small font-medium text-ink">
-              Basement{scope("basement")}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {basementOptions.map((option) => {
-                const count = optionCounts("basement")?.find(
-                  (o) => o.value === option.value,
-                )?.count;
-                const active = draft.basement === option.value;
-                return (
-                  <ChipToggle
-                    key={option.value || "any"}
-                    active={active}
-                    disabled={count === 0 && !active}
-                    onClick={() =>
-                      setDraft((d) => ({ ...d, basement: option.value }))
-                    }
-                  >
-                    {option.label}
-                    {typeof count === "number" ? (
-                      <span className="ml-1 text-ink-muted">
-                        ({formatNumber(count)})
-                      </span>
-                    ) : null}
-                  </ChipToggle>
-                );
-              })}
-            </div>
-          </div>
+          <MultiChipField
+            label={<>Basement{scope("basement")}</>}
+            options={basementOptions}
+            value={draft.basement}
+            counts={optionCounts("basement")}
+            onChange={(basement) => setDraft((d) => ({ ...d, basement }))}
+          />
         );
 
       case "year_built":
@@ -1317,10 +1294,12 @@ function FilterFields({
     }
   };
 
-  const basementLabel = draft.basement
-    ? (basementOptions.find((option) => option.value === draft.basement)
-        ?.label ?? draft.basement)
-    : undefined;
+  const basementLabel =
+    draft.basement
+      .split(",")
+      .filter(Boolean)
+      .map((kind) => basementOptions.find((option) => option.value === kind)?.label ?? kind)
+      .join(", ") || undefined;
   const summaryValues: FilterSummaryValues = {
     city: draft.city,
     neighbourhood: draft.neighbourhood,

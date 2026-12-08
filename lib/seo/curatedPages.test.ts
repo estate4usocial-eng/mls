@@ -169,7 +169,7 @@ describe("curated pages", () => {
       bathsMin: 2,
       sqftMin: 700,
       garagesMin: 1,
-      basement: "finished",
+      basement: ["finished"],
       buildingType: "Apartment",
       ownership: "Condo/Strata",
       openHouse: true,
@@ -218,7 +218,7 @@ describe("curated pages: precon / assignment filters", () => {
       storiesMax: 2,
       occupancyYearMin: 2027,
       occupancyYearMax: 2029,
-      basement: "none",
+      basement: ["none"],
       keywords: ["pool"],
     });
   });

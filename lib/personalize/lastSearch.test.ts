@@ -19,7 +19,7 @@ describe("lastSearch / featured filters", () => {
       type: "Detached",
       sqftMin: 2000,
       garagesMin: 2,
-      basement: "finished",
+      basement: ["finished", "walkout"],
       yearBuiltMin: 2010,
       postalCodes: ["L6J", "L6H"],
     });
@@ -35,7 +35,7 @@ describe("lastSearch / featured filters", () => {
       structure_type: undefined,
       sqft_min: 2000,
       sqft_max: undefined,
-      basement: "finished",
+      basement: "finished,walkout",
       year_built_min: 2010,
       year_built_max: undefined,
       garages_min: 2,

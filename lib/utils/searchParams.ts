@@ -1,3 +1,4 @@
+import { parseBasements } from "@/lib/search/basement";
 import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
 import { parsePolygonParam, serializePolygonParam } from "@/lib/map/polygon";
@@ -43,16 +44,6 @@ function int(value: string | undefined): number | undefined {
   if (!value) return undefined;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
-const BASEMENT_VALUES = new Set(["yes", "finished", "unfinished", "apartment", "none"]);
-
-function parseBasement(
-  value: string | undefined,
-): ListingQuery["basement"] | undefined {
-  const raw = value?.trim().toLowerCase();
-  if (!raw || !BASEMENT_VALUES.has(raw)) return undefined;
-  return raw as ListingQuery["basement"];
 }
 
 function parseKeywords(value: string | undefined): string[] | undefined {
@@ -218,7 +209,7 @@ export function parseListingParams(params: RawParams): ListingQuery {
     yearBuiltMin: int(pick(params, "year_built_min", "yearBuiltMin")),
     garagesMin: int(pick(params, "garages_min", "garages")),
     storiesMin: int(pick(params, "stories_min", "floors")),
-    basement: parseBasement(pick(params, "basement")),
+    basement: parseBasements(all(params.basement)),
     yearBuiltMax: int(pick(params, "year_built_max", "yearBuiltMax")),
     storiesMax: int(pick(params, "stories_max", "floorsMax")),
     storeys: parseStoreys(all(params.storeys)),
@@ -325,7 +316,7 @@ export function buildListingQueryString(
   if (query.yearBuiltMin) params.set("year_built_min", String(query.yearBuiltMin));
   if (query.garagesMin) params.set("garages_min", String(query.garagesMin));
   if (query.storiesMin) params.set("stories_min", String(query.storiesMin));
-  if (query.basement) params.set("basement", query.basement);
+  if (query.basement?.length) params.set("basement", query.basement.join(","));
   if (query.yearBuiltMax) params.set("year_built_max", String(query.yearBuiltMax));
   if (query.storiesMax) params.set("stories_max", String(query.storiesMax));
   if (query.storeys?.length) params.set("storeys", query.storeys.join(","));
@@ -402,7 +393,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.yearBuiltMin ||
       query.garagesMin ||
       query.storiesMin ||
-      query.basement ||
+      query.basement?.length ||
       query.yearBuiltMax ||
       query.storiesMax ||
       query.storeys?.length ||

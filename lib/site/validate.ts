@@ -657,11 +657,11 @@ export function validateCurated(document: unknown): FieldErrors {
     ) {
       errors[`${path}.query.yearBuiltMax`] = "Must be the same as or after the From year.";
     }
-    if (
-      query.basement != null &&
-      query.basement !== "" &&
-      !CURATED_BASEMENT_VALUES.has(String(query.basement))
-    ) {
+    const basementRaw: unknown = query.basement;
+    const basementItems = (Array.isArray(basementRaw) ? basementRaw : [basementRaw])
+      .flatMap((item) => (typeof item === "string" ? item.split(",") : [item]))
+      .filter((item) => item != null && item !== "");
+    if (basementItems.some((item) => !CURATED_BASEMENT_VALUES.has(String(item).trim().toLowerCase()))) {
       errors[`${path}.query.basement`] = "Pick a basement option.";
     }
     if (

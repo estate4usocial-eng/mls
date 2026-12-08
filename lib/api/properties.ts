@@ -180,7 +180,7 @@ export function toBackendParams(
       garages_min: visible.has("garages") ? query.garagesMin : undefined,
       stories_min: visible.has("storeys") ? query.storiesMin : undefined,
       stories_max: visible.has("storeys") ? query.storiesMax : undefined,
-      basement: visible.has("basement") ? query.basement : undefined,
+      basement: visible.has("basement") && query.basement?.length ? query.basement.join(",") : undefined,
       association_fee_min: visible.has("maintenance") ? query.feeMin : undefined,
       association_fee_max: visible.has("maintenance") ? query.feeMax : undefined,
       occupancy_year_min: visible.has("occupancy_year") ? query.occupancyYearMin : undefined,
@@ -280,7 +280,7 @@ export function toBackendParams(
     lot_acres: query.lotAcres?.length ? query.lotAcres.join(",") : undefined,
     parking_min: query.hasParking ? 1 : undefined,
     has_locker: query.hasLocker ? "1" : undefined,
-    basement: query.basement,
+    basement: query.basement?.length ? query.basement.join(",") : undefined,
     // Repeatable: buildQuery() appends one key per entry, which DRF reads via
     // getlist(). Only sent when the caller passes real feed values.
     property_sub_type: !query.propertySubTypes?.length ? undefined : query.propertySubTypes,

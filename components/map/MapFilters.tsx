@@ -37,7 +37,7 @@ function countSheetFilters(query: ListingQuery): number {
     query.unitFloors?.length,
     query.lotSizeMin,
     query.lotSizeMax,
-    query.basement,
+    query.basement?.length,
     query.yearBuiltMin,
     query.yearBuiltMax,
     query.status,

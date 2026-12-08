@@ -53,7 +53,7 @@ export function featuredFiltersFromListingQuery(
   if (query.buildingType?.trim()) filters.buildingType = query.buildingType.trim();
   if (query.sqftMin) filters.sqftMin = query.sqftMin;
   if (query.sqftMax) filters.sqftMax = query.sqftMax;
-  if (query.basement) filters.basement = query.basement;
+  if (query.basement?.length) filters.basement = [...query.basement];
   if (query.yearBuiltMin) filters.yearBuiltMin = query.yearBuiltMin;
   if (query.yearBuiltMax) filters.yearBuiltMax = query.yearBuiltMax;
   if (query.garagesMin) filters.garagesMin = query.garagesMin;
@@ -72,7 +72,7 @@ export function hasFeaturedSearchFilters(filters: FeaturedSearchFilters): boolea
       filters.buildingType ||
       filters.sqftMin ||
       filters.sqftMax ||
-      filters.basement ||
+      filters.basement?.length ||
       filters.yearBuiltMin ||
       filters.yearBuiltMax ||
       filters.garagesMin,
@@ -95,7 +95,7 @@ export function toFeaturedApiParams(
     structure_type: filters.buildingType,
     sqft_min: filters.sqftMin,
     sqft_max: filters.sqftMax,
-    basement: filters.basement,
+    basement: filters.basement?.length ? filters.basement.join(",") : undefined,
     year_built_min: filters.yearBuiltMin,
     year_built_max: filters.yearBuiltMax,
     garages_min: filters.garagesMin,

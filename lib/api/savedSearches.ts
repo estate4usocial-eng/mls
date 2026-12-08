@@ -1,3 +1,4 @@
+import { basementChips, parseBasements } from "@/lib/search/basement";
 /**
  * Saved searches (mls-v2 `saved-searches/`, GAP-03).
  *
@@ -203,14 +204,6 @@ function intParam(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
-const BASEMENT_VALUES = new Set(["yes", "finished", "unfinished", "apartment", "none"]);
-
-function parseBasementFilter(value: string | undefined): ListingQuery["basement"] | undefined {
-  const raw = value?.trim().toLowerCase();
-  if (!raw || !BASEMENT_VALUES.has(raw)) return undefined;
-  return raw as ListingQuery["basement"];
-}
-
 function parsePolygonJson(raw: string | undefined): ListingQuery["polygon"] {
   if (!raw) return undefined;
   try {
@@ -319,7 +312,7 @@ export function fromBackendParams(
     unitFloors: parseUnitFloors([filters.unit_floor ?? ""]),
     units: parseUnits([filters.units ?? ""]),
     lotAcres: parseLotAcres([filters.lot_acres ?? ""]),
-    basement: parseBasementFilter(filters.basement),
+    basement: parseBasements(filters.basement),
     feeMin:
       intParam(filters.maintenance_fee_min) ??
       intParam(filters.association_fee_min),
@@ -483,16 +476,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   ]) {
     if (text) chips.push(text);
   }
-  if (query.basement) {
-    const labels: Record<NonNullable<ListingQuery["basement"]>, string> = {
-      yes: "Has basement",
-      finished: "Finished basement",
-      unfinished: "Unfinished basement",
-      apartment: "Basement apartment",
-      none: "No basement",
-    };
-    chips.push(labels[query.basement]);
-  }
+  for (const { label } of basementChips(query.basement)) chips.push(label);
   if (query.occupancyYearMin && query.occupancyYearMax) {
     chips.push(`Occupancy ${query.occupancyYearMin}–${query.occupancyYearMax}`);
   } else if (query.occupancyYearMin) {

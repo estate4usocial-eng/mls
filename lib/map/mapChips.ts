@@ -1,3 +1,4 @@
+import { basementChips } from "@/lib/search/basement";
 /**
  * Removable filter chips for map search chrome.
  * Labels mirror describeCriteria(); keys drive clearMapChip().
@@ -68,15 +69,8 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
   }
   if (query.garagesMin) chips.push({ key: "garages", label: `${query.garagesMin}+ garage` });
   if (query.storiesMin) chips.push({ key: "floors", label: `${query.storiesMin}+ floors` });
-  if (query.basement) {
-    const labels: Record<NonNullable<ListingQuery["basement"]>, string> = {
-      yes: "Has basement",
-      finished: "Finished basement",
-      unfinished: "Unfinished basement",
-      apartment: "Basement apartment",
-      none: "No basement",
-    };
-    chips.push({ key: "basement", label: labels[query.basement] });
+  for (const { kind, label } of basementChips(query.basement)) {
+    chips.push({ key: `basement:${kind}`, label });
   }
   if (query.semantic) chips.push({ key: "semantic", label: `Like: ${query.semantic}` });
   return chips;
@@ -84,6 +78,10 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
 
 /** Drop one chip’s criterion; polygon clear also drops school proximity. */
 export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
+  if (key.startsWith("basement:")) {
+    const rest = (query.basement ?? []).filter((kind) => kind !== key.slice("basement:".length));
+    return { ...query, basement: rest.length ? rest : undefined };
+  }
   if (key.startsWith("postal:")) {
     const code = key.slice("postal:".length);
     const postalCodes = (query.postalCodes ?? []).filter((c) => c !== code);

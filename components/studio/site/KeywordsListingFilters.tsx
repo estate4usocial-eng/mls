@@ -11,6 +11,8 @@ import { KeywordPicker, splitKeywords } from "@/components/search/KeywordPicker"
 import { TextControl } from "@/components/studio/site/fields";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ChipToggle } from "@/components/ui/Field";
+import { MultiChipField } from "@/components/search/MultiChipField";
+import { parseBasements } from "@/lib/search/basement";
 import { formatCuratedPostal } from "@/lib/seo/curatedPages";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -113,10 +115,8 @@ const FIELD_QUERY_KEYS: Partial<Record<SheetFieldKey, ReadonlyArray<keyof Listin
   keywords: ["keywords"],
 };
 
-function basementOptionsFor(transaction: ListingTransaction) {
-  return isMlsTransaction(transaction)
-    ? BASEMENT_OPTIONS
-    : [{ value: "", label: "Any" }, ...SCHEMA.option_sets.precon_basement];
+function basementOptionsFor(transaction: ListingTransaction): ReadonlyArray<{ value: string; label: string }> {
+  return isMlsTransaction(transaction) ? BASEMENT_OPTIONS : SCHEMA.option_sets.precon_basement;
 }
 
 function ownershipOptionsFor(transaction: ListingTransaction): readonly string[] {
@@ -155,11 +155,13 @@ function clearHiddenPatch(
     if (visible.has(field)) continue;
     for (const key of FIELD_QUERY_KEYS[field] ?? []) patch[key] = undefined;
   }
-  if (
-    query.basement &&
-    !basementOptionsFor(transaction).some((option) => option.value === query.basement)
-  ) {
-    patch.basement = undefined;
+  if (query.basement?.length) {
+    // Drop kinds the new transaction doesn't offer (e.g. "apartment" on precon).
+    const allowed = new Set(basementOptionsFor(transaction).map((option) => option.value));
+    const kept = query.basement.filter((kind) => allowed.has(kind));
+    if (kept.length !== query.basement.length) {
+      (patch as Partial<ListingQuery>).basement = kept.length ? kept : undefined;
+    }
   }
   if (query.ownership && !ownershipOptionsFor(transaction).includes(query.ownership)) {
     patch.ownership = undefined;
@@ -415,24 +417,13 @@ export function KeywordsListingFilters({
       case "basement":
         return (
           <div className="space-y-1.5">
-            <span className="block text-caption text-ink-muted">Basement</span>
-            <div className="flex flex-wrap gap-2">
-              {basementOptions.map((option) => (
-                <ChipToggle
-                  key={option.value || "any"}
-                  active={(query.basement ?? "") === option.value}
-                  onClick={() =>
-                    onChange({
-                      basement: option.value
-                        ? (option.value as NonNullable<ListingQuery["basement"]>)
-                        : undefined,
-                    })
-                  }
-                >
-                  {option.label}
-                </ChipToggle>
-              ))}
-            </div>
+            <MultiChipField
+              label="Basement"
+              options={basementOptions}
+              value={query.basement?.join(",") ?? ""}
+              counts={null}
+              onChange={(next) => onChange({ basement: parseBasements(next) })}
+            />
             {errors[`${errorPrefix}.basement`] ? (
               <span className="block text-red-700">{errors[`${errorPrefix}.basement`]}</span>
             ) : null}
@@ -791,9 +782,10 @@ export function KeywordsListingFilters({
     garages: query.garagesMin,
     floorsMin: query.storiesMin,
     floorsMax: query.storiesMax,
-    basementLabel: query.basement
-      ? basementOptions.find((option) => option.value === query.basement)?.label
-      : undefined,
+    basementLabel:
+      query.basement
+        ?.map((kind) => basementOptions.find((option) => option.value === kind)?.label ?? kind)
+        .join(", ") || undefined,
     yearBuiltMin: query.yearBuiltMin,
     yearBuiltMax: query.yearBuiltMax,
     building: query.buildingType,
