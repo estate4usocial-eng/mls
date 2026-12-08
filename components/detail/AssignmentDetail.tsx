@@ -6,9 +6,13 @@ import { SimilarAssignments } from "@/components/assignments/SimilarAssignments"
 import { Gallery } from "@/components/property/Gallery";
 import { InquiryForm } from "@/components/property/InquiryForm";
 import { absoluteUrl, breadcrumbJsonLd, JsonLd } from "@/components/seo/JsonLd";
-import { CheckSection } from "@/components/precon/PreconDetailSections";
-import { Badge } from "@/components/ui/Badge";
-import { KeyFacts, SectionCard } from "@/components/ui/SectionCard";
+import { AssignmentDocuments } from "@/components/assignments/AssignmentDocuments";
+import { AmenityCards, CheckSection, IncentiveHighlight } from "@/components/precon/PreconDetailSections";
+import { ShareButton } from "@/components/property/ListingShareActions";
+import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { isCondoApartment } from "@/components/sell/form";
+import { assignmentMapHref } from "@/lib/map/mapLink";
 import {
   assignmentLeadKey,
   assignmentPath,
@@ -93,15 +97,20 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
   const address = [listing.addressLine1, listing.addressLine2, listing.city].filter(Boolean).join(", ");
   // The seller's photos first; otherwise the project's renderings.
   const photos = listing.photos.length ? listing.photos : (project?.images ?? []);
-  const ownership = listing.ownershipTitle || project?.ownershipType || null;
-  const tags = [
-    "Assignment",
-    listing.sourceLabel ? `Listed by ${listing.sourceLabel.toLowerCase()}` : null,
-    ownership,
-  ].filter((tag): tag is string => Boolean(tag));
+  const condo = isCondoApartment(listing.propertyType);
+  const mapHref = assignmentMapHref(listing);
+  // The seller's own lists first; the linked project's fill the gaps.
+  const incentives = listing.incentives.length ? listing.incentives : (project?.incentives ?? []);
+  const features = listing.keyFeatures.length
+    ? [{ items: listing.keyFeatures }]
+    : [
+        { heading: "Interior", items: project?.interiorFeatures ?? [] },
+        { heading: "Exterior", items: project?.exteriorFeatures ?? [] },
+      ];
+  const amenities = listing.amenities.length ? listing.amenities : (project?.amenities ?? []);
 
   return (
-    <article className="container-page py-8">
+    <article className="min-w-0 overflow-x-clip pb-12">
       <JsonLd
         data={[
           {
@@ -109,7 +118,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
             "@type": "RealEstateListing",
             name: `${title} assignment`,
             description: describe(listing),
-            url: absoluteUrl(assignmentPath(listing)),
+            url: absoluteUrl(canonical),
             ...(listing.publishedAt ? { datePosted: listing.publishedAt } : {}),
             ...(listing.photos.length ? { image: listing.photos } : {}),
             ...(listing.askingPrice
@@ -119,114 +128,130 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
             { name: "Assignments", path: "/listings?transaction_type=assignment" },
-            { name: title, path: assignmentPath(listing) },
+            { name: title, path: canonical },
           ]),
         ]}
       />
 
-      <nav aria-label="Breadcrumb" className="mb-5">
-        <Link href="/listings?transaction_type=assignment" className="text-small text-ink-muted transition-colors hover:text-ink">
-          ← Back to assignments
-        </Link>
-      </nav>
+      <div className="container-page min-w-0 pt-3 sm:pt-4">
+        <nav aria-label="Breadcrumb" className="mb-3 sm:mb-4">
+          <Link
+            href="/listings?transaction_type=assignment"
+            className="inline-flex items-center gap-1.5 text-small text-ink-muted transition-colors hover:text-ink"
+          >
+            ← Back to assignments
+          </Link>
+        </nav>
 
-      {photos.length > 0 ? (
-        <Gallery images={photos.map((url) => ({ url, category: null, isPreferred: false }))} address={title} />
-      ) : (
-        <PhotoPlaceholder title={title} />
-      )}
-
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_360px]">
-        <div className="min-w-0 space-y-6">
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="text-h1 text-ink">
-                {title}
-                {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
-              </h1>
-              {address && <p className="mt-1 text-small text-ink-muted">{address}</p>}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {tags.map((tag) => (
-                  <Badge key={tag} tone="neutral">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-            <div className="shrink-0 sm:text-right">
-              <p className="text-h2 text-ink">{formatPrice(listing.askingPrice)}</p>
-              <p className="text-caption text-ink-muted">Listed price</p>
-            </div>
-          </header>
-
-          <SectionCard title="Key facts">
-            <KeyFacts
-              items={[
-                { label: "Project", value: listing.projectName || null },
-                { label: "Builder", value: listing.builderName || null },
-                { label: "Occupancy / closing", value: listing.occupancyDate ? formatDate(listing.occupancyDate) : null },
-                { label: "Home type", value: listing.propertyType || null },
-                { label: "Bedrooms", value: listing.beds !== null ? formatNumber(listing.beds) : null },
-                { label: "Bathrooms", value: listing.baths !== null ? formatNumber(listing.baths) : null },
-                { label: "Size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
-                { label: "Listed on", value: listing.publishedAt ? formatDate(listing.publishedAt) : null },
-              ]}
-            />
-            {listing.preconProjectId && (
-              <p className="mt-4 text-small">
-                <Link
-                  href={preconPath(listing.preconProjectId, listing.projectName)}
-                  className="font-medium text-navy underline underline-offset-2"
-                >
-                  See the {listing.projectName || "project"} page
-                </Link>
-              </p>
-            )}
-          </SectionCard>
-
-          {listing.description && (
-            <SectionCard title="About this assignment">
-              <p className="whitespace-pre-line text-body leading-relaxed text-ink-soft">{listing.description}</p>
-            </SectionCard>
+        <div className="mb-6 min-w-0 sm:mb-8">
+          {photos.length > 0 ? (
+            <Gallery images={photos.map((url) => ({ url, category: null, isPreferred: false }))} address={title} />
+          ) : (
+            <PhotoPlaceholder title={title} />
           )}
-
-          <AssignmentDetailsTable listing={listing} project={project} />
-
-          {project ? (
-            <>
-              <CheckSection
-                id="incentives"
-                title="Included incentives"
-                description="Offered by the builder for this project."
-                tone="gold"
-                groups={[{ items: project.incentives }]}
-              />
-              <CheckSection
-                id="features"
-                title="Key features"
-                groups={[
-                  { heading: "Interior", items: project.interiorFeatures },
-                  { heading: "Exterior", items: project.exteriorFeatures },
-                ]}
-              />
-            </>
-          ) : null}
-
-          <p className="text-caption text-ink-subtle">
-            Assignment listings are submitted by their owners, agents or builders and reviewed by our team. They are not
-            MLS® listings. Confirm all details, including the builder&apos;s assignment terms, before you buy.
-          </p>
         </div>
 
-        <aside className="lg:sticky lg:top-28 lg:h-fit">
-          <InquiryForm listingKey={assignmentLeadKey(listing.id)} address={title} variant="assignment" />
-        </aside>
-      </div>
+        <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0">
+            <header>
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                <div className="min-w-0">
+                  <span className="mb-2 inline-flex rounded-full bg-navy/10 px-2.5 py-1 text-[12px] font-semibold text-navy">
+                    Assignment{listing.sourceLabel ? ` · Listed by ${listing.sourceLabel.toLowerCase()}` : ""}
+                  </span>
+                  <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.875rem]">
+                    {title}
+                    {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
+                  </h1>
+                  {address ? <p className="mt-1 text-[14px] text-ink-muted">{address}</p> : null}
+                  {listing.builderName ? <p className="mt-0.5 text-[13px] text-ink-muted">by {listing.builderName}</p> : null}
+                </div>
+                {listing.askingPrice ? (
+                  <div className="sm:text-right">
+                    <p className="text-[12px] text-ink-muted">Starting price</p>
+                    <p className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">
+                      {formatPrice(listing.askingPrice)}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
 
-      <Suspense fallback={null}>
-        <SimilarAssignments id={listing.id} />
-      </Suspense>
+              <dl className="mt-5 flex flex-wrap gap-2 sm:gap-3">
+                <StatPill label="Bedrooms" value={listing.beds !== null ? formatNumber(listing.beds) : null} />
+                <StatPill label="Bathrooms" value={listing.baths !== null ? formatNumber(listing.baths) : null} />
+                <StatPill label="Sq Ft" value={listing.sqft ? formatNumber(listing.sqft) : null} />
+                {condo ? (
+                  <StatPill label="Floor" value={listing.floors || null} />
+                ) : (
+                  <StatPill label="Storeys" value={listing.storeys !== null ? formatNumber(listing.storeys) : null} />
+                )}
+                <StatPill label="Closing" value={listing.occupancyDate ? formatDate(listing.occupancyDate) : null} />
+                <StatPill label="Type" value={listing.propertyType || null} />
+              </dl>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {mapHref ? <ViewOnMapLink href={mapHref} variant="solid" /> : null}
+                <ShareButton title={`${title} assignment`} url={absoluteUrl(canonical)} />
+              </div>
+
+              <IncentiveHighlight items={incentives} />
+            </header>
+
+            <div className="mt-8 space-y-6">
+              {listing.description ? (
+                <SectionCard id="about" title="About this assignment">
+                  <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink-muted">{listing.description}</p>
+                </SectionCard>
+              ) : null}
+              <AssignmentDetailsTable listing={listing} project={project} condo={condo} />
+              <CheckSection
+                id="incentives"
+                title="Incentives"
+                description={listing.incentives.length ? undefined : "Offered by the builder for this project."}
+                tone="gold"
+                groups={[{ items: incentives }]}
+              />
+              <CheckSection id="features" title="Key features & finishes" groups={features} />
+              <AmenityCards amenities={amenities} highlights={[]} nearby={[]} />
+              <AssignmentDocuments listingId={listing.id} documents={listing.documents} />
+              {listing.preconProjectId ? (
+                <p className="text-small">
+                  <Link
+                    href={preconPath(listing.preconProjectId, listing.projectName)}
+                    className="font-medium text-navy underline underline-offset-2"
+                  >
+                    See the {listing.projectName || "project"} page
+                  </Link>
+                </p>
+              ) : null}
+            </div>
+
+            <p className="mt-8 text-caption text-ink-subtle">
+              Assignment listings are submitted by their owners, agents or builders and reviewed by our team. They are not
+              MLS® listings. Confirm all details, including the builder&apos;s assignment terms, before you buy.
+            </p>
+          </div>
+
+          <aside className="lg:sticky lg:top-28 lg:h-fit">
+            <InquiryForm listingKey={assignmentLeadKey(listing.id)} address={title} variant="assignment" />
+          </aside>
+        </div>
+
+        <Suspense fallback={null}>
+          <SimilarAssignments id={listing.id} />
+        </Suspense>
+      </div>
     </article>
+  );
+}
+
+function StatPill({ label, value }: { label: string; value: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="inline-flex items-center gap-2 rounded-xl bg-surface-alt px-3.5 py-2.5 sm:px-4">
+      <dd className="text-[14px] font-semibold text-ink">{value}</dd>
+      <dt className="text-[12px] text-ink-muted">{label}</dt>
+    </div>
   );
 }
 
@@ -248,22 +273,46 @@ function PhotoPlaceholder({ title }: { title: string }) {
  * Contract and building details. The seller's figures first, then the
  * linked project's builder details where the seller left them out.
  */
-function AssignmentDetailsTable({ listing, project }: { listing: PublicListing; project: PreconProjectDetail | null }) {
+function AssignmentDetailsTable({
+  listing,
+  project,
+  condo,
+}: {
+  listing: PublicListing;
+  project: PreconProjectDetail | null;
+  condo: boolean;
+}) {
   const money = (value: number | null) => (value !== null && value > 0 ? formatPrice(value) : null);
   const rows = [
+    { label: "Starting price", value: money(listing.askingPrice) },
     { label: "Deposit paid", value: money(listing.depositPaid) },
     { label: "Signing amount", value: money(listing.signingAmount) ?? project?.signingAmount ?? null },
     { label: "Assignment fee", value: money(listing.assignmentFee) },
-    { label: "Lot size", value: listing.lotSize || (project?.lotSize ? formatNumber(project.lotSize) : null) },
-    { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
+    { label: "Interior size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
+    condo
+      ? { label: "Floor", value: listing.floors || null }
+      : { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
+    {
+      label: "Lot size",
+      value: condo ? null : listing.lotSize || (project?.lotSize ? formatNumber(project.lotSize) : null),
+    },
     { label: "Garage", value: listing.garage || (project?.garageCount ?? null) },
     { label: "Parking", value: listing.parking || null },
     { label: "Locker", value: listing.locker || null },
-    { label: "Floors", value: listing.floors || null },
     {
       label: "Maintenance fee",
-      value: listing.maintenanceFees ? `${formatPrice(listing.maintenanceFees)}/month` : (project?.maintenanceFees ?? null),
+      value:
+        listing.maintenanceFees !== null && listing.maintenanceFees > 0
+          ? `${formatPrice(listing.maintenanceFees)}/month`
+          : listing.maintenanceFees === 0
+            ? "None"
+            : (project?.maintenanceFees ?? null),
     },
+    { label: "Home type", value: listing.propertyType || null },
+    { label: "Project", value: listing.projectName || null },
+    { label: "Builder", value: listing.builderName || null },
+    { label: "Occupancy / closing", value: listing.occupancyDate ? formatDate(listing.occupancyDate) : null },
+    { label: "Listed on", value: listing.publishedAt ? formatDate(listing.publishedAt) : null },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   if (rows.length === 0) return null;
 

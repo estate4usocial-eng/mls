@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ListingActionBar } from "@/components/listing/ListingActionBar";
 import { PreconActivityTracker } from "@/components/precon/PreconActivityTracker";
@@ -18,6 +17,7 @@ import { PreconDocumentCards } from "@/components/precon/PreconDocumentCards";
 import { BackToListingsLink } from "@/components/property/BackToListingsLink";
 import { Gallery } from "@/components/property/Gallery";
 import { ShareButton } from "@/components/property/ListingShareActions";
+import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
 import { absoluteUrl, JsonLd } from "@/components/seo/JsonLd";
 import { ArticleBody } from "@/components/studio/ArticleBody";
 import { SectionCard } from "@/components/ui/SectionCard";
@@ -33,7 +33,7 @@ import {
   preconDescription,
   preconJsonLd,
 } from "@/lib/precon/seo";
-import { preconMapHref } from "@/lib/precon/mapLink";
+import { preconMapHref } from "@/lib/map/mapLink";
 import { groupByHomeType } from "@/lib/precon/parse";
 import { getChromeDocument } from "@/lib/site/load";
 import { formatDate, formatPrice, formatSqft } from "@/lib/utils/format";
@@ -204,18 +204,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
               </dl>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                {mapHref ? (
-                  <Link
-                    href={mapHref}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-control bg-navy px-3.5 text-caption font-semibold text-white transition-colors hover:bg-navy-deep"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                      <path d="M9 4v14M15 6v14" stroke="currentColor" strokeWidth="1.6" />
-                    </svg>
-                    View on map
-                  </Link>
-                ) : null}
+                {mapHref ? <ViewOnMapLink href={mapHref} variant="solid" /> : null}
                 <ShareButton title={project.title} url={absoluteUrl(canonical)} />
               </div>
 

@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { requireAccessToken } from "@/lib/auth/session";
 import { clientMetaHeaders } from "@/lib/utils/clientMeta";
+import { ACCEPTED_TYPES, UPLOAD_MAX_BYTES } from "@/lib/utils/imageResize";
+
+/** The JSON payload as multipart fields plus the file; objects go as JSON text. */
+function asMultipart(payload: Record<string, unknown>, file: File): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === undefined || value === null) continue;
+    form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
+  form.append("attachment", file, file.name);
+  return form;
+}
 
 /**
  * POST /api/inquiries — proxies mls-v2 `POST /api/mls/inquiries/`.
@@ -12,11 +24,32 @@ import { clientMetaHeaders } from "@/lib/utils/clientMeta";
  * body alone still sees which listing the lead is about.
  */
 export async function POST(request: Request) {
+  // JSON normally; multipart (`payload` JSON + `attachment` file) when the
+  // assignment enquiry carries a floor plan.
   let body: Record<string, unknown>;
+  let attachment: File | null = null;
   try {
-    body = await request.json();
+    if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+      const form = await request.formData();
+      body = JSON.parse(String(form.get("payload") ?? ""));
+      const file = form.get("attachment");
+      if (file instanceof File && file.size > 0) attachment = file;
+    } else {
+      body = await request.json();
+    }
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  if (attachment) {
+    if (!ACCEPTED_TYPES.includes(attachment.type)) {
+      return NextResponse.json({ error: "Upload a PDF, JPEG, PNG or WebP file." }, { status: 400 });
+    }
+    if (attachment.size > UPLOAD_MAX_BYTES) {
+      return NextResponse.json({ error: "Files must be 4 MB or smaller." }, { status: 413 });
+    }
   }
 
   const { listing_key: listingKey, ...rest } = body;
@@ -40,7 +73,12 @@ export async function POST(request: Request) {
   try {
     const result = await apiFetch<{ id?: number; message?: string }>(
       "/api/mls/inquiries/",
-      { method: "POST", body: payload, token, headers: clientMetaHeaders(request) },
+      {
+        method: "POST",
+        body: attachment ? asMultipart(payload, attachment) : payload,
+        token,
+        headers: clientMetaHeaders(request),
+      },
     );
     return NextResponse.json(result ?? { ok: true }, { status: 201 });
   } catch (error) {

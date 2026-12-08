@@ -28,7 +28,6 @@ function photos(start: number): string[] {
 }
 
 type DetailFields =
-  | "ownershipTitle"
   | "storeys"
   | "floors"
   | "parking"
@@ -38,7 +37,13 @@ type DetailFields =
   | "assignmentFee"
   | "garage"
   | "lotSize"
-  | "signingAmount";
+  | "signingAmount"
+  | "incentives"
+  | "amenities"
+  | "keyFeatures"
+  | "latitude"
+  | "longitude"
+  | "documents";
 
 function sample(
   listing: Omit<PublicListing, "purpose" | "province" | "addressLine2" | "preconProjectId" | "photos" | DetailFields> & {
@@ -48,7 +53,6 @@ function sample(
 ): PublicListing {
   const { photoStart, addressLine2 = "", ...rest } = listing;
   return {
-    ownershipTitle: "",
     storeys: null,
     floors: "",
     parking: "",
@@ -59,6 +63,12 @@ function sample(
     garage: "",
     lotSize: "",
     signingAmount: null,
+    incentives: [],
+    amenities: [],
+    keyFeatures: [],
+    latitude: null,
+    longitude: null,
+    documents: { floor_plan: 0, features_finishes: 0, site_plan: 0 },
     ...rest,
     purpose: "assignment",
     province: "ON",

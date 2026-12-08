@@ -36,8 +36,6 @@ export interface PublicListing {
   projectName: string;
   builderName: string;
   occupancyDate: string | null;
-  /** "Freehold", "Condo"… as the seller entered it. */
-  ownershipTitle: string;
   storeys: number | null;
   floors: string;
   parking: string;
@@ -53,7 +51,22 @@ export interface PublicListing {
   preconProjectId: number | null;
   publishedAt: string | null;
   photos: string[];
+  incentives: string[];
+  amenities: string[];
+  keyFeatures: string[];
+  latitude: number | null;
+  longitude: number | null;
+  /** How many of each buyer document there are; the files sit behind the phone gate. */
+  documents: Record<AssignmentDocumentType, number>;
 }
+
+export type AssignmentDocumentType = "floor_plan" | "features_finishes" | "site_plan";
+
+export const ASSIGNMENT_DOCUMENT_LABELS: Record<AssignmentDocumentType, string> = {
+  floor_plan: "Floor plans",
+  features_finishes: "Features & finishes",
+  site_plan: "Site plan",
+};
 
 export interface PublicListingPage {
   count: number;
@@ -110,7 +123,6 @@ export function mapPublicListing(row: Record<string, unknown>): PublicListing {
     projectName: str(row.project_name),
     builderName: str(row.builder_name),
     occupancyDate: str(row.occupancy_date) || null,
-    ownershipTitle: str(row.ownership_title),
     storeys: toNumber(row.storeys),
     floors: str(row.floors),
     parking: str(row.parking),
@@ -124,7 +136,29 @@ export function mapPublicListing(row: Record<string, unknown>): PublicListing {
     preconProjectId: toNumber(row.precon_property),
     publishedAt: str(row.published_at) || null,
     photos: media.map((item) => absoluteMediaUrl(str(item.file_url))).filter(Boolean),
+    incentives: strList(row.incentives),
+    amenities: strList(row.amenities),
+    keyFeatures: strList(row.key_features),
+    latitude: toNumber(row.latitude),
+    longitude: toNumber(row.longitude),
+    documents: {
+      floor_plan: docCount(row.documents, "floor_plan"),
+      features_finishes: docCount(row.documents, "features_finishes"),
+      site_plan: docCount(row.documents, "site_plan"),
+    },
   };
+}
+
+function strList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
+    : [];
+}
+
+function docCount(documents: unknown, key: AssignmentDocumentType): number {
+  if (!documents || typeof documents !== "object") return 0;
+  const value = Number((documents as Record<string, unknown>)[key]);
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /** Project name first (buyers search assignments by project), else the address. */
@@ -210,4 +244,23 @@ export async function getSimilarAssignments(id: number, options: RequestOptions 
     params: { limit: 4 },
   });
   return (rows ?? []).map(mapPublicListing);
+}
+
+/**
+ * Releases an assignment's floor plans or other buyer documents. The backend
+ * requires a verified phone (403) and an approved assignment with that
+ * document (404).
+ */
+export async function requestAssignmentDocuments(
+  token: string,
+  id: number,
+  type: AssignmentDocumentType,
+): Promise<Array<{ name: string; url: string }>> {
+  const data = await apiFetch<{ files?: Array<{ name?: string; url?: string }> }>(
+    `/api/mls/listing-submissions/public/${id}/document/`,
+    { method: "POST", token, body: { type } },
+  );
+  return (data.files ?? [])
+    .map((file) => ({ name: (file.name ?? "").trim(), url: absoluteMediaUrl((file.url ?? "").trim()) }))
+    .filter((file) => file.url);
 }

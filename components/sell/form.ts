@@ -5,7 +5,6 @@ import type {
   SubmitterType,
 } from "@/lib/api/listingSubmissions";
 import {
-  DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES,
   DEFAULT_ASSIGNMENT_PROPERTY_TYPES,
 } from "@/lib/search/filterSchema";
 import type { AuthUser } from "@/lib/types/domain";
@@ -46,6 +45,10 @@ export interface ListingForm {
   deposit_paid: string;
   assignment_fee: string;
   signing_amount: string;
+  /** One item per line in the form; sent as lists. */
+  incentives: string;
+  amenities: string;
+  key_features: string;
   asking_price: string;
   available_from: string;
   description: string;
@@ -83,8 +86,6 @@ export function controlProps(key: FieldKey, errors: FieldErrors) {
 
 export const PROPERTY_TYPES = DEFAULT_ASSIGNMENT_PROPERTY_TYPES;
 
-export const OWNERSHIP_TITLES = DEFAULT_ASSIGNMENT_OWNERSHIP_TITLES;
-
 export const SUBMITTER_TYPES: Array<{ value: SubmitterType; label: string }> = [
   { value: "owner", label: "I own the property" },
   { value: "agent", label: "I'm the listing agent" },
@@ -101,6 +102,7 @@ const STEP_FIELDS: FieldKey[][] = [
     "parking", "locker", "garage", "lot_size", "maintenance_fees", "interior_area_sqft",
     "project_name", "builder_name", "agreement_date", "occupancy_date",
     "original_purchase_price", "deposit_paid", "assignment_fee", "signing_amount",
+    "incentives", "amenities", "key_features",
   ],
   ["asking_price", "available_from", "description", "contact_name", "contact_email", "contact_phone"],
   ["consent_to_advertise", "ownership_confirmed", "publication_consent"],
@@ -147,6 +149,9 @@ export function emptyForm(user: AuthUser | null, prefs?: ListingFormPrefs | null
     deposit_paid: "",
     assignment_fee: "",
     signing_amount: "",
+    incentives: "",
+    amenities: "",
+    key_features: "",
     asking_price: "",
     available_from: "",
     description: "",
@@ -196,6 +201,9 @@ export function formFromSubmission(s: ListingSubmission, user: AuthUser | null):
     deposit_paid: decimalText(s.deposit_paid),
     assignment_fee: decimalText(s.assignment_fee),
     signing_amount: decimalText(s.signing_amount),
+    incentives: (s.incentives ?? []).join("\n"),
+    amenities: (s.amenities ?? []).join("\n"),
+    key_features: (s.key_features ?? []).join("\n"),
     asking_price: decimalText(s.asking_price),
     available_from: s.available_from ?? "",
     description: s.description ?? "",
@@ -210,6 +218,28 @@ export function formFromSubmission(s: ListingSubmission, user: AuthUser | null):
 
 const orNull = (value: string) => (value.trim() === "" ? null : value.trim());
 
+/** "One per line" text → trimmed, de-duplicated list. */
+export function linesToList(value: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of value.split(/\r?\n/)) {
+    const text = line.replace(/^[\s\-*•]+/, "").replace(/\s+/g, " ").trim();
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    out.push(text);
+  }
+  return out;
+}
+
+/**
+ * Condo apartments have a floor (and a unit number); every other home has
+ * storeys and a lot. Mirrors `is_condo_apartment` in the backend serializer.
+ */
+export function isCondoApartment(propertyType: string): boolean {
+  const text = propertyType.toLowerCase();
+  return (text.includes("condo") && !text.includes("town")) || text.includes("apartment");
+}
+
 /**
  * API payload for one step. Step 0 also carries the contact fields because the
  * backend requires them to create the draft; they are prefilled from the
@@ -223,25 +253,27 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
   };
   if (step === 0) {
     const assignment = form.purpose === "assignment";
+    const condo = isCondoApartment(form.property_type);
     const sqft = orNull(form.interior_area_sqft);
     const storeys = orNull(form.storeys);
     return {
       purpose: form.purpose ?? undefined,
       submitter_type: form.submitter_type,
       property_type: form.property_type,
-      ownership_title: assignment ? form.ownership_title.trim() : "",
+      // Ownership is no longer asked; a value saved earlier is left as it is.
       address_line_1: form.address_line_1.trim(),
       address_line_2: form.address_line_2.trim(),
       city: form.city.trim(),
       postal_code: normalizePostal(form.postal_code) ? formatPostal(normalizePostal(form.postal_code)!) : "",
       bedrooms: orNull(form.bedrooms),
       bathrooms: orNull(form.bathrooms),
-      storeys: assignment && storeys !== null ? Number(storeys) : null,
-      floors: assignment ? form.floors.trim() : "",
+      // A condo apartment has a floor; any other home has storeys and a lot.
+      storeys: assignment && !condo && storeys !== null ? Number(storeys) : null,
+      floors: assignment && condo ? form.floors.trim() : "",
       parking: assignment ? form.parking.trim() : "",
       locker: assignment ? form.locker.trim() : "",
       garage: assignment ? form.garage.trim() : "",
-      lot_size: assignment ? form.lot_size.trim() : "",
+      lot_size: assignment && !condo ? form.lot_size.trim() : "",
       maintenance_fees: assignment ? orNull(form.maintenance_fees) : null,
       interior_area_sqft: sqft === null ? null : Number(sqft),
       // Switching away from "assignment" clears its details so a sale listing
@@ -254,6 +286,9 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
       deposit_paid: assignment ? orNull(form.deposit_paid) : null,
       assignment_fee: assignment ? orNull(form.assignment_fee) : null,
       signing_amount: assignment ? orNull(form.signing_amount) : null,
+      incentives: assignment ? linesToList(form.incentives) : [],
+      amenities: assignment ? linesToList(form.amenities) : [],
+      key_features: assignment ? linesToList(form.key_features) : [],
       ...contact,
     };
   }
@@ -280,11 +315,6 @@ function moneyError(value: string, label: string): string | null {
   if (amount <= 0) return `${label[0].toUpperCase()}${label.slice(1)} must be greater than zero.`;
   if (amount > 100_000_000) return `That ${label} looks too high.`;
   return null;
-}
-
-function optionalMoneyError(value: string, label: string): string | null {
-  if (!value.trim()) return null;
-  return moneyError(value, label);
 }
 
 function optionalNumberError(
@@ -349,12 +379,19 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
     if (sqft) errors.interior_area_sqft = sqft;
 
     if (form.purpose === "assignment") {
-      need("ownership_title", "Choose an ownership / title type.");
+      // Every field is required on an assignment (as in the serializer).
+      const condo = isCondoApartment(form.property_type);
       need("project_name", "Enter the pre-construction project name.");
       need("builder_name", "Enter the builder name.");
-      need("parking", "Enter parking details.");
+      need("parking", "Enter parking details (or None).");
       need("locker", "Enter locker details (or None).");
-      need("floors", "Enter the floor(s).");
+      need("garage", "Enter garage details (or None).");
+      if (condo) {
+        need("floors", "Enter the floor the unit is on.");
+        need("address_line_2", "Enter the unit number.");
+      } else {
+        need("lot_size", "Enter the lot size.");
+      }
       const occupancy = dateError(form.occupancy_date, "the expected occupancy date", true);
       if (occupancy) errors.occupancy_date = occupancy;
       const agreement = dateError(form.agreement_date, "the agreement date", true);
@@ -365,11 +402,17 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
       if (deposit) errors.deposit_paid = deposit;
       const fee = moneyError(form.assignment_fee, "assignment fee");
       if (fee) errors.assignment_fee = fee;
-      const signing = optionalMoneyError(form.signing_amount, "signing amount");
+      const signing = moneyError(form.signing_amount, "the signing amount");
       if (signing) errors.signing_amount = signing;
-      const storeys = requiredNumberError(form.storeys, "storeys", { max: 99 });
-      if (storeys) errors.storeys = storeys;
-      const fees = moneyError(form.maintenance_fees, "maintenance fees");
+      if (!condo) {
+        const storeys = requiredNumberError(form.storeys, "the number of storeys", { max: 99 });
+        if (storeys) errors.storeys = storeys;
+      }
+      // Zero is a real answer for a freehold home with no fee.
+      const fees = requiredNumberError(form.maintenance_fees, "the maintenance fee (0 if none)", {
+        max: 100_000,
+        decimals: true,
+      });
       if (fees) errors.maintenance_fees = fees;
     }
   } else if (step === 1) {

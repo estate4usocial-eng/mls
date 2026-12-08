@@ -170,10 +170,9 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
                 { label: "Property type", value: submission.propertyType },
                 ...(isAssignment
                   ? [
-                      { label: "Ownership / title", value: submission.ownershipTitle || "—" },
                       { label: "Bedrooms / bathrooms", value: bedsBaths },
                       { label: "Storeys", value: submission.storeys == null ? "—" : String(submission.storeys) },
-                      { label: "Floors", value: submission.floors || "—" },
+                      { label: "Floor", value: submission.floors || "—" },
                       { label: "Parking", value: submission.parking || "—" },
                       { label: "Locker", value: submission.locker || "—" },
                       { label: "Garage", value: submission.garage || "—" },
@@ -193,6 +192,29 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
               </div>
             ) : null}
           </CardSection>
+
+          {isAssignment && (submission.incentives.length || submission.keyFeatures.length || submission.amenities.length) ? (
+            <CardSection title="Incentives & features" description="Shown on the public page.">
+              {(
+                [
+                  ["Incentives", submission.incentives],
+                  ["Key features & finishes", submission.keyFeatures],
+                  ["Amenities", submission.amenities],
+                ] as const
+              ).map(([label, items]) =>
+                items.length ? (
+                  <div key={label}>
+                    <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-studio-muted">{label}</p>
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-small text-studio-ink">
+                      {items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null,
+              )}
+            </CardSection>
+          ) : null}
 
           {isAssignment ? (
             <CardSection

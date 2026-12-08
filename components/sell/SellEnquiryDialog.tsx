@@ -2,8 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { FileDropzone } from "@/components/ui/FileDropzone";
 import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Modal } from "@/components/ui/Modal";
@@ -12,6 +13,7 @@ import { PROPERTY_TYPES as LISTING_PROPERTY_TYPES } from "@/components/sell/form
 import { PURPOSE_OPTIONS } from "@/components/sell/purposeOptions";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
 import { formatPrice } from "@/lib/utils/format";
+import { ACCEPTED_TYPES, prepareUpload, RAW_MAX_BYTES } from "@/lib/utils/imageResize";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
 import { toast } from "@/lib/ui/toast";
 
@@ -140,6 +142,23 @@ export function SellEnquiryDialog({
   const [depositPaid, setDepositPaid] = useState("");
   const [assignmentFee, setAssignmentFee] = useState("");
   const [occupancy, setOccupancy] = useState("");
+  const [floorPlan, setFloorPlan] = useState<File | null>(null);
+  const [preparingPlan, setPreparingPlan] = useState(false);
+
+  /** Images are resized to fit the upload cap; PDFs over 4 MB are refused. */
+  async function chooseFloorPlan(files: File[], rejected: Array<{ name: string; reason: string }>) {
+    if (rejected.length) toast.error(`${rejected[0].name}: ${rejected[0].reason}`);
+    const file = files[0];
+    if (!file) return;
+    setPreparingPlan(true);
+    try {
+      setFloorPlan(await prepareUpload(file));
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "That file couldn't be added.");
+    } finally {
+      setPreparingPlan(false);
+    }
+  }
 
   const steps = kind === "cma" ? CMA_STEPS : GENERAL_STEPS;
   const lastStep = steps.length - 1;
@@ -195,9 +214,10 @@ export function SellEnquiryDialog({
       if (parseMoney(originalPrice) === null) return "Enter a valid original purchase price.";
       if (parseMoney(depositPaid) === null) return "Enter a valid deposit paid to date.";
       if (parseMoney(assignmentFee) === null) return "Enter a valid assignment fee.";
-      if (assignmentSqft.trim() && (!Number.isFinite(Number(assignmentSqft)) || Number(assignmentSqft) <= 0)) {
-        return "Enter a valid interior area.";
+      if (!assignmentSqft.trim() || !Number.isFinite(Number(assignmentSqft)) || Number(assignmentSqft) <= 0) {
+        return "Enter the interior area in sq ft.";
       }
+      if (preparingPlan) return "The floor plan is still being prepared.";
       return null;
     }
 
@@ -292,6 +312,7 @@ export function SellEnquiryDialog({
         deposit != null ? `Deposit paid to date: ${formatPrice(deposit)}` : null,
         fee != null ? `Assignment fee: ${formatPrice(fee)}` : null,
         assignmentSqft ? `Interior area: ${assignmentSqft} sq ft` : null,
+        floorPlan ? `Floor plan: attached (${floorPlan.name})` : null,
         note.trim() ? `Message: ${note.trim()}` : null,
       ]
         .filter(Boolean)
@@ -315,9 +336,11 @@ export function SellEnquiryDialog({
           deposit_paid: deposit,
           assignment_fee: fee,
           interior_area_sqft: assignmentSqft || null,
+          floor_plan_attached: Boolean(floorPlan),
           message: note.trim() || null,
         },
       },
+      attachment: floorPlan,
     });
   }
 
@@ -340,6 +363,7 @@ export function SellEnquiryDialog({
   }
 
   if (done) {
+    const assignment = kind === "general";
     return (
       <Modal
         open
@@ -348,7 +372,7 @@ export function SellEnquiryDialog({
         title="Request received"
         footer={
           <div className="flex justify-end">
-            <Button variant="primary" onClick={onClose}>
+            <Button variant={assignment ? "secondary" : "primary"} onClick={onClose}>
               Close
             </Button>
           </div>
@@ -357,6 +381,18 @@ export function SellEnquiryDialog({
         <p className="text-small text-ink-muted">
           Thank you. A HomeAtlas advisor will follow up within one business day.
         </p>
+        {assignment ? (
+          <div className="mt-5 rounded-xl border border-gold/40 bg-gold/10 p-4 sm:p-5">
+            <p className="text-[15px] font-semibold text-ink">List your assignment for free</p>
+            <p className="mt-1 text-small text-ink-muted">
+              Want buyers to find it sooner? Publish your assignment on HomeAtlas at no cost. Our team reviews it
+              before it goes live.
+            </p>
+            <LinkButton href="/sell/list" variant="primary" className="mt-4" onClick={onClose}>
+              List my assignment for free
+            </LinkButton>
+          </div>
+        ) : null}
       </Modal>
     );
   }
@@ -441,6 +477,10 @@ export function SellEnquiryDialog({
             setAssignmentFee={setAssignmentFee}
             sqft={assignmentSqft}
             setSqft={setAssignmentSqft}
+            floorPlan={floorPlan}
+            preparingPlan={preparingPlan}
+            onFloorPlan={chooseFloorPlan}
+            onRemoveFloorPlan={() => setFloorPlan(null)}
             note={note}
             setNote={setNote}
           />
@@ -638,6 +678,10 @@ function AssignmentFields({
   setAssignmentFee,
   sqft,
   setSqft,
+  floorPlan,
+  preparingPlan,
+  onFloorPlan,
+  onRemoveFloorPlan,
   note,
   setNote,
 }: {
@@ -661,6 +705,10 @@ function AssignmentFields({
   setAssignmentFee: (value: string) => void;
   sqft: string;
   setSqft: (value: string) => void;
+  floorPlan: File | null;
+  preparingPlan: boolean;
+  onFloorPlan: (files: File[], rejected: Array<{ name: string; reason: string }>) => void;
+  onRemoveFloorPlan: () => void;
   note: string;
   setNote: (value: string) => void;
 }) {
@@ -756,15 +804,29 @@ function AssignmentFields({
           ))}
         </Select>
       </Field>
-      <Field label="Interior area (sq ft)" htmlFor="asg-sqft">
+      <Field label="Interior area (sq ft)" htmlFor="asg-sqft" required>
         <Input
           id="asg-sqft"
           inputMode="numeric"
           value={sqft}
           onChange={(event) => setSqft(event.target.value.replace(/[^0-9]/g, ""))}
           placeholder="e.g. 850"
+          required
         />
       </Field>
+      <div className="sm:col-span-2">
+        <FileDropzone
+          label="Upload floor plan"
+          hint={preparingPlan ? "Preparing the file…" : "One file: PDF (up to 4 MB), JPEG, PNG or WebP. Optional."}
+          accept={ACCEPTED_TYPES}
+          maxBytes={RAW_MAX_BYTES}
+          maxFiles={1}
+          items={floorPlan ? [{ id: "floor-plan", file: floorPlan, status: "queued" }] : []}
+          onAdd={onFloorPlan}
+          onRemove={onRemoveFloorPlan}
+          disabled={preparingPlan}
+        />
+      </div>
       <Field label="Message" htmlFor="asg-message" className="sm:col-span-2">
         <Textarea
           id="asg-message"

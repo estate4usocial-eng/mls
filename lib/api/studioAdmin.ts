@@ -387,7 +387,6 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   province: string;
   postalCode: string;
   propertyType: string;
-  ownershipTitle: string;
   bedrooms: number | null;
   bathrooms: number | null;
   storeys: number | null;
@@ -400,6 +399,9 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   interiorAreaSqft: number | null;
   availableFrom: string | null;
   description: string;
+  incentives: string[];
+  amenities: string[];
+  keyFeatures: string[];
   agreementDate: string | null;
   occupancyDate: string | null;
   originalPurchasePrice: number | null;
@@ -449,6 +451,11 @@ export function mapReviewSummary(raw: RawSubmission): ReviewSubmissionSummary {
   };
 }
 
+/** A JSON list of strings; anything else reads as empty. */
+function textList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : [];
+}
+
 export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
   const media = Array.isArray(raw.media) ? (raw.media as Array<Record<string, unknown>>) : [];
   const allowed = Array.isArray(raw.allowed_decisions) ? (raw.allowed_decisions as unknown[]) : [];
@@ -460,7 +467,6 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
     province: text(raw.province),
     postalCode: text(raw.postal_code),
     propertyType: text(raw.property_type),
-    ownershipTitle: text(raw.ownership_title),
     bedrooms: toNumber(raw.bedrooms as string | number | null),
     bathrooms: toNumber(raw.bathrooms as string | number | null),
     storeys: toNumber(raw.storeys as string | number | null),
@@ -473,6 +479,9 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
     interiorAreaSqft: toNumber(raw.interior_area_sqft as string | number | null),
     availableFrom: orNull(raw.available_from),
     description: text(raw.description),
+    incentives: textList(raw.incentives),
+    amenities: textList(raw.amenities),
+    keyFeatures: textList(raw.key_features),
     agreementDate: orNull(raw.agreement_date),
     occupancyDate: orNull(raw.occupancy_date),
     originalPurchasePrice: toNumber(raw.original_purchase_price as string | number | null),
@@ -588,7 +597,6 @@ export type SubmissionEditInput = Partial<{
   province: string;
   postal_code: string;
   property_type: string;
-  ownership_title: string;
   bedrooms: number | null;
   bathrooms: number | null;
   storeys: number | null;
@@ -602,6 +610,9 @@ export type SubmissionEditInput = Partial<{
   asking_price: number | null;
   available_from: string | null;
   description: string;
+  incentives: string[];
+  amenities: string[];
+  key_features: string[];
   project_name: string;
   builder_name: string;
   agreement_date: string | null;

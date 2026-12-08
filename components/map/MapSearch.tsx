@@ -68,7 +68,7 @@ import {
 } from "@/lib/api/schools";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { mapFocusId } from "@/lib/precon/mapLink";
+import { mapFocusId } from "@/lib/map/mapLink";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
 import { PLACE_SEARCH_MIN_CHARS, usePlaceSearch } from "@/lib/queries/geo";

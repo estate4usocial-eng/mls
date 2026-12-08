@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { BackToListingsLink } from "@/components/property/BackToListingsLink";
 import { OpenHouseBanner } from "@/components/property/OpenHouseBanner";
+import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
+import { listingMapHref } from "@/lib/map/mapLink";
 import { ExpandableText } from "@/components/property/ExpandableText";
 import { InquiryForm } from "@/components/property/InquiryForm";
 import {
@@ -150,6 +152,16 @@ export default async function PropertyPage({
   ].join(", ");
 
   const shareUrl = absoluteUrl(propertyPath(property.id));
+  // Active listings, and sold ones the viewer may see, open on map search.
+  const mapHref =
+    property.status === "active" || (property.status === "sold" && !property.soldLocked)
+      ? listingMapHref({
+          focusId: property.id,
+          transaction: property.status === "sold" ? "sold" : property.isLease ? "rent" : "sale",
+          latitude: property.latitude,
+          longitude: property.longitude,
+        })
+      : null;
   // Never use close_price in SSR chrome for sold/anonymous — client gate +
   // SoldSessionRefresh reveal dollars after auth.
   const soldClose =
@@ -355,6 +367,7 @@ export default async function PropertyPage({
                 />
               </span>
             )}
+            {mapHref ? <ViewOnMapLink href={mapHref} /> : null}
             <ListingShareActions
               listingKey={property.id}
               address={property.address}

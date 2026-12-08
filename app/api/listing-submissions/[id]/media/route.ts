@@ -3,7 +3,7 @@ import { uploadSubmissionMedia } from "@/lib/api/listingSubmissions";
 import { ACCEPTED_TYPES, UPLOAD_MAX_BYTES } from "@/lib/utils/imageResize";
 import { invalidId, parseId, submissionError, tokenOr401 } from "../../_shared";
 
-const MEDIA_TYPES = new Set(["photo", "floor_plan", "supporting_document"]);
+const MEDIA_TYPES = new Set(["photo", "floor_plan", "features_finishes", "site_plan", "supporting_document"]);
 
 /**
  * POST /api/listing-submissions/<id>/media — one file per request.

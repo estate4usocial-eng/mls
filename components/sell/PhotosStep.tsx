@@ -13,7 +13,9 @@ export const MAX_SUBMISSION_FILES = 25;
 const KIND_LABELS: Record<SubmissionMediaType, string> = {
   photo: "Photo",
   floor_plan: "Floor plan",
-  supporting_document: "Document",
+  features_finishes: "Features & finishes",
+  site_plan: "Site plan",
+  supporting_document: "Other document (private)",
 };
 
 /** Step 3 — media and the two declarations the backend requires to submit. */
@@ -56,8 +58,8 @@ export function PhotosStep({
       )}
 
       <FileDropzone
-        label="Add photos and floor plans"
-        hint="JPEG, PNG, WebP or PDF. Large photos are resized automatically; PDFs up to 4 MB."
+        label="Add photos, floor plans and documents"
+        hint="JPEG, PNG, WebP or PDF. Choose what each file is: buyers can request floor plans, features & finishes and the site plan; other documents stay private to our team. Large photos are resized automatically; PDFs up to 4 MB."
         accept={ACCEPTED_TYPES}
         maxBytes={RAW_MAX_BYTES}
         maxFiles={room}
@@ -125,7 +127,9 @@ function KindSelect({
 }) {
   const pdf = item.file.type === "application/pdf";
   // A PDF can't render as a gallery photo, so it is a plan or a document.
-  const kinds: SubmissionMediaType[] = pdf ? ["floor_plan", "supporting_document"] : ["photo", "floor_plan"];
+  const kinds: SubmissionMediaType[] = pdf
+    ? ["floor_plan", "features_finishes", "site_plan", "supporting_document"]
+    : ["photo", "floor_plan", "features_finishes", "site_plan"];
   return (
     <select
       aria-label={`Type for ${item.file.name}`}

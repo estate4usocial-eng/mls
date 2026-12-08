@@ -5,7 +5,7 @@ import { Pencil } from "lucide-react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { Banner } from "@/components/studio/ui/Banner";
-import { OWNERSHIP_TITLES, PROPERTY_TYPES } from "@/components/sell/form";
+import { PROPERTY_TYPES } from "@/components/sell/form";
 import { Field, Input, NumericInput, Textarea } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { SideSheet } from "@/components/ui/SideSheet";
@@ -13,7 +13,7 @@ import type { ReviewSubmission, SubmissionEditInput } from "@/lib/api/studioAdmi
 import { HttpError } from "@/lib/queries/fetcher";
 import { useUpdateSubmission } from "@/lib/queries/studioAdmin";
 
-type Kind = "text" | "textarea" | "money" | "int" | "decimal" | "date" | "email" | "tel";
+type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "date" | "email" | "tel";
 
 type FieldDef = {
   key: keyof SubmissionEditInput;
@@ -38,11 +38,10 @@ const SECTIONS: SectionDef[] = [
       { key: "province", label: "Province", kind: "text" },
       { key: "postal_code", label: "Postal code", kind: "text" },
       { key: "property_type", label: "Property type", kind: "text", required: true, options: PROPERTY_TYPES },
-      { key: "ownership_title", label: "Ownership / title", kind: "text", options: OWNERSHIP_TITLES, assignmentOnly: true },
       { key: "bedrooms", label: "Bedrooms", kind: "decimal" },
       { key: "bathrooms", label: "Bathrooms", kind: "decimal" },
-      { key: "storeys", label: "Storeys", kind: "int", assignmentOnly: true },
-      { key: "floors", label: "Floors", kind: "text", assignmentOnly: true },
+      { key: "storeys", label: "Storeys", kind: "int", assignmentOnly: true, hint: "Houses and townhomes." },
+      { key: "floors", label: "Floor", kind: "text", assignmentOnly: true, hint: "Condo apartments." },
       { key: "parking", label: "Parking", kind: "text", assignmentOnly: true },
       { key: "locker", label: "Locker", kind: "text", assignmentOnly: true },
       { key: "garage", label: "Garage", kind: "text", assignmentOnly: true },
@@ -74,6 +73,16 @@ const SECTIONS: SectionDef[] = [
     ],
   },
   {
+    title: "Incentives & features",
+    assignmentOnly: true,
+    note: "One item per line. Shown on the public page.",
+    fields: [
+      { key: "incentives", label: "Incentives", kind: "lines", wide: true },
+      { key: "key_features", label: "Key features & finishes", kind: "lines", wide: true },
+      { key: "amenities", label: "Amenities", kind: "lines", wide: true },
+    ],
+  },
+  {
     title: "Submitter",
     note: "Private contact details. Used for review emails.",
     fields: [
@@ -97,7 +106,6 @@ function initialValues(s: ReviewSubmission): Record<string, string> {
     province: s.province,
     postal_code: s.postalCode,
     property_type: s.propertyType,
-    ownership_title: s.ownershipTitle,
     bedrooms: n(s.bedrooms),
     bathrooms: n(s.bathrooms),
     storeys: n(s.storeys),
@@ -111,6 +119,9 @@ function initialValues(s: ReviewSubmission): Record<string, string> {
     asking_price: n(s.askingPrice),
     available_from: d(s.availableFrom),
     description: s.description,
+    incentives: s.incentives.join("\n"),
+    amenities: s.amenities.join("\n"),
+    key_features: s.keyFeatures.join("\n"),
     project_name: s.projectName,
     builder_name: s.builderName,
     agreement_date: d(s.agreementDate),
@@ -125,7 +136,13 @@ function initialValues(s: ReviewSubmission): Record<string, string> {
   };
 }
 
-function toPayloadValue(kind: Kind, raw: string): string | number | null {
+function toPayloadValue(kind: Kind, raw: string): string | number | string[] | null {
+  if (kind === "lines") {
+    return raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
   const value = raw.trim();
   if (NUMERIC.has(kind)) {
     if (!value) return null;
@@ -206,7 +223,7 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
       setOpen(false);
       return;
     }
-    const payload: Record<string, string | number | null> = {};
+    const payload: Record<string, string | number | string[] | null> = {};
     for (const field of changed) payload[field.key] = toPayloadValue(field.kind, values[field.key]);
 
     try {
@@ -315,7 +332,7 @@ function EditField({
 }) {
   const listId = field.options ? `${id}-options` : undefined;
   let control: ReactNode;
-  if (field.kind === "textarea") {
+  if (field.kind === "textarea" || field.kind === "lines") {
     control = <Textarea id={id} rows={5} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} />;
   } else if (field.kind === "tel") {
     control = <PhoneInput id={id} value={value} onValueChange={onChange} aria-invalid={Boolean(error)} />;

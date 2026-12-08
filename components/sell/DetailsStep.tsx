@@ -1,6 +1,6 @@
 "use client";
 
-import { Input, NumericInput, Select } from "@/components/ui/Field";
+import { Input, NumericInput, Select, Textarea } from "@/components/ui/Field";
 import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { getFilterSchema } from "@/lib/api/properties";
 import type { SubmitterType } from "@/lib/api/listingSubmissions";
@@ -8,7 +8,7 @@ import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSchema";
 import {
   controlProps,
-  OWNERSHIP_TITLES,
+  isCondoApartment,
   PROPERTY_TYPES,
   SUBMITTER_TYPES,
   type StepProps,
@@ -25,6 +25,8 @@ const SUBMITTER_OPTIONS = SUBMITTER_TYPES.map((option) => ({
 /** Property details — stacked card layout matching /home-evaluation. */
 export function DetailsStep({ form, errors, set }: StepProps) {
   const assignment = form.purpose === "assignment";
+  // Condo apartments: floor + unit number. Other homes: storeys + lot size.
+  const condo = isCondoApartment(form.property_type);
   const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
     ["listings", "filter-schema"],
     () => getFilterSchema(),
@@ -35,18 +37,10 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         ? schema.option_sets.assignment_property_types
         : PROPERTY_TYPES)
     : PROPERTY_TYPES;
-  const ownershipTitles =
-    schema.option_sets.assignment_ownership_titles.length
-      ? schema.option_sets.assignment_ownership_titles
-      : OWNERSHIP_TITLES;
   const propertyTypeList =
     form.property_type && !propertyTypes.includes(form.property_type)
       ? [form.property_type, ...propertyTypes]
       : propertyTypes;
-  const ownershipTitleList =
-    form.ownership_title && !ownershipTitles.includes(form.ownership_title)
-      ? [form.ownership_title, ...ownershipTitles]
-      : ownershipTitles;
 
   return (
     <div className="space-y-4">
@@ -113,29 +107,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             </Select>
           </ListField>
 
-          {assignment && (
-            <ListField
-              label="Ownership / title"
-              htmlFor={controlProps("ownership_title", errors).id}
-              required
-              error={errors.ownership_title}
-              hint="e.g. Freehold, Condo/Strata, Leasehold."
-            >
-              <Select
-                {...controlProps("ownership_title", errors)}
-                size="sm"
-                value={form.ownership_title}
-                onChange={(event) => set("ownership_title", event.target.value)}
-              >
-                <option value="">Choose ownership</option>
-                {ownershipTitleList.map((title) => (
-                  <option key={title} value={title}>
-                    {title}
-                  </option>
-                ))}
-              </Select>
-            </ListField>
-          )}
         </div>
       </ListCard>
 
@@ -165,6 +136,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           <ListField
             label="Unit / suite"
             htmlFor={controlProps("address_line_2", errors).id}
+            required={assignment && condo}
             error={errors.address_line_2}
           >
             <Input
@@ -221,7 +193,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
       >
         <div className={`grid gap-3 sm:grid-cols-2 ${assignment ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
           <ListField
-            label="Interior sq ft"
+            label="Interior size (sq ft)"
             htmlFor={controlProps("interior_area_sqft", errors).id}
             required
             error={errors.interior_area_sqft}
@@ -267,12 +239,30 @@ export function DetailsStep({ form, errors, set }: StepProps) {
               max={99}
             />
           </ListField>
-          {assignment && (
+          {assignment && condo ? (
+            <ListField
+              label="Floor"
+              htmlFor={controlProps("floors", errors).id}
+              required
+              error={errors.floors}
+              hint="The floor the unit is on."
+            >
+              <Input
+                {...controlProps("floors", errors)}
+                size="sm"
+                value={form.floors}
+                onChange={(event) => set("floors", event.target.value)}
+                placeholder="12"
+                maxLength={80}
+              />
+            </ListField>
+          ) : assignment ? (
             <ListField
               label="Storeys"
               htmlFor={controlProps("storeys", errors).id}
               required
               error={errors.storeys}
+              hint="Levels in the home, e.g. 2."
             >
               <NumericInput
                 {...controlProps("storeys", errors)}
@@ -283,27 +273,12 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                 max={99}
               />
             </ListField>
-          )}
+          ) : null}
         </div>
 
         {assignment && (
           <>
             <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
-              <ListField
-                label="Floors"
-                htmlFor={controlProps("floors", errors).id}
-                required
-                error={errors.floors}
-              >
-                <Input
-                  {...controlProps("floors", errors)}
-                  size="sm"
-                  value={form.floors}
-                  onChange={(event) => set("floors", event.target.value)}
-                  placeholder="12"
-                  maxLength={80}
-                />
-              </ListField>
               <ListField
                 label="Parking"
                 htmlFor={controlProps("parking", errors).id}
@@ -315,7 +290,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                   size="sm"
                   value={form.parking}
                   onChange={(event) => set("parking", event.target.value)}
-                  placeholder="1 owned"
+                  placeholder="1 owned, or None"
                   maxLength={120}
                 />
               </ListField>
@@ -330,13 +305,19 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                   size="sm"
                   value={form.locker}
                   onChange={(event) => set("locker", event.target.value)}
-                  placeholder="Yes — P2"
+                  placeholder="Yes — P2, or None"
                   maxLength={120}
                 />
               </ListField>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <ListField label="Garage" htmlFor={controlProps("garage", errors).id} error={errors.garage}>
+              <ListField
+                label="Garage"
+                htmlFor={controlProps("garage", errors).id}
+                required
+                error={errors.garage}
+                hint="Or None."
+              >
                 <Input
                   {...controlProps("garage", errors)}
                   size="sm"
@@ -346,22 +327,29 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                   maxLength={120}
                 />
               </ListField>
-              <ListField label="Lot size" htmlFor={controlProps("lot_size", errors).id} error={errors.lot_size}>
-                <Input
-                  {...controlProps("lot_size", errors)}
-                  size="sm"
-                  value={form.lot_size}
-                  onChange={(event) => set("lot_size", event.target.value)}
-                  placeholder="30 x 110 ft"
-                  maxLength={120}
-                />
-              </ListField>
+              {condo ? null : (
+                <ListField
+                  label="Lot size"
+                  htmlFor={controlProps("lot_size", errors).id}
+                  required
+                  error={errors.lot_size}
+                >
+                  <Input
+                    {...controlProps("lot_size", errors)}
+                    size="sm"
+                    value={form.lot_size}
+                    onChange={(event) => set("lot_size", event.target.value)}
+                    placeholder="30 x 110 ft"
+                    maxLength={120}
+                  />
+                </ListField>
+              )}
               <ListField
                 label="Maintenance fees"
                 htmlFor={controlProps("maintenance_fees", errors).id}
                 required
                 error={errors.maintenance_fees}
-                hint="Monthly condo fees."
+                hint="Per month. Enter 0 if none."
               >
                 <NumericInput
                   {...controlProps("maintenance_fees", errors)}
@@ -378,6 +366,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
       </ListCard>
 
       {assignment && <AssignmentFields form={form} errors={errors} set={set} />}
+      {assignment && <HighlightsFields form={form} errors={errors} set={set} />}
     </div>
   );
 }
@@ -514,6 +503,60 @@ function AssignmentFields({ form, errors, set }: StepProps) {
             placeholder="$"
           />
         </ListField>
+      </div>
+    </ListCard>
+  );
+}
+
+/** Incentives, amenities and key features: one per line, shown as lists on the assignment page. */
+function HighlightsFields({ form, errors, set }: StepProps) {
+  const fields = [
+    {
+      key: "incentives" as const,
+      label: "Incentives",
+      hint: "Builder incentives that come with this unit, one per line.",
+      placeholder: "Free upgrades worth $20,000\nCapped development levies",
+    },
+    {
+      key: "amenities" as const,
+      label: "Amenities",
+      hint: "Building and community amenities, one per line.",
+      placeholder: "Rooftop terrace\nFitness centre\nSteps to GO station",
+    },
+    {
+      key: "key_features" as const,
+      label: "Key features & finishes",
+      hint: "What stands out inside the home, one per line.",
+      placeholder: "9' ceilings\nQuartz countertops\nHardwood throughout",
+    },
+  ];
+  return (
+    <ListCard
+      id={sectionAnchor("highlights")}
+      step={sectionNumber("highlights", form)}
+      title="Incentives, amenities & features"
+      description="Shown as lists on your assignment page. Leave a box empty if there is nothing to add."
+    >
+      <div className="grid gap-3 lg:grid-cols-3">
+        {fields.map((field) => (
+          <ListField
+            key={field.key}
+            label={field.label}
+            htmlFor={controlProps(field.key, errors).id}
+            error={errors[field.key]}
+            hint={field.hint}
+          >
+            <Textarea
+              {...controlProps(field.key, errors)}
+              size="sm"
+              rows={5}
+              value={form[field.key]}
+              onChange={(event) => set(field.key, event.target.value)}
+              placeholder={field.placeholder}
+              maxLength={6000}
+            />
+          </ListField>
+        ))}
       </div>
     </ListCard>
   );

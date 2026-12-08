@@ -29,11 +29,19 @@ export interface InquiryInput {
 /** Showing request / listing enquiry. Write-only: no cache entry changes. */
 export function useSubmitInquiry() {
   return useMutation({
-    mutationFn: (input: InquiryInput) =>
-      fetchJson<unknown>("/api/inquiries", {
+    mutationFn: ({ attachment, ...input }: InquiryInput & { attachment?: File | null }) => {
+      // A file goes as multipart: the fields as one JSON `payload` part.
+      let body: InquiryInput | FormData = input;
+      if (attachment) {
+        body = new FormData();
+        body.append("payload", JSON.stringify(input));
+        body.append("attachment", attachment, attachment.name);
+      }
+      return fetchJson<unknown>("/api/inquiries", {
         method: "POST",
-        body: input,
+        body,
         fallback: "Could not send your request.",
-      }),
+      });
+    },
   });
 }

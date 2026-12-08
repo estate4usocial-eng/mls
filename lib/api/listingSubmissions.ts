@@ -25,7 +25,12 @@ export type SubmissionStatus =
   | "approved"
   | "rejected"
   | "withdrawn";
-export type SubmissionMediaType = "photo" | "floor_plan" | "supporting_document";
+export type SubmissionMediaType =
+  | "photo"
+  | "floor_plan"
+  | "features_finishes"
+  | "site_plan"
+  | "supporting_document";
 
 export interface SubmissionMedia {
   id: number;
@@ -70,6 +75,10 @@ export interface ListingSubmissionInput {
   deposit_paid: string | null;
   assignment_fee: string | null;
   signing_amount?: string | null;
+  /** Assignment page lists; missing on records saved before they shipped. */
+  incentives?: string[];
+  amenities?: string[];
+  key_features?: string[];
   consent_to_advertise: boolean;
   contact_name: string;
   contact_email: string;

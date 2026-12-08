@@ -1,6 +1,6 @@
 import type { FieldErrors, FieldKey, ListingForm } from "@/components/sell/form";
 
-export type SectionId = "basics" | "address" | "size" | "contract" | "pricing" | "contact" | "photos";
+export type SectionId = "basics" | "address" | "size" | "contract" | "highlights" | "pricing" | "contact" | "photos";
 
 export interface ListingSection {
   id: SectionId;
@@ -9,7 +9,7 @@ export interface ListingSection {
 }
 
 const ALL: ListingSection[] = [
-  { id: "basics", title: "Listing basics", fields: ["purpose", "submitter_type", "property_type", "ownership_title"] },
+  { id: "basics", title: "Listing basics", fields: ["purpose", "submitter_type", "property_type"] },
   { id: "address", title: "Address", fields: ["address_line_1", "address_line_2", "city", "postal_code"] },
   {
     id: "size",
@@ -27,6 +27,11 @@ const ALL: ListingSection[] = [
       "original_purchase_price", "deposit_paid", "assignment_fee", "signing_amount",
     ],
   },
+  {
+    id: "highlights",
+    title: "Incentives & features",
+    fields: ["incentives", "amenities", "key_features"],
+  },
   { id: "pricing", title: "Pricing", fields: ["asking_price", "available_from", "description"] },
   { id: "contact", title: "Contact", fields: ["contact_name", "contact_email", "contact_phone"] },
   { id: "photos", title: "Photos & declarations", fields: ["consent_to_advertise", "ownership_confirmed", "publication_consent"] },
@@ -34,7 +39,9 @@ const ALL: ListingSection[] = [
 
 /** The form's sections in page order; the contract section is for assignments only. */
 export function listingSections(form: Pick<ListingForm, "purpose">): ListingSection[] {
-  return ALL.filter((section) => section.id !== "contract" || form.purpose === "assignment");
+  return ALL.filter(
+    (section) => (section.id !== "contract" && section.id !== "highlights") || form.purpose === "assignment",
+  );
 }
 
 /** 1-based position of a section on the page, for its numbered header. */
