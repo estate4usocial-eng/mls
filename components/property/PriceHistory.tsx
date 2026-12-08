@@ -8,6 +8,36 @@ import { EMPTY, formatDate, formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
 /**
+ * One row per listing period, as HouseSigma shows it: a price cut on the same
+ * listing (same MLS number, still For Sale) extends that row and shows the
+ * latest price, rather than reading as a second listing. The cuts are listed
+ * under Price Changes. Rows come oldest first.
+ */
+export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string): PriceSnapshot[] {
+  const eventOf = (row: PriceSnapshot) => (row.event ?? row.status ?? "").trim().toLowerCase();
+  const periods: PriceSnapshot[] = [];
+  for (const row of rows) {
+    const last = periods[periods.length - 1];
+    const id = row.listingId || fallbackListingId;
+    if (
+      last &&
+      (last.listingId || fallbackListingId) === id &&
+      eventOf(last) === eventOf(row) &&
+      Boolean(last.fromAddress) === Boolean(row.fromAddress)
+    ) {
+      periods[periods.length - 1] = {
+        ...last,
+        dateEnd: row.dateEnd,
+        listPrice: row.listPrice ?? last.listPrice,
+      };
+    } else {
+      periods.push(row);
+    }
+  }
+  return periods;
+}
+
+/**
  * Buy/Sell history table from HomeAtlasUI.
  * Prefer API history[] fields: date_start, date_end, price, event, listing_id.
  * Never put event/status text in the Date End column.
@@ -34,7 +64,7 @@ export function PriceHistory({
   const ordered = [...snapshots].sort((a, b) =>
     (a.dateStart ?? a.recordedAt ?? "") < (b.dateStart ?? b.recordedAt ?? "") ? -1 : 1,
   );
-  const newestFirst = [...ordered].reverse();
+  const newestFirst = listingPeriods(ordered, listingId).reverse();
   // Price changes of this listing only; earlier sales of the same home are
   // separate listings, not price changes.
   const ownRows = ordered.filter((row) => !row.fromAddress);
