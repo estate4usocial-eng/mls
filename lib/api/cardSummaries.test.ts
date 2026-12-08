@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PublicListing } from "@/lib/api/assignments";
+import { assignmentPath, type PublicListing } from "@/lib/api/assignments";
 import { assignmentToSummary, preconToSummary } from "@/lib/api/cardSummaries";
 import type { PreconProject } from "@/lib/api/preconstruction";
 import { propertySummaryHref } from "@/lib/seo/urls";
@@ -34,5 +34,16 @@ describe("card summaries", () => {
       type: "Assignment", image: "https://example.com/p.jpg",
     });
     expect(card.badge).toEqual({ label: "Assignment", tone: "assignment" });
+  });
+});
+
+describe("assignment card links", () => {
+  it("open the canonical URL, so the detail page never redirects", () => {
+    const listing = {
+      id: 3, addressLine1: "123 Banana Street", addressLine2: "", city: "Brampton", postalCode: "",
+      propertyType: "Detached", beds: 4, baths: 3, sqft: 2200, askingPrice: 1100000, projectName: "Avalon",
+      builderName: "", photos: [], latitude: null, longitude: null,
+    } as unknown as PublicListing;
+    expect(propertySummaryHref(assignmentToSummary(listing))).toBe(assignmentPath(listing));
   });
 });

@@ -86,6 +86,7 @@ export function propertySummaryHref(
     | "title"
     | "projectName"
     | "address"
+    | "community"
   >,
 ): string {
   const kind: InventoryKind = property.inventoryKind ?? "mls";
@@ -95,7 +96,13 @@ export function propertySummaryHref(
   }
   if (kind === "assignment") {
     const id = property.entityId ?? property.id.replace(/^assignment-/i, "");
-    return assignmentDetailPath(id, property.title || property.projectName || property.address);
+    // Match the page's canonical "{title} {city}" slug exactly, or every card
+    // click 308s and the detail page loads twice.
+    const name = property.title || property.projectName || property.address;
+    return assignmentDetailPath(
+      id,
+      property.slug || [name, property.community].filter(Boolean).join(" "),
+    );
   }
   return propertyPath(property.id);
 }

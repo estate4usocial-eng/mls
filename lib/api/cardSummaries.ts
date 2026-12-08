@@ -1,4 +1,4 @@
-import type { PublicListing } from "@/lib/api/assignments";
+import { assignmentTitle, type PublicListing } from "@/lib/api/assignments";
 import { mapPropertySummary } from "@/lib/api/mappers";
 import type { PreconProject } from "@/lib/api/preconstruction";
 import type { BackendPropertySummary } from "@/lib/types/backend";
@@ -47,6 +47,8 @@ export function assignmentToSummary(listing: PublicListing): PropertySummary {
       id: listing.id,
       listing_key: `assignment-${listing.id}`,
       title,
+      // The detail page's canonical slug text, so the card link never redirects.
+      slug: `${assignmentTitle(listing)} ${listing.city}`,
       project_name: listing.projectName || null,
       builder_name: listing.builderName || null,
       property_type: listing.propertyType || null,
