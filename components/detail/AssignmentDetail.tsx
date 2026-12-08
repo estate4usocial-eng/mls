@@ -9,6 +9,9 @@ import { absoluteUrl, breadcrumbJsonLd, JsonLd } from "@/components/seo/JsonLd";
 import { AssignmentDocuments } from "@/components/assignments/AssignmentDocuments";
 import { AmenityCards, CheckSection, IncentiveHighlight } from "@/components/precon/PreconDetailSections";
 import { ShareButton } from "@/components/property/ListingShareActions";
+import { CommunityPanel } from "@/components/property/CommunityPanel";
+import { PropertyTabs, type PropertyTab } from "@/components/property/PropertyTabs";
+import { SchoolsPanel } from "@/components/property/SchoolsPanel";
 import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { isCondoApartment } from "@/components/sell/form";
@@ -84,6 +87,11 @@ export async function assignmentMetadata(id: string): Promise<Metadata> {
   };
 }
 
+/**
+ * Laid out like a for-sale / for-rent listing and the pre-con page: gallery,
+ * price header, sticky tabs and the enquiry form beside them. Tabs the seller
+ * (or the linked project) has nothing for are hidden.
+ */
 export async function AssignmentDetail({ segment }: { segment: string }) {
   const listing = await load(segment);
   if (!listing) notFound();
@@ -99,6 +107,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
   const photos = listing.photos.length ? listing.photos : (project?.images ?? []);
   const condo = isCondoApartment(listing.propertyType);
   const mapHref = assignmentMapHref(listing);
+  const hasLocation = listing.latitude !== null && listing.longitude !== null;
   // The seller's own lists first; the linked project's fill the gaps.
   const incentives = listing.incentives.length ? listing.incentives : (project?.incentives ?? []);
   const features = listing.keyFeatures.length
@@ -108,9 +117,91 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
         { heading: "Exterior", items: project?.exteriorFeatures ?? [] },
       ];
   const amenities = listing.amenities.length ? listing.amenities : (project?.amenities ?? []);
+  const hasDocuments = Object.values(listing.documents).some((count) => count > 0);
+  const hasFeatures = features.some((group) => group.items.length > 0);
+
+  const tabs: PropertyTab[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      content: (
+        <div className="space-y-8">
+          {listing.description ? (
+            <section>
+              <h2 className="mb-3 text-[18px] font-semibold text-ink">About this assignment</h2>
+              <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink-muted">{listing.description}</p>
+            </section>
+          ) : null}
+          <AssignmentDetailsTable listing={listing} project={project} condo={condo} />
+          {listing.preconProjectId ? (
+            <p className="text-small">
+              <Link
+                href={preconPath(listing.preconProjectId, listing.projectName)}
+                className="font-medium text-navy underline underline-offset-2"
+              >
+                See the {listing.projectName || "project"} page
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "incentives",
+      label: "Incentives",
+      available: incentives.length > 0,
+      content: (
+        <CheckSection
+          id="incentive-list"
+          title="Incentives"
+          description={listing.incentives.length ? undefined : "Offered by the builder for this project."}
+          tone="gold"
+          groups={[{ items: incentives }]}
+        />
+      ),
+    },
+    {
+      id: "features",
+      label: "Features & Finishes",
+      available: hasFeatures,
+      content: <CheckSection id="feature-list" title="Key features & finishes" groups={features} />,
+    },
+    {
+      id: "amenities",
+      label: "Amenities",
+      available: amenities.length > 0,
+      content: <AmenityCards amenities={amenities} highlights={[]} nearby={[]} />,
+    },
+    {
+      id: "documents",
+      label: "Documents",
+      available: hasDocuments,
+      content: <AssignmentDocuments listingId={listing.id} documents={listing.documents} />,
+    },
+    {
+      id: "schools",
+      label: "Schools",
+      available: hasLocation,
+      content: <SchoolsPanel latitude={listing.latitude ?? 0} longitude={listing.longitude ?? 0} />,
+    },
+    {
+      id: "community",
+      label: "Community",
+      available: Boolean(listing.city || hasLocation),
+      content: (
+        <CommunityPanel
+          city={listing.city || null}
+          neighbourhood={project?.neighbourhood ?? null}
+          postalCode={listing.postalCode || null}
+          latitude={listing.latitude}
+          longitude={listing.longitude}
+        />
+      ),
+    },
+  ];
 
   return (
-    <article className="min-w-0 overflow-x-clip pb-12">
+    <article className="min-w-0 overflow-x-clip pb-8">
       <JsonLd
         data={[
           {
@@ -133,8 +224,8 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
         ]}
       />
 
-      <div className="container-page min-w-0 pt-3 sm:pt-4">
-        <nav aria-label="Breadcrumb" className="mb-3 sm:mb-4">
+      <div className="container-page pt-3 sm:pt-4">
+        <nav aria-label="Breadcrumb" className="mb-1 sm:mb-2">
           <Link
             href="/listings?transaction_type=assignment"
             className="inline-flex items-center gap-1.5 text-small text-ink-muted transition-colors hover:text-ink"
@@ -142,101 +233,88 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
             ← Back to assignments
           </Link>
         </nav>
+      </div>
 
-        <div className="mb-6 min-w-0 sm:mb-8">
-          {photos.length > 0 ? (
+      <PropertyTabs
+        hero={
+          photos.length > 0 ? (
             <Gallery images={photos.map((url) => ({ url, category: null, isPreferred: false }))} address={title} />
           ) : (
             <PhotoPlaceholder title={title} />
-          )}
-        </div>
-
-        <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="min-w-0">
-            <header>
-              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                <div className="min-w-0">
-                  <span className="mb-2 inline-flex rounded-full bg-navy/10 px-2.5 py-1 text-[12px] font-semibold text-navy">
-                    Assignment{listing.sourceLabel ? ` · Listed by ${listing.sourceLabel.toLowerCase()}` : ""}
-                  </span>
-                  <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.875rem]">
-                    {title}
-                    {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
-                  </h1>
-                  {address ? <p className="mt-1 text-[14px] text-ink-muted">{address}</p> : null}
-                  {listing.builderName ? <p className="mt-0.5 text-[13px] text-ink-muted">by {listing.builderName}</p> : null}
-                </div>
-                {listing.askingPrice ? (
-                  <div className="sm:text-right">
-                    <p className="text-[12px] text-ink-muted">Starting price</p>
-                    <p className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">
-                      {formatPrice(listing.askingPrice)}
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-
-              <dl className="mt-5 flex flex-wrap gap-2 sm:gap-3">
-                <StatPill label="Bedrooms" value={listing.beds !== null ? formatNumber(listing.beds) : null} />
-                <StatPill label="Bathrooms" value={listing.baths !== null ? formatNumber(listing.baths) : null} />
-                <StatPill label="Sq Ft" value={listing.sqft ? formatNumber(listing.sqft) : null} />
-                {condo ? (
-                  <StatPill label="Floor" value={listing.floors || null} />
-                ) : (
-                  <StatPill label="Storeys" value={listing.storeys !== null ? formatNumber(listing.storeys) : null} />
-                )}
-                <StatPill label="Closing" value={listing.occupancyDate ? formatDate(listing.occupancyDate) : null} />
-                <StatPill label="Type" value={listing.propertyType || null} />
-              </dl>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                {mapHref ? <ViewOnMapLink href={mapHref} variant="solid" /> : null}
-                <ShareButton title={`${title} assignment`} url={absoluteUrl(canonical)} />
-              </div>
-
-              <IncentiveHighlight items={incentives} />
-            </header>
-
-            <div className="mt-8 space-y-6">
-              {listing.description ? (
-                <SectionCard id="about" title="About this assignment">
-                  <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink-muted">{listing.description}</p>
-                </SectionCard>
-              ) : null}
-              <AssignmentDetailsTable listing={listing} project={project} condo={condo} />
-              <CheckSection
-                id="incentives"
-                title="Incentives"
-                description={listing.incentives.length ? undefined : "Offered by the builder for this project."}
-                tone="gold"
-                groups={[{ items: incentives }]}
-              />
-              <CheckSection id="features" title="Key features & finishes" groups={features} />
-              <AmenityCards amenities={amenities} highlights={[]} nearby={[]} />
-              <AssignmentDocuments listingId={listing.id} documents={listing.documents} />
-              {listing.preconProjectId ? (
-                <p className="text-small">
-                  <Link
-                    href={preconPath(listing.preconProjectId, listing.projectName)}
-                    className="font-medium text-navy underline underline-offset-2"
-                  >
-                    See the {listing.projectName || "project"} page
-                  </Link>
+          )
+        }
+        lead={
+          <header>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[12px] text-ink-muted">Starting price</p>
+                <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">
+                  {listing.askingPrice ? formatPrice(listing.askingPrice) : "Price on request"}
                 </p>
-              ) : null}
+              </div>
+              <div className="text-left sm:text-right">
+                <p className="text-[12px] text-ink-muted">Assignment</p>
+                <p className="text-[18px] font-semibold text-navy">
+                  {listing.sourceLabel ? `Listed by ${listing.sourceLabel.toLowerCase()}` : "Assignment sale"}
+                </p>
+                {listing.builderName ? <p className="text-[12px] text-ink-muted">by {listing.builderName}</p> : null}
+              </div>
             </div>
+            <h1 className="mt-1 text-[15px] font-medium text-ink">
+              {title}
+              {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
+            </h1>
+            {address ? <p className="text-[13px] text-ink-muted">{address}</p> : null}
+            <IncentiveHighlight items={incentives} href="#incentives" />
 
-            <p className="mt-8 text-caption text-ink-subtle">
-              Assignment listings are submitted by their owners, agents or builders and reviewed by our team. They are not
-              MLS® listings. Confirm all details, including the builder&apos;s assignment terms, before you buy.
-            </p>
-          </div>
+            <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
+              <StatPill label="Bedrooms" value={listing.beds !== null ? formatNumber(listing.beds) : null} />
+              <StatPill label="Bathrooms" value={listing.baths !== null ? formatNumber(listing.baths) : null} />
+              <StatPill label="Sq Ft" value={listing.sqft ? formatNumber(listing.sqft) : null} />
+              {condo ? (
+                <StatPill label="Floor" value={listing.floors || null} />
+              ) : (
+                <StatPill label="Storeys" value={listing.storeys !== null ? formatNumber(listing.storeys) : null} />
+              )}
+              <StatPill label="Closing" value={listing.occupancyDate ? formatDate(listing.occupancyDate) : null} />
+            </dl>
 
-          <aside className="lg:sticky lg:top-28 lg:h-fit">
-            <InquiryForm listingKey={assignmentLeadKey(listing.id)} address={title} variant="assignment" />
-          </aside>
-        </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
+              {listing.propertyType ? (
+                <span className="inline-flex items-center gap-2 rounded-xl bg-surface-alt px-3.5 py-2.5 text-[14px] sm:px-4">
+                  <span className="font-semibold text-ink">{listing.propertyType}</span>
+                </span>
+              ) : null}
+              <Link
+                href="/listings?transaction_type=assignment"
+                className="inline-flex max-w-full items-center gap-2 rounded-xl bg-gold px-3.5 py-2.5 text-[13px] font-bold text-navy hover:bg-gold-deep sm:px-5"
+              >
+                <span className="sm:hidden">Similar assignments</span>
+                <span className="hidden sm:inline">Browse Similar Assignments</span>
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0">
+                  <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
+                </svg>
+              </Link>
+            </div>
+          </header>
+        }
+        actions={
+          <>
+            {mapHref ? <ViewOnMapLink href={mapHref} /> : null}
+            <ShareButton title={`${title} assignment`} url={absoluteUrl(canonical)} />
+          </>
+        }
+        aside={<InquiryForm listingKey={assignmentLeadKey(listing.id)} address={title} variant="assignment" />}
+        footnote={
+          <p className="mt-10 text-caption text-ink-subtle">
+            Assignment listings are submitted by their owners, agents or builders and reviewed by our team. They are not
+            MLS® listings. Confirm all details, including the builder&apos;s assignment terms, before you buy.
+          </p>
+        }
+        tabs={tabs}
+      />
 
+      <div className="container-page">
         <Suspense fallback={null}>
           <SimilarAssignments id={listing.id} />
         </Suspense>

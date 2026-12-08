@@ -230,11 +230,35 @@ export function EnquiryBand({ contact, title, hasDocuments }: { contact: SiteCon
   );
 }
 
-function CtaLink({ href, variant, children }: { href: string; variant: "gold" | "outline"; children: ReactNode }) {
+export function ClosingCta({ contact }: { contact: SiteContact | null }) {
+  const phone = contact?.phones?.[0];
+  return (
+    <section aria-labelledby="closing-cta-heading" className="mt-12 rounded-surface border border-line bg-surface-alt px-5 py-8 text-center sm:px-8">
+      <h2 id="closing-cta-heading" className="text-h2 text-ink">
+        Interested in another location?
+      </h2>
+      <p className="mx-auto mt-1 max-w-lg text-small text-ink-muted">Browse every pre-construction project we represent, or talk to our team about what&rsquo;s coming next.</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <CtaLink href="/listings?transaction_type=precon" variant="navy">
+          Browse pre-construction
+        </CtaLink>
+        {phone ? (
+          <CtaLink href={telHref(phone.display)} variant="plain">
+            Call us now · {phone.display}
+          </CtaLink>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function CtaLink({ href, variant, children }: { href: string; variant: "gold" | "outline" | "navy" | "plain"; children: ReactNode }) {
   const className = cn(
     "inline-flex h-11 items-center justify-center rounded-control px-4 text-small font-semibold transition-colors",
     variant === "gold" && "bg-gold text-ink hover:bg-gold-deep",
     variant === "outline" && "border border-white/40 text-white hover:bg-white/10",
+    variant === "navy" && "bg-navy text-white hover:bg-navy-deep",
+    variant === "plain" && "border border-line bg-surface text-ink hover:border-navy",
   );
   return href.startsWith("/") ? (
     <Link href={href} className={className}>
@@ -334,12 +358,13 @@ export function HomeTypesTable({ types, areaUnit }: { types: HomeCollection[]; a
 /* -------------------------------------------------------------------------- */
 
 /** Gold strip under the price: the lead incentive, linking to the full list. */
-export function IncentiveHighlight({ items }: { items: string[] }) {
+/** `href`: where the banner leads, e.g. the tab or section listing every incentive. */
+export function IncentiveHighlight({ items, href = "#incentives" }: { items: string[]; href?: string }) {
   const unique = [...new Set(items.map((item) => item.trim()).filter(Boolean))];
   if (unique.length === 0) return null;
   return (
     <a
-      href="#incentives"
+      href={href}
       className="mt-4 flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-[13px] text-ink transition-colors hover:border-gold"
     >
       <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold text-navy">
