@@ -98,7 +98,7 @@ export function PriceHistory({
                       <td className="px-4 py-4 sm:px-6">{formatDate(start)}</td>
                       <td className="px-4 py-4 text-ink-muted sm:px-6">{end}</td>
                       <td className="px-4 py-4 font-semibold text-navy sm:px-6">
-                        {redactSoldEvents && isSoldEvent
+                        {redactSoldEvents && (isSoldEvent || row.listPrice == null)
                           ? "Sign in to view"
                           : formatPrice(row.listPrice)}
                       </td>

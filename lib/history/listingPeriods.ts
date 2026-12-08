@@ -1,31 +1,32 @@
 import type { PriceSnapshot } from "@/lib/api/neighbourhood";
 
 /**
- * One row per listing period, as HouseSigma shows it: a price cut on the same
- * listing (same MLS number, still For Sale) extends that row and shows the
- * latest price, rather than reading as a second listing. The cuts are listed
- * under Price Changes. Rows come oldest first.
+ * One row per listing (MLS number), as HouseSigma shows Buy/Sell History:
+ * from the day it was listed to its final status, at its final price. A price
+ * cut, or a listing that later sold, terminated or expired, is one row, not
+ * one per change; the cuts are listed under Price Changes.
+ *
+ * Rows come oldest first; listings stay in the order they started.
  */
 export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string): PriceSnapshot[] {
-  const eventOf = (row: PriceSnapshot) => (row.event ?? row.status ?? "").trim().toLowerCase();
-  const periods: PriceSnapshot[] = [];
-  for (const row of rows) {
-    const last = periods[periods.length - 1];
-    const id = row.listingId || fallbackListingId;
-    if (
-      last &&
-      (last.listingId || fallbackListingId) === id &&
-      eventOf(last) === eventOf(row) &&
-      Boolean(last.fromAddress) === Boolean(row.fromAddress)
-    ) {
-      periods[periods.length - 1] = {
-        ...last,
-        dateEnd: row.dateEnd,
-        listPrice: row.listPrice ?? last.listPrice,
-      };
-    } else {
-      periods.push(row);
+  const periods = new Map<string, PriceSnapshot>();
+  rows.forEach((row, index) => {
+    const id = row.listingId || fallbackListingId || `row-${index}`;
+    const first = periods.get(id);
+    if (!first) {
+      periods.set(id, { ...row, listingId: row.listingId || fallbackListingId || null });
+      return;
     }
-  }
-  return periods;
+    periods.set(id, {
+      ...first,
+      // The latest state of the listing: its event, price and end.
+      event: row.event ?? first.event,
+      status: row.status ?? first.status,
+      dateEnd: row.dateEnd,
+      listPrice: row.listPrice ?? first.listPrice,
+      dateStart: first.dateStart ?? row.dateStart,
+      recordedAt: first.recordedAt ?? row.recordedAt,
+    });
+  });
+  return [...periods.values()];
 }

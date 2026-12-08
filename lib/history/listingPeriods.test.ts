@@ -27,21 +27,38 @@ describe("listingPeriods", () => {
     expect(rows).toEqual([row({ dateStart: "2026-10-20", dateEnd: null, listPrice: 799000 })]);
   });
 
-  it("keeps a sale, a termination and another listing as their own rows", () => {
+  it("shows a listing that sold as one Sold row from its list date", () => {
     const rows = listingPeriods(
       [
-        row({ listingId: "W1", event: "For Sale", dateStart: "2026-01-01", listPrice: 900000 }),
-        row({ listingId: "W1", event: "Terminated", dateStart: "2026-03-01", listPrice: 900000 }),
-        row({ listingId: "W2", event: "For Sale", dateStart: "2026-03-02", listPrice: 880000 }),
-        row({ listingId: "W2", event: "Sold", dateStart: "2026-04-01", listPrice: 870000 }),
+        row({ listingId: "W2", dateStart: "2026-03-02", dateEnd: "2026-03-20", listPrice: 880000 }),
+        row({ listingId: "W2", dateStart: "2026-03-20", dateEnd: "2026-04-01", listPrice: 860000 }),
+        row({ listingId: "W2", event: "Sold", dateStart: "2026-04-01", dateEnd: "2026-04-01", listPrice: 870000 }),
       ],
       "W2",
     );
-    expect(rows.map((r) => `${r.listingId} ${r.event}`)).toEqual([
-      "W1 For Sale",
-      "W1 Terminated",
-      "W2 For Sale",
-      "W2 Sold",
+    expect(rows).toEqual([
+      row({ listingId: "W2", event: "Sold", dateStart: "2026-03-02", dateEnd: "2026-04-01", listPrice: 870000 }),
     ]);
+  });
+
+  it("keeps each listing of the home as its own row, even when they overlap", () => {
+    const rows = listingPeriods(
+      [
+        row({ listingId: "W1", dateStart: "2026-01-01", listPrice: 900000 }),
+        row({ listingId: "W3", event: "For Lease", dateStart: "2026-02-01", listPrice: 3500 }),
+        row({ listingId: "W1", event: "Terminated", dateStart: "2026-03-01", dateEnd: "2026-03-01" }),
+        row({ listingId: "W2", dateStart: "2026-03-02", listPrice: 880000 }),
+      ],
+      "W2",
+    );
+    expect(rows.map((r) => `${r.listingId} ${r.event} ${r.dateStart}..${r.dateEnd ?? ""} ${r.listPrice}`)).toEqual([
+      "W1 Terminated 2026-01-01..2026-03-01 900000",
+      "W3 For Lease 2026-02-01.. 3500",
+      "W2 For Sale 2026-03-02.. 880000",
+    ]);
+  });
+
+  it("keeps rows with no listing number apart", () => {
+    expect(listingPeriods([row({ listingId: null }), row({ listingId: null })], "")).toHaveLength(2);
   });
 });
