@@ -32,6 +32,7 @@ import { ClimateRisk } from "@/components/property/ClimateRisk";
 import { ClimateRiskPanel } from "@/components/property/ClimateRiskPanel";
 import { ComparablesSection } from "@/components/property/ComparablesSection";
 import { DemandPanel } from "@/components/property/DemandPanel";
+import { PrefetchPropertyTabs } from "@/components/property/PrefetchPropertyTabs";
 import { PriceHistorySection } from "@/components/property/PriceHistorySection";
 import { PropertyMobileCta } from "@/components/property/PropertyMobileCta";
 import { PropertyNote } from "@/components/property/PropertyNote";
@@ -232,11 +233,11 @@ export default async function PropertyPage({
   return (
     <article className="min-w-0 overflow-x-clip pb-8">
       <JsonLd data={propertyJsonLd(property)} />
-      <SoldSessionRefresh
-        active={property.status === "sold" || property.soldLocked}
-      />
+      {/* Only a page the server rendered locked needs a re-render after sign-in. */}
+      <SoldSessionRefresh active={property.soldLocked} />
       {/* Records the view for popularity counts and "Recently Viewed". */}
       <PrefetchPropertyEstimates property={property} />
+      <PrefetchPropertyTabs property={property} />
       <PrefetchPropertyCommunity
         city={property.community}
         neighbourhood={property.neighbourhood}

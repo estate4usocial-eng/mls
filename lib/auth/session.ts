@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { mapUser } from "@/lib/api/mappers";
-import { isTokenExpiring, tokenExpiresAt } from "@/lib/auth/jwt";
+import { cookieMaxAge, isTokenExpiring, tokenExpiresAt } from "@/lib/auth/jwt";
 import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
 import type { AuthUser } from "@/lib/types/domain";
 
@@ -18,10 +18,10 @@ import type { AuthUser } from "@/lib/types/domain";
 export const ACCESS_COOKIE = "ha_access";
 export const REFRESH_COOKIE = "ha_refresh";
 
-// SimpleJWT defaults: 5 min access, 1 day refresh. Cookie lifetimes are generous
-// on the refresh side and short on access; the proxy refreshes on demand.
-const ACCESS_MAX_AGE = 60 * 30;
-const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
+// Upper bounds only: each cookie ends when its token expires (cookieMaxAge), so
+// the browser never keeps sending a credential the backend will refuse.
+const ACCESS_MAX_AGE = 60 * 60 * 24;
+const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -56,11 +56,14 @@ function isReadonlyCookieError(error: unknown): boolean {
 export async function setSessionCookies(tokens: BackendTokenPair) {
   const store = await cookies();
   try {
-    store.set(ACCESS_COOKIE, tokens.access, { ...COOKIE_OPTIONS, maxAge: ACCESS_MAX_AGE });
+    store.set(ACCESS_COOKIE, tokens.access, {
+      ...COOKIE_OPTIONS,
+      maxAge: cookieMaxAge(tokens.access, ACCESS_MAX_AGE),
+    });
     if (tokens.refresh) {
       store.set(REFRESH_COOKIE, tokens.refresh, {
         ...COOKIE_OPTIONS,
-        maxAge: REFRESH_MAX_AGE,
+        maxAge: cookieMaxAge(tokens.refresh, REFRESH_MAX_AGE),
       });
     }
   } catch (error) {

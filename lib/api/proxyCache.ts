@@ -84,6 +84,38 @@ export function isCacheableRequest(
   return (CACHEABLE[prefix] ?? []).some((pattern) => pattern.test(clean));
 }
 
+/**
+ * Cacheable paths whose backend answer depends on who is asking: sold
+ * redaction (anonymous vs signed in) and delisted rows (staff). Everything
+ * else on the allowlist reads no user at all (checked view by view in
+ * mls-backend), so it is fetched WITHOUT the session token and shares the
+ * anonymous cache with every visitor, signed in or not.
+ */
+const VIEWER_DEPENDENT: Record<string, RegExp[]> = {
+  "/api/mls": [
+    /^properties\/(filter|facets|map-aggregates)$/,
+    /^market\/(sold-trends|recent-sales)$/,
+    /^catalog-stats\/bulk$/,
+  ],
+  "/api/home": [/^market-snapshot$/],
+};
+
+/**
+ * True when a GET's answer is the same for every viewer, so the proxy can
+ * drop the session token and serve it from the shared cache.
+ */
+export function isViewerIndependent(
+  method: string,
+  prefix: string,
+  path: string,
+  search: URLSearchParams,
+): boolean {
+  if (method !== "GET") return false;
+  const clean = path.replace(/\/+$/, "");
+  if (!isCacheableRequest(method, prefix, clean, search, false)) return false;
+  return !(VIEWER_DEPENDENT[prefix] ?? []).some((pattern) => pattern.test(clean));
+}
+
 // globalThis so dev hot reloads and multiple route bundles share one cache.
 const store = globalThis as typeof globalThis & {
   __proxyCache?: Map<string, Entry>;

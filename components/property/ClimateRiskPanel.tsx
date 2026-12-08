@@ -1,12 +1,11 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { ClimateRisk } from "@/components/property/ClimateRisk";
-import { getClimateRisk, type ClimateRiskPayload } from "@/lib/api/climate";
-import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { PanelError, PanelSkeleton } from "@/components/property/PanelStates";
+import { climateQuery } from "@/lib/queries/propertyDetail";
 
-/**
- * Climate risk block — fetched in the browser via `/api/mls/…`.
- */
+/** Climate risk block: skeleton while loading, retry on failure. */
 export function ClimateRiskPanel({
   latitude,
   longitude,
@@ -14,13 +13,13 @@ export function ClimateRiskPanel({
   latitude: number;
   longitude: number;
 }) {
-  const { data: payload = null } = useMlsQuery<ClimateRiskPayload | null>(
-    ["property", "climate-risk", latitude, longitude],
-    () => getClimateRisk(latitude, longitude).catch(() => null),
-    null,
-  );
-  if (!payload?.risks?.length) {
-    return <ClimateRisk risks={[]} unavailable />;
+  const query = useQuery(climateQuery(latitude, longitude));
+  if (query.isPending) return <PanelSkeleton title="Climate Risk" rows={3} />;
+  if (query.isError) {
+    return (
+      <PanelError title="Climate Risk" onRetry={() => void query.refetch()} retrying={query.isFetching} />
+    );
   }
-  return <ClimateRisk risks={payload.risks} source={payload.source} />;
+  if (!query.data?.risks?.length) return <ClimateRisk risks={[]} unavailable />;
+  return <ClimateRisk risks={query.data.risks} source={query.data.source} />;
 }

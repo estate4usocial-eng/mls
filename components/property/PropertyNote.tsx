@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Field";
+import { Skeleton } from "@/components/ui/States";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useNote, useSaveNote } from "@/lib/queries/notes";
 import { formatDate } from "@/lib/utils/format";
@@ -64,18 +65,23 @@ export function PropertyNote({ listingKey }: { listingKey: string }) {
       <label htmlFor={`note-${listingKey}`} className="sr-only">
         Private note about this property
       </label>
-      <Textarea
-        id={`note-${listingKey}`}
-        className="mt-3"
-        value={body}
-        maxLength={20000}
-        placeholder="Parking is tight, but the kitchen was renovated last year…"
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setJustSaved(false);
-          if (saveNote.isError) saveNote.reset();
-        }}
-      />
+      {/* Until the saved note arrives, an empty box would read as "no note". */}
+      {note.isPending ? (
+        <Skeleton className="mt-3 h-24 w-full" />
+      ) : (
+        <Textarea
+          id={`note-${listingKey}`}
+          className="mt-3"
+          value={body}
+          maxLength={20000}
+          placeholder="Parking is tight, but the kitchen was renovated last year…"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setJustSaved(false);
+            if (saveNote.isError) saveNote.reset();
+          }}
+        />
+      )}
 
       <div className="mt-3 flex items-center gap-3">
         <Button

@@ -1,7 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { API_BASE_URL } from "@/lib/api/client";
-import { cachedUpstream, isCacheableRequest, type CachedResponse } from "@/lib/api/proxyCache";
+import {
+  cachedUpstream,
+  isCacheableRequest,
+  isViewerIndependent,
+  type CachedResponse,
+} from "@/lib/api/proxyCache";
 import { ACCESS_COOKIE } from "@/lib/auth/session";
 
 /**
@@ -50,15 +55,22 @@ export async function proxyUpstream(
   const joined = targetPath ? `${prefix}/${targetPath}/` : `${prefix}/`;
   const upstream = `${API_BASE_URL}${joined}${incoming.search}`;
 
+  const method = request.method.toUpperCase();
+  // Same answer for every viewer: send no token, so signed-in visitors share
+  // the anonymous cache instead of paying a backend round trip each time (and
+  // an expired token can't turn a public read into a 401).
+  const anonymous = isViewerIndependent(method, prefix, targetPath, incoming.searchParams);
+
   const headers = new Headers();
   for (const name of ["accept", "authorization", "content-type", "x-forwarded-for", "user-agent"]) {
+    if (anonymous && name === "authorization") continue;
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
   if (!headers.has("accept")) headers.set("Accept", "application/json");
 
   // Browser calls don't set Authorization; attach the httpOnly session cookie.
-  if (!headers.has("authorization")) {
+  if (!anonymous && !headers.has("authorization")) {
     try {
       const token = (await cookies()).get(ACCESS_COOKIE)?.value;
       if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -67,7 +79,6 @@ export async function proxyUpstream(
     }
   }
 
-  const method = request.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
   const controller = new AbortController();
   // Home evaluation needs longer than list/filter calls: AMPRE sold comps +

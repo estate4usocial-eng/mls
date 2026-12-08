@@ -1,26 +1,18 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { SchoolsSection } from "@/components/property/Neighbourhood";
-import { getSchoolsNear, type OfficialSchool } from "@/lib/api/schools";
-import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { PanelError, PanelSkeleton } from "@/components/property/PanelStates";
+import { schoolsQuery } from "@/lib/queries/propertyDetail";
 
-/**
- * Schools tab — nearby schools fetched in the browser via `/api/mls/…`.
- */
-export function SchoolsPanel({
-  latitude,
-  longitude,
-}: {
-  latitude: number;
-  longitude: number;
-}) {
-  const { data: schools = [] } = useMlsQuery<OfficialSchool[]>(
-    ["property", "schools", latitude, longitude],
-    () =>
-      getSchoolsNear(latitude, longitude, { radiusKm: 8 }).catch(
-        () => [] as OfficialSchool[],
-      ),
-    [],
-  );
-  return <SchoolsSection schools={schools} />;
+/** Schools tab: skeleton while loading, retry on failure. */
+export function SchoolsPanel({ latitude, longitude }: { latitude: number; longitude: number }) {
+  const query = useQuery(schoolsQuery(latitude, longitude));
+  if (query.isPending) return <PanelSkeleton title="Schools near this home" rows={4} />;
+  if (query.isError) {
+    return (
+      <PanelError title="Schools near this home" onRetry={() => void query.refetch()} retrying={query.isFetching} />
+    );
+  }
+  return <SchoolsSection schools={query.data} />;
 }

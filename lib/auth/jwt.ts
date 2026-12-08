@@ -25,3 +25,15 @@ export function isTokenExpiring(token: string | null | undefined, skewMs = 20_00
   const exp = tokenExpiresAt(token);
   return exp !== null && exp - Date.now() < skewMs;
 }
+
+/**
+ * Cookie lifetime (seconds) that ends when the token does, capped at
+ * `maxSeconds`. A cookie that outlives its token only carries a dead
+ * credential that every request then has to try and fail.
+ */
+export function cookieMaxAge(token: string | null | undefined, maxSeconds: number): number {
+  const exp = tokenExpiresAt(token);
+  if (exp === null) return maxSeconds;
+  const left = Math.floor((exp - Date.now()) / 1000);
+  return Math.max(60, Math.min(maxSeconds, left));
+}

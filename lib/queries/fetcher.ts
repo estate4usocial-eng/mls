@@ -1,3 +1,5 @@
+import { ApiError } from "@/lib/api/client";
+
 /**
  * The one browser-side JSON fetcher behind every queryFn and mutationFn.
  *
@@ -106,8 +108,10 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
  */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= 1) return false;
-  if (error instanceof HttpError) {
-    return error.status === NETWORK_ERROR_STATUS || error.status >= 500;
+  // HttpError (route handlers) and ApiError (lib/api/client) both carry a status.
+  if (error instanceof HttpError || error instanceof ApiError) {
+    // Not a timeout (504): the user has already waited the full timeout once.
+    return error.status === NETWORK_ERROR_STATUS || (error.status >= 500 && error.status !== 504);
   }
   // Unknown errors (e.g. a queryFn bug) aren't worth a retry either.
   return false;

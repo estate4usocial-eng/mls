@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/SafeImage";
-import { getSimilarProperties, searchProperties } from "@/lib/api/properties";
-import { EMPTY_LISTINGS, peerQuery } from "@/components/property/listingPeers";
-import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/States";
+import { similarQuery } from "@/lib/queries/propertyDetail";
 import { propertyPath } from "@/lib/seo/urls";
 import type { PropertyDetail, PropertySummary } from "@/lib/types/domain";
 import { EMPTY, formatLeasePrice, formatPrice } from "@/lib/utils/format";
@@ -13,36 +13,28 @@ import { EMPTY, formatLeasePrice, formatPrice } from "@/lib/utils/format";
  * Aside rail of similar homes — client fetch so Network shows `/api/mls/…` JSON.
  */
 export function SimilarHomes({ property }: { property: PropertyDetail }) {
-  const { data: similar = [] } = useMlsQuery<PropertySummary[]>(
-    ["property", "similar", property.id],
-    async () => {
-      const [recommended, peers] = await Promise.all([
-        getSimilarProperties(property.id).catch(() => [] as PropertySummary[]),
-        searchProperties(
-          peerQuery(property, {
-            status: "Active",
-            transaction: property.isLease ? "rent" : "sale",
-            limit: 6,
-          }),
-        ).catch(() => EMPTY_LISTINGS),
-      ]);
+  const client = useQueryClient();
+  const { data: similar, isPending } = useQuery(similarQuery(property, client));
 
-      let items = recommended.filter((item) => item.id !== property.id);
-      if (items.length < 3) {
-        const extra = peers.items.filter(
-          (item) =>
-            item.id !== property.id &&
-            !items.some((row) => row.id === item.id) &&
-            (property.uiType == null || item.uiType == null || item.uiType === property.uiType),
-        );
-        items = [...items, ...extra];
-      }
-      return items;
-    },
-    [],
-  );
-
-  if (similar.length === 0) return null;
+  if (isPending) {
+    return (
+      <section className="rounded-2xl border border-line p-4 sm:p-5" role="status" aria-label="Loading similar homes">
+        <Skeleton className="mb-4 h-5 w-40" />
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex gap-3">
+              <Skeleton className="h-12 w-16 shrink-0 rounded-lg" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  if (!similar || similar.length === 0) return null;
 
   const city = property.community;
   return (

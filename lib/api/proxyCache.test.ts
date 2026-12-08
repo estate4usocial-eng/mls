@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cachedUpstream, clearProxyCache, isCacheableRequest } from "@/lib/api/proxyCache";
+import { cachedUpstream, clearProxyCache, isCacheableRequest, isViewerIndependent } from "@/lib/api/proxyCache";
 
 const q = (s = "") => new URLSearchParams(s);
 
@@ -42,5 +42,28 @@ describe("cachedUpstream", () => {
     await cachedUpstream("e", fetcher);
     await cachedUpstream("e", fetcher);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("isViewerIndependent", () => {
+  const none = new URLSearchParams();
+  it("drops the token for reads that are the same for every viewer", () => {
+    expect(isViewerIndependent("GET", "/api/mls", "schools/near", none)).toBe(true);
+    expect(isViewerIndependent("GET", "/api/mls", "climate-risk/", none)).toBe(true);
+    expect(isViewerIndependent("GET", "/api/mls", "precon-properties/12", none)).toBe(true);
+    expect(isViewerIndependent("GET", "/api/home", "content/home", none)).toBe(true);
+  });
+
+  it("keeps the token where sold or delisted visibility depends on the viewer", () => {
+    for (const path of ["properties/filter", "properties/facets", "properties/map-aggregates", "market/sold-trends", "market/recent-sales", "catalog-stats/bulk"]) {
+      expect(isViewerIndependent("GET", "/api/mls", path, none)).toBe(false);
+    }
+    expect(isViewerIndependent("GET", "/api/home", "market-snapshot", none)).toBe(false);
+  });
+
+  it("never applies to writes or paths outside the allowlist", () => {
+    expect(isViewerIndependent("POST", "/api/mls", "schools/near", none)).toBe(false);
+    expect(isViewerIndependent("GET", "/api/mls", "watched/overview", none)).toBe(false);
+    expect(isViewerIndependent("GET", "/api/mls", "properties/ABC123/comparables", none)).toBe(false);
   });
 });
