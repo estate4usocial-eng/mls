@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useUserKeys } from "@/components/providers/AuthProvider";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -138,7 +138,7 @@ export function ListingWizardForm({
 
   // Live checklist for the progress panel; the same checks run on submit.
   const sections = listingSections(form);
-  const pending = useMemo(() => validateAll(form), [form]);
+  const pending = validateAll(form);
   const completed = sections.filter((section) => sectionComplete(section, pending)).length;
 
   if (done) return <ListingSuccess submission={done} />;
