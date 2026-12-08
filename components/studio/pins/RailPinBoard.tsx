@@ -127,7 +127,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
       <Card>
         <CardHeader
           title="Homepage rail"
-          description={`The homepage shows ${railSize === 10 ? "up to 10" : railSize} cards. Position 1 appears first.`}
+          description={`The homepage shows ${railSize} cards. Position 1 appears first.`}
         />
         <ol className="mt-5 grid grid-cols-1 gap-3 min-[700px]:grid-cols-3">
           {slots.map((row, index) => (

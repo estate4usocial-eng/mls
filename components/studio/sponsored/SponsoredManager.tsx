@@ -4,7 +4,7 @@ import { ExternalLink, ImageOff, Pin, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
-import { Banner, Card, CardHeader, CheckCard, Chip, PageHeader, StatusBadge } from "@/components/studio/ui";
+import { Banner, Card, CardHeader, Chip, PageHeader, StatusBadge } from "@/components/studio/ui";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import {
   mapSponsoredRows,
@@ -47,7 +47,6 @@ function sameSettings(a: SponsoredSettings, b: SponsoredSettings) {
       s.cities,
       s.transaction,
       s.sort,
-      s.include_brokerage_listings,
     ]);
   return pick(a) === pick(b);
 }
@@ -68,7 +67,6 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
     cities: [],
     transaction: "sale",
     sort: "newest",
-    include_brokerage_listings: true,
   };
   const [saved, setSaved] = useState<SponsoredSettings>(initial?.settings ?? empty);
   const [draft, setDraft] = useState<SponsoredSettings>(initial?.settings ?? empty);
@@ -219,18 +217,6 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
               />
               <ChoiceRow label="Order" options={SORTS} value={draft.sort} onChange={(value) => set("sort", value)} />
               <CityInput cities={draft.cities} onChange={(cities) => set("cities", cities)} />
-              <CheckCard
-                label={
-                  <span>
-                    Also show our own brokerage listings
-                    <span className="block text-caption font-normal text-studio-muted">
-                      Listings added under Listings → Brokerage listings, shown after the pins.
-                    </span>
-                  </span>
-                }
-                checked={draft.include_brokerage_listings}
-                onChange={(checked) => set("include_brokerage_listings", checked)}
-              />
             </div>
           </Card>
         </div>

@@ -124,11 +124,6 @@ export function recentSalePath(sale: { address?: string | null; city?: string | 
   return `/listings?${params}`;
 }
 
-/** Brokerage-managed estate listing (not an MLS® feed property). */
-export function estateListingPath(id: number | string): string {
-  return `/estate-listing/${id}`;
-}
-
 export function blogPath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`;
 }

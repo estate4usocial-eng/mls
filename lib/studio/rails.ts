@@ -70,7 +70,6 @@ export const RAILS: RailConfig[] = [
     publicHref: "/sponsored-listings",
     searchPlaceholder: "Address, city, brokerage, or MLS® number",
     noun: "listing",
-    homepageSize: 10,
   },
   {
     id: "profitable",

@@ -6,7 +6,7 @@ import {
   BadgeDollarSign,
   Building2,
   ClipboardCheck,
-  Home,
+  Megaphone,
   Inbox,
   LayoutTemplate,
   PanelBottom,
@@ -21,7 +21,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Card, CardHeader, LinkButton, PageHeader, StatCard, StatGrid, StatusBadge } from "@/components/studio/ui";
-import { listStudioListings } from "@/lib/api/estateListings";
+import { apiFetch } from "@/lib/api/client";
+import type { SponsoredStudioBody } from "@/lib/api/sponsored";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
 import { getStudioActivity, type StudioActivity } from "@/lib/api/studioActivity";
 import { listReviewQueue, listStudioPrecon } from "@/lib/api/studioAdmin";
@@ -92,7 +93,7 @@ export default async function StudioOverviewPage() {
     listStudioPosts(token),
     staff ? listStudioPrecon(token, { status: "publish", pageSize: 1 }) : none,
     staff ? listStudioPrecon(token, { status: "draft", pageSize: 1 }) : none,
-    staff ? listStudioListings(token, { pageSize: 1 }) : none,
+    staff ? apiFetch<SponsoredStudioBody>("/api/home/studio/sponsored/", { token }) : none,
     staff ? listReviewQueue(token, { queue: "open" }) : none,
     staff ? getStudioActivity(token, { days: 7 }) : none,
   ]);
@@ -101,7 +102,7 @@ export default async function StudioOverviewPage() {
   const drafts = posts.filter((post) => post.status === "draft");
   const preconPublished = settled(preconPubR)?.count;
   const preconDrafts = settled(preconDraftR)?.count;
-  const listings = settled(listingsR)?.count;
+  const sponsored = settled(listingsR)?.preview.count;
   const queue = settled(queueR);
   const pending = queue ? queue.counts.open : null;
   const activity: StudioActivity | null = settled(activityR);
@@ -142,11 +143,11 @@ export default async function StudioOverviewPage() {
             href="/studio/precon"
           />
           <StatCard
-            label="Brokerage listings"
-            value={count(listings)}
-            hint="Exclusive inventory"
-            icon={Home}
-            href="/studio/listings"
+            label="Sponsored listings"
+            value={count(sponsored)}
+            hint="Showing on the site"
+            icon={Megaphone}
+            href="/studio/sponsored"
           />
           <StatCard
             label="Review queue"
@@ -274,7 +275,7 @@ export default async function StudioOverviewPage() {
             <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 xl:grid-cols-1">
               {[
                 staff && { href: "/studio/precon/new", label: "New pre-con project" },
-                staff && { href: "/studio/listings/new", label: "New brokerage listing" },
+                staff && { href: "/studio/sponsored", label: "Choose sponsored listings" },
                 { href: "/studio/posts/new", label: "Write a blog post" },
                 staff && { href: "/studio/featured", label: "Pin homepage cards" },
                 staff && { href: "/studio/team/new", label: "Invite a teammate" },

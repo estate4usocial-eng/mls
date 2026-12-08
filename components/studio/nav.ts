@@ -5,7 +5,6 @@ import {
   Building2,
   ClipboardCheck,
   Handshake,
-  Home,
   Images,
   KeyRound,
   LayoutDashboard,
@@ -44,7 +43,6 @@ export const STUDIO_NAV: StudioNavGroup[] = [
     staff: true,
     links: [
       { href: "/studio/precon", label: "Pre-construction", icon: Building2 },
-      { href: "/studio/listings", label: "Brokerage listings", icon: Home },
       { href: "/studio/sponsored", label: "Sponsored listings", icon: Megaphone },
       { href: "/studio/assignments", label: "Review queue", icon: ClipboardCheck },
       { href: "/studio/keywords", label: "Keyword searches", icon: Search },

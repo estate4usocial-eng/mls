@@ -162,7 +162,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   brokerageListings: {
     label: "Sponsored listings",
     summary:
-      "Heading and View all link (up to 10 cards). Listings pinned under Homepage pins → Sponsored listings first, then our own brokerage listings (if allowed), then the MLS® listings chosen under Listings → Sponsored listings. View all opens /sponsored-listings. Hidden when there are none.",
+      "Heading and View all link (3 cards). Listings pinned under Homepage pins → Sponsored listings first, then the MLS® listings chosen under Listings → Sponsored listings. View all opens /sponsored-listings. Hidden when there are none.",
     canHide: true,
   },
   todaysNew: {

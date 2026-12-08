@@ -12,8 +12,6 @@ export interface SponsoredPage {
   page: number;
   pageSize: number;
   pinnedCount: number;
-  /** Also show the team's own listings (Studio → Brokerage listings). */
-  includeBrokerageListings: boolean;
   listings: Array<PropertySummary & { isPinned: boolean }>;
 }
 
@@ -24,7 +22,6 @@ interface RawSponsoredPage {
   page?: number;
   page_size?: number;
   pinned_count?: number;
-  include_brokerage_listings?: boolean;
   results?: RawSponsored[];
 }
 
@@ -51,7 +48,6 @@ export async function getSponsoredListings(
     page: data.page ?? page,
     pageSize: data.page_size ?? pageSize,
     pinnedCount: data.pinned_count ?? 0,
-    includeBrokerageListings: data.include_brokerage_listings !== false,
     listings: mapSponsoredRows(data.results),
   };
 }
@@ -74,7 +70,6 @@ export interface SponsoredSettings {
   cities: string[];
   transaction: SponsoredTransaction;
   sort: SponsoredSort;
-  include_brokerage_listings: boolean;
   updated_at?: string | null;
 }
 

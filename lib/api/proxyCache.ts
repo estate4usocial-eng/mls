@@ -49,7 +49,6 @@ const CACHEABLE: Record<string, RegExp[]> = {
     /^precon-properties(\/(?!deals$)[^/]+)?$/,
     /^precon-properties\/[^/]+\/recommendations$/,
     /^listing-submissions\/public(\/\d+(\/similar)?)?$/,
-    /^estate-properties(\/[^/]+)?$/,
     /^estate-projects(\/[^/]+)?$/,
     /^(trends|stats\/platform|catalog-stats|catalog-stats\/bulk|listing-sync-status)$/,
     /^schools\/(top|search|near)$/,

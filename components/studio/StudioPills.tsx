@@ -33,11 +33,6 @@ export function PreconStatusPill({ status }: { status: string }) {
   );
 }
 
-/** Same vocabulary as pre-con publish statuses (draft / publish / private / …). */
-export function ListingStatusPill({ status }: { status: string }) {
-  return <PreconStatusPill status={status} />;
-}
-
 export function SubmissionStatusPill({ status, label }: { status: string; label: string }) {
   const entry = SUBMISSION_STATUS[status] ?? { tone: "text-ink-muted", dot: "bg-ink-subtle" };
   return (
