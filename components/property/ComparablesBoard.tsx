@@ -403,8 +403,9 @@ function SizeDelta({ delta: diff }: { delta: number | null }) {
 function timingLabel(property: PropertySummary, mode: TabId): string | null {
   if (mode === "sold" || property.status === "sold") {
     const days = daysSince(property.closeDate ?? property.statusChangedAt);
-    if (days == null) return "Sold";
-    if (days <= 0) return "Sold today";
+    // A future date is a closing date, not the sale: no "Sold today".
+    if (days == null || days < 0) return "Sold";
+    if (days === 0) return "Sold today";
     return `Sold ${days} day${days === 1 ? "" : "s"} ago`;
   }
   const days = daysSince(property.listedAt);
