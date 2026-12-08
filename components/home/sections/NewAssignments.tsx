@@ -2,12 +2,11 @@
 
 import { AssignmentCard } from "@/components/assignments/AssignmentCard";
 import { Section } from "@/components/ui/Section";
+import { HOME_RAIL_LIMIT } from "@/lib/home/rails";
 import { getPublicAssignments, type PublicListing } from "@/lib/api/assignments";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { transactionActionHref } from "@/lib/site/navLinks";
 import { textOf } from "@/lib/site/read";
-
-const RAIL_LIMIT = 4;
 
 /**
  * Homepage "New assignments" rail.
@@ -20,7 +19,7 @@ export function NewAssignments({ content }: { content?: Record<string, unknown> 
     ["home", "assignments-new"],
     async () => {
       const page = await getPublicAssignments(
-        { ordering: "featured", pageSize: RAIL_LIMIT },
+        { ordering: "featured", pageSize: HOME_RAIL_LIMIT },
         { cache: "no-store" },
       ).catch(() => null);
       return page?.results.length ? page.results : null;
@@ -40,8 +39,8 @@ export function NewAssignments({ content }: { content?: Record<string, unknown> 
         href: transactionActionHref(textOf(content, "actionHref", ""), "assignment"),
       }}
     >
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {data.slice(0, RAIL_LIMIT).map((listing) => (
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {data.slice(0, HOME_RAIL_LIMIT).map((listing) => (
           <li key={listing.id} className="h-full">
             <AssignmentCard listing={listing} />
           </li>

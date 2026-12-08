@@ -20,8 +20,6 @@ export interface RailConfig {
   searchPlaceholder: string;
   /** What one card is, for copy ("Add sale", "Remove assignment"). */
   noun: string;
-  /** Cards the homepage rail shows, when not HOMEPAGE_RAIL_SIZE. */
-  homepageSize?: number;
 }
 
 export const RAILS: RailConfig[] = [
@@ -42,7 +40,6 @@ export const RAILS: RailConfig[] = [
     publicHref: "/listings?transaction_type=assignment",
     searchPlaceholder: "Address, city, project, or submission #",
     noun: "assignment",
-    homepageSize: 4,
   },
   {
     id: "high-return",

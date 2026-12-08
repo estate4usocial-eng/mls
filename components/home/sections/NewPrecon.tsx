@@ -2,12 +2,11 @@
 
 import { PreconCard } from "@/components/precon/PreconCard";
 import { Section } from "@/components/ui/Section";
+import { HOME_RAIL_LIMIT } from "@/lib/home/rails";
 import { getPreconDeals, type PreconProject } from "@/lib/api/preconstruction";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { transactionActionHref } from "@/lib/site/navLinks";
 import { textOf } from "@/lib/site/read";
-
-const RAIL_LIMIT = 4;
 
 /**
  * Homepage "New pre-construction projects" rail.
@@ -20,7 +19,7 @@ export function NewPrecon({ content }: { content?: Record<string, unknown> }) {
     ["home", "precon-new"],
     async () => {
       const feed = await getPreconDeals({
-        limit: RAIL_LIMIT,
+        limit: HOME_RAIL_LIMIT,
         fill: true,
         personalize: false,
         cache: "no-store",
@@ -42,8 +41,8 @@ export function NewPrecon({ content }: { content?: Record<string, unknown> }) {
         href: transactionActionHref(textOf(content, "actionHref", ""), "precon"),
       }}
     >
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {data.slice(0, RAIL_LIMIT).map((project) => (
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {data.slice(0, HOME_RAIL_LIMIT).map((project) => (
           <li key={project.id} className="h-full">
             <PreconCard project={project} />
           </li>

@@ -100,7 +100,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
     void apply(next[target].key, async () => undefined, next, "Order updated.");
   }
 
-  const railSize = config.homepageSize ?? HOMEPAGE_RAIL_SIZE;
+  const railSize = HOMEPAGE_RAIL_SIZE;
   const slots = Array.from({ length: railSize }, (_, i) => pins[i] ?? null);
   const overflow = pins.slice(railSize);
   const pinnedKeys = new Set(pins.map((p) => p.key));
