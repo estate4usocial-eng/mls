@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PriceSnapshot } from "@/lib/api/neighbourhood";
 
-import { listingPeriods } from "./PriceHistory";
+import { listingPeriods } from "./listingPeriods";
 
 const row = (over: Partial<PriceSnapshot>): PriceSnapshot => ({
   dateStart: null,
