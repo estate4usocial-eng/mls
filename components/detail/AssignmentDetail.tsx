@@ -8,12 +8,12 @@ import { InquiryForm } from "@/components/property/InquiryForm";
 import { absoluteUrl, breadcrumbJsonLd, JsonLd } from "@/components/seo/JsonLd";
 import { AssignmentDocuments } from "@/components/assignments/AssignmentDocuments";
 import { AmenityCards, CheckSection, IncentiveHighlight } from "@/components/precon/PreconDetailSections";
+import { PreconFacts, type PreconFactGroup } from "@/components/precon/PreconFacts";
 import { ShareButton } from "@/components/property/ListingShareActions";
 import { CommunityPanel } from "@/components/property/CommunityPanel";
 import { PropertyTabs, type PropertyTab } from "@/components/property/PropertyTabs";
 import { SchoolsPanel } from "@/components/property/SchoolsPanel";
 import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
-import { SectionCard } from "@/components/ui/SectionCard";
 import { isCondoApartment } from "@/components/sell/form";
 import { assignmentMapHref } from "@/lib/map/mapLink";
 import {
@@ -348,8 +348,10 @@ function PhotoPlaceholder({ title }: { title: string }) {
 }
 
 /**
- * Contract and building details. The seller's figures first, then the
- * linked project's builder details where the seller left them out.
+ * Contract and building details in two-column groups, like a listing's
+ * details card. The seller's figures first, then the linked project's builder
+ * details where the seller left them out. A condo shows its floor and locker,
+ * any other home its storeys and garage; empty fields are left out.
  */
 function AssignmentDetailsTable({
   listing,
@@ -361,49 +363,46 @@ function AssignmentDetailsTable({
   condo: boolean;
 }) {
   const money = (value: number | null) => (value !== null && value > 0 ? formatPrice(value) : null);
-  const rows = [
-    { label: "Starting price", value: money(listing.askingPrice) },
-    { label: "Deposit paid", value: money(listing.depositPaid) },
-    { label: "Signing amount", value: money(listing.signingAmount) ?? project?.signingAmount ?? null },
-    { label: "Assignment fee", value: money(listing.assignmentFee) },
-    { label: "Interior size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
-    condo
-      ? { label: "Floor", value: listing.floors || null }
-      : { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
+  const maintenance =
+    listing.maintenanceFees !== null && listing.maintenanceFees > 0
+      ? `${formatPrice(listing.maintenanceFees)}/month`
+      : listing.maintenanceFees === 0
+        ? "None"
+        : (project?.maintenanceFees ?? null);
+  const groups: PreconFactGroup[] = [
     {
-      label: "Lot size",
-      value: condo ? null : listing.lotSize || (project?.lotSize ? formatNumber(project.lotSize) : null),
+      title: "Pricing",
+      facts: [
+        { label: "Starting price", value: money(listing.askingPrice) },
+        { label: "Deposit paid", value: money(listing.depositPaid) },
+        { label: "Signing amount", value: money(listing.signingAmount) ?? project?.signingAmount ?? null },
+        { label: "Assignment fee", value: money(listing.assignmentFee) },
+        { label: "Maintenance fee", value: maintenance },
+      ],
     },
-    { label: "Garage", value: listing.garage || (project?.garageCount ?? null) },
-    { label: "Parking", value: listing.parking || null },
-    { label: "Locker", value: listing.locker || null },
     {
-      label: "Maintenance fee",
-      value:
-        listing.maintenanceFees !== null && listing.maintenanceFees > 0
-          ? `${formatPrice(listing.maintenanceFees)}/month`
-          : listing.maintenanceFees === 0
-            ? "None"
-            : (project?.maintenanceFees ?? null),
+      title: "Home",
+      facts: [
+        { label: "Home type", value: listing.propertyType || null },
+        { label: "Unit", value: listing.addressLine2 || null },
+        { label: "Interior size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
+        condo
+          ? { label: "Floor", value: listing.floors || null }
+          : { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
+        condo ? { label: "Locker", value: listing.locker || null } : { label: "Garage", value: listing.garage || null },
+        { label: "Parking", value: listing.parking || null },
+        { label: "Lot size", value: condo ? null : listing.lotSize || null },
+      ],
     },
-    { label: "Home type", value: listing.propertyType || null },
-    { label: "Project", value: listing.projectName || null },
-    { label: "Builder", value: listing.builderName || null },
-    { label: "Occupancy / closing", value: listing.occupancyDate ? formatDate(listing.occupancyDate) : null },
-    { label: "Listed on", value: listing.publishedAt ? formatDate(listing.publishedAt) : null },
-  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
-  if (rows.length === 0) return null;
-
-  return (
-    <SectionCard id="details" title="Assignment details" bodyClassName="p-0 sm:p-0">
-      <dl className="divide-y divide-line">
-        {rows.map((row) => (
-          <div key={row.label} className="grid grid-cols-[minmax(0,11rem)_1fr] gap-4 px-5 py-3.5 text-small sm:px-6">
-            <dt className="font-medium text-ink-muted">{row.label}</dt>
-            <dd className="text-ink">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </SectionCard>
-  );
+    {
+      title: "Project",
+      facts: [
+        { label: "Project", value: listing.projectName || null },
+        { label: "Builder", value: listing.builderName || null },
+        { label: "Occupancy / closing", value: listing.occupancyDate ? formatDate(listing.occupancyDate) : null },
+        { label: "Listed on", value: listing.publishedAt ? formatDate(listing.publishedAt) : null },
+      ],
+    },
+  ];
+  return <PreconFacts groups={groups} title="Assignment details" />;
 }

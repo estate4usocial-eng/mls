@@ -25,7 +25,7 @@ const SUBMITTER_OPTIONS = SUBMITTER_TYPES.map((option) => ({
 /** Property details — stacked card layout matching /home-evaluation. */
 export function DetailsStep({ form, errors, set }: StepProps) {
   const assignment = form.purpose === "assignment";
-  // Condo apartments: floor + unit number. Other homes: storeys + lot size.
+  // Condo apartments: floor, parking and locker. Other homes: storeys, garage and parking.
   const condo = isCondoApartment(form.property_type);
   const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
     ["listings", "filter-schema"],
@@ -136,7 +136,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           <ListField
             label="Unit / suite"
             htmlFor={controlProps("address_line_2", errors).id}
-            required={assignment && condo}
             error={errors.address_line_2}
           >
             <Input
@@ -279,77 +278,45 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         {assignment && (
           <>
             <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
-              <ListField
-                label="Parking"
-                htmlFor={controlProps("parking", errors).id}
-                required
-                error={errors.parking}
-              >
+              {condo ? null : (
+                <ListField label="Garage" htmlFor={controlProps("garage", errors).id} error={errors.garage}>
+                  <Input
+                    {...controlProps("garage", errors)}
+                    size="sm"
+                    value={form.garage}
+                    onChange={(event) => set("garage", event.target.value)}
+                    placeholder="1-car attached"
+                    maxLength={120}
+                  />
+                </ListField>
+              )}
+              <ListField label="Parking" htmlFor={controlProps("parking", errors).id} error={errors.parking}>
                 <Input
                   {...controlProps("parking", errors)}
                   size="sm"
                   value={form.parking}
                   onChange={(event) => set("parking", event.target.value)}
-                  placeholder="1 owned, or None"
+                  placeholder={condo ? "1 owned" : "2 driveway"}
                   maxLength={120}
                 />
               </ListField>
-              <ListField
-                label="Locker"
-                htmlFor={controlProps("locker", errors).id}
-                required
-                error={errors.locker}
-              >
-                <Input
-                  {...controlProps("locker", errors)}
-                  size="sm"
-                  value={form.locker}
-                  onChange={(event) => set("locker", event.target.value)}
-                  placeholder="Yes — P2, or None"
-                  maxLength={120}
-                />
-              </ListField>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <ListField
-                label="Garage"
-                htmlFor={controlProps("garage", errors).id}
-                required
-                error={errors.garage}
-                hint="Or None."
-              >
-                <Input
-                  {...controlProps("garage", errors)}
-                  size="sm"
-                  value={form.garage}
-                  onChange={(event) => set("garage", event.target.value)}
-                  placeholder="1-car attached"
-                  maxLength={120}
-                />
-              </ListField>
-              {condo ? null : (
-                <ListField
-                  label="Lot size"
-                  htmlFor={controlProps("lot_size", errors).id}
-                  required
-                  error={errors.lot_size}
-                >
+              {condo ? (
+                <ListField label="Locker" htmlFor={controlProps("locker", errors).id} required error={errors.locker}>
                   <Input
-                    {...controlProps("lot_size", errors)}
+                    {...controlProps("locker", errors)}
                     size="sm"
-                    value={form.lot_size}
-                    onChange={(event) => set("lot_size", event.target.value)}
-                    placeholder="30 x 110 ft"
+                    value={form.locker}
+                    onChange={(event) => set("locker", event.target.value)}
+                    placeholder="Yes — P2, or None"
                     maxLength={120}
                   />
                 </ListField>
-              )}
+              ) : null}
               <ListField
                 label="Maintenance fees"
                 htmlFor={controlProps("maintenance_fees", errors).id}
-                required
                 error={errors.maintenance_fees}
-                hint="Per month. Enter 0 if none."
+                hint="Per month."
               >
                 <NumericInput
                   {...controlProps("maintenance_fees", errors)}
@@ -476,7 +443,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         <ListField
           label="Assignment fee"
           htmlFor={controlProps("assignment_fee", errors).id}
-          required
           error={errors.assignment_fee}
         >
           <NumericInput

@@ -232,8 +232,8 @@ export function linesToList(value: string): string[] {
 }
 
 /**
- * Condo apartments have a floor (and a unit number); every other home has
- * storeys and a lot. Mirrors `is_condo_apartment` in the backend serializer.
+ * Condo apartments have a floor and a locker; every other home has storeys
+ * and a garage. Mirrors `is_condo_apartment` in the backend serializer.
  */
 export function isCondoApartment(propertyType: string): boolean {
   const text = propertyType.toLowerCase();
@@ -267,12 +267,14 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
       postal_code: normalizePostal(form.postal_code) ? formatPostal(normalizePostal(form.postal_code)!) : "",
       bedrooms: orNull(form.bedrooms),
       bathrooms: orNull(form.bathrooms),
-      // A condo apartment has a floor; any other home has storeys and a lot.
+      // A condo apartment has a floor and a locker; any other home has
+      // storeys and a garage. Lot size is no longer asked: a value saved
+      // earlier is kept for a house and cleared for a condo.
       storeys: assignment && !condo && storeys !== null ? Number(storeys) : null,
       floors: assignment && condo ? form.floors.trim() : "",
       parking: assignment ? form.parking.trim() : "",
-      locker: assignment ? form.locker.trim() : "",
-      garage: assignment ? form.garage.trim() : "",
+      locker: assignment && condo ? form.locker.trim() : "",
+      garage: assignment && !condo ? form.garage.trim() : "",
       lot_size: assignment && !condo ? form.lot_size.trim() : "",
       maintenance_fees: assignment ? orNull(form.maintenance_fees) : null,
       interior_area_sqft: sqft === null ? null : Number(sqft),
@@ -379,18 +381,15 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
     if (sqft) errors.interior_area_sqft = sqft;
 
     if (form.purpose === "assignment") {
-      // Every field is required on an assignment (as in the serializer).
+      // As in the serializer: unit, parking, garage, assignment fee and
+      // maintenance fee are optional; a condo needs its floor and locker,
+      // any other home its storeys.
       const condo = isCondoApartment(form.property_type);
       need("project_name", "Enter the pre-construction project name.");
       need("builder_name", "Enter the builder name.");
-      need("parking", "Enter parking details (or None).");
-      need("locker", "Enter locker details (or None).");
-      need("garage", "Enter garage details (or None).");
       if (condo) {
         need("floors", "Enter the floor the unit is on.");
-        need("address_line_2", "Enter the unit number.");
-      } else {
-        need("lot_size", "Enter the lot size.");
+        need("locker", "Enter locker details (or None).");
       }
       const occupancy = dateError(form.occupancy_date, "the expected occupancy date", true);
       if (occupancy) errors.occupancy_date = occupancy;
@@ -400,7 +399,7 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
       if (original) errors.original_purchase_price = original;
       const deposit = moneyError(form.deposit_paid, "deposit paid");
       if (deposit) errors.deposit_paid = deposit;
-      const fee = moneyError(form.assignment_fee, "assignment fee");
+      const fee = form.assignment_fee.trim() ? moneyError(form.assignment_fee, "assignment fee") : null;
       if (fee) errors.assignment_fee = fee;
       const signing = moneyError(form.signing_amount, "the signing amount");
       if (signing) errors.signing_amount = signing;
@@ -408,8 +407,7 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
         const storeys = requiredNumberError(form.storeys, "the number of storeys", { max: 99 });
         if (storeys) errors.storeys = storeys;
       }
-      // Zero is a real answer for a freehold home with no fee.
-      const fees = requiredNumberError(form.maintenance_fees, "the maintenance fee (0 if none)", {
+      const fees = optionalNumberError(form.maintenance_fees, "the maintenance fee", {
         max: 100_000,
         decimals: true,
       });

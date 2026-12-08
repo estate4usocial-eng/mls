@@ -13,7 +13,7 @@ export interface PreconFactGroup {
  * listing's Listing Details card. Only fields the project has are listed:
  * pre-construction details come from the Studio form, not a full feed.
  */
-export function PreconFacts({ groups }: { groups: PreconFactGroup[] }) {
+export function PreconFacts({ groups, title = "Project Details" }: { groups: PreconFactGroup[]; title?: string }) {
   const shown = groups
     .map((group) => ({
       title: group.title,
@@ -25,7 +25,7 @@ export function PreconFacts({ groups }: { groups: PreconFactGroup[] }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-line">
       <div className="border-b border-line bg-surface-alt px-4 py-4 sm:px-6">
-        <h2 className="text-[18px] font-semibold text-ink">Project Details</h2>
+        <h2 className="text-[18px] font-semibold text-ink">{title}</h2>
       </div>
       {shown.map((group) => {
         const half = Math.ceil(group.facts.length / 2);
