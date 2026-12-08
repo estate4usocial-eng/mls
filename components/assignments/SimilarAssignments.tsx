@@ -35,7 +35,7 @@ export function SimilarAssignments({ id }: { id: number }) {
       <ul className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map((item) => (
           <li key={item.id}>
-            <AssignmentCard listing={item} headingLevel="h3" />
+            <AssignmentCard listing={item} />
           </li>
         ))}
       </ul>

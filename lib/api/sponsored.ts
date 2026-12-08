@@ -25,11 +25,10 @@ interface RawSponsoredPage {
   results?: RawSponsored[];
 }
 
-/** Every sponsored card says so: it is paid placement, not a ranking. */
+/** Sponsored cards look exactly like every other listing card (same badges). */
 export function mapSponsoredRows(rows: RawSponsored[] | undefined) {
   return (rows ?? []).map((row) => ({
     ...mapPropertySummary(row),
-    badge: { label: "Sponsored", tone: "featured" as const },
     isPinned: Boolean(row.is_pinned),
   }));
 }

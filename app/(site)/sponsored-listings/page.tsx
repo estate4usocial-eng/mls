@@ -65,10 +65,10 @@ export default async function SponsoredListingsPage({ searchParams }: { searchPa
             <p className="mb-6 text-small text-ink-muted" aria-live="polite">
               {formatNumber(sponsored.count)} sponsored {sponsored.count === 1 ? "listing" : "listings"}
             </p>
-            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {sponsored.listings.map((property, index) => (
                 <li key={property.id} className="h-full">
-                  <PropertyCard property={property} priority={index < 4} />
+                  <PropertyCard property={property} priority={index < 3} />
                 </li>
               ))}
             </ul>

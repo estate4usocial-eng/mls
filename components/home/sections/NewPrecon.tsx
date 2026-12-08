@@ -45,7 +45,7 @@ export function NewPrecon({ content }: { content?: Record<string, unknown> }) {
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {data.slice(0, RAIL_LIMIT).map((project) => (
           <li key={project.id} className="h-full">
-            <PreconCard project={project} headingLevel="h3" />
+            <PreconCard project={project} />
           </li>
         ))}
       </ul>

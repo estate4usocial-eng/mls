@@ -23,7 +23,7 @@ export function SimilarPrecon({ projectId }: { projectId: number }) {
       <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {similar.slice(0, 4).map((project) => (
           <li key={project.id}>
-            <PreconCard project={project} headingLevel="h3" />
+            <PreconCard project={project} />
           </li>
         ))}
       </ul>

@@ -54,7 +54,7 @@ export function ProjectAssignments({
       <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {results.map((listing) => (
           <li key={listing.id}>
-            <AssignmentCard listing={listing} headingLevel="h3" />
+            <AssignmentCard listing={listing} />
           </li>
         ))}
       </ul>

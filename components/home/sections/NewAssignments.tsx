@@ -43,7 +43,7 @@ export function NewAssignments({ content }: { content?: Record<string, unknown> 
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {data.slice(0, RAIL_LIMIT).map((listing) => (
           <li key={listing.id} className="h-full">
-            <AssignmentCard listing={listing} headingLevel="h3" />
+            <AssignmentCard listing={listing} />
           </li>
         ))}
       </ul>
