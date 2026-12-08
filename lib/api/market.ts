@@ -420,6 +420,34 @@ export async function getBulkCatalogStats(
   }));
 }
 
+/**
+ * Every Ontario city with active listings, busiest first, from the catalogue
+ * itself (no fixed city list). Active figures only; sold figures come from
+ * `getBulkSoldSummary` for the cities on screen.
+ */
+export async function getAllCityStats(options: RequestOptions = {}): Promise<CityCatalogStat[]> {
+  const data = await apiFetch<{
+    results?: Array<{
+      city?: string;
+      active_count?: number;
+      median_list_price?: number | null;
+      mean_list_price?: number | null;
+    }>;
+  }>(`${MLS}/catalog-stats/bulk/`, { revalidate: 900, ...options, params: { scope: "all" } });
+
+  return (data.results ?? [])
+    .map((row) => ({
+      city: row.city ?? "",
+      activeCount: row.active_count ?? 0,
+      medianListPrice: num(row.median_list_price),
+      meanListPrice: num(row.mean_list_price),
+      soldCount90d: null,
+      avgSoldPrice90d: null,
+      medianSoldPrice90d: null,
+    }))
+    .filter((row) => row.city && row.activeCount > 0);
+}
+
 /** 90-day sold summary per city, fetched apart from the fast active stats. */
 export interface BulkSoldSummary {
   rows: CityCatalogStat[];

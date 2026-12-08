@@ -27,6 +27,13 @@ describe("trending communities order", () => {
     expect(orderCommunities(rows, ["Oakville", "Nowhere", "Markham"], 2).map((r) => r.city)).toEqual(["Markham", "Toronto"]);
   });
 
+  it("shows every chosen city when more than 8 are chosen, then no auto-fill past them", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ city: `City ${i}`, activeCount: 100 - i }));
+    const chosen = many.slice(0, 10).map((r) => r.city).reverse();
+    expect(orderCommunities(many, chosen).map((r) => r.city)).toEqual(chosen);
+    expect(orderCommunities(many, []).length).toBe(8);
+  });
+
   it("cleans the stored list", () => {
     expect(readCityOrder({ cityOrder: [" Toronto ", "toronto", "", 4, "Markham"] })).toEqual(["Toronto", "Markham"]);
     expect(readCityOrder({})).toEqual([]);

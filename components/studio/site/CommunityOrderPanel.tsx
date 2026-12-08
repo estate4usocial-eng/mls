@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Search, X } from "lucide-react";
 import { useState } from "react";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Banner, Card, CardHeader, NumberBadge, StatusBadge } from "@/components/studio/ui";
-import { getBulkCatalogStats } from "@/lib/api/market";
-import { orderCommunities, readCityOrder, TRENDING_COMMUNITIES_MAX } from "@/lib/home/communityOrder";
+import { getAllCityStats } from "@/lib/api/market";
+import { CITY_ORDER_MAX, orderCommunities, readCityOrder, TRENDING_COMMUNITIES_MIN } from "@/lib/home/communityOrder";
 import { formatNumber } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils/cn";
  * Studio control for the homepage Trending communities rail: pick which
  * cities lead and in what order. Saved as `content.cityOrder`; the slots left
  * over still fill with the most active cities, so an empty list keeps the
- * rail fully automatic.
+ * rail fully automatic. The choices are every city with active listings in
+ * the catalogue, not a fixed list.
  */
 export function CommunityOrderPanel({
   content,
@@ -28,19 +29,22 @@ export function CommunityOrderPanel({
 }) {
   const order = readCityOrder(content);
   const [adding, setAdding] = useState("");
-  // Same live GTA figures the homepage rail uses.
+  const [search, setSearch] = useState("");
+  // Same live figures the homepage rail uses: every city with active listings.
   const stats = useQuery({
-    queryKey: ["studio", "community-order", "gta-stats"],
-    queryFn: () => getBulkCatalogStats({ gta: true, includeSold: false }),
+    queryKey: ["studio", "all-city-stats"],
+    queryFn: () => getAllCityStats(),
     staleTime: 5 * 60_000,
   });
-  const rows = (stats.data ?? []).filter((row) => row.city && row.activeCount > 0);
+  const rows = stats.data ?? [];
+  const term = search.trim().toLowerCase();
   const countOf = new Map(rows.map((row) => [row.city.toLowerCase(), row.activeCount]));
   const chosen = new Set(order.map((city) => city.toLowerCase()));
   const available = [...rows]
-    .filter((row) => !chosen.has(row.city.toLowerCase()))
+    .filter((row) => !chosen.has(row.city.toLowerCase()) && (!term || row.city.toLowerCase().includes(term)))
     .sort((a, b) => b.activeCount - a.activeCount);
-  const full = order.length >= TRENDING_COMMUNITIES_MAX;
+  const full = order.length >= CITY_ORDER_MAX;
+  const shown = Math.max(TRENDING_COMMUNITIES_MIN, order.length);
   const preview = stats.data ? orderCommunities(stats.data, order) : [];
   const autoFill = preview.slice(order.length).filter((row) => !chosen.has(row.city.toLowerCase()));
 
@@ -62,7 +66,7 @@ export function CommunityOrderPanel({
       <CardHeader
         title="Community order"
         headingLevel={3}
-        description={`The homepage shows ${TRENDING_COMMUNITIES_MAX} city tiles. Cities you add here come first, in this order. Any slots left fill automatically with the cities that have the most active listings.`}
+        description={`Choose from ${rows.length ? formatNumber(rows.length) : "all"} cities with active listings. Cities you add here come first on the homepage, in this order. The row shows at least ${TRENDING_COMMUNITIES_MIN} tiles (now ${shown}); any slots left fill automatically with the busiest cities.`}
       />
 
       {error ? (
@@ -74,7 +78,7 @@ export function CommunityOrderPanel({
       <div className="mt-5">
         {order.length === 0 ? (
           <p className="rounded-[10px] border border-dashed border-studio-input bg-studio-soft px-4 py-5 text-center text-small text-studio-muted">
-            Automatic: the {TRENDING_COMMUNITIES_MAX} most active cities, busiest first. Add a city below to put it first.
+            Automatic: the {TRENDING_COMMUNITIES_MIN} most active cities, busiest first. Add a city below to put it first.
           </p>
         ) : (
           <ol className="divide-y divide-studio-line-soft overflow-hidden rounded-[10px] border border-studio-line">
@@ -110,7 +114,23 @@ export function CommunityOrderPanel({
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div role="search" className="relative mt-4 flex items-center">
+        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-studio-subtle" aria-hidden />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setAdding("");
+          }}
+          placeholder="Search communities…"
+          aria-label="Search communities to add"
+          autoComplete="off"
+          className="h-10 w-full rounded-lg border border-studio-input bg-white pl-9 pr-3 text-small text-studio-ink outline-none placeholder:text-studio-subtle focus:border-studio-ink-soft"
+        />
+      </div>
+
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <StudioSelect
           aria-label="Community to add"
           className="flex-1"
@@ -124,8 +144,10 @@ export function CommunityOrderPanel({
               : stats.isError
                 ? "Could not load communities"
                 : full
-                  ? `All ${TRENDING_COMMUNITIES_MAX} slots are chosen`
-                  : "Choose a community to add"}
+                  ? `${CITY_ORDER_MAX} communities chosen (the most allowed)`
+                  : available.length === 0
+                    ? "No communities match"
+                    : `Choose a community to add (${formatNumber(available.length)})`}
           </option>
           {available.map((row) => (
             <option key={row.city} value={row.city}>

@@ -8,7 +8,7 @@ import {
   isCuratedResultMode,
   normalizeListingKeys,
 } from "@/lib/seo/curatedPages";
-import { TRENDING_COMMUNITIES_MAX } from "@/lib/home/communityOrder";
+import { CITY_ORDER_MAX } from "@/lib/home/communityOrder";
 import { DEFAULT_FILTER_SCHEMA } from "@/lib/search/filterSchema";
 import {
   CURATED_BASEMENT_VALUES,
@@ -209,8 +209,8 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     if (content.cityOrder !== undefined) {
       if (!Array.isArray(content.cityOrder)) {
         errors[`${path}.cityOrder`] = "Choose the communities as a list.";
-      } else if (content.cityOrder.length > TRENDING_COMMUNITIES_MAX) {
-        errors[`${path}.cityOrder`] = `Order at most ${TRENDING_COMMUNITIES_MAX} communities; the homepage shows ${TRENDING_COMMUNITIES_MAX}.`;
+      } else if (content.cityOrder.length > CITY_ORDER_MAX) {
+        errors[`${path}.cityOrder`] = `Choose at most ${CITY_ORDER_MAX} communities.`;
       } else {
         content.cityOrder.forEach((city, index) => text(errors, `${path}.cityOrder.${index}`, city, 60));
       }

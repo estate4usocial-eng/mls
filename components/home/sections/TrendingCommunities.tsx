@@ -7,7 +7,7 @@ import { ScrollRail } from "@/components/ui/ScrollRail";
 import { Section } from "@/components/ui/Section";
 import { Skeleton } from "@/components/ui/States";
 import { getCommunityImages } from "@/lib/api/home";
-import { getBulkCatalogStats } from "@/lib/api/market";
+import { getAllCityStats } from "@/lib/api/market";
 import type { CityCatalogStat } from "@/lib/types/domain";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { orderCommunities, readCityOrder } from "@/lib/home/communityOrder";
@@ -32,10 +32,10 @@ type CommunitiesPayload = {
 export function TrendingCommunities({ content }: { content?: Record<string, unknown> }) {
   const empty: CommunitiesPayload = { rows: [], communityImages: {} };
   const { data, isPending } = useMlsQuery<CommunitiesPayload>(
-    ["home", "communities"],
+    ["home", "communities", "all"],
     async () => {
       const [rows, communityImages] = await Promise.all([
-        getBulkCatalogStats({ gta: true, includeSold: false }).catch(() => [] as CityCatalogStat[]),
+        getAllCityStats().catch(() => [] as CityCatalogStat[]),
         getCommunityImages().catch(() => null),
       ]);
       return { rows, communityImages: communityImages ?? {} };
