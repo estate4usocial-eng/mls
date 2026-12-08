@@ -102,7 +102,7 @@ const LAYOUT: Record<string, { note: string; blocks: Block[] }> = {
     note: "Cache times, scheduled jobs, and recommendation weights. Most of these apply after a restart.",
     blocks: [
       { title: "Cache", keys: ["djangoCacheKeyPrefix", "djangoCacheTimeout", "featuredCacheTtlSeconds", "listingCacheTtlSeconds", "mapViewCacheTtlSeconds", "nearestSchoolCacheTtlSeconds", "recommendationCacheTtlSeconds"] },
-      { title: "Schedules", keys: ["dailyNewsletterBeatEnabled", "dailyNewsletterHourUtc", "dailyNewsletterMinuteUtc", "homepageBeatEnabled", "savedSearchAlertsBeatEnabled", "savedSearchAlertsHourUtc", "savedSearchAlertsMinuteUtc", "soldTrendsWarmBeatEnabled"] },
+      { title: "Schedules", keys: ["dailyNewsletterBeatEnabled", "dailyNewsletterHour", "dailyNewsletterMinute", "homepageBeatEnabled", "savedSearchAlertsBeatEnabled", "savedSearchAlertsHour", "savedSearchAlertsMinute", "soldTrendsWarmBeatEnabled"] },
       { title: "Recommendations", keys: ["maxSavedSearchesPerUser", "newsletterMaxPerSection", "recEnableCollab", "recEnablePersonal", "recWeightCollab", "recWeightContent", "recWeightFreshness", "recWeightPersonal"] },
       { title: "Map and deploy checks", keys: ["mapGeocoderUserAgent", "smokeBaseUrl", "smokeTestEmail", "smokeTestPassword", "smokeTimeoutSeconds"] },
     ],

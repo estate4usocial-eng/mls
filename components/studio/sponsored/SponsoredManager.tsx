@@ -160,7 +160,7 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
             <CardHeader
               number={2}
               title="Agents"
-              description="Every active listing from these agents. Search by name or agent ID, or pick a brokerage to see its agents."
+              description="Every active listing from these agents. Search by name or agent ID."
             />
             <SelectedChips
               items={draft.agents.map((agent) => ({ id: agent.key, label: agent.name || `Agent ${agent.key}` }))}
@@ -169,7 +169,6 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
             />
             <AgentPicker
               selected={draft.agents.map((agent) => agent.key)}
-              brokerages={draft.brokerages}
               onAdd={(agent) => set("agents", [...draft.agents, { key: agent.key, name: agent.name }])}
             />
           </Card>
@@ -405,47 +404,15 @@ function BrokeragePicker({ selected, onAdd }: { selected: string[]; onAdd: (name
   );
 }
 
-function AgentPicker({
-  selected,
-  brokerages,
-  onAdd,
-}: {
-  selected: string[];
-  brokerages: string[];
-  onAdd: (agent: AgentSuggestion) => void;
-}) {
+function AgentPicker({ selected, onAdd }: { selected: string[]; onAdd: (agent: AgentSuggestion) => void }) {
   const [query, setQuery] = useState("");
-  const [brokerage, setBrokerage] = useState("");
   const q = query.trim();
-  const url =
-    q.length >= 2 || brokerage
-      ? `/api/studio/sponsored/agents?q=${encodeURIComponent(q)}&brokerage=${encodeURIComponent(brokerage)}`
-      : null;
+  const url = q.length >= 2 ? `/api/studio/sponsored/agents?q=${encodeURIComponent(q)}` : null;
   const { rows, error, loading } = useSuggestions<AgentSuggestion>(url);
   const chosen = new Set(selected);
   return (
     <>
-      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-        <SearchBox id="sp-agent" label="Search agents" value={query} onChange={setQuery} placeholder="Agent name or agent ID" />
-        <div className="mt-4">
-          <label htmlFor="sp-agent-brokerage" className="sr-only">
-            Agents from brokerage
-          </label>
-          <select
-            id="sp-agent-brokerage"
-            value={brokerage}
-            onChange={(event) => setBrokerage(event.target.value)}
-            className="h-11 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
-          >
-            <option value="">Any brokerage</option>
-            {brokerages.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <SearchBox id="sp-agent" label="Search agents" value={query} onChange={setQuery} placeholder="Agent name or agent ID" />
       {url ? (
         <SuggestionList loading={loading} error={error} empty={rows.length === 0}>
           {rows.map((row) => (
@@ -466,7 +433,7 @@ function AgentPicker({
         </SuggestionList>
       ) : (
         <p className="mt-3 text-small text-studio-muted">
-          Type at least 2 letters of a name, or choose one of your brokerages to list its agents.
+          Type at least 2 letters of a name, or an agent ID.
         </p>
       )}
     </>
