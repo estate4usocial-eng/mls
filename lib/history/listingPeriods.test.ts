@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PriceSnapshot } from "@/lib/api/neighbourhood";
 
-import { listingPeriods } from "./listingPeriods";
+import { askingPriceChanges, listingPeriods } from "./listingPeriods";
 
 const row = (over: Partial<PriceSnapshot>): PriceSnapshot => ({
   dateStart: null,
@@ -60,5 +60,32 @@ describe("listingPeriods", () => {
 
   it("keeps rows with no listing number apart", () => {
     expect(listingPeriods([row({ listingId: null }), row({ listingId: null })], "")).toHaveLength(2);
+  });
+});
+
+describe("askingPriceChanges", () => {
+  it("lists asking price cuts, not the sale price or other listings", () => {
+    const changes = askingPriceChanges(
+      [
+        row({ listingId: "W0", fromAddress: true, dateStart: "2026-01-01", listPrice: 750000 }),
+        row({ listingId: "40864700", dateStart: "2026-09-18", listPrice: 699000 }),
+        row({ listingId: "40864700", dateStart: "2026-11-20", listPrice: 679000 }),
+        row({ listingId: "40864700", event: "Sold", dateStart: "2026-12-03", listPrice: 665000 }),
+      ],
+      "40864700",
+    );
+    expect(changes).toEqual([{ date: "2026-11-20", from: 699000, to: 679000 }]);
+  });
+
+  it("finds none when the asking price never changed", () => {
+    expect(
+      askingPriceChanges(
+        [
+          row({ listingId: "X1", dateStart: "2026-09-16", listPrice: 699000 }),
+          row({ listingId: "X1", event: "Sold", dateStart: "2026-12-03", listPrice: 665000 }),
+        ],
+        "X1",
+      ),
+    ).toEqual([]);
   });
 });

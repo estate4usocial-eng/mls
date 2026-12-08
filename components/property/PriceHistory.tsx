@@ -4,7 +4,7 @@ import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { statusLabel, normalizeStatus } from "@/lib/api/mappers";
 import type { PriceSnapshot } from "@/lib/api/neighbourhood";
-import { listingPeriods } from "@/lib/history/listingPeriods";
+import { askingPriceChanges, listingPeriods } from "@/lib/history/listingPeriods";
 import { EMPTY, formatDate, formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -38,11 +38,7 @@ export function PriceHistory({
   const newestFirst = listingPeriods(ordered, listingId).reverse();
   // Price changes of this listing only; earlier sales of the same home are
   // separate listings, not price changes.
-  const ownRows = ordered.filter((row) => !row.fromAddress);
-  const changes = ownRows.filter((row, index) => {
-    const previous = ownRows[index - 1];
-    return previous?.listPrice != null && row.listPrice != null && row.listPrice !== previous.listPrice;
-  });
+  const changes = askingPriceChanges(ordered, listingId).reverse();
 
   if (hideSoldPrices && (soldLocked || status === "sold" || status === "leased")) {
     return (
@@ -127,26 +123,16 @@ export function PriceHistory({
           />
         ) : (
           <ul className="space-y-2 text-[13px]">
-            {changes.map((row) => {
-              const eventStatus = normalizeStatus(row.event ?? row.status ?? "");
-              const isSoldEvent =
-                eventStatus === "sold" || eventStatus === "leased";
-              return (
-                <li
-                  key={row.dateStart ?? row.recordedAt ?? String(row.listPrice)}
-                  className="flex justify-between gap-3"
-                >
-                  <span className="text-ink-muted">
-                    {formatDate(row.dateStart ?? row.recordedAt)}
-                  </span>
-                  <span className="font-medium text-ink">
-                    {redactSoldEvents && isSoldEvent
-                      ? "Sign in to view"
-                      : formatPrice(row.listPrice)}
-                  </span>
-                </li>
-              );
-            })}
+            {changes.map((change, index) => (
+              <li key={`${change.date ?? ""}-${index}`} className="flex justify-between gap-3">
+                <span className="text-ink-muted">{formatDate(change.date)}</span>
+                <span className="font-medium text-ink">
+                  <span className="text-ink-muted line-through">{formatPrice(change.from)}</span>
+                  {" → "}
+                  {formatPrice(change.to)}
+                </span>
+              </li>
+            ))}
           </ul>
         )}
       </div>

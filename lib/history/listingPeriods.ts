@@ -30,3 +30,38 @@ export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string)
   });
   return [...periods.values()];
 }
+
+const ON_MARKET = new Set(["for sale", "for lease"]);
+
+export interface AskingPriceChange {
+  date: string | null;
+  from: number;
+  to: number;
+}
+
+/**
+ * Changes of this listing's asking price while it was on the market. A sale
+ * price, or another listing of the home, is not a price change. Rows come
+ * oldest first; the result is oldest first too.
+ */
+export function askingPriceChanges(rows: PriceSnapshot[], listingId: string): AskingPriceChange[] {
+  const asking = rows.filter(
+    (row) =>
+      !row.fromAddress &&
+      (!row.listingId || !listingId || row.listingId === listingId) &&
+      ON_MARKET.has((row.event ?? row.status ?? "").trim().toLowerCase()) &&
+      row.listPrice != null,
+  );
+  const changes: AskingPriceChange[] = [];
+  asking.forEach((row, index) => {
+    const previous = asking[index - 1];
+    if (previous && previous.listPrice !== row.listPrice) {
+      changes.push({
+        date: row.dateStart ?? row.recordedAt,
+        from: previous.listPrice as number,
+        to: row.listPrice as number,
+      });
+    }
+  });
+  return changes;
+}
