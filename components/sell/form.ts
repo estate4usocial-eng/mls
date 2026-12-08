@@ -381,9 +381,9 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
     if (sqft) errors.interior_area_sqft = sqft;
 
     if (form.purpose === "assignment") {
-      // As in the serializer: unit, parking, garage, assignment fee and
-      // maintenance fee are optional; a condo needs its floor and locker,
-      // any other home its storeys.
+      // As in the serializer: floor and locker are required for a condo
+      // apartment only; unit, storeys, garage, parking, assignment fee and
+      // maintenance fee are optional for every home.
       const condo = isCondoApartment(form.property_type);
       need("project_name", "Enter the pre-construction project name.");
       need("builder_name", "Enter the builder name.");
@@ -404,7 +404,7 @@ export function validateStep(step: number, form: ListingForm): FieldErrors {
       const signing = moneyError(form.signing_amount, "the signing amount");
       if (signing) errors.signing_amount = signing;
       if (!condo) {
-        const storeys = requiredNumberError(form.storeys, "the number of storeys", { max: 99 });
+        const storeys = optionalNumberError(form.storeys, "the number of storeys", { max: 99 });
         if (storeys) errors.storeys = storeys;
       }
       const fees = optionalNumberError(form.maintenance_fees, "the maintenance fee", {

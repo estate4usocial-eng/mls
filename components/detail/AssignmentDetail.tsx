@@ -15,7 +15,9 @@ import { PropertyTabs, type PropertyTab } from "@/components/property/PropertyTa
 import { SchoolsPanel } from "@/components/property/SchoolsPanel";
 import { ViewOnMapLink } from "@/components/property/ViewOnMapLink";
 import { isCondoApartment } from "@/components/sell/form";
+import { geocodePlace } from "@/lib/api/geo";
 import { assignmentMapHref } from "@/lib/map/mapLink";
+import { geocodeCandidates, isInOntarioArea } from "@/lib/precon/geocode";
 import {
   assignmentLeadKey,
   assignmentPath,
@@ -51,6 +53,27 @@ async function loadProject(id: number | null): Promise<PreconProjectDetail | nul
     if (!(error instanceof ApiError && error.isNotFound)) console.error("Assignment project load failed:", error);
     return null;
   }
+}
+
+/**
+ * A pin from the address, for a listing saved without one and not linked to
+ * a project. Each street of an intersection, then the postal code; never just
+ * the city (schools near the city centre would be the wrong schools).
+ * Lookups are cached for a day.
+ */
+async function lookupPin(listing: PublicListing): Promise<{ latitude: number; longitude: number } | null> {
+  const where = [listing.city.trim(), "Ontario"].filter(Boolean).join(", ");
+  const queries = geocodeCandidates(listing.addressLine1, listing.city).filter((query) => query !== where);
+  if (listing.postalCode.trim()) queries.push(`${listing.postalCode.trim()}, ${where}`);
+  for (const query of queries) {
+    try {
+      const hit = (await geocodePlace(query))[0];
+      if (hit && isInOntarioArea(hit.latitude, hit.longitude)) return { latitude: hit.latitude, longitude: hit.longitude };
+    } catch {
+      // Try the next query; the page works without a pin.
+    }
+  }
+  return null;
 }
 
 function describe(listing: PublicListing): string {
@@ -106,8 +129,21 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
   // The seller's photos first; otherwise the project's renderings.
   const photos = listing.photos.length ? listing.photos : (project?.images ?? []);
   const condo = isCondoApartment(listing.propertyType);
-  const mapHref = assignmentMapHref(listing);
-  const hasLocation = listing.latitude !== null && listing.longitude !== null;
+  // The listing's own pin; without one, the linked project's (the unit is
+  // in that project), else a lookup of the address. The backend also fills a
+  // missing pin in the background, so the lookup is only needed once.
+  const ownPin = listing.latitude !== null && listing.longitude !== null;
+  const projectPin = project?.latitude != null && project?.longitude != null;
+  const pin = ownPin
+    ? { latitude: listing.latitude, longitude: listing.longitude }
+    : projectPin
+      ? { latitude: project.latitude, longitude: project.longitude }
+      : await lookupPin(listing);
+  const latitude = pin?.latitude ?? null;
+  const longitude = pin?.longitude ?? null;
+  const hasLocation = latitude !== null && longitude !== null;
+  // Map search shows the pin the backend has stored; a looked-up one only centres the map.
+  const mapHref = assignmentMapHref({ id: listing.id, latitude, longitude });
   // The seller's own lists first; the linked project's fill the gaps.
   const incentives = listing.incentives.length ? listing.incentives : (project?.incentives ?? []);
   const features = listing.keyFeatures.length
@@ -182,7 +218,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
       id: "schools",
       label: "Schools",
       available: hasLocation,
-      content: <SchoolsPanel latitude={listing.latitude ?? 0} longitude={listing.longitude ?? 0} />,
+      content: <SchoolsPanel latitude={latitude ?? 0} longitude={longitude ?? 0} />,
     },
     {
       id: "community",
@@ -193,8 +229,8 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
           city={listing.city || null}
           neighbourhood={project?.neighbourhood ?? null}
           postalCode={listing.postalCode || null}
-          latitude={listing.latitude}
-          longitude={listing.longitude}
+          latitude={latitude}
+          longitude={longitude}
         />
       ),
     },
@@ -245,26 +281,26 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
         }
         lead={
           <header>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="min-w-0">
-                <p className="text-[12px] text-ink-muted">Starting price</p>
+                <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">
+                  {title}
+                  {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
+                </h1>
+                {address ? <p className="mt-1 text-[14px] text-ink-muted">{address}</p> : null}
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Listing">
+                  <HeaderPill strong>Assignment</HeaderPill>
+                  {listing.sourceLabel ? <HeaderPill>Listed by {listing.sourceLabel.toLowerCase()}</HeaderPill> : null}
+                  {listing.builderName ? <HeaderPill>Builder: {listing.builderName}</HeaderPill> : null}
+                </ul>
+              </div>
+              <div className="sm:text-right">
+                <p className="text-[12px] text-ink-muted">Listing price</p>
                 <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">
                   {listing.askingPrice ? formatPrice(listing.askingPrice) : "Price on request"}
                 </p>
               </div>
-              <div className="text-left sm:text-right">
-                <p className="text-[12px] text-ink-muted">Assignment</p>
-                <p className="text-[18px] font-semibold text-navy">
-                  {listing.sourceLabel ? `Listed by ${listing.sourceLabel.toLowerCase()}` : "Assignment sale"}
-                </p>
-                {listing.builderName ? <p className="text-[12px] text-ink-muted">by {listing.builderName}</p> : null}
-              </div>
             </div>
-            <h1 className="mt-1 text-[15px] font-medium text-ink">
-              {title}
-              {showCity ? <span className="text-ink-muted">, {listing.city}</span> : null}
-            </h1>
-            {address ? <p className="text-[13px] text-ink-muted">{address}</p> : null}
             <IncentiveHighlight items={incentives} href="#incentives" />
 
             <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
@@ -323,6 +359,20 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
   );
 }
 
+function HeaderPill({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) {
+  return (
+    <li
+      className={
+        strong
+          ? "rounded-full bg-navy px-3 py-1 text-[12px] font-semibold text-white"
+          : "rounded-full border border-line bg-surface-alt px-3 py-1 text-[12px] font-medium text-ink"
+      }
+    >
+      {children}
+    </li>
+  );
+}
+
 function StatPill({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
   return (
@@ -371,27 +421,25 @@ function AssignmentDetailsTable({
         : (project?.maintenanceFees ?? null);
   const groups: PreconFactGroup[] = [
     {
-      title: "Pricing",
+      title: "Home & pricing",
       facts: [
-        { label: "Starting price", value: money(listing.askingPrice) },
+        { label: "Home type", value: listing.propertyType || null },
+        { label: "Bedrooms", value: listing.beds !== null ? formatNumber(listing.beds) : null },
+        { label: "Bathrooms", value: listing.baths !== null ? formatNumber(listing.baths) : null },
+        { label: "Size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
         { label: "Deposit paid", value: money(listing.depositPaid) },
         { label: "Signing amount", value: money(listing.signingAmount) ?? project?.signingAmount ?? null },
         { label: "Assignment fee", value: money(listing.assignmentFee) },
-        { label: "Maintenance fee", value: maintenance },
-      ],
-    },
-    {
-      title: "Home",
-      facts: [
-        { label: "Home type", value: listing.propertyType || null },
-        { label: "Unit", value: listing.addressLine2 || null },
-        { label: "Interior size", value: listing.sqft ? `${formatNumber(listing.sqft)} sq ft` : null },
-        condo
-          ? { label: "Floor", value: listing.floors || null }
-          : { label: "Storeys", value: listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null) },
-        condo ? { label: "Locker", value: listing.locker || null } : { label: "Garage", value: listing.garage || null },
-        { label: "Parking", value: listing.parking || null },
         { label: "Lot size", value: condo ? null : listing.lotSize || null },
+        {
+          label: "Storeys",
+          value: condo ? null : listing.storeys !== null ? formatNumber(listing.storeys) : (project?.stories ?? null),
+        },
+        { label: "Garage", value: condo ? null : listing.garage || null },
+        { label: "Parking", value: listing.parking || null },
+        { label: "Locker", value: condo ? listing.locker || null : null },
+        { label: "Floors", value: condo ? listing.floors || null : null },
+        { label: "Maintenance fee", value: maintenance },
       ],
     },
     {

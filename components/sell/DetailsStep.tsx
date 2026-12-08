@@ -259,7 +259,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             <ListField
               label="Storeys"
               htmlFor={controlProps("storeys", errors).id}
-              required
               error={errors.storeys}
               hint="Levels in the home, e.g. 2."
             >
