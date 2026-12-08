@@ -260,7 +260,8 @@ export function payloadFor(step: number, form: ListingForm): Partial<ListingSubm
       purpose: form.purpose ?? undefined,
       submitter_type: form.submitter_type,
       property_type: form.property_type,
-      // Ownership is no longer asked; a value saved earlier is left as it is.
+      // Asked (optionally) on assignments only; other listings keep what they have.
+      ...(assignment ? { ownership_title: form.ownership_title.trim() } : {}),
       address_line_1: form.address_line_1.trim(),
       address_line_2: form.address_line_2.trim(),
       city: form.city.trim(),

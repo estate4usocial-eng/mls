@@ -28,6 +28,7 @@ function photos(start: number): string[] {
 }
 
 type DetailFields =
+  | "ownership"
   | "storeys"
   | "floors"
   | "parking"
@@ -53,6 +54,7 @@ function sample(
 ): PublicListing {
   const { photoStart, addressLine2 = "", ...rest } = listing;
   return {
+    ownership: "",
     storeys: null,
     floors: "",
     parking: "",

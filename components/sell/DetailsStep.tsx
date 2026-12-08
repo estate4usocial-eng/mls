@@ -5,6 +5,7 @@ import { OptionCardGroup } from "@/components/ui/OptionCard";
 import { getFilterSchema } from "@/lib/api/properties";
 import type { SubmitterType } from "@/lib/api/listingSubmissions";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { PRECON_OWNERSHIP_VALUES } from "@/lib/precon/stages";
 import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSchema";
 import {
   controlProps,
@@ -106,7 +107,27 @@ export function DetailsStep({ form, errors, set }: StepProps) {
               ))}
             </Select>
           </ListField>
-
+          {assignment ? (
+            <ListField label="Ownership" htmlFor={controlProps("ownership_title", errors).id} error={errors.ownership_title}>
+              <Select
+                {...controlProps("ownership_title", errors)}
+                size="sm"
+                value={form.ownership_title}
+                onChange={(event) => set("ownership_title", event.target.value)}
+              >
+                <option value="">Not specified</option>
+                {/* A value saved earlier that is not in the list stays selectable. */}
+                {form.ownership_title && !(PRECON_OWNERSHIP_VALUES as readonly string[]).includes(form.ownership_title) ? (
+                  <option value={form.ownership_title}>{form.ownership_title}</option>
+                ) : null}
+                {PRECON_OWNERSHIP_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </Select>
+            </ListField>
+          ) : null}
         </div>
       </ListCard>
 

@@ -13,7 +13,19 @@ export interface PreconFactGroup {
  * listing's Listing Details card. Only fields the project has are listed:
  * pre-construction details come from the Studio form, not a full feed.
  */
-export function PreconFacts({ groups, title = "Project Details" }: { groups: PreconFactGroup[]; title?: string }) {
+/**
+ * `flow`: "columns" fills the left column then the right (default); "rows"
+ * reads left, right, left, right, keeping the facts' order across each row.
+ */
+export function PreconFacts({
+  groups,
+  title = "Project Details",
+  flow = "columns",
+}: {
+  groups: PreconFactGroup[];
+  title?: string;
+  flow?: "columns" | "rows";
+}) {
   const shown = groups
     .map((group) => ({
       title: group.title,
@@ -28,6 +40,20 @@ export function PreconFacts({ groups, title = "Project Details" }: { groups: Pre
         <h2 className="text-[18px] font-semibold text-ink">{title}</h2>
       </div>
       {shown.map((group) => {
+        if (flow === "rows") {
+          return (
+            <div key={group.title}>
+              <div className="border-b border-line px-4 py-3 sm:px-6">
+                <p className="text-[11px] font-semibold uppercase tracking-[1.5px] text-ink-subtle">{group.title}</p>
+              </div>
+              <dl className="grid sm:grid-cols-2">
+                {group.facts.map((fact, index) => (
+                  <FactRow key={fact.label} fact={fact} right={index % 2 === 1} />
+                ))}
+              </dl>
+            </div>
+          );
+        }
         const half = Math.ceil(group.facts.length / 2);
         return (
           <div key={group.title}>
@@ -41,6 +67,17 @@ export function PreconFacts({ groups, title = "Project Details" }: { groups: Pre
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function FactRow({ fact, right }: { fact: { label: string; value: string }; right: boolean }) {
+  return (
+    <div
+      className={`flex items-baseline justify-between gap-3 border-b border-line-soft px-4 py-3 text-[13px] sm:px-6${right ? " sm:border-l sm:border-l-line" : ""}`}
+    >
+      <dt className="shrink-0 text-ink-muted">{fact.label}</dt>
+      <dd className="min-w-0 text-right font-medium text-ink">{fact.value}</dd>
     </div>
   );
 }

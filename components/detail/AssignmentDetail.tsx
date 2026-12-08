@@ -291,7 +291,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label="Listing">
                   <HeaderPill strong>Assignment</HeaderPill>
                   {listing.sourceLabel ? <HeaderPill>Listed by {listing.sourceLabel.toLowerCase()}</HeaderPill> : null}
-                  {listing.builderName ? <HeaderPill>Builder: {listing.builderName}</HeaderPill> : null}
+                  {listing.ownership ? <HeaderPill>{listing.ownership}</HeaderPill> : null}
                 </ul>
               </div>
               <div className="sm:text-right">
@@ -452,5 +452,5 @@ function AssignmentDetailsTable({
       ],
     },
   ];
-  return <PreconFacts groups={groups} title="Assignment details" />;
+  return <PreconFacts groups={groups} title="Assignment details" flow="rows" />;
 }

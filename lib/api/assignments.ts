@@ -27,6 +27,8 @@ export interface PublicListing {
   province: string;
   postalCode: string;
   propertyType: string;
+  /** Freehold, Condominium, Leasehold or POTL; empty when the seller skipped it. */
+  ownership: string;
   beds: number | null;
   baths: number | null;
   sqft: number | null;
@@ -114,6 +116,7 @@ export function mapPublicListing(row: Record<string, unknown>): PublicListing {
     province: str(row.province),
     postalCode: str(row.postal_code),
     propertyType: str(row.property_type),
+    ownership: str(row.ownership_title),
     beds: toNumber(row.bedrooms),
     baths: toNumber(row.bathrooms),
     sqft: toNumber(row.interior_area_sqft),
