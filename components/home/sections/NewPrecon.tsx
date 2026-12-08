@@ -7,7 +7,7 @@ import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { transactionActionHref } from "@/lib/site/navLinks";
 import { textOf } from "@/lib/site/read";
 
-const RAIL_LIMIT = 8;
+const RAIL_LIMIT = 4;
 
 /**
  * Homepage "New pre-construction projects" rail.

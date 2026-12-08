@@ -4,7 +4,7 @@ import type { StudioListingSummary } from "@/lib/api/estateListings";
 import { estateListingPath } from "@/lib/seo/urls";
 import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
 
-/** Card for brokerage (non-MLS®) listings: the homepage rail and /brokerage-listings. */
+/** Card for brokerage (non-MLS®) listings: the homepage Sponsored rail and /sponsored-listings. */
 export function EstateListingCard({
   listing,
   headingLevel = "h2",

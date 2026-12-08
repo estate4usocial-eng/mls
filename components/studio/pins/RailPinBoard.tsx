@@ -100,8 +100,9 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
     void apply(next[target].key, async () => undefined, next, "Order updated.");
   }
 
-  const slots = Array.from({ length: HOMEPAGE_RAIL_SIZE }, (_, i) => pins[i] ?? null);
-  const overflow = pins.slice(HOMEPAGE_RAIL_SIZE);
+  const railSize = config.homepageSize ?? HOMEPAGE_RAIL_SIZE;
+  const slots = Array.from({ length: railSize }, (_, i) => pins[i] ?? null);
+  const overflow = pins.slice(railSize);
   const pinnedKeys = new Set(pins.map((p) => p.key));
 
   return (
@@ -126,7 +127,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
       <Card>
         <CardHeader
           title="Homepage rail"
-          description={`The homepage shows ${HOMEPAGE_RAIL_SIZE} cards. Position 1 appears first.`}
+          description={`The homepage shows ${railSize === 10 ? "up to 10" : railSize} cards. Position 1 appears first.`}
         />
         <ol className="mt-5 grid grid-cols-1 gap-3 min-[700px]:grid-cols-3">
           {slots.map((row, index) => (
@@ -168,7 +169,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
             </p>
             <ul className="mt-2 divide-y divide-studio-line-soft">
               {overflow.map((row, i) => {
-                const index = i + HOMEPAGE_RAIL_SIZE;
+                const index = i + railSize;
                 return (
                   <li key={row.key} className={cn("flex items-center gap-3 py-2.5", busyKey === row.key && "opacity-60")}>
                     <span className="w-6 shrink-0 text-center text-caption font-semibold tabular-nums text-studio-muted">{index + 1}</span>

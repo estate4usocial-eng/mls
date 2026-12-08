@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LayoutTemplate,
+  Megaphone,
   Newspaper,
   PanelBottom,
   PanelTop,
@@ -44,6 +45,7 @@ export const STUDIO_NAV: StudioNavGroup[] = [
     links: [
       { href: "/studio/precon", label: "Pre-construction", icon: Building2 },
       { href: "/studio/listings", label: "Brokerage listings", icon: Home },
+      { href: "/studio/sponsored", label: "Sponsored listings", icon: Megaphone },
       { href: "/studio/assignments", label: "Review queue", icon: ClipboardCheck },
       { href: "/studio/keywords", label: "Keyword searches", icon: Search },
     ],
@@ -58,6 +60,7 @@ export const STUDIO_NAV: StudioNavGroup[] = [
       { href: "/studio/high-return", label: "High return", icon: TrendingUp },
       { href: "/studio/pins/sold-below", label: "Sold below purchase", icon: TrendingDown },
       { href: "/studio/pins/profitable", label: "Profitable investments", icon: BadgeDollarSign },
+      { href: "/studio/pins/sponsored", label: "Sponsored listings", icon: Megaphone },
     ],
   },
   {

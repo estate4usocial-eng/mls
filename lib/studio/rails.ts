@@ -6,7 +6,7 @@
  * search); the other three share the generic rail-pin board, backed by
  * mls-backend `/api/mls/studio/rail-pins/<rail>/`.
  */
-export type PinRailId = "new-assignments" | "sold-below" | "profitable";
+export type PinRailId = "new-assignments" | "sold-below" | "profitable" | "sponsored";
 export type RailId = "featured" | "high-return" | PinRailId;
 
 export interface RailConfig {
@@ -20,6 +20,8 @@ export interface RailConfig {
   searchPlaceholder: string;
   /** What one card is, for copy ("Add sale", "Remove assignment"). */
   noun: string;
+  /** Cards the homepage rail shows, when not HOMEPAGE_RAIL_SIZE. */
+  homepageSize?: number;
 }
 
 export const RAILS: RailConfig[] = [
@@ -40,6 +42,7 @@ export const RAILS: RailConfig[] = [
     publicHref: "/listings?transaction_type=assignment",
     searchPlaceholder: "Address, city, project, or submission #",
     noun: "assignment",
+    homepageSize: 4,
   },
   {
     id: "high-return",
@@ -60,6 +63,16 @@ export const RAILS: RailConfig[] = [
     noun: "sale",
   },
   {
+    id: "sponsored",
+    label: "Sponsored listings",
+    href: "/studio/pins/sponsored",
+    fallback: "the listings chosen under Listings → Sponsored listings",
+    publicHref: "/sponsored-listings",
+    searchPlaceholder: "Address, city, brokerage, or MLS® number",
+    noun: "listing",
+    homepageSize: 10,
+  },
+  {
     id: "profitable",
     label: "Profitable investments",
     href: "/studio/pins/profitable",
@@ -70,7 +83,7 @@ export const RAILS: RailConfig[] = [
   },
 ];
 
-export const PIN_RAILS: PinRailId[] = ["new-assignments", "sold-below", "profitable"];
+export const PIN_RAILS: PinRailId[] = ["new-assignments", "sold-below", "profitable", "sponsored"];
 
 export function isPinRail(value: string): value is PinRailId {
   return (PIN_RAILS as string[]).includes(value);

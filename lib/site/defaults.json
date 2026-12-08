@@ -187,10 +187,10 @@
         "id": "brokerageListings",
         "visible": true,
         "content": {
-          "eyebrow": "Exclusive to HomeAtlas",
-          "title": "Brokerage Listings",
+          "eyebrow": "Sponsored",
+          "title": "Sponsored Listings",
           "actionLabel": "View all",
-          "actionHref": "/brokerage-listings"
+          "actionHref": "/sponsored-listings"
         }
       },
       {

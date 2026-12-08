@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { AlertsCta } from "@/components/home/AlertsCta";
 import { Hero } from "@/components/home/Hero";
-import { BrokerageListings } from "@/components/home/sections/BrokerageListings";
+import { SponsoredListings } from "@/components/home/sections/SponsoredListings";
 import { BuyersIncentives } from "@/components/home/sections/BuyersIncentives";
 import { DailyNews } from "@/components/home/sections/DailyNews";
 import { FeaturedListings } from "@/components/home/sections/FeaturedListings";
@@ -113,7 +113,7 @@ function HomeBlock({ section }: { section: SiteSection }) {
     case "brokerageListings":
       return (
         <Live fallback={null}>
-          <BrokerageListings content={content} />
+          <SponsoredListings content={content} />
         </Live>
       );
     case "todaysNew":

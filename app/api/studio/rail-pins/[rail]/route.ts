@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { guardStaff, isGuardFailure } from "@/app/api/studio/_guard";
 import { revalidateSite, siteError } from "@/app/api/studio/site/_shared";
@@ -36,6 +37,7 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     const row = await apiFetch(`/api/mls/studio/rail-pins/${rail}/`, { token: session.token, method: "PATCH", body });
     revalidateSite();
+    if (rail === "sponsored") revalidatePath("/sponsored-listings");
     return NextResponse.json(row);
   } catch (error) {
     return siteError(error, "Could not update that rail.");
