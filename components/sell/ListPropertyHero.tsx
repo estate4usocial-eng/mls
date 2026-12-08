@@ -15,6 +15,16 @@ export function ListPropertyHero() {
             Sell your pre-construction contract before closing. It takes about five minutes, and our
             team reviews every assignment before it goes live.
           </p>
+          <ol className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-caption font-medium text-ink-soft">
+            {["Add your details", "Our team reviews", "Goes live to buyers"].map((step, index) => (
+              <li key={step} className="inline-flex items-center gap-1.5">
+                <span className="grid size-5 place-items-center rounded-full bg-navy text-[11px] font-bold text-white">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
         </div>
         <div className="relative hidden h-24 w-40 shrink-0 overflow-hidden rounded-control border border-line sm:block lg:h-28 lg:w-48">
           <Image
