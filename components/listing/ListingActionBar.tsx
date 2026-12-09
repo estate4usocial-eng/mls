@@ -165,6 +165,7 @@ const DOC_NAMES: Record<PreconDocumentType, string> = {
   floor_plan: "floor plans",
   price_list: "price list",
   brochure: "brochure",
+  document: "document",
 };
 
 /** Inline error, or the fallback link when the tab could not be opened in the click. */

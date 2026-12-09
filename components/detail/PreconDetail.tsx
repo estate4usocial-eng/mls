@@ -126,7 +126,12 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const address =
     [project.address, project.address?.includes(project.city ?? "\u0000") ? null : project.city].filter(Boolean).join(", ") ||
     project.location;
-  const hasDocuments = Object.values(project.documents).some(Boolean) || project.attachmentsDocuments.length > 0;
+  const hasDocuments =
+    project.documentEntries.length > 0 ||
+    Object.values(project.documents).some(Boolean) ||
+    project.attachmentsDocuments.length > 0;
+  // The form's "Last updated" date, else the last save.
+  const lastUpdated = project.lastUpdated ?? project.updatedAt;
   const allIncentives = [...project.incentives, ...types.flatMap((type) => type.incentives)];
   const hasPricing = types.length > 0 || project.depositPlans.length > 0 || allIncentives.length > 0;
   const hasAmenities =
@@ -143,8 +148,17 @@ export async function PreconDetail({ segment }: { segment: string }) {
         { label: "Style", value: project.propertyStyle },
         { label: "Ownership", value: project.ownershipType },
         { label: "Closing", value: project.occupancy },
+        { label: "Last updated", value: project.lastUpdated ? formatDate(project.lastUpdated) : null },
+      ],
+    },
+    {
+      title: "Location",
+      facts: [
+        { label: "Address", value: project.address },
         { label: "Community", value: project.neighbourhood },
         { label: "City", value: project.city },
+        { label: "Province", value: project.province },
+        { label: "Postal code", value: project.postalCode },
       ],
     },
     {
@@ -165,7 +179,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
             { label: "Bathrooms", value: project.bathroomRange },
             { label: "Size", value: sizeLabel },
             { label: "Lot size", value: project.lotSize ? project.lotSize.toLocaleString("en-CA") : null },
-            { label: "Garage / parking", value: project.garageCount },
+            { label: "Garage", value: project.garageCount },
             { label: "Storeys", value: project.stories },
             { label: "Basement", value: project.basement },
           ],
@@ -226,6 +240,8 @@ export async function PreconDetail({ segment }: { segment: string }) {
             documents={project.documents}
             files={project.attachmentsDocuments}
             typePlans={types.flatMap((type) => (type.floorPlan ? [{ name: type.name, plan: type.floorPlan }] : []))}
+            entries={project.documentEntries}
+            homeTypes={homeTypeNames}
           />
           <BuyerInfoSection info={project.buyerInformation} notes={project.purchaseNotes} />
         </div>
@@ -296,7 +312,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
                 label={unit === "sq ft" ? "Sq Ft" : unit}
                 value={project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null)}
               />
-              <StatPill label="Garage / parking" value={project.garageCount} />
+              <StatPill label="Garage" value={project.garageCount} />
               <StatPill label="Closing" value={project.occupancy} />
               <StatPill label="Ownership" value={project.ownershipType} />
             </dl>
@@ -328,7 +344,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
         footnote={
           <p className="mt-10 text-caption text-ink-subtle">
             Preconstruction details, pricing and availability are provided by the developer and are subject to change without notice.
-            {project.updatedAt ? <> Last updated {formatDate(project.updatedAt)}.</> : null}
+            {lastUpdated ? <> Last updated {formatDate(lastUpdated)}.</> : null}
           </p>
         }
         tabs={tabs}

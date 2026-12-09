@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, Plus, Printer, Trash2, UploadCloud } from "lucide-react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ExternalLink, Link2, Plus, Printer, Trash2 } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
@@ -10,7 +10,8 @@ import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { DepositPlansEditor } from "@/components/studio/precon/DepositPlansEditor";
-import { HomeTypesEditor } from "@/components/studio/precon/HomeTypesEditor";
+import { DocumentsEditor, type DocumentsChange } from "@/components/studio/precon/DocumentsEditor";
+import { HomeTypeCards, HomeTypePicker, PerTypeLists } from "@/components/studio/precon/HomeTypesEditor";
 import { ProjectLoader } from "@/components/studio/precon/ProjectLoader";
 import { WebsiteImport } from "@/components/studio/precon/WebsiteImport";
 import {
@@ -31,8 +32,6 @@ import { Switch } from "@/components/ui/Switch";
 import {
   isNamedMetaKey,
   PRECON_BASEMENT_OPTIONS,
-  PRECON_DOCUMENT_FIELDS,
-  PRECON_LOCATION_META_FIELDS,
   PRECON_META_FIELDS,
   PRECON_NAMED_META_KEYS,
   PRECON_OWNERSHIP_OPTIONS,
@@ -47,20 +46,33 @@ import type { PreconSalesStage } from "@/lib/api/preconstruction";
 import type { CopiedFiles, PreconSourceProject } from "@/lib/api/preconSource";
 import {
   DEPOSIT_PLANS_META_KEY,
+  DOCUMENTS_META_KEY,
   HOME_TYPES_META_KEY,
+  LEGACY_DOCUMENT_META,
+  PHOTO_LABELS,
+  closingRange,
+  closingText,
+  fileLabel,
+  highlightsToLines,
+  joinRange,
+  linesToHighlights,
   parseDepositPlans,
+  parseDocuments,
   parseHomeTypes,
   serializeDepositPlans,
+  serializeDocuments,
   serializeHomeTypes,
+  splitLegacyDocuments,
+  splitRange,
   type DepositPlan,
   type HomeTypeRecord,
+  type ProjectDocument,
 } from "@/lib/precon/form";
 import { isPreconSalesStage } from "@/lib/precon/stages";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useDeletePrecon, useSavePrecon } from "@/lib/queries/studioAdmin";
-import { uploadPreconAssetWithProgress, MAX_UPLOAD_BYTES } from "@/lib/studio/uploadAsset";
-import { formatBytes } from "@/lib/studio/imageTools";
+import { uploadPreconAssetWithProgress } from "@/lib/studio/uploadAsset";
 import { CropDialog } from "@/components/studio/media/CropDialog";
 import { SortablePhotoGrid } from "@/components/studio/media/SortablePhotoGrid";
 import { UploadQueueList } from "@/components/studio/media/UploadQueueList";
@@ -100,16 +112,67 @@ interface FormState {
   homeTypes: HomeTypeRecord[];
   /** `deposit_plans_json`. */
   depositPlans: DepositPlan[];
+  /** `documents_json`: section 09's labelled files (links stay private). */
+  documents: ProjectDocument[];
+  /**
+   * The overview ranges as typed ("3-4", "2,060 - 2,689 sq ft"): the low end
+   * is the project column search uses, the high end `*_max` meta.
+   */
+  overview: Record<RangeKey, string>;
 }
 
+type RangeKey = "bedrooms" | "bathrooms" | "area" | "garages";
+const RANGE_MAX_META: Record<RangeKey, string> = {
+  bedrooms: "bedrooms_max",
+  bathrooms: "bathrooms_max",
+  area: "area_max",
+  garages: "garages_max",
+};
+const RANGE_KEYS = Object.keys(RANGE_MAX_META) as RangeKey[];
+
 /** Meta keys edited through their own structured sections (never in "Other details"). */
-const STRUCTURED_META_KEYS = new Set<string>([HOME_TYPES_META_KEY, DEPOSIT_PLANS_META_KEY]);
+const STRUCTURED_META_KEYS = new Set<string>([HOME_TYPES_META_KEY, DEPOSIT_PLANS_META_KEY, DOCUMENTS_META_KEY]);
 const isFormMetaKey = (key: string) => isNamedMetaKey(key) || STRUCTURED_META_KEYS.has(key);
 
 const numText = (value: number | null) => (value === null ? "" : String(value));
 
+/** Older projects' gated attachments and document links join the documents list. */
+function documentsOf(
+  attachments: StudioPreconAttachment[],
+  meta: Record<string, string>,
+  homeTypes: HomeTypeRecord[],
+): { photos: StudioPreconAttachment[]; documents: ProjectDocument[] } {
+  const stored = parseDocuments(meta[DOCUMENTS_META_KEY]);
+  const legacy = splitLegacyDocuments(attachments, meta, homeTypes);
+  return {
+    photos: legacy.photos,
+    documents: [...stored, ...legacy.documents.filter((doc) => !stored.some((s) => s.url === doc.url))],
+  };
+}
+
+/** Named meta as the form edits it: legacy document links moved out, closing range filled in. */
+function formMeta(meta: Record<string, string>): Record<string, string> {
+  const named = Object.fromEntries(Object.entries(meta).filter(([key]) => isNamedMetaKey(key)));
+  for (const { key } of LEGACY_DOCUMENT_META) if (key in named) named[key] = "";
+  const [min, max] = closingRange(meta);
+  named.closing_min = min;
+  named.closing_max = max;
+  return named;
+}
+
+function overviewOf(columns: Partial<Record<RangeKey, number | string | null | undefined>>, meta: Record<string, string>) {
+  const out = {} as Record<RangeKey, string>;
+  for (const key of RANGE_KEYS) {
+    const low = columns[key];
+    out[key] = joinRange(low === null || low === undefined ? "" : String(low), meta[RANGE_MAX_META[key]] ?? "");
+  }
+  return out;
+}
+
 function initialState(project: StudioPrecon | null): FormState {
   const meta = project?.meta ?? {};
+  const homeTypes = parseHomeTypes(meta[HOME_TYPES_META_KEY]).map((t) => ({ ...t, floor_plan: "" }));
+  const { photos, documents } = documentsOf(project?.attachments ?? [], meta, parseHomeTypes(meta[HOME_TYPES_META_KEY]));
   return {
     title: project?.title ?? "",
     slug: project?.slug ?? "",
@@ -131,13 +194,18 @@ function initialState(project: StudioPrecon | null): FormState {
       longitude: numText(project?.longitude ?? null),
       featured_order: numText(project?.featuredOrder ?? null),
     },
-    meta: Object.fromEntries(Object.entries(meta).filter(([key]) => isNamedMetaKey(key))),
+    meta: formMeta(meta),
     extra: Object.entries(meta)
       .filter(([key]) => !isFormMetaKey(key))
       .map(([key, value]) => ({ key, value })),
-    attachments: project?.attachments ?? [],
-    homeTypes: parseHomeTypes(meta[HOME_TYPES_META_KEY]),
+    attachments: photos,
+    homeTypes,
     depositPlans: parseDepositPlans(meta[DEPOSIT_PLANS_META_KEY]),
+    documents,
+    overview: overviewOf(
+      { bedrooms: project?.bedrooms, bathrooms: project?.bathrooms, area: project?.area, garages: project?.garages },
+      meta,
+    ),
   };
 }
 
@@ -164,6 +232,17 @@ export function applyImport(form: FormState, source: PreconSourceProject, isNew:
     const value = importedNumber(payload[key]);
     if (value) numbers[key] = value;
   }
+  const mergedMeta = { ...form.meta, ...named };
+  const imported = overviewOf(
+    { bedrooms: numbers.bedrooms, bathrooms: numbers.bathrooms, area: numbers.area, garages: numbers.garages },
+    mergedMeta,
+  );
+  const attachments = payload.attachments?.length
+    ? payload.attachments.map((a) => ({ url: a.url, title: a.title, mimeType: a.mime_type }))
+    : form.attachments;
+  const homeTypes = meta[HOME_TYPES_META_KEY] ? parseHomeTypes(meta[HOME_TYPES_META_KEY]) : form.homeTypes;
+  // Website floor plans arrive as documents; any older shape is moved there too.
+  const split = documentsOf(attachments, meta, homeTypes);
   return {
     ...form,
     title: payload.title?.trim() || form.title,
@@ -174,14 +253,19 @@ export function applyImport(form: FormState, source: PreconSourceProject, isNew:
     developer: payload.developer_name?.trim() || form.developer,
     salesStage: isPreconSalesStage(payload.sales_stage) ? payload.sales_stage : form.salesStage,
     numbers,
-    meta: { ...form.meta, ...named },
+    meta: { ...mergedMeta, ...formMetaClosing(mergedMeta) },
     extra,
-    attachments: payload.attachments?.length
-      ? payload.attachments.map((a) => ({ url: a.url, title: a.title, mimeType: a.mime_type }))
-      : form.attachments,
-    homeTypes: meta[HOME_TYPES_META_KEY] ? parseHomeTypes(meta[HOME_TYPES_META_KEY]) : form.homeTypes,
+    attachments: split.photos,
+    homeTypes: homeTypes.map((t) => ({ ...t, floor_plan: "" })),
     depositPlans: meta[DEPOSIT_PLANS_META_KEY] ? parseDepositPlans(meta[DEPOSIT_PLANS_META_KEY]) : form.depositPlans,
+    documents: split.documents.length ? split.documents : form.documents,
+    overview: Object.fromEntries(RANGE_KEYS.map((key) => [key, imported[key] || form.overview[key]])) as Record<RangeKey, string>,
   };
+}
+
+function formMetaClosing(meta: Record<string, string>) {
+  const [closing_min, closing_max] = closingRange(meta);
+  return { closing_min, closing_max };
 }
 
 const parseNumber = (value: string): number | null => {
@@ -198,8 +282,20 @@ const parseNumber = (value: string): number | null => {
  */
 export function buildPreconPayload(form: FormState, original: Record<string, string>): StudioPreconInput {
   const meta: Record<string, string | null> = {};
+  // The overview ranges: low end → column, high end → `*_max` meta.
+  const ranges = Object.fromEntries(RANGE_KEYS.map((key) => [key, splitRange(form.overview[key])])) as Record<
+    RangeKey,
+    [string, string]
+  >;
+  const named: Record<string, string> = { ...form.meta };
+  for (const key of RANGE_KEYS) named[RANGE_MAX_META[key]] = ranges[key][1];
+  // Closing: "Minimum / Maximum closing" also feed the Closing text the page shows,
+  // but only when they were changed (so "Spring 2028" typed elsewhere survives).
+  const [origMin, origMax] = closingRange(original);
+  const [min, max] = [(form.meta.closing_min ?? "").trim(), (form.meta.closing_max ?? "").trim()];
+  if (min !== origMin || max !== origMax) named.occupancy_year = closingText(min, max);
   for (const key of PRECON_NAMED_META_KEYS) {
-    const value = (form.meta[key] ?? "").trim();
+    const value = (named[key] ?? "").trim();
     if (value !== (original[key] ?? "")) meta[key] = value || null;
   }
   const kept = new Set<string>();
@@ -215,14 +311,16 @@ export function buildPreconPayload(form: FormState, original: Record<string, str
   const structured: Record<string, string> = {
     [HOME_TYPES_META_KEY]: serializeHomeTypes(form.homeTypes),
     [DEPOSIT_PLANS_META_KEY]: serializeDepositPlans(form.depositPlans),
+    [DOCUMENTS_META_KEY]: serializeDocuments(form.documents),
+  };
+  const reformat: Record<string, (raw: string | undefined) => string> = {
+    [HOME_TYPES_META_KEY]: (raw) => serializeHomeTypes(parseHomeTypes(raw)),
+    [DEPOSIT_PLANS_META_KEY]: (raw) => serializeDepositPlans(parseDepositPlans(raw)),
+    [DOCUMENTS_META_KEY]: (raw) => serializeDocuments(parseDocuments(raw)),
   };
   for (const [key, value] of Object.entries(structured)) {
     // Compare parsed shapes so a stored value that is only formatted differently isn't re-sent.
-    const before =
-      key === HOME_TYPES_META_KEY
-        ? serializeHomeTypes(parseHomeTypes(original[key]))
-        : serializeDepositPlans(parseDepositPlans(original[key]));
-    if (value !== before) meta[key] = value || null;
+    if (value !== reformat[key](original[key])) meta[key] = value || null;
   }
   // With home types, the "Home types" list follows their names.
   const typeNames = form.homeTypes.map((t) => t.name.trim()).filter(Boolean).join(", ");
@@ -241,10 +339,10 @@ export function buildPreconPayload(form: FormState, original: Record<string, str
     is_featured: form.isFeatured,
     featured_order: form.isFeatured ? parseNumber(n.featured_order) : null,
     price: parseNumber(n.price),
-    bedrooms: parseNumber(n.bedrooms),
-    bathrooms: parseNumber(n.bathrooms),
-    garages: parseNumber(n.garages),
-    area: parseNumber(n.area),
+    bedrooms: parseNumber(ranges.bedrooms[0]),
+    bathrooms: parseNumber(ranges.bathrooms[0]),
+    garages: parseNumber(ranges.garages[0]),
+    area: parseNumber(ranges.area[0]),
     lot_size: parseNumber(n.lot_size),
     latitude: parseNumber(n.latitude),
     longitude: parseNumber(n.longitude),
@@ -270,16 +368,6 @@ function fieldErrorsOf(error: unknown): Record<string, string> {
 const isImage = (a: StudioPreconAttachment) =>
   a.mimeType.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(a.url);
 
-/** Number fields, labelled exactly as the original editor. */
-const NUMBER_FIELDS = [
-  { key: "price", label: "Starting price ($)" },
-  { key: "bedrooms", label: "Bedrooms" },
-  { key: "bathrooms", label: "Bathrooms" },
-  { key: "garages", label: "Garages" },
-  { key: "area", label: "Size (sq. ft.)" },
-  { key: "lot_size", label: "Lot size" },
-] as const satisfies ReadonlyArray<{ key: NumberKey; label: string }>;
-
 /** Meta keys rendered with a fixed select instead of a free-text input. */
 const SELECT_META: Record<string, readonly string[]> = {
   ownership_type: PRECON_OWNERSHIP_OPTIONS,
@@ -290,21 +378,25 @@ type MetaFieldDef = (typeof PRECON_META_FIELDS)[number];
 
 const META_FIELD = Object.fromEntries(PRECON_META_FIELDS.map((f) => [f.key, f])) as Record<MetaFieldDef["key"], MetaFieldDef>;
 
-/** Long-form and SEO meta fields get their own sections; the rest sit under Homes and pricing. */
-const OWN_SECTION_META = new Set<string>(["deposit_structure", "incentives", "amenities", "seo_title"]);
-const DETAIL_META_FIELDS = PRECON_META_FIELDS.filter((f) => !OWN_SECTION_META.has(f.key));
+/**
+ * Project-wide values the client's form only has per home type. Kept (in a
+ * collapsed block of section 03) for projects without home-type cards.
+ */
+const PROJECT_WIDE_META = new Set<string>(["property_types", "stories", "basement", "maintenance_fees", "signing_amount", "price_display"]);
+const PROJECT_WIDE_FIELDS = PRECON_META_FIELDS.filter((f) => PROJECT_WIDE_META.has(f.key));
 
+/** The client's form sections, in its order and wording. */
 const SECTIONS = [
-  { id: "overview", label: "Project overview" },
-  { id: "location", label: "Location" },
-  { id: "home-types", label: "Home types and pricing" },
-  { id: "specs", label: "Project summary" },
-  { id: "deposit", label: "Deposit structures" },
-  { id: "incentives", label: "Incentives" },
+  { id: "overview", label: "Basic information" },
+  { id: "location", label: "Location & details" },
+  { id: "home-types", label: "Home types & pricing" },
+  { id: "deposit", label: "Deposit structure" },
+  { id: "incentives", label: "Incentives & offers" },
+  { id: "features", label: "Key features" },
   { id: "amenities", label: "Location highlights" },
-  { id: "photos", label: "Photos and files" },
-  { id: "documents", label: "Gated documents" },
-  { id: "seo", label: "SEO and publishing" },
+  { id: "photos", label: "Photos & gallery" },
+  { id: "documents", label: "Documents & files" },
+  { id: "seo", label: "SEO & publish" },
   { id: "other", label: "Other details" },
 ];
 
@@ -445,7 +537,9 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
    */
   async function copyWebsiteFiles(state: FormState): Promise<{ state: FormState; skipped: string[] }> {
     if (!imported?.host) return { state, skipped: [] };
-    const urls = [...new Set(state.attachments.map((a) => a.url).filter((url) => hostOf(url) === imported.host))];
+    const urls = [
+      ...new Set([...state.attachments.map((a) => a.url), ...state.documents.map((d) => d.url)].filter((url) => hostOf(url) === imported.host)),
+    ];
     if (!urls.length) return { state, skipped: [] };
     // One file per request: some floor-plan PDFs are over 100 MB.
     const copied: CopiedFiles["files"] = {};
@@ -475,14 +569,21 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
     const attachments = state.attachments.map((a) =>
       copied[a.url] ? { ...a, url: copied[a.url].url, mimeType: copied[a.url].mime_type || a.mimeType } : a,
     );
-    setForm((f) => ({ ...f, attachments }));
-    const left = state.attachments
-      .filter((a) => skipped[a.url])
-      .map((a) => `${a.title || a.url.split("/").pop()} (${skipped[a.url]})`);
-    return { state: { ...state, attachments }, skipped: [...new Set(left)] };
+    const documents = state.documents.map((d) =>
+      copied[d.url] ? { ...d, url: copied[d.url].url, mimeType: copied[d.url].mime_type || d.mimeType } : d,
+    );
+    setForm((f) => ({ ...f, attachments, documents }));
+    const left = [
+      ...state.attachments.filter((a) => skipped[a.url]).map((a) => `${a.title || a.url.split("/").pop()} (${skipped[a.url]})`),
+      ...state.documents.filter((d) => skipped[d.url]).map((d) => `${d.label || d.url.split("/").pop()} (${skipped[d.url]})`),
+    ];
+    return { state: { ...state, attachments, documents }, skipped: [...new Set(left)] };
   }
 
-  const planUrlOf = (title: string) => form.attachments.find((a) => a.title === title)?.url ?? null;
+  const setDocuments: DocumentsChange = (next) =>
+    setForm((f) => ({ ...f, documents: typeof next === "function" ? next(f.documents) : next }));
+  const setOverview = (key: RangeKey, value: string) => setForm((f) => ({ ...f, overview: { ...f.overview, [key]: value } }));
+  const homeTypeNames = form.homeTypes.map((t) => t.name.trim()).filter(Boolean);
 
   const photoQueue = useUploadQueue({
     optimize: optimizePhotos,
@@ -593,6 +694,46 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         value={form.numbers[key]}
         placeholder={placeholder}
         onChange={(e) => setNumber(key, e.target.value)}
+      />
+    </Field>
+  );
+
+  /** The client's overview fields: one box, a value or a range ("3-4"). */
+  const rangeInput = (key: RangeKey, label: string, placeholder: string) => {
+    const [low, high] = splitRange(form.overview[key]);
+    const typed = form.overview[key].trim();
+    return (
+      <Field
+        label={label}
+        htmlFor={fid(`range-${key}`)}
+        hint={typed && !low ? "Enter a number or a range, e.g. 3-4." : undefined}
+        error={errors[key] ?? errors[RANGE_MAX_META[key]]}
+      >
+        <Input
+          id={fid(`range-${key}`)}
+          value={form.overview[key]}
+          placeholder={placeholder}
+          aria-describedby={low ? fid(`range-${key}-note`) : undefined}
+          onChange={(e) => setOverview(key, e.target.value)}
+        />
+        {low ? (
+          <span id={fid(`range-${key}-note`)} className="sr-only">
+            Saved as {high ? `${low} to ${high}` : low}
+          </span>
+        ) : null}
+      </Field>
+    );
+  };
+
+  /** A "|"-separated meta list edited one item per line. */
+  const linesField = (key: "incentives" | "amenities", label: string, hint: string, placeholder?: string) => (
+    <Field label={label} htmlFor={fid(key)} hint={hint} error={errors[key]}>
+      <Textarea
+        id={fid(key)}
+        value={highlightsToLines(form.meta[key] ?? "")}
+        placeholder={placeholder}
+        onChange={(e) => setMeta(key, linesToHighlights(e.target.value))}
+        className="min-h-28"
       />
     </Field>
   );
@@ -750,17 +891,30 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           </div>
         </Card>
 
-        {/* 01 Basics ----------------------------------------------------- */}
-        <CardSection id="overview" number={1} title="Project overview" description="Name, sales stage, developer, and project story.">
+        {/* 01 Project overview -------------------------------------------- */}
+        <CardSection
+          id="overview"
+          number={1}
+          title="Project overview"
+          description="Main information buyers see first on the project listing."
+          actions={<StatusBadge tone="neutral" dot={false}>Buyer-facing essentials</StatusBadge>}
+        >
           <FieldGrid>
             <FieldCell span="full">
-              <Field label="Project name" htmlFor={fid("title")} required error={errors.title ?? (titleMissing ? "Add a project name." : undefined)}>
-                <Input id={fid("title")} value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={500} required />
+              <Field label="Project title" htmlFor={fid("title")} required error={errors.title ?? (titleMissing ? "Add a project title." : undefined)}>
+                <Input
+                  id={fid("title")}
+                  value={form.title}
+                  placeholder="e.g. Cavallo — Nobleton"
+                  onChange={(e) => set("title", e.target.value)}
+                  maxLength={500}
+                  required
+                />
               </Field>
             </FieldCell>
-            <Field label="Sales stage" htmlFor={fid("stage")} error={errors.sales_stage}>
+            <Field label="Project status" htmlFor={fid("stage")} required error={errors.sales_stage}>
               <StudioSelect id={fid("stage")} value={form.salesStage} onChange={(e) => set("salesStage", e.target.value as PreconSalesStage | "")}>
-                <option value="">Not set</option>
+                <option value="">Choose an option</option>
                 {SALES_STAGES.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -768,38 +922,71 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 ))}
               </StudioSelect>
             </Field>
-            <FieldCell span="half">
-              <Field label="Developer" htmlFor={fid("developer")} error={errors.developer_name}>
-                <Input id={fid("developer")} value={form.developer} onChange={(e) => set("developer", e.target.value)} maxLength={255} />
-              </Field>
-            </FieldCell>
-            <FieldCell span="full">
-              <Field label="Short summary" htmlFor={fid("excerpt")} hint="Shown when the page has no description." error={errors.excerpt}>
-                <Textarea id={fid("excerpt")} value={form.excerpt} onChange={(e) => set("excerpt", e.target.value)} className="min-h-20" />
-              </Field>
-            </FieldCell>
+            <Field label="Developer / Builder" htmlFor={fid("developer")} error={errors.developer_name}>
+              <Input
+                id={fid("developer")}
+                value={form.developer}
+                placeholder="Developer / builder name"
+                onChange={(e) => set("developer", e.target.value)}
+                maxLength={255}
+              />
+            </Field>
+            <Field label="Starting from (CAD)" htmlFor={fid("price")} error={errors.price}>
+              <Input
+                id={fid("price")}
+                inputMode="decimal"
+                value={form.numbers.price}
+                placeholder="699000"
+                onChange={(e) => setNumber("price", e.target.value)}
+              />
+            </Field>
+            {rangeInput("bedrooms", "Bedrooms", "e.g. 3-4")}
+            {rangeInput("bathrooms", "Washrooms", "e.g. 3-6")}
+            {rangeInput("area", "Living area", "e.g. 2,060 - 2,689 sq ft")}
+            {rangeInput("garages", "Garage", "e.g. 1-2")}
+            <Field label="Last updated" htmlFor={fid("last_updated")} error={errors.last_updated}>
+              <Input
+                id={fid("last_updated")}
+                type="date"
+                value={/^\d{4}-\d{2}-\d{2}$/.test(form.meta.last_updated ?? "") ? form.meta.last_updated : ""}
+                onChange={(e) => setMeta("last_updated", e.target.value)}
+              />
+            </Field>
             <FieldCell span="full">
               <div className="space-y-1.5">
-                <p className="text-small font-medium text-ink">Description</p>
+                <p className="text-small font-medium text-ink">Overview / project description</p>
                 <RichTextEditor value={form.body} onChange={(html) => set("body", html)} onUploadError={setUploadError} />
               </div>
+            </FieldCell>
+            <FieldCell span="full">
+              <HomeTypePicker records={form.homeTypes} onChange={(homeTypes) => set("homeTypes", homeTypes)} error={errors[HOME_TYPES_META_KEY]} />
             </FieldCell>
           </FieldGrid>
         </CardSection>
 
-        {/* 02 Location --------------------------------------------------- */}
-        <CardSection id="location" number={2} title="Location" description="Address and map pin.">
+        {/* 02 Location & project details ---------------------------------- */}
+        <CardSection id="location" number={2} title="Location & project details" description="Address, community, closing and ownership details.">
           <FieldGrid>
-            <FieldCell span="full">
-              <Field label="Address" htmlFor={fid("address")} error={errors.address}>
-                <Input id={fid("address")} value={form.address} onChange={(e) => set("address", e.target.value)} />
+            <FieldCell span="half">
+              <Field label="Street address / intersection" htmlFor={fid("address")} error={errors.address}>
+                <Input
+                  id={fid("address")}
+                  value={form.address}
+                  placeholder="Street address or major intersection"
+                  onChange={(e) => set("address", e.target.value)}
+                />
               </Field>
             </FieldCell>
-            {PRECON_LOCATION_META_FIELDS.map((field) => (
-              <Fragment key={field.key}>{metaInput(field.key, field.label, field.hint)}</Fragment>
-            ))}
+            {metaInput("city", "City", undefined, "e.g. Caledon")}
+            {metaInput("province", "Province", undefined, "Ontario")}
+            {metaInput("postal_code", "Postal code", undefined, "L0G 1N0")}
+            {metaInput("neighbourhood", "Community / neighbourhood", undefined, "Community name")}
+            {metaInput("closing_min", "Minimum closing", undefined, "e.g. 2027")}
+            {metaInput("closing_max", "Maximum closing", undefined, "e.g. 2028")}
+            {metaField(META_FIELD.ownership_type)}
             {numberInput("latitude", "Latitude", "Places the project on Google Maps / Street View.")}
             {numberInput("longitude", "Longitude")}
+            {metaInput("location_display", "Location shown to visitors", "Optional, e.g. Vaughan Metropolitan Centre")}
             <FieldCell span="full">
               <PinFinder
                 address={form.address}
@@ -812,64 +999,37 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           </FieldGrid>
         </CardSection>
 
-        {/* 03 Home types (the client's per-type form) --------------------- */}
+        {/* 03 Home types, specifications & pricing ------------------------- */}
         <CardSection
           id="home-types"
           number={3}
-          title="Home types and pricing"
-          description="One card per home type. Search filters and the project's price, size and closing range are worked out from these."
+          title="Home types, specifications & pricing"
+          description="Each selected home type gets its own specifications, starting price and lot/garage details. Upload files in section 09."
+          actions={<StatusBadge tone="neutral" dot={false}>Dynamic home-type records</StatusBadge>}
         >
-          <HomeTypesEditor
-            records={form.homeTypes}
-            onChange={(homeTypes) => set("homeTypes", homeTypes)}
-            error={errors[HOME_TYPES_META_KEY]}
-            planUrlOf={planUrlOf}
-            onPlanUploaded={(title, file) =>
-              setForm((f) => ({
-                ...f,
-                attachments: [
-                  ...f.attachments.filter((a) => a.title !== title),
-                  { url: file.url, mimeType: file.mimeType, title },
-                ],
-              }))
-            }
-            onPlanRemoved={(title) => setForm((f) => ({ ...f, attachments: f.attachments.filter((a) => a.title !== title) }))}
-          />
+          <HomeTypeCards records={form.homeTypes} onChange={(homeTypes) => set("homeTypes", homeTypes)} />
+          <details className="rounded-[10px] border border-studio-line p-3" open={form.homeTypes.length === 0 && PROJECT_WIDE_FIELDS.some((f) => (form.meta[f.key] ?? "").trim())}>
+            <summary className="cursor-pointer text-caption font-medium text-studio-ink">Project-wide details (used when there are no home types)</summary>
+            <FieldGrid className="mt-3">
+              {numberInput("lot_size", "Lot size")}
+              {PROJECT_WIDE_FIELDS.map((field) => (
+                <FieldCell key={field.key}>{metaField(field)}</FieldCell>
+              ))}
+            </FieldGrid>
+          </details>
         </CardSection>
 
-        {/* 04 Project summary -------------------------------------------- */}
-        <CardSection
-          id="specs"
-          number={4}
-          title="Project summary"
-          description={
-            form.homeTypes.length
-              ? "Project-wide values. With home types above, the price, size and closing used by search come from the types."
-              : "Unit mix and asking price for the whole project."
-          }
-        >
-          <FieldGrid>
-            {NUMBER_FIELDS.map((field) => (
-              <Fragment key={field.key}>{numberInput(field.key, field.label)}</Fragment>
-            ))}
-          </FieldGrid>
-          <FieldGrid>
-            {DETAIL_META_FIELDS.map((field) => (
-              <FieldCell key={field.key}>{metaField(field)}</FieldCell>
-            ))}
-          </FieldGrid>
-        </CardSection>
-
-        {/* 04–06 Long-form meta fields, exactly as stored ----------------- */}
+        {/* 04 Deposit structure -------------------------------------------- */}
         <CardSection
           id="deposit"
-          number={5}
-          title="Deposit structures"
-          description="Any number of schedules, one per home type or one for all homes. Shown as a table on the project page."
+          number={4}
+          title="Deposit structure"
+          description="Add a deposit schedule for as many home types as you need — each one becomes a column on the public listing."
+          actions={<StatusBadge tone="neutral" dot={false}>Multiple structures</StatusBadge>}
         >
           <DepositPlansEditor
             plans={form.depositPlans}
-            homeTypeNames={form.homeTypes.map((t) => t.name.trim()).filter(Boolean)}
+            homeTypeNames={homeTypeNames}
             onChange={(depositPlans) => set("depositPlans", depositPlans)}
             error={errors[DEPOSIT_PLANS_META_KEY]}
           />
@@ -882,30 +1042,60 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           ) : null}
         </CardSection>
 
+        {/* 05 Incentives & special offers ---------------------------------- */}
         <CardSection
           id="incentives"
-          number={6}
-          title="Incentives"
-          description={`Project-wide offers. Offers for one home type go on its card. ${META_FIELD.incentives.hint}`}
+          number={5}
+          title="Incentives & special offers"
+          description="Enter the buyer offers and builder incentives separately for each home type."
         >
-          {metaField(META_FIELD.incentives)}
+          <PerTypeLists
+            records={form.homeTypes}
+            field="incentives"
+            noun="incentives"
+            placeholder={"Builder decor dollars\nDiscount off purchase price\nIncluded upgrades"}
+            onChange={(homeTypes) => set("homeTypes", homeTypes)}
+          />
+          {linesField("incentives", "All home types — incentives", "Offers for the whole project. One per line.")}
         </CardSection>
 
-        <CardSection id="amenities" number={7} title="Location highlights" description={`Nearby parks, schools, shopping and transit. ${META_FIELD.amenities.hint}`}>
-          {metaField(META_FIELD.amenities)}
+        {/* 06 Key features ------------------------------------------------- */}
+        <CardSection id="features" number={6} title="Key features" description="Enter the key selling points separately for each home type.">
+          <PerTypeLists
+            records={form.homeTypes}
+            field="key_features"
+            noun="key features"
+            placeholder={"Modern architecture\nOpen-concept layouts\nPremium finishes"}
+            onChange={(homeTypes) => set("homeTypes", homeTypes)}
+          />
         </CardSection>
 
-        {/* 07 Photos ----------------------------------------------------- */}
+        {/* 07 Location highlights ------------------------------------------ */}
+        <CardSection
+          id="amenities"
+          number={7}
+          title="Location highlights"
+          description="Add amenities as individual details, matching the front-end amenity tiles."
+        >
+          {linesField(
+            "amenities",
+            "Location highlights / notes",
+            "One per line. Optional description after a dash, e.g. Parks & Trails — Nearby green spaces and walking paths.",
+            "Describe nearby destinations and travel convenience...",
+          )}
+        </CardSection>
+
+        {/* 08 Project photos & gallery ------------------------------------- */}
         <CardSection
           id="photos"
           number={8}
-          title="Photos and files"
-          description="The first photo is the cover image on cards and the project page. Drag photos to reorder."
+          title="Project photos & gallery"
+          description="Add as many photos as you need. Give each a label (cover image, rendering, lifestyle…) and upload a file or paste a URL. The first photo is the cover; drag to reorder."
           actions={images ? <StatusBadge tone="neutral" dot={false}>{images} photo{images === 1 ? "" : "s"}</StatusBadge> : null}
         >
           <UploadZone
-            title="Upload project photos"
-            description="JPG, PNG, or WebP up to 25 MB each. Drop many at once — they upload in parallel."
+            title="Upload project images"
+            description="JPG, PNG or WebP · unlimited images, up to 25 MB each. Drop many at once — they upload in parallel."
             accept="image/jpeg,image/png,image/webp,image/gif"
             onFiles={(files) => photoQueue.add(files)}
             buttonLabel="Choose photos"
@@ -920,6 +1110,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               Resize large photos to 2560px before upload
             </label>
           </UploadZone>
+          <PhotoUrlAdder
+            id={fid("photo-url")}
+            onAdd={(url, label) =>
+              setForm((f) => ({ ...f, attachments: [...f.attachments, { url, title: label, mimeType: imageMimeOf(url) }] }))
+            }
+          />
           <UploadQueueList
             items={photoQueue.items}
             onCancel={photoQueue.cancel}
@@ -958,40 +1154,46 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           />
         </CardSection>
 
-        {/* 08 Documents -------------------------------------------------- */}
+        {/* 09 Documents & files -------------------------------------------- */}
         <CardSection
           id="documents"
           number={9}
-          title="Gated documents"
-          description="Released only to signed-in visitors with a verified phone. Paste a link, or drop / upload a PDF."
+          title="Documents & files"
+          description="One place for every file — price lists, floor plans, finishes guides, site maps and more. Label each file with its home type or purpose. Visitors unlock them after verifying their phone."
         >
-          <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-3">
-            {PRECON_DOCUMENT_FIELDS.map((field) => (
-              <DocumentBlock
-                key={field.key}
-                id={fid(field.key)}
-                label={field.label}
-                value={form.meta[field.key] ?? ""}
-                onChange={(value) => setMeta(field.key, value)}
-              />
-            ))}
-          </div>
+          <DocumentsEditor
+            documents={form.documents}
+            homeTypeNames={homeTypeNames}
+            onChange={setDocuments}
+            error={errors[DOCUMENTS_META_KEY]}
+          />
         </CardSection>
 
-        {/* 09 SEO & publish ---------------------------------------------- */}
-        <CardSection id="seo" number={10} title="SEO and publishing" description="Page address, search title, status, and homepage placement.">
+        {/* 10 SEO & publishing --------------------------------------------- */}
+        <CardSection id="seo" number={10} title="SEO & publishing" description="Set the public URL and control listing visibility.">
           <FieldGrid>
-            <FieldCell span="half">
-              <Field label="URL slug" htmlFor={fid("slug")} hint={`Leave blank to generate it from the name. Page address: ${urlPreview}`} error={errors.slug}>
+            <FieldCell span="full">
+              <Field label="URL slug" htmlFor={fid("slug")} hint={`Example: cavallo-nobleton. Leave blank to generate it from the title. Page address: ${urlPreview}`} error={errors.slug}>
                 <Input
                   id={fid("slug")}
                   value={form.slug}
+                  placeholder="project-name-city"
                   onChange={(e) => set("slug", e.target.value)}
                   maxLength={500}
                 />
               </Field>
             </FieldCell>
-            <Field label="Status" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
+            <FieldCell span="half">
+              <Field label="SEO page title" htmlFor={fid("seo_title")} error={errors.seo_title}>
+                <Input
+                  id={fid("seo_title")}
+                  value={form.meta.seo_title ?? ""}
+                  placeholder="Project name | Pre-Construction Homes in City"
+                  onChange={(e) => setMeta("seo_title", e.target.value)}
+                />
+              </Field>
+            </FieldCell>
+            <Field label="Listing visibility" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
               <StudioSelect id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
                 {PRECON_STATUSES.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -1001,8 +1203,24 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               </StudioSelect>
             </Field>
             <FieldCell span="full">
-              {metaField(META_FIELD.seo_title)}
+              <Field label="SEO meta description" htmlFor={fid("seo_description")} error={errors.seo_description}>
+                <Textarea
+                  id={fid("seo_description")}
+                  value={form.meta.seo_description ?? ""}
+                  placeholder="Short search description..."
+                  maxLength={320}
+                  onChange={(e) => setMeta("seo_description", e.target.value)}
+                  className="min-h-20"
+                />
+              </Field>
             </FieldCell>
+            {form.excerpt.trim() ? (
+              <FieldCell span="full">
+                <Field label="Short summary" htmlFor={fid("excerpt")} hint="Older field: shown when the page has no description." error={errors.excerpt}>
+                  <Textarea id={fid("excerpt")} value={form.excerpt} onChange={(e) => set("excerpt", e.target.value)} className="min-h-16" />
+                </Field>
+              </FieldCell>
+            ) : null}
           </FieldGrid>
 
           <InsetBlock title="Search result preview">
@@ -1012,7 +1230,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 {(form.meta.seo_title ?? "").trim() || form.title.trim() || "Project title"}
               </p>
               <p className="mt-0.5 line-clamp-2 text-caption text-[#4d5156]">
-                {form.excerpt.trim() || "Add a short summary in Project overview — it doubles as the search description."}
+                {(form.meta.seo_description ?? "").trim() || form.excerpt.trim() || "Add an SEO meta description — it is the text under the title in search results."}
               </p>
             </div>
           </InsetBlock>
@@ -1196,149 +1414,74 @@ function IconAction({
 
 const fileNameOf = (url: string) => decodeURIComponent(url.split("?")[0].split("/").pop() || "") || "photo.jpg";
 
-/** Warn above this: big PDFs are slow for visitors on phones. */
-const LARGE_DOCUMENT_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_TYPES = /^(application\/pdf|image\/(jpeg|png|webp|gif))$/;
+const imageMimeOf = (url: string) => {
+  const ext = url.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
+  return { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif" }[ext] ?? "image/jpeg";
+};
 
-/** One gated document (reference `.upload-block`): link field, drop/upload with progress. */
-function DocumentBlock({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const controller = useRef<AbortController | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+/** 08 · "or paste a URL": adds a photo by link, with an optional label. */
+function PhotoUrlAdder({ id, onAdd }: { id: string; onAdd: (url: string, label: string) => void }) {
+  const [url, setUrl] = useState("");
+  const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const fileName = value ? fileNameOf(value) : "";
-  const uploading = progress !== null;
-
-  async function upload(files: FileList | null) {
-    const file = files?.[0];
-    if (!file) return;
+  function add() {
+    const value = url.trim();
+    if (!/^https?:\/\/\S+$/i.test(value)) {
+      setError("Paste a full image link starting with https://");
+      return;
+    }
+    onAdd(value, label.trim() || fileLabel(value));
+    setUrl("");
+    setLabel("");
     setError(null);
-    setNote(null);
-    if (file.type && !DOCUMENT_TYPES.test(file.type)) {
-      setError("Upload a PDF or an image (JPG, PNG, WebP, GIF).");
-      return;
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(`Too large (${formatBytes(file.size)}). Files must be 25 MB or smaller — compress the PDF and try again.`);
-      return;
-    }
-    if (file.size > LARGE_DOCUMENT_BYTES) {
-      setNote(`Large file (${formatBytes(file.size)}) — visitors on phones may wait a while. Consider compressing it.`);
-    }
-    controller.current = new AbortController();
-    setProgress(0);
-    try {
-      const asset = await uploadPreconAssetWithProgress(file, { onProgress: setProgress, signal: controller.current.signal });
-      onChange(asset.url);
-    } catch (caught) {
-      if (!(caught instanceof DOMException && caught.name === "AbortError")) {
-        setError(caught instanceof Error ? caught.message : "Could not upload that file.");
-      }
-    } finally {
-      controller.current = null;
-      setProgress(null);
-    }
   }
-
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (!over) setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        if (!uploading) void upload(e.dataTransfer.files);
-      }}
-      className={cn("rounded-[10px] transition-shadow", over && "shadow-[0_0_0_2px_#a8874d]")}
-    >
-      <InsetBlock
-        title={label}
-        description={
-          over ? "Drop to upload" : value ? "Attached — visitors unlock it after verifying." : "Drop a PDF here, upload, or paste a link."
-        }
-      >
-        <label htmlFor={id} className="sr-only">
-          {label} link
-        </label>
-        <input
-          id={id}
-          type="url"
-          value={value}
-          placeholder="https://…"
-          onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-lg border border-studio-input bg-white px-2.5 text-caption text-studio-ink placeholder:text-studio-subtle"
+    <div className="rounded-[10px] border border-studio-line p-3">
+      <p className="text-caption font-medium text-studio-ink">Or add a photo by URL</p>
+      <datalist id={`${id}-labels`}>
+        {PHOTO_LABELS.map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+      <div className="mt-2 grid gap-2 min-[700px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+        <div className="relative">
+          <Link2 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-studio-subtle" aria-hidden />
+          <Input
+            id={id}
+            type="url"
+            aria-label="Photo URL"
+            value={url}
+            placeholder="https://…/photo.jpg"
+            className="pl-8"
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+        </div>
+        <Input
+          aria-label="Photo label"
+          value={label}
+          list={`${id}-labels`}
+          placeholder="Label, e.g. Exterior render"
+          onChange={(e) => setLabel(e.target.value)}
         />
-        <input
-          ref={input}
-          type="file"
-          accept="application/pdf,image/*"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(e) => {
-            void upload(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        {uploading ? (
-          <div className="mt-2 flex items-center gap-2">
-            <div
-              role="progressbar"
-              aria-label={`${label} upload`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round((progress ?? 0) * 100)}
-              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#e9e7e2]"
-            >
-              <span className="block h-full bg-studio-accent transition-[width]" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
-            </div>
-            <span className="text-[0.6875rem] tabular-nums text-studio-muted">{Math.round((progress ?? 0) * 100)}%</span>
-            <button type="button" onClick={() => controller.current?.abort()} className="text-caption text-studio-muted hover:text-studio-danger">
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StudioButton size="xs" variant="secondary" onClick={() => input.current?.click()}>
-              <UploadCloud className="h-3.5 w-3.5" aria-hidden />
-              {value ? "Replace" : "Upload"}
-            </StudioButton>
-            {value ? (
-              <>
-                <a
-                  href={value}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 max-w-full truncate text-caption font-medium text-studio-ink underline-offset-2 hover:underline"
-                  title={value}
-                >
-                  {fileName || "Open file"}
-                </a>
-                <button type="button" onClick={() => onChange("")} className="text-caption text-studio-muted hover:text-studio-danger">
-                  Remove
-                </button>
-              </>
-            ) : null}
-          </div>
-        )}
-        {error ? <p className="mt-1.5 text-[0.6875rem] text-studio-danger" role="alert">{error}</p> : null}
-        {note ? <p className="mt-1.5 text-[0.6875rem] text-studio-warning">{note}</p> : null}
-      </InsetBlock>
+        <StudioButton variant="secondary" onClick={add} disabled={!url.trim()}>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          Add photo
+        </StudioButton>
+      </div>
+      {error ? (
+        <p className="mt-1.5 text-caption text-studio-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

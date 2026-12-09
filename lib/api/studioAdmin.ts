@@ -87,11 +87,30 @@ export const PRECON_DOCUMENT_FIELDS = [
   { key: "brochure_url", label: "Brochure" },
 ] as const;
 
+/**
+ * Fields of the client's form kept in meta: the upper end of the overview
+ * ranges (the lower end is the project column), last updated, province,
+ * postal code, the closing range and the SEO description.
+ */
+export const PRECON_FORM_META_KEYS = [
+  "bedrooms_max",
+  "bathrooms_max",
+  "area_max",
+  "garages_max",
+  "last_updated",
+  "province",
+  "postal_code",
+  "closing_min",
+  "closing_max",
+  "seo_description",
+] as const;
+
 /** Every meta key the editor shows as a named field (location sits in its own panel). */
 export const PRECON_NAMED_META_KEYS: readonly string[] = [
   ...PRECON_LOCATION_META_FIELDS.map((f) => f.key),
   ...PRECON_META_FIELDS.map((f) => f.key),
   ...PRECON_DOCUMENT_FIELDS.map((f) => f.key),
+  ...PRECON_FORM_META_KEYS,
 ];
 
 const NAMED_META_KEYS = new Set<string>(PRECON_NAMED_META_KEYS);

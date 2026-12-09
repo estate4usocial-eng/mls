@@ -1,129 +1,117 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, FileText, Plus, Trash2, UploadCloud } from "lucide-react";
+import { useId, useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { FieldCell, FieldGrid, StatusBadge } from "@/components/studio/ui";
 import { Field, Input, Textarea } from "@/components/ui/Field";
-import { PRECON_BASEMENT_OPTIONS, PRECON_OWNERSHIP_OPTIONS } from "@/lib/api/studioAdmin";
+import { PRECON_OWNERSHIP_OPTIONS } from "@/lib/api/studioAdmin";
 import {
+  BASEMENT_SUGGESTIONS,
   DEFAULT_HOME_TYPE_OPTIONS,
+  LOCKER_SUGGESTIONS,
   MAX_HOME_TYPES,
+  OTHER_HOME_TYPE,
   emptyHomeType,
-  floorPlanTitle,
   type HomeTypeRecord,
   type HomeTypeTextField,
 } from "@/lib/precon/form";
-import { uploadPreconAssetWithProgress, MAX_UPLOAD_BYTES } from "@/lib/studio/uploadAsset";
-import { formatBytes } from "@/lib/studio/imageTools";
 import { cn } from "@/lib/utils/cn";
 
-export interface UploadedPlan {
-  url: string;
-  mimeType: string;
-}
-
-/**
- * Section 03 of the client's form: one card per home type, each with its own
- * price, size, closing, ownership, lot, garage, incentives, key features and
- * floor plan. Stored as `home_collections_json`.
+/*
+ * The client's per-home-type form, split the way their form is:
+ * the checklist sits in 01 (Project overview), one card per type in 03,
+ * and each type's incentives (05) and key features (06) in their own sections.
+ * Stored as `home_collections_json`.
  */
-export function HomeTypesEditor({
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** 01 · "Home types available": tick every type sold here, or add your own. */
+export function HomeTypePicker({
   records,
   onChange,
   error,
-  planUrlOf,
-  onPlanUploaded,
-  onPlanRemoved,
 }: {
   records: HomeTypeRecord[];
   onChange: (next: HomeTypeRecord[]) => void;
   error?: string;
-  /** The floor plan attachment's URL for a title, if the project has it. */
-  planUrlOf: (title: string) => string | null;
-  onPlanUploaded: (title: string, file: UploadedPlan) => void;
-  onPlanRemoved: (title: string) => void;
 }) {
   const id = useId();
   const [custom, setCustom] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
   const full = records.length >= MAX_HOME_TYPES;
-  const names = new Set(records.map((r) => r.name.trim().toLowerCase()));
+  const options = [
+    ...DEFAULT_HOME_TYPE_OPTIONS,
+    OTHER_HOME_TYPE,
+    // Names that aren't one of the standard options (imported or typed).
+    ...records.map((r) => r.name.trim()).filter((name) => name && ![...DEFAULT_HOME_TYPE_OPTIONS, OTHER_HOME_TYPE].some((o) => sameName(o, name))),
+  ];
 
-  const update = (index: number, patch: Partial<HomeTypeRecord>) =>
-    onChange(records.map((record, i) => (i === index ? { ...record, ...patch } : record)));
-  const add = (name: string, homeType: string) => onChange([...records, emptyHomeType(name, homeType)]);
-  const remove = (index: number) => {
-    const plan = records[index]?.floor_plan;
-    if (plan) onPlanRemoved(plan);
-    onChange(records.filter((_, i) => i !== index));
-  };
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...records];
-    const [row] = next.splice(index, 1);
-    next.splice(index + delta, 0, row);
-    onChange(next);
+  const toggle = (option: string) => {
+    const index = records.findIndex((r) => sameName(r.name, option));
+    if (index >= 0) onChange(records.filter((_, i) => i !== index));
+    else if (!full) {
+      const standard = DEFAULT_HOME_TYPE_OPTIONS.find((o) => sameName(o, option));
+      onChange([...records, emptyHomeType(option, standard ?? "")]);
+    }
   };
 
   function addCustom() {
     const value = custom.trim();
     if (!value) return;
-    if (names.has(value.toLowerCase())) {
-      setCustomError("That home type is already listed.");
+    if (options.some((o) => sameName(o, value))) {
+      setCustomError("This home type is already listed.");
       return;
     }
-    add(value, "");
+    onChange([...records, emptyHomeType(value, "")]);
     setCustom("");
     setCustomError(null);
   }
 
+  const selected = records.map((r) => r.name.trim()).filter(Boolean);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error ? (
         <p className="rounded-lg border border-studio-danger-line bg-studio-danger-soft px-3 py-2 text-caption text-studio-danger" role="alert">
           {error}
         </p>
       ) : null}
-
       <div>
-        <p className="text-small font-medium text-studio-ink">Home types in this project</p>
-        <p className="mt-0.5 text-caption text-studio-muted">
-          Pick each type sold here. Each gets its own card for pricing, size, closing and floor plan.
+        <p className="text-small font-medium text-studio-ink">
+          Home types available <span className="text-studio-danger">*</span>
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {DEFAULT_HOME_TYPE_OPTIONS.map((option) => {
-            const index = records.findIndex((r) => r.name.trim().toLowerCase() === option.toLowerCase());
-            const on = index >= 0;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={on}
-                disabled={!on && full}
-                onClick={() => (on ? remove(index) : add(option, option))}
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors disabled:opacity-40",
-                  on
-                    ? "border-studio-ink bg-studio-ink text-white"
-                    : "border-studio-input bg-white text-studio-ink-soft hover:border-studio-ink",
-                )}
-              >
-                {on ? null : <Plus className="h-3 w-3" aria-hidden />}
-                {option}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-3 flex max-w-xl flex-wrap items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <label htmlFor={`${id}-custom`} className="sr-only">
-              Custom home type name
+        <p className="mt-0.5 text-caption text-studio-muted">
+          Select every home type offered. A separate detail card is created for each selected type.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const on = records.some((r) => sameName(r.name, option));
+          return (
+            <label
+              key={option}
+              className={cn(
+                "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-caption font-medium transition-colors",
+                on ? "border-studio-ink bg-studio-ink text-white" : "border-studio-input bg-white text-studio-ink-soft hover:border-studio-ink",
+                !on && full && "pointer-events-none opacity-40",
+              )}
+            >
+              <input type="checkbox" checked={on} onChange={() => toggle(option)} className="h-3.5 w-3.5 accent-current" />
+              {option}
             </label>
+          );
+        })}
+      </div>
+      <div className="flex max-w-xl flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Add another home type" htmlFor={`${id}-custom`} error={customError ?? undefined}>
             <Input
               id={`${id}-custom`}
               value={custom}
-              placeholder="Or add one by name, e.g. 36' Detached Homes"
+              placeholder="e.g. Back-to-back Townhome"
               maxLength={120}
               onChange={(e) => {
                 setCustom(e.target.value);
@@ -136,55 +124,91 @@ export function HomeTypesEditor({
                 }
               }}
             />
-            {customError ? <p className="mt-1 text-caption text-studio-danger">{customError}</p> : null}
-          </div>
-          <StudioButton variant="secondary" onClick={addCustom} disabled={full || !custom.trim()}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Add type
-          </StudioButton>
+          </Field>
         </div>
-        {full ? <p className="mt-1 text-caption text-studio-muted">Up to {MAX_HOME_TYPES} home types.</p> : null}
+        <StudioButton variant="secondary" onClick={addCustom} disabled={full || !custom.trim()}>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          Add home type
+        </StudioButton>
       </div>
+      <p className="text-caption text-studio-muted">
+        Add any home type not listed above. It becomes selectable and gets its own pricing and deposit fields.
+        {full ? ` Up to ${MAX_HOME_TYPES} home types.` : ""}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {selected.length ? (
+          selected.map((name) => (
+            <span key={name} className="rounded-full bg-studio-hover px-2.5 py-1 text-caption font-medium text-studio-ink">
+              {name}
+            </span>
+          ))
+        ) : (
+          <span className="text-caption text-studio-muted">Selected home types will appear here.</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      {records.length === 0 ? (
-        <p className="rounded-[10px] border border-dashed border-studio-input px-4 py-6 text-center text-caption text-studio-muted">
-          No home types yet. The project-level fields above are used until you add one.
-        </p>
-      ) : null}
+/** 03 · "Home types, specifications & pricing": one card per selected type. */
+export function HomeTypeCards({
+  records,
+  onChange,
+}: {
+  records: HomeTypeRecord[];
+  onChange: (next: HomeTypeRecord[]) => void;
+}) {
+  const id = useId();
+  const update = (index: number, patch: Partial<HomeTypeRecord>) =>
+    onChange(records.map((record, i) => (i === index ? { ...record, ...patch } : record)));
+  const move = (index: number, delta: -1 | 1) => {
+    const next = [...records];
+    const [row] = next.splice(index, 1);
+    next.splice(index + delta, 0, row);
+    onChange(next);
+  };
 
+  if (records.length === 0) {
+    return (
+      <p className="rounded-[10px] border border-dashed border-studio-input px-4 py-6 text-center text-caption text-studio-muted">
+        Select home types in section 01 to build individual records here.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <datalist id={`${id}-basement`}>
+        {BASEMENT_SUGGESTIONS.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+      <datalist id={`${id}-locker`}>
+        {LOCKER_SUGGESTIONS.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
       {records.map((record, index) => (
         <HomeTypeCard
           key={index}
           id={`${id}-t${index}`}
+          listId={id}
           index={index}
           count={records.length}
           record={record}
-          duplicate={records.some((other, i) => i !== index && other.name.trim().toLowerCase() === record.name.trim().toLowerCase() && record.name.trim() !== "")}
+          duplicate={records.some((other, i) => i !== index && record.name.trim() !== "" && sameName(other.name, record.name))}
           onChange={(patch) => update(index, patch)}
-          onRemove={() => remove(index)}
+          onRemove={() => onChange(records.filter((_, i) => i !== index))}
           onMove={(delta) => move(index, delta)}
-          planUrl={record.floor_plan ? planUrlOf(record.floor_plan) : null}
-          onPlanUploaded={(file) => {
-            const title = floorPlanTitle(record.name);
-            if (record.floor_plan && record.floor_plan !== title) onPlanRemoved(record.floor_plan);
-            onPlanUploaded(title, file);
-            update(index, { floor_plan: title });
-          }}
-          onPlanRemoved={() => {
-            if (record.floor_plan) onPlanRemoved(record.floor_plan);
-            update(index, { floor_plan: "" });
-          }}
         />
       ))}
     </div>
   );
 }
 
-const lines = (items: string[]) => items.join("\n");
-const fromLines = (value: string) => value.split("\n");
-
 function HomeTypeCard({
   id,
+  listId,
   index,
   count,
   record,
@@ -192,11 +216,9 @@ function HomeTypeCard({
   onChange,
   onRemove,
   onMove,
-  planUrl,
-  onPlanUploaded,
-  onPlanRemoved,
 }: {
   id: string;
+  listId: string;
   index: number;
   count: number;
   record: HomeTypeRecord;
@@ -204,28 +226,54 @@ function HomeTypeCard({
   onChange: (patch: Partial<HomeTypeRecord>) => void;
   onRemove: () => void;
   onMove: (delta: -1 | 1) => void;
-  planUrl: string | null;
-  onPlanUploaded: (file: UploadedPlan) => void;
-  onPlanRemoved: () => void;
 }) {
   const n = index + 1;
   const name = record.name.trim();
-  const text = (field: HomeTypeTextField, label: string, opts: { hint?: string; placeholder?: string; numeric?: boolean; max?: number } = {}) => (
-    <Field label={label} htmlFor={`${id}-${field}`} hint={opts.hint}>
+  const text = (
+    field: HomeTypeTextField,
+    label: string,
+    opts: { placeholder?: string; numeric?: boolean; max?: number; list?: string } = {},
+  ) => (
+    <Field label={label} htmlFor={`${id}-${field}`}>
       <Input
         id={`${id}-${field}`}
         value={record[field]}
         inputMode={opts.numeric ? "decimal" : undefined}
         placeholder={opts.placeholder}
         maxLength={opts.max ?? 80}
+        list={opts.list}
         onChange={(e) => onChange({ [field]: e.target.value } as Partial<HomeTypeRecord>)}
       />
     </Field>
   );
-  const select = (field: HomeTypeTextField, label: string, options: readonly string[]) => (
+  /** The client's Min / Max pair. */
+  const range = (low: HomeTypeTextField, high: HomeTypeTextField, label: string) => (
+    <Field label={label} htmlFor={`${id}-${low}`}>
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          id={`${id}-${low}`}
+          aria-label={`${label} minimum`}
+          value={record[low]}
+          inputMode="decimal"
+          placeholder="Min"
+          maxLength={12}
+          onChange={(e) => onChange({ [low]: e.target.value } as Partial<HomeTypeRecord>)}
+        />
+        <Input
+          aria-label={`${label} maximum`}
+          value={record[high]}
+          inputMode="decimal"
+          placeholder="Max"
+          maxLength={12}
+          onChange={(e) => onChange({ [high]: e.target.value } as Partial<HomeTypeRecord>)}
+        />
+      </div>
+    </Field>
+  );
+  const select = (field: HomeTypeTextField, label: string, options: readonly string[], empty = "Choose an option") => (
     <Field label={label} htmlFor={`${id}-${field}`}>
       <StudioSelect id={`${id}-${field}`} value={record[field]} onChange={(e) => onChange({ [field]: e.target.value } as Partial<HomeTypeRecord>)}>
-        <option value="">Not set</option>
+        <option value="">{empty}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -243,14 +291,18 @@ function HomeTypeCard({
           {n}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-small font-semibold text-studio-ink">{name || `Home type ${n}`}</span>
+          <span className="block truncate text-small font-semibold text-studio-ink">
+            {name ? `${name} — specifications` : `Home type ${n}`}
+          </span>
           <span className="block truncate text-caption text-studio-muted">
             {[record.starting_price && `From $${record.starting_price}`, record.closing && `Closing ${record.closing}`, record.ownership]
               .filter(Boolean)
               .join(" · ") || "Click to fill in"}
           </span>
         </span>
-        {record.floor_plan ? <StatusBadge tone="info" dot={false}>Floor plan</StatusBadge> : null}
+        <StatusBadge tone="neutral" dot={false}>
+          Home type {n}
+        </StatusBadge>
         {!name || duplicate ? <StatusBadge tone="warning">{duplicate ? "Duplicate name" : "Needs a name"}</StatusBadge> : null}
       </summary>
 
@@ -258,7 +310,7 @@ function HomeTypeCard({
         <FieldGrid>
           <FieldCell span="half">
             <Field
-              label="Name"
+              label="Home type label / model group"
               htmlFor={`${id}-name`}
               required
               hint="As buyers see it, e.g. 36' Detached Homes"
@@ -267,63 +319,34 @@ function HomeTypeCard({
               <Input id={`${id}-name`} value={record.name} maxLength={120} onChange={(e) => onChange({ name: e.target.value })} />
             </Field>
           </FieldCell>
-          {select("home_type", "Type", DEFAULT_HOME_TYPE_OPTIONS)}
+          {select("home_type", "Type (for search filters)", DEFAULT_HOME_TYPE_OPTIONS, "Not set")}
+          {text("starting_price", "Starting price (CAD)", { numeric: true, placeholder: "e.g. 699900", max: 20 })}
+          {text("price_notes", "Price range / notes", { placeholder: "e.g. From high $800s", max: 120 })}
+          {range("bedrooms_min", "bedrooms_max", "Bedrooms")}
+          {range("bathrooms_min", "bathrooms_max", "Bathrooms")}
+          {range("area_min", "area_max", "Living area (sq. ft.)")}
+          {text("lot_size", "Lot size / frontage", { placeholder: "e.g. 30', 38', 45'" })}
+          {text("garage", "Garage", { placeholder: "e.g. 2-car attached" })}
+          {text("parking", "Parking", { placeholder: "e.g. 2 spaces" })}
+          {text("stories", "Storeys / floors", { placeholder: "e.g. 2 storey", max: 40 })}
+          {text("basement", "Basement", { placeholder: "Type or choose an option", list: `${listId}-basement` })}
           {select("ownership", "Ownership", PRECON_OWNERSHIP_OPTIONS)}
-          {text("starting_price", "Starting price ($)", { numeric: true, placeholder: "1,299,990", max: 20 })}
-          {text("price_notes", "Price notes", { placeholder: "e.g. Priced from, HST included", max: 120 })}
-          {text("signing_amount", "Signing amount ($)", { numeric: true, placeholder: "10,000", max: 20 })}
+          {text("locker", "Locker", { placeholder: "Type or choose an option", list: `${listId}-locker` })}
+          {text("maintenance_fee", "Maintenance fee", { placeholder: "e.g. To be confirmed" })}
+          {text("signing_amount", "Signing amount (CAD)", { numeric: true, placeholder: "e.g. 5000", max: 20 })}
           {text("closing", "Closing / occupancy", { placeholder: "e.g. Spring 2028" })}
-          {text("bedrooms_min", "Bedrooms (min)", { numeric: true, max: 12 })}
-          {text("bedrooms_max", "Bedrooms (max)", { numeric: true, max: 12 })}
-          {text("bathrooms_min", "Bathrooms (min)", { numeric: true, max: 12 })}
-          {text("bathrooms_max", "Bathrooms (max)", { numeric: true, max: 12 })}
-          {text("area_min", "Size from (sq ft)", { numeric: true, max: 12 })}
-          {text("area_max", "Size to (sq ft)", { numeric: true, max: 12 })}
-          {text("lot_size", "Lot size", { placeholder: "e.g. 36' x 105'" })}
-          {text("garage", "Garage", { placeholder: "e.g. 2-car" })}
-          {text("parking", "Parking spots", { placeholder: "e.g. 4" })}
-          {text("stories", "Stories", { placeholder: "e.g. 2", max: 40 })}
-          {select("basement", "Basement", PRECON_BASEMENT_OPTIONS)}
-          {text("locker", "Locker", { placeholder: "e.g. Included" })}
-          {text("maintenance_fee", "Maintenance fee", { placeholder: "e.g. $0.55/sq ft" })}
+          <FieldCell span="full">
+            <Field label="Home type notes" htmlFor={`${id}-notes`}>
+              <Input
+                id={`${id}-notes`}
+                value={record.notes}
+                maxLength={600}
+                placeholder="Additional details / availability"
+                onChange={(e) => onChange({ notes: e.target.value })}
+              />
+            </Field>
+          </FieldCell>
         </FieldGrid>
-
-        <FieldGrid columns={2}>
-          <Field label="Incentives" htmlFor={`${id}-incentives`} hint="One per line">
-            <Textarea
-              id={`${id}-incentives`}
-              value={lines(record.incentives)}
-              onChange={(e) => onChange({ incentives: fromLines(e.target.value) })}
-              className="min-h-24"
-            />
-          </Field>
-          <Field label="Key features" htmlFor={`${id}-features`} hint="One per line">
-            <Textarea
-              id={`${id}-features`}
-              value={lines(record.key_features)}
-              onChange={(e) => onChange({ key_features: fromLines(e.target.value) })}
-              className="min-h-24"
-            />
-          </Field>
-        </FieldGrid>
-
-        <Field label="Notes" htmlFor={`${id}-notes`} hint="Anything else buyers should know about this type">
-          <Textarea
-            id={`${id}-notes`}
-            value={record.notes}
-            maxLength={600}
-            onChange={(e) => onChange({ notes: e.target.value })}
-            className="min-h-16"
-          />
-        </Field>
-
-        <FloorPlanControl
-          label={`${name || `Home type ${n}`} floor plan`}
-          url={planUrl}
-          missing={Boolean(record.floor_plan) && !planUrl}
-          onUploaded={onPlanUploaded}
-          onRemove={onPlanRemoved}
-        />
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-studio-line-soft pt-3">
           <StudioButton variant="ghost" size="sm" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move home type ${n} up`}>
@@ -344,95 +367,44 @@ function HomeTypeCard({
   );
 }
 
-const PLAN_TYPES = /^(application\/pdf|image\/(jpeg|png|webp|gif))$/;
-
-function FloorPlanControl({
-  label,
-  url,
-  missing,
-  onUploaded,
-  onRemove,
+/** 05 / 06 · one textarea per home type ("One per line"). */
+export function PerTypeLists({
+  records,
+  field,
+  onChange,
+  noun,
+  placeholder,
 }: {
-  label: string;
-  url: string | null;
-  missing: boolean;
-  onUploaded: (file: UploadedPlan) => void;
-  onRemove: () => void;
+  records: HomeTypeRecord[];
+  field: "incentives" | "key_features";
+  onChange: (next: HomeTypeRecord[]) => void;
+  noun: string;
+  placeholder: string;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function upload(file: File | undefined) {
-    if (!file) return;
-    setError(null);
-    if (file.type && !PLAN_TYPES.test(file.type)) {
-      setError("Upload a PDF or an image.");
-      return;
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(`Too large (${formatBytes(file.size)}). Files must be 25 MB or smaller.`);
-      return;
-    }
-    setProgress(0);
-    try {
-      const asset = await uploadPreconAssetWithProgress(file, { onProgress: setProgress });
-      onUploaded({ url: asset.url, mimeType: asset.mimeType });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not upload that file.");
-    } finally {
-      setProgress(null);
-    }
+  const id = useId();
+  if (records.length === 0) {
+    return <p className="text-caption text-studio-muted">Select a home type in section 01 to add its {noun}.</p>;
   }
-
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] border border-studio-line bg-studio-hover/40 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5 text-small font-medium text-studio-ink">
-          <FileText className="h-3.5 w-3.5 text-studio-muted" aria-hidden />
-          {label}
-        </p>
-        <p className="text-caption text-studio-muted">
-          {url
-            ? "Gated: visitors unlock it after verifying their phone."
-            : missing
-              ? "The file for this floor plan was removed from Photos and files. Upload it again."
-              : "Optional. PDF or image, gated like the other documents."}
-        </p>
-        {error ? <p className="mt-1 text-caption text-studio-danger" role="alert">{error}</p> : null}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <input
-          ref={input}
-          type="file"
-          accept="application/pdf,image/*"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(e) => {
-            void upload(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        {progress !== null ? (
-          <span className="text-caption tabular-nums text-studio-muted">Uploading {Math.round(progress * 100)}%</span>
-        ) : (
-          <StudioButton size="xs" variant="secondary" onClick={() => input.current?.click()}>
-            <UploadCloud className="h-3.5 w-3.5" aria-hidden />
-            {url ? "Replace" : "Upload"}
-          </StudioButton>
-        )}
-        {url ? (
-          <>
-            <a href={url} target="_blank" rel="noreferrer" className="text-caption font-medium text-studio-ink underline-offset-2 hover:underline">
-              Open
-            </a>
-            <button type="button" onClick={onRemove} className="text-caption text-studio-muted hover:text-studio-danger">
-              Remove
-            </button>
-          </>
-        ) : null}
-      </div>
+    <div className="space-y-4">
+      {records.map((record, index) => (
+        <Field
+          key={index}
+          label={`${record.name.trim() || `Home type ${index + 1}`} — ${noun}`}
+          htmlFor={`${id}-${index}`}
+          hint={field === "incentives" ? "One offer per line; include conditions and eligibility." : "One feature per line"}
+        >
+          <Textarea
+            id={`${id}-${index}`}
+            value={record[field].join("\n")}
+            placeholder={placeholder}
+            onChange={(e) =>
+              onChange(records.map((r, i) => (i === index ? { ...r, [field]: e.target.value.split("\n") } : r)))
+            }
+            className="min-h-24"
+          />
+        </Field>
+      ))}
     </div>
   );
 }

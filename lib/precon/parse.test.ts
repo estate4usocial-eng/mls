@@ -4,6 +4,7 @@ import {
   formatRange,
   getOverviewHtml,
   parseDepositPlans,
+  parseDocumentEntries,
   parseDocuments,
   parseHomeCollections,
   parseJsonArray,
@@ -12,6 +13,7 @@ import {
   parsePreconMeta,
   parseStringList,
   splitAttachments,
+  splitHighlight,
   splitList,
   toMeta,
 } from "./parse";
@@ -227,5 +229,43 @@ describe("mapPreconDetail", () => {
     expect(detail.attachmentsDocuments).toHaveLength(1);
     expect(detail.documents.floorPlan).toBe(true);
     expect(detail.price).toBe(650000);
+  });
+});
+
+describe("client form fields on the public page", () => {
+  it("lists labelled documents without links and drops bad rows", () => {
+    expect(
+      parseDocumentEntries([
+        { index: 0, group: "plans", label: "Townhome price list", home_type: "Townhomes", kind: "pdf" },
+        { index: 1, group: "finishes", label: "", home_type: "", kind: "weird" },
+        { index: -1, label: "bad" },
+        { label: "no index" },
+        "junk",
+      ]),
+    ).toEqual([
+      { index: 0, group: "plans", label: "Townhome price list", homeType: "Townhomes", kind: "pdf" },
+      { index: 1, group: "finishes", label: "Document 2", homeType: null, kind: "file" },
+    ]);
+    expect(parseDocumentEntries(null)).toEqual([]);
+  });
+
+  it("splits a location highlight into title and description", () => {
+    expect(splitHighlight("Parks & Trails — Nearby green spaces")).toEqual({ title: "Parks & Trails", description: "Nearby green spaces" });
+    expect(splitHighlight("GO Station: 5 minutes")).toEqual({ title: "GO Station", description: "5 minutes" });
+    expect(splitHighlight("Walk-in closets")).toEqual({ title: "Walk-in closets", description: null });
+  });
+
+  it("closing range, garage range, province, postal code and last updated", () => {
+    const fields = parsePreconMeta(
+      { closing_min: "2027", closing_max: "2028", occupancy_year: "2027", garages_max: "2", province: "Ontario", postal_code: "L0G 1N0", last_updated: "2026-11-24" },
+      { garages: 1 },
+    );
+    expect(fields.occupancy).toBe("2027–2028");
+    expect(fields.garageCount).toBe("1–2");
+    expect(fields.province).toBe("Ontario");
+    expect(fields.postalCode).toBe("L0G 1N0");
+    expect(fields.lastUpdated).toBe("2026-11-24");
+    expect(parsePreconMeta({ last_updated: "yesterday" }).lastUpdated).toBeNull();
+    expect(parsePreconMeta({ occupancy_year: "Spring 2028" }).occupancy).toBe("Spring 2028");
   });
 });

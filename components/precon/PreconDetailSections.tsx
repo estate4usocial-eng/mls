@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionCard } from "@/components/ui/SectionCard";
-import type { DepositPlan, HomeCollection, NearbyPlace } from "@/lib/precon/parse";
+import { splitHighlight, type DepositPlan, type HomeCollection, type NearbyPlace } from "@/lib/precon/parse";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
 
@@ -160,7 +160,8 @@ export function CheckSection({
 
 export function AmenityCards({ amenities, highlights, nearby }: { amenities: string[]; highlights: string[]; nearby: NearbyPlace[] }) {
   const cards: Array<{ title: string; description: string | null }> = [
-    ...amenities.map((title) => ({ title, description: null })),
+    // "Parks & Trails — Nearby green spaces": a tile with a title and description.
+    ...amenities.map(splitHighlight),
     ...highlights.filter((h) => !amenities.includes(h)).map((title) => ({ title, description: null })),
     ...nearby.map((place) => ({
       title: place.name,

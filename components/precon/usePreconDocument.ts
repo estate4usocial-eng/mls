@@ -8,9 +8,9 @@ import { usePhoneGate } from "@/lib/hooks/usePhoneGate";
 
 export type DocumentState =
   | { status: "idle" }
-  | { status: "loading"; type: PreconDocumentType; homeType?: string }
-  | { status: "ready"; type: PreconDocumentType; homeType?: string; url: string }
-  | { status: "error"; type: PreconDocumentType; homeType?: string; message: string };
+  | { status: "loading"; type: PreconDocumentType; homeType?: string; index?: number }
+  | { status: "ready"; type: PreconDocumentType; homeType?: string; index?: number; url: string }
+  | { status: "error"; type: PreconDocumentType; homeType?: string; index?: number; message: string };
 
 const OPEN_FAILED = "Could not open the document. Please try again.";
 
@@ -18,12 +18,18 @@ async function fetchAccessUrl(vars: {
   projectId: number;
   type: PreconDocumentType;
   homeType?: string;
+  index?: number;
 }): Promise<string> {
   const body = await fetchJson<{ access_url?: string }>(
     `/api/precon/${vars.projectId}/document`,
     {
       method: "POST",
-      body: vars.homeType ? { type: vars.type, home_type: vars.homeType } : { type: vars.type },
+      body:
+        vars.type === "document"
+          ? { type: vars.type, index: vars.index }
+          : vars.homeType
+            ? { type: vars.type, home_type: vars.homeType }
+            : { type: vars.type },
       fallback: OPEN_FAILED,
     },
   );
@@ -55,26 +61,27 @@ export function usePreconDocument(projectId: number) {
   const { mutateAsync: requestAccessUrl } = useMutation({ mutationFn: fetchAccessUrl });
 
   const run = useCallback(
-    async (type: PreconDocumentType, homeType?: string) => {
+    async (type: PreconDocumentType, homeType?: string, index?: number) => {
       // Must stay the first statement, before any await: the tab can only be
       // reserved while the click is still on the stack.
       const tab = inGesture.current ? window.open("", "_blank") : null;
-      setState({ status: "loading", type, homeType });
+      setState({ status: "loading", type, homeType, index });
       try {
-        const url = await requestAccessUrl({ projectId, type, homeType });
+        const url = await requestAccessUrl({ projectId, type, homeType, index });
         if (tab && !tab.closed) {
           tab.opener = null;
           tab.location.replace(url);
           setState({ status: "idle" });
           return;
         }
-        setState({ status: "ready", type, homeType, url });
+        setState({ status: "ready", type, homeType, index, url });
       } catch (error) {
         tab?.close();
         setState({
           status: "error",
           type,
           homeType,
+          index,
           message: error instanceof Error ? error.message : "Could not open the document.",
         });
       }
@@ -83,10 +90,10 @@ export function usePreconDocument(projectId: number) {
   );
 
   const open = useCallback(
-    (type: PreconDocumentType, homeType?: string) => {
+    (type: PreconDocumentType, homeType?: string, index?: number) => {
       inGesture.current = true;
       try {
-        gate(() => run(type, homeType));
+        gate(() => run(type, homeType, index));
       } finally {
         inGesture.current = false;
       }

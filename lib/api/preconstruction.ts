@@ -14,11 +14,13 @@ import { toNumber } from "@/lib/utils/format";
 import {
   getOverviewHtml,
   parseDocuments,
+  parseDocumentEntries,
   parsePreconMeta,
   splitAttachments,
   text,
   toMeta,
   type PreconAttachment,
+  type PreconDocumentEntry,
   type PreconDocuments,
   type PreconMetaFields,
 } from "@/lib/precon/parse";
@@ -305,6 +307,8 @@ export interface PreconProjectDetail extends PreconProject, PreconMetaFields {
   images: string[];
   attachmentsDocuments: PreconAttachment[];
   documents: PreconDocuments;
+  /** The form's labelled documents (section 09), without their links. */
+  documentEntries: PreconDocumentEntry[];
 }
 
 interface BackendPreconDetail extends Omit<BackendPrecon, "featured_image_url"> {
@@ -318,6 +322,7 @@ interface BackendPreconDetail extends Omit<BackendPrecon, "featured_image_url"> 
   has_floor_plan?: boolean;
   has_price_list?: boolean;
   has_brochure?: boolean;
+  documents?: unknown;
 }
 
 /** Pure mapper, exported for tests. */
@@ -351,6 +356,7 @@ export function mapPreconDetail(raw: BackendPreconDetail): PreconProjectDetail {
     images: Array.from(new Set([...(featured ? [featured] : []), ...images])),
     attachmentsDocuments: documents,
     documents: parseDocuments(raw, meta),
+    documentEntries: parseDocumentEntries(raw.documents),
   };
 }
 
@@ -365,7 +371,8 @@ export async function getPreconProject(
   return mapPreconDetail(raw);
 }
 
-export type PreconDocumentType = "floor_plan" | "price_list" | "brochure";
+/** "document": one labelled file from the form, picked by its `index`. */
+export type PreconDocumentType = "floor_plan" | "price_list" | "brochure" | "document";
 
 /** Server-side call behind app/api/precon/[id]/document. */
 export async function requestPreconDocument(
@@ -374,9 +381,10 @@ export async function requestPreconDocument(
   type: PreconDocumentType,
   /** A home type's name: its own floor plan instead of the project's. */
   homeType?: string,
+  /** For "document": the entry's position in the project's documents. */
+  index?: number,
 ): Promise<{ access_url: string }> {
-  return apiFetch<{ access_url: string }>(
-    `${MLS}/precon-properties/${id}/document-intent/`,
-    { method: "POST", token, body: homeType ? { type, home_type: homeType } : { type } },
-  );
+  const body =
+    type === "document" ? { type, index } : homeType ? { type, home_type: homeType } : { type };
+  return apiFetch<{ access_url: string }>(`${MLS}/precon-properties/${id}/document-intent/`, { method: "POST", token, body });
 }

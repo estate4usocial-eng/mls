@@ -69,6 +69,43 @@ export interface PreconDocuments {
   brochure: boolean;
 }
 
+/**
+ * One labelled document from the client form's "Documents & files" (no URL:
+ * each is released through `document-intent/` by its `index`).
+ */
+export interface PreconDocumentEntry {
+  index: number;
+  group: "plans" | "finishes";
+  label: string;
+  /** A home type's name, or null for the whole project. */
+  homeType: string | null;
+  kind: "pdf" | "image" | "file";
+}
+
+export function parseDocumentEntries(raw: unknown): PreconDocumentEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item): PreconDocumentEntry | null => {
+      const row = record(item);
+      const index = row && typeof row.index === "number" && Number.isInteger(row.index) ? row.index : null;
+      if (!row || index === null || index < 0) return null;
+      return {
+        index,
+        group: row.group === "finishes" ? "finishes" : "plans",
+        label: text(row.label) ?? `Document ${index + 1}`,
+        homeType: text(row.home_type),
+        kind: row.kind === "pdf" || row.kind === "image" ? row.kind : "file",
+      };
+    })
+    .filter((row): row is PreconDocumentEntry => row !== null);
+}
+
+/** "Parks & Trails — Nearby green spaces" → title + description (the client form's format). */
+export function splitHighlight(value: string): { title: string; description: string | null } {
+  const match = /^(.+?)\s+[—–-]\s+(.+)$/.exec(value) ?? /^([^:]{2,60}):\s+(.+)$/.exec(value);
+  return match ? { title: match[1].trim(), description: match[2].trim() } : { title: value.trim(), description: null };
+}
+
 export interface PreconAttachment {
   url: string;
   title: string | null;
@@ -344,6 +381,10 @@ export function splitAttachments(raw: unknown): {
 
 export interface PreconMetaFields {
   occupancy: string | null;
+  province: string | null;
+  postalCode: string | null;
+  /** The form's "Last updated" date (YYYY-MM-DD), when set. */
+  lastUpdated: string | null;
   priceDisplay: string | null;
   bedroomRange: string | null;
   bathroomRange: string | null;
@@ -393,15 +434,26 @@ export function parsePreconMeta(
     text(meta.location_display) ??
     ([neighbourhood, city, text(meta.province)].filter(Boolean).join(", ") || null);
   const depositTotal = text(meta.deposit_total_percentage);
+  const closingMin = text(meta.closing_min);
+  const closingMax = text(meta.closing_max);
+  const closing =
+    closingMin && closingMax && closingMin !== closingMax ? `${closingMin}–${closingMax}` : (closingMin ?? closingMax);
+  const lastUpdated = text(meta.last_updated);
 
   return {
-    occupancy: text(meta.occupancy_year) ?? text(meta.estimated_completion),
+    occupancy: closing ?? text(meta.occupancy_year) ?? text(meta.estimated_completion),
+    province: text(meta.province),
+    postalCode: text(meta.postal_code),
+    lastUpdated: lastUpdated && /^\d{4}-\d{2}-\d{2}$/.test(lastUpdated) ? lastUpdated : null,
     priceDisplay: text(meta.price_display),
     bedroomRange: formatRange(meta.bedrooms_min, meta.bedrooms_max, columns.bedrooms),
     bathroomRange: formatRange(meta.bathrooms_min, meta.bathrooms_max, columns.bathrooms),
     areaRange: formatRange(meta.area_min, meta.area_max, columns.area),
     areaUnit: text(meta.area_unit) ?? "sq ft",
-    garageCount: formatAmount(text(meta.garage_count) ?? columns.garages),
+    garageCount: formatRange(
+      text(meta.garage_count) ?? (columns.garages === null || columns.garages === undefined ? null : String(columns.garages)),
+      meta.garages_max,
+    ),
     propertyTypes: splitList(meta.property_types, ","),
     propertyStyle: text(meta.property_style),
     city,

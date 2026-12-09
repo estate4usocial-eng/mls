@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { usePreconDocument } from "@/components/precon/usePreconDocument";
 import { SectionCard } from "@/components/ui/SectionCard";
 import type { PreconDocumentType } from "@/lib/api/preconstruction";
-import type { PreconAttachment, PreconDocuments } from "@/lib/precon/parse";
+import type { PreconAttachment, PreconDocumentEntry, PreconDocuments } from "@/lib/precon/parse";
 import { trackPreconActivity } from "@/lib/activity/client";
 import { cn } from "@/lib/utils/cn";
 
@@ -24,12 +24,180 @@ export function PreconDocumentCards({
   documents,
   files,
   typePlans = [],
+  entries = [],
+  homeTypes = [],
 }: {
   projectId: number;
   documents: PreconDocuments;
   files: PreconAttachment[];
   /** Home types with their own (gated) floor plan: name, and the plan's stored title. */
   typePlans?: Array<{ name: string; plan: string }>;
+  /** The form's labelled documents; when present they replace the older cards. */
+  entries?: PreconDocumentEntry[];
+  /** The project's home types, in the form's order (for the chooser). */
+  homeTypes?: string[];
+}) {
+  if (entries.length > 0) {
+    return <LabelledDocuments projectId={projectId} entries={entries} homeTypes={homeTypes} />;
+  }
+  return <LegacyDocumentCards projectId={projectId} documents={documents} files={files} typePlans={typePlans} />;
+}
+
+const GROUPS: ReadonlyArray<{ group: PreconDocumentEntry["group"]; title: string; note: string }> = [
+  {
+    group: "plans",
+    title: "Price list & floor plans",
+    note: "Select the relevant home type to access its latest price list and floor plans.",
+  },
+  {
+    group: "finishes",
+    title: "Features, finishes & site plan",
+    note: "Download the relevant documents for each home type.",
+  },
+];
+
+/**
+ * The client form's "Documents & files": two groups, each with a home-type
+ * chooser. Every file is released one at a time after phone verification.
+ */
+function LabelledDocuments({
+  projectId,
+  entries,
+  homeTypes,
+}: {
+  projectId: number;
+  entries: PreconDocumentEntry[];
+  homeTypes: string[];
+}) {
+  const { open, state, reset } = usePreconDocument(projectId);
+
+  function download(entry: PreconDocumentEntry) {
+    const label = entry.label.toLowerCase();
+    if (/floor/.test(label)) trackPreconActivity(projectId, "floor_plans");
+    else if (/price/.test(label)) trackPreconActivity(projectId, "pricing");
+    open("document", undefined, entry.index);
+  }
+
+  return (
+    <SectionCard id="documents" title="Download project documents" description="Documents unlock after a one-time phone verification.">
+      <div className="space-y-8">
+        {GROUPS.map((spec) => {
+          const rows = entries.filter((entry) => entry.group === spec.group);
+          if (rows.length === 0) return null;
+          return (
+            <DocumentGroup
+              key={spec.group}
+              title={spec.title}
+              note={spec.note}
+              rows={rows}
+              homeTypes={homeTypes}
+              state={state}
+              onDownload={download}
+              onReset={reset}
+            />
+          );
+        })}
+        {state.status === "error" ? (
+          <p role="alert" className="rounded-control bg-negative-soft px-3 py-2 text-caption text-negative">
+            {state.message}{" "}
+            <button type="button" onClick={reset} className="font-semibold underline">
+              Dismiss
+            </button>
+          </p>
+        ) : null}
+      </div>
+    </SectionCard>
+  );
+}
+
+const ALL = "";
+
+function DocumentGroup({
+  title,
+  note,
+  rows,
+  homeTypes,
+  state,
+  onDownload,
+  onReset,
+}: {
+  title: string;
+  note: string;
+  rows: PreconDocumentEntry[];
+  homeTypes: string[];
+  state: ReturnType<typeof usePreconDocument>["state"];
+  onDownload: (entry: PreconDocumentEntry) => void;
+  onReset: () => void;
+}) {
+  // Home types that have their own files here, in the project's order.
+  const typed = [...new Set(rows.map((row) => row.homeType).filter((t): t is string => Boolean(t)))];
+  const choices = [...homeTypes.filter((t) => typed.includes(t)), ...typed.filter((t) => !homeTypes.includes(t))];
+  const [chosen, setChosen] = useState(ALL);
+  // A type's files plus the project-wide ones.
+  const shown = chosen === ALL ? rows : rows.filter((row) => !row.homeType || row.homeType === chosen);
+
+  return (
+    <div>
+      <h3 className="text-small font-semibold text-ink">{title}</h3>
+      <p className="mt-0.5 text-caption text-ink-muted">{note}</p>
+      {choices.length > 0 ? (
+        <div role="group" aria-label={`${title}: home type`} className="mt-3 flex flex-wrap gap-2">
+          {[ALL, ...choices].map((choice) => (
+            <button
+              key={choice || "all"}
+              type="button"
+              aria-pressed={chosen === choice}
+              onClick={() => setChosen(choice)}
+              className={cn(
+                "min-h-9 rounded-full border px-3.5 text-caption font-medium transition-colors",
+                chosen === choice ? "border-navy bg-navy text-white" : "border-line bg-surface text-ink hover:border-navy",
+              )}
+            >
+              {choice || "All home types"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {shown.map((entry) => {
+          const mine = state.status !== "idle" && state.type === "document" && state.index === entry.index;
+          const loading = mine && state.status === "loading";
+          const ready = mine && state.status === "ready" ? state.url : null;
+          return (
+            <DocCard
+              key={entry.index}
+              title={entry.label}
+              subtitle={`${entry.homeType ?? "All home types"} · ${entry.kind === "pdf" ? "PDF" : entry.kind === "image" ? "Image" : "File"}`}
+              badge={entry.kind === "image" ? "IMG" : entry.kind === "pdf" ? "PDF" : "FILE"}
+            >
+              {ready ? (
+                <a href={ready} target="_blank" rel="noopener noreferrer" onClick={onReset} className={buttonClass("ready")}>
+                  Open ↗
+                </a>
+              ) : (
+                <button type="button" onClick={() => onDownload(entry)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
+                  {loading ? "Opening…" : "Download ↓"}
+                </button>
+              )}
+            </DocCard>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Projects saved before the labelled documents: price list, floor plans, brochure. */
+function LegacyDocumentCards({
+  projectId,
+  documents,
+  files,
+  typePlans,
+}: {
+  projectId: number;
+  documents: PreconDocuments;
+  files: PreconAttachment[];
+  typePlans: Array<{ name: string; plan: string }>;
 }) {
   const { open, state, reset } = usePreconDocument(projectId);
   // With per-type floor plans, one card per type replaces the single "Floor plans" card.
@@ -116,12 +284,12 @@ export function PreconDocumentCards({
   );
 }
 
-function DocCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+function DocCard({ title, subtitle, badge = "PDF", children }: { title: string; subtitle: string; badge?: string; children: ReactNode }) {
   return (
     <li className="flex flex-col rounded-control border border-line bg-surface p-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-9 shrink-0 place-items-center rounded-md bg-negative-soft text-[0.625rem] font-bold tracking-wide text-negative" aria-hidden="true">
-          PDF
+          {badge}
         </span>
         <div className="min-w-0">
           <p className="truncate text-small font-semibold text-ink" title={title}>
