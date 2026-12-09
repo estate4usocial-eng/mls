@@ -416,9 +416,18 @@ export interface PreconMetaFields {
   seoDescription: string | null;
 }
 
+/** Studio overview ranges store the low end on the numeric column and the high
+ * end in `*_max` meta (not `*_min`). Prefer an explicit min meta when present. */
+function rangeLow(
+  minMeta: string | null | undefined,
+  column: number | null | undefined,
+): string | null {
+  return text(minMeta) ?? (column === null || column === undefined ? null : String(column));
+}
+
 /**
  * Typed view of `meta`. Column values (`bedrooms`, `area`, `garages`) are the
- * fallbacks when the range keys are absent.
+ * low end of the overview range when `*_min` meta is absent.
  *
  * Deliberately ignored: `project_status`, `sales_status`, `construction_status`,
  * `listing_badge`, `availability_label` — the WP importer fills them with demo
@@ -446,12 +455,12 @@ export function parsePreconMeta(
     postalCode: text(meta.postal_code),
     lastUpdated: lastUpdated && /^\d{4}-\d{2}-\d{2}$/.test(lastUpdated) ? lastUpdated : null,
     priceDisplay: text(meta.price_display),
-    bedroomRange: formatRange(meta.bedrooms_min, meta.bedrooms_max, columns.bedrooms),
-    bathroomRange: formatRange(meta.bathrooms_min, meta.bathrooms_max, columns.bathrooms),
-    areaRange: formatRange(meta.area_min, meta.area_max, columns.area),
+    bedroomRange: formatRange(rangeLow(meta.bedrooms_min, columns.bedrooms), meta.bedrooms_max),
+    bathroomRange: formatRange(rangeLow(meta.bathrooms_min, columns.bathrooms), meta.bathrooms_max),
+    areaRange: formatRange(rangeLow(meta.area_min, columns.area), meta.area_max),
     areaUnit: text(meta.area_unit) ?? "sq ft",
     garageCount: formatRange(
-      text(meta.garage_count) ?? (columns.garages === null || columns.garages === undefined ? null : String(columns.garages)),
+      rangeLow(text(meta.garage_count) ?? meta.garages_min, columns.garages),
       meta.garages_max,
     ),
     propertyTypes: splitList(meta.property_types, ","),

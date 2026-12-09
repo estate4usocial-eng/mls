@@ -194,6 +194,22 @@ describe("parsePreconMeta / parseDocuments", () => {
     expect(fields.depositTotal).toBe("20%");
     expect(fields.incentives).toEqual([]);
   });
+
+  it("uses column low + *_max high the way the Studio overview form stores ranges", () => {
+    const fields = parsePreconMeta(
+      toMeta({
+        bedrooms_max: "4",
+        bathrooms_max: "3.5",
+        area_max: "2068",
+        garages_max: "2",
+      }),
+      { bedrooms: 3, bathrooms: 1.5, area: 1143, garages: 1 },
+    );
+    expect(fields.bedroomRange).toBe("3–4");
+    expect(fields.bathroomRange).toBe("1.5–3.5");
+    expect(fields.areaRange).toBe("1,143–2,068");
+    expect(fields.garageCount).toBe("1–2");
+  });
   it("prefers backend flags, falls back to meta URLs", () => {
     expect(parseDocuments({ has_floor_plan: false }, { floor_plan_url: "https://x" })).toEqual({
       floorPlan: false,
