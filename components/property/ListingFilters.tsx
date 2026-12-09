@@ -67,6 +67,8 @@ import { STATUS_TABS } from "@/lib/utils/status";
 import {
   FilterPanel,
   useTransactionFacets,
+  mlsFacetsSearchKey,
+  useNonMlsTabTotals,
   withTabCount,
 } from "@/components/search/filterPanel/FilterPanel";
 import {
@@ -199,9 +201,10 @@ export function ListingFilters({
     navigate(`/listings?${next.toString()}`);
   };
 
-  // Counts for the search on screen: transaction tabs in the bar.
+  // Counts for the transaction dropdown: MLS tabs + precon/assignment totals.
   const appliedMlsFacets =
-    useListingFacets(paramKey, isMlsTransaction(transaction)).data ?? null;
+    useListingFacets(mlsFacetsSearchKey(paramKey), true).data ?? null;
+  const nonMlsTabTotals = useNonMlsTabTotals();
 
   const legacyRent = params.get("type") === "Rental";
   /** Tablet / desktop → centered dialog; phones → side sheet. */
@@ -391,7 +394,12 @@ export function ListingFilters({
                         close();
                       }}
                     >
-                      {withTabCount(option.label, option.value, appliedMlsFacets)}
+                      {withTabCount(
+                        option.label,
+                        option.value,
+                        appliedMlsFacets,
+                        nonMlsTabTotals,
+                      )}
                     </FilterChipOption>
                   ))}
                 </FilterMenuPanel>

@@ -142,25 +142,31 @@ export function FilterPanel({
   }
 
   const draftFacets = useTransactionFacets(draft.transaction);
+  const nonMlsTabTotals = useNonMlsTabTotals();
   const mls = isMlsTransaction(draft.transaction);
   // Counts for what Show homes would return, refreshed as the draft changes.
+  // Always request MLS facets (rewriting precon/assignment → sale) so the
+  // transaction dropdown can show For sale / Rent / Sold counts too.
   const draftSearch = useDebouncedValue(
-    open && mls
-      ? stageListingParams(
-          params,
-          draftToParamChanges(
-            draft,
-            parsePostalList(draft.postal).codes,
-            schema,
-            null,
-            showSearch,
-          ),
-        ).toString()
-      : paramKey,
+    open
+      ? mlsFacetsSearchKey(
+          mls
+            ? stageListingParams(
+                params,
+                draftToParamChanges(
+                  draft,
+                  parsePostalList(draft.postal).codes,
+                  schema,
+                  null,
+                  showSearch,
+                ),
+              ).toString()
+            : paramKey,
+        )
+      : mlsFacetsSearchKey(paramKey),
     300,
   );
-  const draftMlsFacets =
-    useListingFacets(draftSearch, open && mls).data ?? null;
+  const draftMlsFacets = useListingFacets(draftSearch, open).data ?? null;
 
   const useDialog = useMediaQuery("(min-width: 768px)");
   const dirty = !sameDraft(draft, draftFromParams(params));
@@ -389,11 +395,16 @@ export function FilterPanel({
                     setDraftTransaction(event.target.value as ListingTransaction)
                   }
                 >
-                  {TRANSACTION_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {withTabCount(option.label, option.value, draftMlsFacets)}
-                    </option>
-                  ))}
+                {TRANSACTION_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {withTabCount(
+                      option.label,
+                      option.value,
+                      draftMlsFacets,
+                      nonMlsTabTotals,
+                    )}
+                  </option>
+                ))}
                 </Select>
               </Field>
 
@@ -1376,6 +1387,47 @@ export function useTransactionFacets(
   return nonMls ? (data ?? null) : null;
 }
 
+/**
+ * Always-on Preconstruction + Assignments totals for the transaction
+ * dropdown, matching For sale / Rent / Sold tab counts.
+ */
+export function useNonMlsTabTotals(): NonMlsTabTotals {
+  const precon = useMlsQuery<TransactionFacets | null>(
+    ["listings", "facets", "precon"],
+    () => getTransactionFacets("precon"),
+    null,
+  );
+  const assignment = useMlsQuery<TransactionFacets | null>(
+    ["listings", "facets", "assignment"],
+    () => getTransactionFacets("assignment"),
+    null,
+  );
+  return {
+    precon: precon.data?.total ?? null,
+    assignment: assignment.data?.total ?? null,
+  };
+}
+
+/**
+ * Facets v2 needs an MLS transaction. When the URL is precon/assignment,
+ * rewrite to sale so sale/rent/sold tab counts still load for the dropdown.
+ */
+export function mlsFacetsSearchKey(search: string | URLSearchParams): string {
+  const params = new URLSearchParams(
+    typeof search === "string" ? search : search.toString(),
+  );
+  const raw = (
+    params.get("transaction_type") ||
+    params.get("tx") ||
+    ""
+  ).toLowerCase();
+  if (raw === "precon" || raw === "assignment") {
+    params.set("transaction_type", "sale");
+    params.delete("tx");
+  }
+  return params.toString();
+}
+
 function rangePlaceholder(
   base: string,
   bound: number | null | undefined,
@@ -1475,17 +1527,29 @@ function ChipField({
   );
 }
 
-/** "For sale (66,012)" from the facets' tab counts; plain label for precon / assignment. */
+/** Totals for Preconstruction / Assignments (inventory-wide facets). */
+export type NonMlsTabTotals = Partial<
+  Record<"precon" | "assignment", number | null | undefined>
+>;
+
+/**
+ * "For sale (66,012)" from MLS facets tabs, and the same for Preconstruction /
+ * Assignments from their inventory totals.
+ */
 export function withTabCount(
   label: string,
   transaction: ListingTransaction,
   facets: ListingFacets | null,
+  nonMlsTotals?: NonMlsTabTotals | null,
 ): string {
+  if (transaction === "precon" || transaction === "assignment") {
+    const count = nonMlsTotals?.[transaction];
+    return typeof count === "number"
+      ? `${label} (${formatNumber(count)})`
+      : label;
+  }
   if (!facets) return label;
-  const count =
-    transaction === "sale" || transaction === "rent" || transaction === "sold"
-      ? facets.tabs[transaction]
-      : null;
+  const count = facets.tabs[transaction];
   return typeof count === "number"
     ? `${label} (${formatNumber(count)})`
     : label;
