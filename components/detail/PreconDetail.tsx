@@ -132,7 +132,8 @@ export async function PreconDetail({ segment }: { segment: string }) {
   // The form's "Last updated" date, else the last save.
   const lastUpdated = project.lastUpdated ?? project.updatedAt;
   const allIncentives = [...project.incentives, ...types.flatMap((type) => type.incentives)];
-  const hasPricing = types.length > 0 || project.depositPlans.length > 0 || allIncentives.length > 0;
+  const hasHomeTypes = types.length > 0 || project.depositPlans.length > 0;
+  const hasIncentives = incentiveGroups.some((group) => group.items.length > 0);
   const hasAmenities =
     project.amenities.length > 0 || project.communityHighlights.length > 0 || project.nearbyPlaces.length > 0;
   const mapHref = preconMapHref(project);
@@ -204,28 +205,32 @@ export async function PreconDetail({ segment }: { segment: string }) {
           ) : null}
           <PreconFacts groups={facts} />
           <CheckSection id="features" title="Key features" groups={featureGroups} />
+          {hasAmenities ? (
+            <AmenityCards
+              amenities={project.amenities}
+              highlights={project.communityHighlights}
+              nearby={project.nearbyPlaces}
+            />
+          ) : null}
         </div>
       ),
     },
     {
-      id: "pricing",
-      label: "Home Types & Pricing",
-      available: hasPricing,
+      id: "home-types",
+      label: "Home types",
+      available: hasHomeTypes,
       content: (
         <div className="space-y-6">
           <HomeTypesTable types={types} areaUnit={unit} />
           <DepositSchedule plans={project.depositPlans} total={project.depositTotal} />
-          <CheckSection id="incentives" title="Incentives" tone="gold" groups={incentiveGroups} />
         </div>
       ),
     },
     {
-      id: "amenities",
-      label: "Amenities",
-      available: hasAmenities,
-      content: (
-        <AmenityCards amenities={project.amenities} highlights={project.communityHighlights} nearby={project.nearbyPlaces} />
-      ),
+      id: "incentives",
+      label: "Incentives",
+      available: hasIncentives,
+      content: <CheckSection id="incentive-list" title="Incentives" tone="gold" groups={incentiveGroups} />,
     },
     {
       id: "documents",
@@ -302,7 +307,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
                 {project.developer ? <p className="mt-0.5 text-[12px] text-ink-muted">by {project.developer}</p> : null}
               </div>
             </div>
-            {hasPricing ? <IncentiveHighlight items={allIncentives} href="#pricing" /> : null}
+            {hasIncentives ? <IncentiveHighlight items={allIncentives} href="#incentives" /> : null}
 
             {/* When home types exist, beds/baths/size live on those rows as
                 entered — do not show a project-wide rollup here. */}
