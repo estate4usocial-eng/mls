@@ -338,7 +338,7 @@ export function AiSearchBox({
                     setText(example);
                     submit(example);
                   }}
-                  className="w-full rounded-control bg-navy-tint px-3 py-2 text-left text-caption leading-snug text-navy transition-colors hover:bg-navy/10 disabled:opacity-50 sm:text-small"
+                  className="w-full rounded-control border border-navy/10 bg-navy-tint px-3 py-2 text-left text-caption leading-snug text-navy transition-colors hover:border-navy/20 hover:bg-navy/10 disabled:opacity-50 sm:text-small"
                 >
                   {example}
                 </button>

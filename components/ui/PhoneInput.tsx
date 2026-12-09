@@ -92,7 +92,7 @@ export function PhoneInput({
             report(event.target.value, national);
           }}
           className={cn(
-            "w-[6.75rem] cursor-pointer appearance-none rounded-control border border-line bg-surface pl-3 pr-7 text-small text-ink transition-colors",
+            "w-[6.75rem] cursor-pointer appearance-none rounded-control border border-line bg-surface pl-3 pr-7 font-sans text-control font-normal text-ink transition-colors",
             "hover:border-ink-subtle focus-visible:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/15 disabled:opacity-60",
             ariaInvalid && "border-danger",
             selectHeight,

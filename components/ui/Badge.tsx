@@ -79,6 +79,8 @@ export function Eyebrow({
   className?: string;
 }) {
   return (
-    <p className={cn("text-eyebrow uppercase text-gold", className)}>{children}</p>
+    <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em] text-gold", className)}>
+      {children}
+    </p>
   );
 }

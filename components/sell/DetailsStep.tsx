@@ -93,13 +93,10 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <Select
               {...controlProps("property_type", errors)}
-              size="sm"
               value={form.property_type}
               onChange={(event) => set("property_type", event.target.value)}
             >
-              <option value="" disabled>
-                Choose a type
-              </option>
+              <option value="">Choose a type</option>
               {propertyTypeList.map((type) => (
                 <option key={type} value={type}>
                   {type}
@@ -111,7 +108,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             <ListField label="Ownership" htmlFor={controlProps("ownership_title", errors).id} error={errors.ownership_title}>
               <Select
                 {...controlProps("ownership_title", errors)}
-                size="sm"
                 value={form.ownership_title}
                 onChange={(event) => set("ownership_title", event.target.value)}
               >
@@ -145,7 +141,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("address_line_1", errors)}
-            size="sm"
             value={form.address_line_1}
             onChange={(event) => set("address_line_1", event.target.value)}
             autoComplete="address-line1"
@@ -161,7 +156,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <Input
               {...controlProps("address_line_2", errors)}
-              size="sm"
               value={form.address_line_2}
               onChange={(event) => set("address_line_2", event.target.value)}
               autoComplete="address-line2"
@@ -177,7 +171,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <Input
               {...controlProps("city", errors)}
-              size="sm"
               value={form.city}
               onChange={(event) => set("city", event.target.value)}
               autoComplete="address-level2"
@@ -194,7 +187,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <Input
               {...controlProps("postal_code", errors)}
-              size="sm"
               value={form.postal_code}
               onChange={(event) => set("postal_code", event.target.value.toUpperCase())}
               autoComplete="postal-code"
@@ -220,7 +212,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <NumericInput
               {...controlProps("interior_area_sqft", errors)}
-              size="sm"
               value={form.interior_area_sqft}
               onChange={(event) => set("interior_area_sqft", event.target.value)}
               min={0}
@@ -235,7 +226,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <NumericInput
               {...controlProps("bedrooms", errors)}
-              size="sm"
               decimals={1}
               value={form.bedrooms}
               onChange={(event) => set("bedrooms", event.target.value)}
@@ -251,7 +241,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           >
             <NumericInput
               {...controlProps("bathrooms", errors)}
-              size="sm"
               decimals={1}
               value={form.bathrooms}
               onChange={(event) => set("bathrooms", event.target.value)}
@@ -269,7 +258,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             >
               <Input
                 {...controlProps("floors", errors)}
-                size="sm"
                 value={form.floors}
                 onChange={(event) => set("floors", event.target.value)}
                 placeholder="12"
@@ -285,7 +273,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             >
               <NumericInput
                 {...controlProps("storeys", errors)}
-                size="sm"
                 value={form.storeys}
                 onChange={(event) => set("storeys", event.target.value)}
                 min={0}
@@ -302,7 +289,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                 <ListField label="Garage" htmlFor={controlProps("garage", errors).id} error={errors.garage}>
                   <Input
                     {...controlProps("garage", errors)}
-                    size="sm"
                     value={form.garage}
                     onChange={(event) => set("garage", event.target.value)}
                     placeholder="1-car attached"
@@ -313,7 +299,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
               <ListField label="Parking" htmlFor={controlProps("parking", errors).id} error={errors.parking}>
                 <Input
                   {...controlProps("parking", errors)}
-                  size="sm"
                   value={form.parking}
                   onChange={(event) => set("parking", event.target.value)}
                   placeholder={condo ? "1 owned" : "2 driveway"}
@@ -324,7 +309,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
                 <ListField label="Locker" htmlFor={controlProps("locker", errors).id} required error={errors.locker}>
                   <Input
                     {...controlProps("locker", errors)}
-                    size="sm"
                     value={form.locker}
                     onChange={(event) => set("locker", event.target.value)}
                     placeholder="Yes — P2, or None"
@@ -340,7 +324,6 @@ export function DetailsStep({ form, errors, set }: StepProps) {
               >
                 <NumericInput
                   {...controlProps("maintenance_fees", errors)}
-                  size="sm"
                   decimals={2}
                   value={form.maintenance_fees}
                   onChange={(event) => set("maintenance_fees", event.target.value)}
@@ -375,7 +358,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("project_name", errors)}
-            size="sm"
             value={form.project_name}
             onChange={(event) => set("project_name", event.target.value)}
             placeholder="e.g. The Pinnacle Condos"
@@ -390,7 +372,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("builder_name", errors)}
-            size="sm"
             value={form.builder_name}
             onChange={(event) => set("builder_name", event.target.value)}
             maxLength={200}
@@ -404,7 +385,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("agreement_date", errors)}
-            size="sm"
             type="date"
             value={form.agreement_date}
             onChange={(event) => set("agreement_date", event.target.value)}
@@ -418,7 +398,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("occupancy_date", errors)}
-            size="sm"
             type="date"
             value={form.occupancy_date}
             onChange={(event) => set("occupancy_date", event.target.value)}
@@ -438,7 +417,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <NumericInput
             {...controlProps("original_purchase_price", errors)}
-            size="sm"
             decimals={2}
             value={form.original_purchase_price}
             onChange={(event) => set("original_purchase_price", event.target.value)}
@@ -453,7 +431,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <NumericInput
             {...controlProps("deposit_paid", errors)}
-            size="sm"
             decimals={2}
             value={form.deposit_paid}
             onChange={(event) => set("deposit_paid", event.target.value)}
@@ -467,7 +444,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <NumericInput
             {...controlProps("assignment_fee", errors)}
-            size="sm"
             decimals={2}
             value={form.assignment_fee}
             onChange={(event) => set("assignment_fee", event.target.value)}
@@ -482,7 +458,6 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         >
           <NumericInput
             {...controlProps("signing_amount", errors)}
-            size="sm"
             decimals={2}
             value={form.signing_amount}
             onChange={(event) => set("signing_amount", event.target.value)}
@@ -534,7 +509,6 @@ function HighlightsFields({ form, errors, set }: StepProps) {
           >
             <Textarea
               {...controlProps(field.key, errors)}
-              size="sm"
               rows={5}
               value={form[field.key]}
               onChange={(event) => set(field.key, event.target.value)}

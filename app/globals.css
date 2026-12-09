@@ -316,7 +316,9 @@ input:not(
 ),
 textarea,
 select {
+  font-family: inherit;
   font-size: var(--text-control);
+  font-weight: 400;
   line-height: var(--text-control--line-height);
 }
 

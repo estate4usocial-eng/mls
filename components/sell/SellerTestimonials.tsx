@@ -61,12 +61,15 @@ export function SellerTestimonials({ block }: { block: TestimonialsBlock }) {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
             <Eyebrow>{block.eyebrow}</Eyebrow>
-            <h2 id="seller-testimonials-heading" className="mt-2 text-h2 text-white">
+            <h2
+              id="seller-testimonials-heading"
+              className="mt-2 text-[22px] font-semibold tracking-[-0.01em] text-white sm:text-[24px]"
+            >
               {block.heading}
             </h2>
             {average !== null ? (
-              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-white/75">
-                <span className="text-h3 font-semibold text-white">{average.toFixed(1)}</span>
+              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-white/75">
+                <span className="text-[18px] font-semibold text-white">{average.toFixed(1)}</span>
                 <Stars rating={Math.round(average)} />
                 <span>
                   from {rated.length} {rated.length === 1 ? "review" : "reviews"}
@@ -125,14 +128,14 @@ function ReviewCard({ item }: { item: Testimonial }) {
       <span className="mt-4 block font-serif text-[3.5rem] leading-[0.6] text-gold" aria-hidden>
         &ldquo;
       </span>
-      <blockquote className="mt-3 flex-1 whitespace-pre-line text-body leading-relaxed text-white/90">
+      <blockquote className="mt-3 flex-1 whitespace-pre-line text-[15px] leading-relaxed text-white/90">
         {item.quote}
       </blockquote>
       <figcaption className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5">
         <Avatar name={item.name} photoUrl={item.photoUrl} />
         <span className="min-w-0">
-          <span className="block truncate text-small font-semibold text-white">{item.name}</span>
-          {item.detail ? <span className="block text-caption text-white/65">{item.detail}</span> : null}
+          <span className="block truncate text-[13px] font-semibold text-white">{item.name}</span>
+          {item.detail ? <span className="block text-[12px] text-white/65">{item.detail}</span> : null}
         </span>
       </figcaption>
     </figure>

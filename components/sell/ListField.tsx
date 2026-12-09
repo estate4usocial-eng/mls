@@ -21,7 +21,7 @@ export function ListField({
 }) {
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
-      <label htmlFor={htmlFor} className="block text-caption font-semibold text-ink">
+      <label htmlFor={htmlFor} className="block text-[14px] font-semibold leading-snug text-ink">
         {label}
         {required && (
           <span className="ml-0.5 text-negative" aria-hidden="true">
@@ -78,10 +78,10 @@ export function ListCard({
           </span>
         ) : null}
         <div className="min-w-0">
-          <h2 id={id ? `${id}-title` : undefined} className="text-[16px] font-semibold leading-snug text-ink">
+          <h2 id={id ? `${id}-title` : undefined} className="text-[16px] font-semibold leading-snug tracking-[-0.01em] text-ink">
             {title}
           </h2>
-          {description && <p className="mt-0.5 text-caption text-ink-muted">{description}</p>}
+          {description && <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p>}
         </div>
       </div>
       <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">{children}</div>

@@ -179,8 +179,10 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
         />
         <div className="container-page relative py-8 sm:py-10 lg:py-12">
           <Eyebrow>Sell with HomeAtlas</Eyebrow>
-          <h1 className="mt-2 max-w-xl text-h1 text-white">Ready to sell?</h1>
-          <p className="mt-2 max-w-lg text-small text-white/80">
+          <h1 className="mt-2 max-w-xl text-[34px] font-semibold leading-[1.05] tracking-[-0.03em] text-white sm:text-[48px]">
+            Ready to sell?
+          </h1>
+          <p className="mt-3 max-w-lg text-[15px] text-white/80">
             Start with a free evaluation, ask a Realtor for a sale or rental market analysis, or sell
             your pre-construction assignment.
           </p>
@@ -221,8 +223,10 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
       <section className="border-t border-line bg-surface py-12 sm:py-16">
         <div className="container-page">
           <Eyebrow className="!text-gold-ink">Why sellers choose HomeAtlas</Eyebrow>
-          <h2 className="mt-2 max-w-2xl text-h2 text-ink">Your home deserves more than a listing.</h2>
-          <p className="mt-3 max-w-2xl text-body leading-relaxed text-ink-soft">
+          <h2 className="mt-2 max-w-2xl text-[22px] font-semibold tracking-[-0.01em] text-ink sm:text-[24px]">
+            Your home deserves more than a listing.
+          </h2>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
             It deserves a smarter selling strategy. The right price. The right exposure. The right advice.
             HomeAtlas brings together local market expertise, modern marketing and personalized real estate
             guidance to help you make the most of your sale.
@@ -231,8 +235,8 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
             {WHY_POINTS.map(({ icon: Icon, title, body }) => (
               <li key={title} className="bg-surface p-6 sm:p-7">
                 <Icon className="size-6 text-ink" strokeWidth={1.75} aria-hidden />
-                <h3 className="mt-5 text-body font-semibold text-ink">{title}</h3>
-                <p className="mt-2 text-small leading-relaxed text-ink-soft">{body}</p>
+                <h3 className="mt-5 text-[16px] font-semibold text-ink">{title}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{body}</p>
               </li>
             ))}
           </ul>
@@ -241,19 +245,21 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
 
       <section className="border-t border-line bg-surface-alt py-12 sm:py-16">
         <div className="container-page">
-          <h2 className="max-w-2xl text-h2 text-ink">How selling with us works</h2>
+          <h2 className="max-w-2xl text-[22px] font-semibold tracking-[-0.01em] text-ink sm:text-[24px]">
+            How selling with us works
+          </h2>
           <ol className="mt-8 grid gap-6 sm:grid-cols-3 sm:gap-8">
             {HOW_STEPS.map((step, index) => (
               <li key={step.title} className="flex gap-4">
                 <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-caption font-semibold text-white"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-[12px] font-semibold text-white"
                   aria-hidden
                 >
                   {index + 1}
                 </span>
                 <div>
-                  <h3 className="text-body font-semibold text-ink">{step.title}</h3>
-                  <p className="mt-1.5 text-small leading-relaxed text-ink-soft">{step.body}</p>
+                  <h3 className="text-[16px] font-semibold text-ink">{step.title}</h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">{step.body}</p>
                 </div>
               </li>
             ))}
@@ -266,25 +272,27 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
       <section className="border-t border-line bg-surface py-12 sm:py-16">
         <div className="container-page space-y-12">
           <div>
-            <h2 className="text-h2 text-ink">Frequently asked questions</h2>
+            <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-ink sm:text-[24px]">
+              Frequently asked questions
+            </h2>
             <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
               {FAQS.map((faq) => (
                 <details
                   key={faq.question}
                   className="group rounded-control border border-line bg-surface shadow-card open:border-navy/25"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-small font-semibold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[15px] font-semibold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
                     {faq.question}
                     <Plus
                       className="size-4 shrink-0 text-ink-muted transition-transform group-open:rotate-45"
                       aria-hidden
                     />
                   </summary>
-                  <p className="px-5 pb-5 text-small leading-relaxed text-ink-soft">{faq.answer}</p>
+                  <p className="px-5 pb-5 text-[13px] leading-relaxed text-ink-soft">{faq.answer}</p>
                 </details>
               ))}
             </div>
-            <p className="mt-5 text-small text-ink-soft">
+            <p className="mt-5 text-[13px] text-ink-soft">
               Curious what homes nearby have sold for?{" "}
               <Link href="/recently-sold" className="font-medium text-navy underline-offset-2 hover:underline">
                 See recent solds nearby →
@@ -295,8 +303,10 @@ export function SellPageClient({ testimonials }: { testimonials: TestimonialsBlo
           <div className="flex flex-col gap-6 rounded-surface bg-ink px-6 py-8 sm:px-10 sm:py-10 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <Eyebrow>Ready to sell?</Eyebrow>
-              <h2 className="mt-2 max-w-2xl text-h2 text-white">Let&rsquo;s get your home in front of the right buyers.</h2>
-              <p className="mt-2 max-w-xl text-small text-white/70">
+              <h2 className="mt-2 max-w-2xl text-[22px] font-semibold tracking-[-0.01em] text-white sm:text-[24px]">
+                Let&rsquo;s get your home in front of the right buyers.
+              </h2>
+              <p className="mt-2 max-w-xl text-[15px] text-white/70">
                 Start with a free evaluation or speak with a HomeAtlas expert today.
               </p>
             </div>
@@ -353,19 +363,19 @@ function LinkPathCard({
       <span>
         <span
           className={cn(
-            "block text-body font-semibold leading-snug",
+            "block text-[16px] font-semibold leading-snug",
             emphasized ? "text-white" : "text-ink group-hover:text-navy",
           )}
         >
           {title}
         </span>
-        <span className={cn("mt-2 block text-small", emphasized ? "text-white/75" : "text-ink-soft")}>
+        <span className={cn("mt-2 block text-[13px]", emphasized ? "text-white/75" : "text-ink-soft")}>
           {help}
         </span>
       </span>
       <span
         className={cn(
-          "inline-flex items-center gap-1 text-small font-medium transition-transform group-hover:translate-x-0.5",
+          "inline-flex items-center gap-1 text-[13px] font-medium transition-transform group-hover:translate-x-0.5",
           emphasized ? "text-gold" : "text-navy",
         )}
       >
@@ -401,12 +411,12 @@ function EnquiryPathCard({
       )}
     >
       <span>
-        <span className="block text-body font-semibold leading-snug text-ink group-hover:text-navy">
+        <span className="block text-[16px] font-semibold leading-snug text-ink group-hover:text-navy">
           {title}
         </span>
-        <span className="mt-2 block text-small text-ink-soft">{help}</span>
+        <span className="mt-2 block text-[13px] text-ink-soft">{help}</span>
       </span>
-      <span className="inline-flex items-center gap-1 text-small font-medium text-navy transition-transform group-hover:translate-x-0.5">
+      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-navy transition-transform group-hover:translate-x-0.5">
         {active ? "Form open" : "Request a call"}
         <ChevronIcon />
       </span>

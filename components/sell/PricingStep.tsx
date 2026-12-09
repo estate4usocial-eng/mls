@@ -27,7 +27,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
           >
             <NumericInput
               {...controlProps("asking_price", errors)}
-              size="sm"
               decimals={2}
               value={form.asking_price}
               onChange={(event) => set("asking_price", event.target.value)}
@@ -42,7 +41,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
           >
             <Input
               {...controlProps("available_from", errors)}
-              size="sm"
               type="date"
               value={form.available_from}
               onChange={(event) => set("available_from", event.target.value)}
@@ -58,7 +56,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
         >
           <Textarea
             {...controlProps("description", errors)}
-            size="sm"
             value={form.description}
             onChange={(event) => set("description", event.target.value)}
             rows={4}
@@ -81,7 +78,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
         >
           <Input
             {...controlProps("contact_name", errors)}
-            size="sm"
             value={form.contact_name}
             onChange={(event) => set("contact_name", event.target.value)}
             autoComplete="name"
@@ -97,7 +93,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
           >
             <Input
               {...controlProps("contact_email", errors)}
-              size="sm"
               type="email"
               value={form.contact_email}
               onChange={(event) => set("contact_email", event.target.value)}
@@ -112,7 +107,6 @@ export function PricingStep({ form, errors, set }: StepProps) {
           >
             <PhoneInput
               {...controlProps("contact_phone", errors)}
-              size="sm"
               value={form.contact_phone}
               onValueChange={(next) => set("contact_phone", next)}
             />

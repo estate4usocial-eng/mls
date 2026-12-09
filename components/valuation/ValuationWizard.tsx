@@ -210,10 +210,10 @@ export function ValuationWizard() {
         <div className="container-page grid gap-7 py-7 sm:py-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start lg:gap-12 lg:py-14">
           <div className="min-w-0 lg:sticky lg:top-28 lg:pt-3">
             <Eyebrow className="!text-gold-ink">Free home evaluation</Eyebrow>
-            <h1 className="mt-2 text-h1 text-ink">
+            <h1 className="mt-2 text-[34px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink sm:text-[48px]">
               What is your home worth <span className="text-navy">today?</span>
             </h1>
-            <p className="mt-3 max-w-lg text-small text-ink-soft sm:text-body">
+            <p className="mt-3 max-w-lg text-[15px] text-ink-soft">
               An instant estimate built from recent sales of similar homes nearby and local market
               trends across the GTA.
             </p>
@@ -221,18 +221,18 @@ export function ValuationWizard() {
             <ol className="mt-7 hidden space-y-4 lg:block" aria-label="How it works">
               {HOW_IT_WORKS.map((step, index) => (
                 <li key={step.title} className="flex gap-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-caption font-semibold text-navy">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-[12px] font-semibold text-navy">
                     {index + 1}
                   </span>
                   <div>
-                    <p className="text-small font-semibold text-ink">{step.title}</p>
-                    <p className="mt-0.5 text-caption text-ink-soft">{step.body}</p>
+                    <p className="text-[15px] font-semibold text-ink">{step.title}</p>
+                    <p className="mt-0.5 text-[13px] text-ink-soft">{step.body}</p>
                   </div>
                 </li>
               ))}
             </ol>
 
-            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-caption text-ink-soft lg:mt-8">
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-soft lg:mt-8">
               {TRUST_POINTS.map((point) => (
                 <li key={point} className="flex items-center gap-1.5">
                   <CheckIcon className="shrink-0 text-positive" />
@@ -249,10 +249,10 @@ export function ValuationWizard() {
             className="min-w-0 rounded-surface border border-line-strong bg-surface shadow-card"
           >
             <div className="border-b border-line px-4 py-4 sm:px-6">
-              <h2 id="val-form-title" className="text-h3 text-ink">
+              <h2 id="val-form-title" className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
                 Get your estimate
               </h2>
-              <p className="mt-0.5 text-caption text-ink-muted">Two quick steps. It takes about a minute.</p>
+              <p className="mt-0.5 text-[13px] text-ink-muted">Two quick steps. It takes about a minute.</p>
             </div>
 
             <div className="relative z-20 space-y-6 px-4 py-5 sm:px-6">
@@ -272,7 +272,7 @@ export function ValuationWizard() {
               <div className="border-t border-line pt-5">
               <fieldset className="min-w-0" aria-describedby="val-details-hint">
                 <StepLegend number={2} title="Confirm the details" done={false} muted={!subject} />
-                <p id="val-details-hint" className="mt-1 text-caption text-ink-muted">
+                <p id="val-details-hint" className="mt-1 text-[13px] text-ink-muted">
                   {subject
                     ? "We filled in what the listing records show. Correct anything that has changed."
                     : "Choose your address first. We'll fill in what we know about the home."}
@@ -282,11 +282,10 @@ export function ValuationWizard() {
                   className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 lg:grid-cols-4"
                   key={subject?.listingKey ?? "empty"}
                 >
-                  <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds} icon={<BedIcon />}>
+                  <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds}>
                     <NumericInput
                       id="val-beds"
                       name="beds"
-                      size="sm"
                       min={0}
                       max={20}
                       required
@@ -294,15 +293,13 @@ export function ValuationWizard() {
                       defaultValue={subject?.bedroomsTotal ?? ""}
                       disabled={detailsLocked}
                       aria-invalid={fieldErrors.beds ? true : undefined}
-                      className="!pl-9"
                     />
                   </SpecField>
 
-                  <SpecField label="Bathrooms" htmlFor="val-baths" required error={fieldErrors.baths} icon={<BathIcon />}>
+                  <SpecField label="Bathrooms" htmlFor="val-baths" required error={fieldErrors.baths}>
                     <NumericInput
                       id="val-baths"
                       name="baths"
-                      size="sm"
                       min={0}
                       max={20}
                       required
@@ -310,21 +307,13 @@ export function ValuationWizard() {
                       defaultValue={subject?.bathroomsTotal ?? ""}
                       disabled={detailsLocked}
                       aria-invalid={fieldErrors.baths ? true : undefined}
-                      className="!pl-9"
                     />
                   </SpecField>
 
-                  <SpecField
-                    label="Area (sq ft)"
-                    htmlFor="val-area"
-                    required
-                    error={fieldErrors.livingArea}
-                    icon={<AreaIcon />}
-                  >
+                  <SpecField label="Area (sq ft)" htmlFor="val-area" required error={fieldErrors.livingArea}>
                     <NumericInput
                       id="val-area"
                       name="livingArea"
-                      size="sm"
                       min={0}
                       max={100000}
                       required
@@ -332,15 +321,13 @@ export function ValuationWizard() {
                       defaultValue={subject?.livingArea ?? ""}
                       disabled={detailsLocked}
                       aria-invalid={fieldErrors.livingArea ? true : undefined}
-                      className="!pl-9"
                     />
                   </SpecField>
 
-                  <SpecField label="Parking" htmlFor="val-parking" required error={fieldErrors.parking} icon={<CarIcon />}>
+                  <SpecField label="Parking" htmlFor="val-parking" required error={fieldErrors.parking}>
                     <NumericInput
                       id="val-parking"
                       name="parking"
-                      size="sm"
                       min={0}
                       max={20}
                       required
@@ -348,7 +335,6 @@ export function ValuationWizard() {
                       defaultValue={subject?.parkingTotal ?? ""}
                       disabled={detailsLocked}
                       aria-invalid={fieldErrors.parking ? true : undefined}
-                      className="!pl-9"
                     />
                   </SpecField>
                 </div>
@@ -372,22 +358,22 @@ export function ValuationWizard() {
 
       <section className="bg-surface py-10 sm:py-14" aria-labelledby="val-report-title">
         <div className="container-page">
-          <h2 id="val-report-title" className="text-h2 text-ink">
+          <h2 id="val-report-title" className="text-[22px] font-semibold tracking-[-0.01em] text-ink sm:text-[24px]">
             What&apos;s in your report
           </h2>
-          <p className="mt-1.5 max-w-2xl text-small text-ink-muted">
+          <p className="mt-1.5 max-w-2xl text-[15px] text-ink-muted">
             A market guide you can act on, not just a single number.
           </p>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {REPORT_ITEMS.map((item) => (
               <li key={item.title} className="rounded-surface border border-line bg-surface p-5">
                 <span className="grid size-9 place-items-center rounded-control bg-navy-tint text-navy">{item.icon}</span>
-                <p className="mt-4 text-small font-semibold text-ink">{item.title}</p>
-                <p className="mt-1 text-caption text-ink-muted">{item.body}</p>
+                <p className="mt-4 text-[15px] font-semibold text-ink">{item.title}</p>
+                <p className="mt-1 text-[13px] text-ink-muted">{item.body}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-caption text-ink-muted">
+          <p className="mt-6 text-[13px] text-ink-muted">
             Sold prices and comparables need a free account under MLS® rules. Estimates are not a
             formal appraisal.
           </p>
@@ -440,7 +426,7 @@ function StepLegend({
   muted?: boolean;
 }) {
   return (
-    <legend className={cn("flex items-center gap-2.5 text-small font-semibold", muted ? "text-ink-muted" : "text-ink")}>
+    <legend className={cn("flex items-center gap-2.5 text-[14px] font-semibold", muted ? "text-ink-muted" : "text-ink")}>
       <span
         className={cn(
           "grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold",
@@ -583,7 +569,7 @@ function AddressStep({
 
   return (
     <div className="relative" ref={containerRef}>
-      <label htmlFor="val-address" className="text-small font-semibold text-ink">
+      <label htmlFor="val-address" className="text-[14px] font-semibold text-ink">
         Property address
         <span className="ml-0.5 text-negative" aria-hidden="true">
           *
@@ -669,24 +655,23 @@ function AddressStep({
   );
 }
 
+/** Same label + control chrome as the /sell/list form fields. */
 function SpecField({
   label,
   htmlFor,
   required,
   error,
-  icon,
   children,
 }: {
   label: string;
   htmlFor: string;
   required?: boolean;
   error?: string;
-  icon: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="min-w-0 space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-caption font-semibold text-ink">
+      <label htmlFor={htmlFor} className="block text-[14px] font-semibold leading-snug text-ink">
         {label}
         {required && (
           <span className="ml-0.5 text-negative" aria-hidden="true">
@@ -694,15 +679,10 @@ function SpecField({
           </span>
         )}
       </label>
-      <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ink-muted">
-          {icon}
-        </span>
-        {children}
-      </div>
+      {children}
       {/* Fixed-height error slot so invalid states don't shift the grid. */}
       <p
-        className={cn("h-4 text-caption", error ? "text-negative" : "invisible")}
+        className={cn("min-h-5 text-[13px] leading-snug", error ? "text-negative" : "invisible")}
         role={error ? "alert" : undefined}
       >
         {error || "\u00a0"}
@@ -731,60 +711,6 @@ function PinIcon() {
         strokeWidth="1.6"
       />
       <circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-function BedIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path
-        d="M3 11h18v7H3v-7Zm2-4h6a2 2 0 0 1 2 2v2H5V7Zm10 0h4v4h-4V7ZM3 18h18"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function BathIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path
-        d="M5 12h14v3a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-3Zm2-5.5A2.5 2.5 0 0 1 9.5 4H11v3"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function AreaIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path
-        d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CarIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path
-        d="M4 14h16l-1.5-5.5A2 2 0 0 0 16.6 7H7.4a2 2 0 0 0-1.9 1.5L4 14Zm0 0v3m16-3v3M7.5 17.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
     </svg>
   );
 }
@@ -922,9 +848,13 @@ function ResultCard({
     <section className="border-b border-line bg-surface">
       <div className="container-page flex flex-col gap-4 py-5 sm:flex-row sm:items-end sm:justify-between sm:py-7">
         <div className="min-w-0">
-          <p className="text-caption font-medium text-ink-muted">Home evaluation report</p>
-          <h1 className="mt-1 break-words text-h2 text-ink sm:text-h1">{address || "Your home"}</h1>
-          {meta ? <p className="mt-1 text-small text-ink-muted">{meta}</p> : null}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+            Home evaluation report
+          </p>
+          <h1 className="mt-2 break-words text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink sm:text-[36px]">
+            {address || "Your home"}
+          </h1>
+          {meta ? <p className="mt-1 text-[13px] text-ink-muted">{meta}</p> : null}
         </div>
         <Button variant="secondary" size="sm" onClick={onRestart} className="self-start sm:self-auto">
           Evaluate another home

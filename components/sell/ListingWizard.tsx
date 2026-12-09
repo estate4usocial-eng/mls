@@ -68,17 +68,17 @@ function IntroCard({ signedIn, onStart }: { signedIn: boolean; onStart: () => vo
         </div>
       }
     >
-      <ul className="grid gap-2 text-small text-ink-soft sm:grid-cols-3">
+      <ul className="grid gap-2 text-[13px] text-ink-soft sm:grid-cols-3">
         <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
-          <span className="block font-semibold text-ink">Contract details</span>
+          <span className="block text-[15px] font-semibold text-ink">Contract details</span>
           Project, builder, unit and key dates
         </li>
         <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
-          <span className="block font-semibold text-ink">Pricing</span>
+          <span className="block text-[15px] font-semibold text-ink">Pricing</span>
           Asking price, deposit paid and assignment fee
         </li>
         <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
-          <span className="block font-semibold text-ink">Photos and plans</span>
+          <span className="block text-[15px] font-semibold text-ink">Photos and plans</span>
           Renderings, floor plans and declarations
         </li>
       </ul>
@@ -117,8 +117,10 @@ function ResumeById({ id, prefs }: { id: number; prefs: ListingFormPrefs }) {
   if (!isEditable(query.data.status)) {
     return (
       <div className="rounded-surface border border-line bg-surface p-6">
-        <h2 className="text-h3 text-ink">This listing can no longer be edited</h2>
-        <p className="mt-2 text-small text-ink-muted">
+        <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
+          This listing can no longer be edited
+        </h2>
+        <p className="mt-2 text-[13px] text-ink-muted">
           It is {query.data.status_label.toLowerCase()}. Our team will be in touch if anything
           changes.
         </p>
@@ -165,7 +167,7 @@ function ResumeLatest({ prefs }: { prefs: ListingFormPrefs }) {
           </div>
         }
       >
-        <p className="text-small text-ink">
+        <p className="text-[15px] text-ink">
           {latest.purpose_label} · {latest.address_line_1}
           {latest.city ? `, ${latest.city}` : ""}
         </p>

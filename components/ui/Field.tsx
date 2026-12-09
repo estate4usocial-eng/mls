@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 const CONTROL_BASE =
-  "w-full rounded-control border bg-surface text-control text-ink " +
+  "w-full rounded-control border bg-surface font-sans text-control font-normal text-ink " +
   "placeholder:text-ink-subtle transition-colors " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-subtle";
 
@@ -53,7 +53,7 @@ export function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={htmlFor} className="block text-small font-medium text-ink">
+      <label htmlFor={htmlFor} className="block text-[14px] font-semibold leading-snug text-ink">
         {label}
         {required && (
           <span className="ml-0.5 text-negative" aria-hidden="true">
