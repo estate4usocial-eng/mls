@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ProjectAssignments } from "@/components/assignments/ProjectAssignments";
 import { ListingActionBar } from "@/components/listing/ListingActionBar";
 import { PreconActivityTracker } from "@/components/precon/PreconActivityTracker";
@@ -137,16 +137,14 @@ export async function PreconDetail({ segment }: { segment: string }) {
     project.amenities.length > 0 || project.communityHighlights.length > 0 || project.nearbyPlaces.length > 0;
   const mapHref = preconMapHref(project);
 
-  // Project-wide facts. With home types, per-type values are in the home types table.
+  // Project-wide facts. Ownership / closing / sales stage sit in the header
+  // pills (assignment-style); per-type specs live in the home types table.
   const facts: PreconFactGroup[] = [
     {
       title: "Project",
       facts: [
         { label: "Developer", value: project.developer },
-        { label: "Sales stage", value: stage },
         { label: "Style", value: project.propertyStyle },
-        { label: "Ownership", value: project.ownershipType },
-        { label: "Closing", value: project.occupancy },
         { label: "Last updated", value: project.lastUpdated ? formatDate(project.lastUpdated) : null },
       ],
     },
@@ -171,6 +169,8 @@ export async function PreconDetail({ segment }: { segment: string }) {
     },
     {
       title: "Homes",
+      // Exact form values only — never invent a project-wide summary when
+      // home types already carry the per-type figures.
       facts: types.length
         ? []
         : [
@@ -286,34 +286,37 @@ export async function PreconDetail({ segment }: { segment: string }) {
         }
         lead={
           <header>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="min-w-0">
+                <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">{project.title}</h1>
+                <p className="mt-1 text-[14px] text-ink-muted">{address || "Location to be announced"}</p>
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Project">
+                  {project.ownershipType ? <HeaderPill>{project.ownershipType}</HeaderPill> : null}
+                  {project.occupancy ? <HeaderPill>Closing {project.occupancy}</HeaderPill> : null}
+                  {stage ? <HeaderPill strong>{stage}</HeaderPill> : null}
+                </ul>
+              </div>
+              <div className="sm:text-right">
                 <p className="text-[12px] text-ink-muted">Starting from</p>
                 <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">{price ?? "Price TBA"}</p>
+                {project.developer ? <p className="mt-0.5 text-[12px] text-ink-muted">by {project.developer}</p> : null}
               </div>
-              {stage ? (
-                <div className="text-left sm:text-right">
-                  <p className="text-[12px] text-ink-muted">Sales stage</p>
-                  <p className="text-[18px] font-semibold text-navy">{stage}</p>
-                  {project.developer ? <p className="text-[12px] text-ink-muted">by {project.developer}</p> : null}
-                </div>
-              ) : null}
             </div>
-            <h1 className="mt-1 text-[15px] font-medium text-ink">{project.title}</h1>
-            <p className="text-[13px] text-ink-muted">{address || "Location to be announced"}</p>
             {hasPricing ? <IncentiveHighlight items={allIncentives} href="#pricing" /> : null}
 
-            <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
-              <StatPill label="Bedrooms" value={project.bedroomRange} />
-              <StatPill label="Bathrooms" value={project.bathroomRange} />
-              <StatPill
-                label={unit === "sq ft" ? "Sq Ft" : unit}
-                value={project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null)}
-              />
-              <StatPill label="Garage" value={project.garageCount} />
-              <StatPill label="Closing" value={project.occupancy} />
-              <StatPill label="Ownership" value={project.ownershipType} />
-            </dl>
+            {/* When home types exist, beds/baths/size live on those rows as
+                entered — do not show a project-wide rollup here. */}
+            {types.length === 0 ? (
+              <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
+                <StatPill label="Bedrooms" value={project.bedroomRange} />
+                <StatPill label="Bathrooms" value={project.bathroomRange} />
+                <StatPill
+                  label={unit === "sq ft" ? "Sq Ft" : unit}
+                  value={project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null)}
+                />
+                <StatPill label="Garage" value={project.garageCount} />
+              </dl>
+            ) : null}
 
             <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
               <Link
@@ -361,6 +364,20 @@ function Arrow() {
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0">
       <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
     </svg>
+  );
+}
+
+function HeaderPill({ children, strong = false }: { children: ReactNode; strong?: boolean }) {
+  return (
+    <li
+      className={
+        strong
+          ? "rounded-full bg-navy px-3 py-1 text-[12px] font-semibold text-white"
+          : "rounded-full border border-line bg-surface-alt px-3 py-1 text-[12px] font-medium text-ink"
+      }
+    >
+      {children}
+    </li>
   );
 }
 

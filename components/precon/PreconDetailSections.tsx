@@ -22,10 +22,15 @@ import { formatPrice } from "@/lib/utils/format";
 const TH = "px-4 py-3 text-left text-caption font-semibold text-ink";
 const TD = "px-4 py-3 text-small text-ink-soft";
 
-/** "779990" → "$779,990"; text such as "$1.2M" or "Contact us" is kept as typed. */
+/**
+ * "779990" → "$779,990". Text already typed with currency, words, or notes
+ * ("From $779,990", "Contact us") is shown exactly as entered — never rounded
+ * or averaged.
+ */
 export function money(value: string): string {
-  const plain = value.replace(/[$,\s]/g, "");
-  return /^\d+(?:\.\d+)?$/.test(plain) ? formatPrice(Number(plain)) : value;
+  const trimmed = value.trim();
+  const plain = trimmed.replace(/[$,\s]/g, "");
+  return /^\d+(?:\.\d+)?$/.test(plain) ? formatPrice(Number(plain)) : trimmed;
 }
 
 /* -------------------------------------------------------------------------- */
