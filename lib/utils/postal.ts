@@ -68,3 +68,20 @@ export function looksLikePostal(input: string): boolean {
   const { codes, invalid } = parsePostalList(input);
   return codes.length > 0 && invalid.length === 0;
 }
+
+/**
+ * Pull the first Canadian postal / FSA out of free text (e.g. a Nominatim
+ * `display_name`). Used when a precon project has lat/lng or an address but
+ * no `postal_code` on the form.
+ */
+export function extractPostalFromText(input: string): string | null {
+  const matches = input.toUpperCase().match(
+    /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z](?:\s?\d[ABCEGHJ-NPRSTV-Z]\d)?\b/g,
+  );
+  if (!matches) return null;
+  for (const match of matches) {
+    const code = normalizePostal(match);
+    if (code) return code;
+  }
+  return null;
+}

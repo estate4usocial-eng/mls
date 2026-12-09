@@ -265,6 +265,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
           city={project.city}
           neighbourhood={project.neighbourhood}
           postalCode={project.postalCode}
+          address={project.address}
           latitude={project.latitude}
           longitude={project.longitude}
         />

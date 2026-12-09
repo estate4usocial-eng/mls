@@ -242,6 +242,7 @@ export default async function PropertyPage({
         city={property.community}
         neighbourhood={property.neighbourhood}
         postalCode={property.postalCode}
+        address={property.address}
         latitude={property.latitude}
         longitude={property.longitude}
       />
@@ -588,6 +589,7 @@ export default async function PropertyPage({
                         city={property.community}
                         neighbourhood={property.neighbourhood}
                         postalCode={property.postalCode}
+                        address={property.address}
                         latitude={property.latitude}
                         longitude={property.longitude}
                         gateSoldTrends={

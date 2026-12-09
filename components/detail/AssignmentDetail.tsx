@@ -229,6 +229,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
           city={listing.city || null}
           neighbourhood={project?.neighbourhood ?? null}
           postalCode={listing.postalCode || null}
+          address={[listing.addressLine1, listing.addressLine2].filter(Boolean).join(", ") || null}
           latitude={latitude}
           longitude={longitude}
         />

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY, formatPriceCompact, formatTorontoDateTime } from "./format";
 import { formatPhone, maskPhone, toE164 } from "./phone";
-import { formatPostal, looksLikePostal, normalizePostal, parsePostalList } from "./postal";
+import {
+  extractPostalFromText,
+  formatPostal,
+  looksLikePostal,
+  normalizePostal,
+  parsePostalList,
+} from "./postal";
 import {
   backendStatusGroup,
   listingStatusTabs,
@@ -53,6 +59,11 @@ describe("postal codes", () => {
     expect(looksLikePostal("L7A 3K9")).toBe(true);
     expect(looksLikePostal("123 Main St")).toBe(false);
     expect(formatPostal("L7A3K9")).toBe("L7A 3K9");
+  });
+  it("extracts a postal or FSA from a geocode label", () => {
+    expect(extractPostalFromText("Douro St, Stratford, Ontario N5A 1A1, Canada")).toBe("N5A1A1");
+    expect(extractPostalFromText("Somewhere near L7A, Ontario")).toBe("L7A");
+    expect(extractPostalFromText("No code here")).toBeNull();
   });
 });
 

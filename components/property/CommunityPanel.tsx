@@ -28,20 +28,18 @@ import {
 import { AmenitiesSection } from "@/components/property/Neighbourhood";
 import { TrendChart, TypeSplit } from "@/components/property/CommunityCharts";
 import { SalesListingsChart } from "@/components/market/InsightCharts";
-import {
-  REFERENCE_DISTRIBUTIONS,
-  REFERENCE_INSIGHT_METRICS,
-} from "@/lib/demo/neighbourhoodInsights";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import { Skeleton } from "@/components/ui/States";
 import { activityRows as buildActivityRows } from "@/lib/market/activity";
+import { resolveListingPostal } from "@/lib/precon/geocode";
 import { formatNumber, formatPrice } from "@/lib/utils/format";
+import { extractPostalFromText, normalizePostal } from "@/lib/utils/postal";
 
 /**
- * Community tab. Neighbourhood Insights matches HomeAtlasUI: 9 demographic
- * tiles + household income (and related) distribution chart. Census FSA data
- * is preferred; the reference demo profile fills gaps only after fetch settles.
+ * Community tab for every listing type (sale, rent, assignment, precon).
+ * Neighbourhood Insights use StatCan census by FSA — never a shared demo
+ * profile (that made every listing look identical when FSA was missing).
  * Fetches are split so sections paint independently with skeletons while loading.
  */
 
@@ -51,12 +49,16 @@ type CommunityArgs = {
   city: string | null;
   neighbourhood?: string | null;
   postalCode: string | null;
+  /** Street address — used to resolve FSA when postal code is missing. */
+  address?: string | null;
   latitude: number | null;
   longitude: number | null;
 };
 
-function fsaOf(postalCode: string | null): string {
-  return postalCode?.replace(/\s/g, "").slice(0, 3) ?? "";
+function fsaOf(postalCode: string | null | undefined): string {
+  if (!postalCode?.trim()) return "";
+  const normalized = normalizePostal(postalCode.trim()) ?? extractPostalFromText(postalCode);
+  return normalized ? normalized.slice(0, 3) : "";
 }
 
 function emptyAmenities(): AmenitiesByCategory {
@@ -99,12 +101,35 @@ function useCommunityTrends(city: string | null) {
   });
 }
 
-function useCommunityCensus(fsa: string) {
+function useCommunityCensus(fsa: string, enabled = true) {
   return useQuery({
     queryKey: ["property", "community", "census", fsa] as const,
     queryFn: () => (fsa ? getCensusProfile(fsa).catch(() => null) : Promise.resolve(null)),
+    enabled: enabled && Boolean(fsa),
     staleTime: STALE_MS,
   });
+}
+
+/** Prefer the listing postal; otherwise geocode address/city to an FSA. */
+function useResolvedFsa(
+  postalCode: string | null,
+  address: string | null | undefined,
+  city: string | null,
+) {
+  const direct = fsaOf(postalCode);
+  const needsLookup = !direct && Boolean((address ?? "").trim() || (city ?? "").trim());
+  const lookup = useQuery({
+    queryKey: ["property", "community", "resolve-fsa", postalCode ?? "", address ?? "", city ?? ""] as const,
+    queryFn: async () => fsaOf(await resolveListingPostal({ postalCode, address, city })),
+    enabled: needsLookup,
+    staleTime: STALE_MS,
+  });
+  if (direct) return { fsa: direct, loading: false };
+  if (!needsLookup) return { fsa: "", loading: false };
+  return {
+    fsa: lookup.data ?? "",
+    loading: isQueryLoading(lookup),
+  };
 }
 
 function useCommunityWp(city: string | null, neighbourhood?: string | null) {
@@ -181,6 +206,7 @@ export function CommunityPanel({
   city,
   neighbourhood,
   postalCode,
+  address,
   latitude,
   longitude,
   gateSoldTrends = false,
@@ -192,11 +218,11 @@ export function CommunityPanel({
     soldLocked: gateSoldTrends,
     status: gateSoldTrends ? "sold" : undefined,
   });
-  const fsa = fsaOf(postalCode);
+  const { fsa, loading: fsaLoading } = useResolvedFsa(postalCode, address, city);
 
   const statsQuery = useCommunityStats(city);
   const trendsQuery = useCommunityTrends(city);
-  const censusQuery = useCommunityCensus(fsa);
+  const censusQuery = useCommunityCensus(fsa, !fsaLoading);
   const wpQuery = useCommunityWp(city, neighbourhood);
   const amenitiesQuery = useCommunityAmenities(latitude, longitude);
   const soldTrendsQuery = useCommunitySoldTrends(city, neighbourhood);
@@ -205,7 +231,7 @@ export function CommunityPanel({
 
   const statsLoading = isQueryLoading(statsQuery);
   const trendsLoading = isQueryLoading(trendsQuery);
-  const censusLoading = isQueryLoading(censusQuery);
+  const censusLoading = fsaLoading || isQueryLoading(censusQuery);
   const wpLoading = isQueryLoading(wpQuery);
   const amenitiesLoading = isQueryLoading(amenitiesQuery);
   const soldTrendsLoading = isQueryLoading(soldTrendsQuery);
@@ -261,7 +287,7 @@ export function CommunityPanel({
     neighbourhood ||
     "this area";
 
-  const censusSettled = censusQuery.isFetched;
+  const censusSettled = !fsaLoading && (!fsa || censusQuery.isFetched);
   const { metrics, distributions, source } = censusLoading
     ? { metrics: [] as InsightMetric[], distributions: {}, source: "" }
     : insightsFromCensus(census, censusSettled);
@@ -456,16 +482,10 @@ function insightsFromCensus(
   distributions: Partial<Record<InsightCategory, InsightDistribution[]>>;
   source: string;
 } {
+  // Never invent a shared demo profile — that made every listing's Community
+  // tab look identical when the FSA census call was skipped or empty.
   if (!census) {
-    // Only fall back to the demo profile after the census request settles.
-    if (!settled) {
-      return { metrics: [], distributions: {}, source: "" };
-    }
-    return {
-      metrics: REFERENCE_INSIGHT_METRICS,
-      distributions: REFERENCE_DISTRIBUTIONS,
-      source: "Source: Statistics Canada — 2021 Census",
-    };
+    return { metrics: [], distributions: {}, source: settled ? "" : "" };
   }
 
   const metrics: InsightMetric[] = [
@@ -488,39 +508,17 @@ function insightsFromCensus(
       : null,
   ].filter((row): row is InsightMetric => row !== null);
 
-  const distributions: Partial<Record<InsightCategory, InsightDistribution[]>> = {
-    "Household Income":
-      census.incomeDistribution.length > 0
-        ? census.incomeDistribution
-        : REFERENCE_DISTRIBUTIONS["Household Income"],
-    Age:
-      census.ageDistribution.length > 0
-        ? census.ageDistribution
-        : REFERENCE_DISTRIBUTIONS.Age,
-    Education:
-      census.educationDistribution.length > 0
-        ? census.educationDistribution
-        : REFERENCE_DISTRIBUTIONS.Education,
-    Ethnicity:
-      census.ethnicityDistribution.length > 0
-        ? census.ethnicityDistribution
-        : REFERENCE_DISTRIBUTIONS.Ethnicity,
-    Language:
-      census.languageDistribution.length > 0
-        ? census.languageDistribution
-        : REFERENCE_DISTRIBUTIONS.Language,
-    Construction:
-      census.constructionDistribution.length > 0
-        ? census.constructionDistribution
-        : REFERENCE_DISTRIBUTIONS.Construction,
-    Occupation:
-      census.occupationDistribution.length > 0
-        ? census.occupationDistribution
-        : REFERENCE_DISTRIBUTIONS.Occupation,
-  };
+  const distributions: Partial<Record<InsightCategory, InsightDistribution[]>> = {};
+  if (census.incomeDistribution.length > 0) distributions["Household Income"] = census.incomeDistribution;
+  if (census.ageDistribution.length > 0) distributions.Age = census.ageDistribution;
+  if (census.educationDistribution.length > 0) distributions.Education = census.educationDistribution;
+  if (census.ethnicityDistribution.length > 0) distributions.Ethnicity = census.ethnicityDistribution;
+  if (census.languageDistribution.length > 0) distributions.Language = census.languageDistribution;
+  if (census.constructionDistribution.length > 0) distributions.Construction = census.constructionDistribution;
+  if (census.occupationDistribution.length > 0) distributions.Occupation = census.occupationDistribution;
 
   return {
-    metrics: metrics.length >= 6 ? metrics : REFERENCE_INSIGHT_METRICS,
+    metrics,
     distributions,
     source: census.disclaimer?.startsWith("Source:")
       ? census.disclaimer
