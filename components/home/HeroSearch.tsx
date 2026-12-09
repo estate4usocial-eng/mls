@@ -18,6 +18,7 @@ import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
 import { AiSearchBox, SparkleIcon } from "@/components/search/AiSearchBox";
 import { Button } from "@/components/ui/Button";
 import { SearchInput } from "@/components/ui/Field";
+import { Tabs, tabPanelProps } from "@/components/ui/Tabs";
 import {
   isHeroCountValue,
   isHeroIntentValue,
@@ -33,7 +34,8 @@ import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
 import { looksLikePostal, parsePostalList } from "@/lib/utils/postal";
 import { parseListingSearch } from "@/lib/utils/searchParams";
-import { cn } from "@/lib/utils/cn";
+
+const HERO_TABS_ID = "hero-search";
 
 const DEFAULT_TRY_PROMPTS = [
   "3 bed condo under $900K near a subway in Toronto",
@@ -176,57 +178,46 @@ export function HeroSearch({ content }: { content?: Record<string, unknown> } = 
   );
 
   return (
-    <div className="w-full max-w-[540px] rounded-surface bg-surface p-3.5 shadow-pop sm:p-6 lg:p-7">
-      <div
-        role="tablist"
-        aria-label="Search mode"
-        className="mb-3.5 grid grid-cols-2 gap-0.5 rounded-control bg-navy-tint p-0.5 ring-1 ring-navy/10 sm:mb-5"
-      >
-        {(
-          [
-            { value: "ai", label: "AI Search" },
-            { value: "filters", label: "Filters" },
-          ] as const
-        ).map((tab) => {
-          const active = mode === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setMode(tab.value)}
-              className={cn(
-                "flex h-8 items-center justify-center gap-1 rounded-control px-2 text-caption font-semibold transition-colors",
-                active
-                  ? "bg-navy text-white shadow-md"
-                  : "text-navy/75 hover:text-navy",
-              )}
-            >
-              {tab.value === "ai" && (
-                <SparkleIcon className={active ? "text-gold" : "text-gold-deep"} />
-              )}
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="w-full max-w-[540px] rounded-surface bg-surface p-4 shadow-pop sm:p-6 lg:p-7">
+      <Tabs
+        label="Search mode"
+        idBase={HERO_TABS_ID}
+        variant="segmented"
+        size="sm"
+        value={mode}
+        onChange={setMode}
+        className="mb-4 w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:text-[14px] sm:mb-5"
+        items={[
+          {
+            id: "ai",
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <SparkleIcon className={mode === "ai" ? "text-gold" : "text-gold-deep"} />
+                AI Search
+              </span>
+            ),
+          },
+          { id: "filters", label: "Filters" },
+        ]}
+      />
 
       {mode === "ai" ? (
-        <div role="tabpanel">
-          <div className="mb-3 sm:mb-4">
-            <p className="text-small font-semibold text-ink">Describe the home you want</p>
-            <p className="text-caption text-ink-muted">
-              Plain English works — we turn it into filters you can adjust
+        <div {...tabPanelProps(HERO_TABS_ID, "ai")} className="outline-none">
+          <header className="mb-3 sm:mb-4">
+            <h2 className="text-[1.05rem] font-semibold leading-snug text-ink sm:text-h3">
+              Describe the home you want
+            </h2>
+            <p className="mt-1 text-caption leading-relaxed text-ink-muted sm:text-small">
+              Plain English works — we turn it into filters you can adjust.
             </p>
-          </div>
+          </header>
           <AiSearchBox
             variant="hero"
             examples={tryPrompts.length > 0 ? tryPrompts : DEFAULT_TRY_PROMPTS}
           />
         </div>
       ) : (
-        <div role="tabpanel">
+        <div {...tabPanelProps(HERO_TABS_ID, "filters")} className="outline-none">
           <FilterSearch content={content} />
         </div>
       )}
@@ -339,14 +330,16 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="mb-4">
-        <p className="text-small font-semibold text-ink">Search homes</p>
-        <p className="text-caption text-ink-muted">{INTENT_HINT[transaction]}</p>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+      <header>
+        <h2 className="text-[1.05rem] font-semibold leading-snug text-ink sm:text-h3">Search homes</h2>
+        <p className="mt-1 text-caption leading-relaxed text-ink-muted sm:text-small">
+          {INTENT_HINT[transaction]}
+        </p>
+      </header>
 
       <SearchInput
-        size="lg"
+        size="md"
         label={
           isMlsTransaction(transaction)
             ? "Search by city, neighbourhood, postal code or MLS® number"
@@ -356,13 +349,12 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
         onValueChange={setQuery}
         placeholder={
           isMlsTransaction(transaction)
-            ? "City, neighbourhood, postal code (L7A) or MLS®"
-            : "City, neighbourhood, postal code or project name"
+            ? "City, neighbourhood, postal code or MLS®"
+            : "City, neighbourhood, postal code or project"
         }
-        className="mb-4"
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
         <HeroSelect label="Transaction type" value={intent} onChange={changeIntent}>
           {intents.map((item) => (
             <option key={item.value} value={item.value}>
@@ -406,27 +398,26 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
           ))}
         </HeroSelect>
 
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            rememberHeroSearch();
-            router.push(buildHref({ openFilters: true }));
-          }}
-          className={cn(
-            "h-11 justify-between rounded-control px-3.5 text-small font-normal",
-            // Keeps rows full when the transaction has no property-type step.
-            typeOptions.length === 0 && "col-span-2",
-          )}
-        >
-          More Filters
-          <Chevron />
-        </Button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              rememberHeroSearch();
+              router.push(buildHref({ openFilters: true }));
+            }}
+            className="flex h-11 w-full items-center rounded-control border border-line bg-surface px-3.5 pr-8 text-left text-control text-ink transition-colors hover:border-gold focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10"
+          >
+            More filters
+          </button>
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted">
+            <Chevron />
+          </span>
+        </div>
       </div>
 
-      <Button type="submit" variant="dark" size="lg" block>
-        Search Properties
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <Button type="submit" variant="primary" size="md" block className="text-[14px]">
+        Search properties
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
           <path
             d="M3.75 9H14.25M9 3.75L14.25 9L9 14.25"
             stroke="currentColor"
@@ -457,7 +448,7 @@ function HeroSelect({
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-full cursor-pointer appearance-none rounded-control border border-line bg-surface px-3.5 pr-8 text-small text-ink transition-colors hover:border-gold focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10"
+        className="h-11 w-full cursor-pointer appearance-none rounded-control border border-line bg-surface px-3.5 pr-8 text-control text-ink transition-colors hover:border-gold focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10"
       >
         {children}
       </select>
@@ -481,3 +472,4 @@ function Chevron() {
     </svg>
   );
 }
+

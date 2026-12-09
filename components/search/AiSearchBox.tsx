@@ -169,6 +169,11 @@ export function AiSearchBox({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!text.trim()) {
+      // Keep the CTA solid (not faded); empty submit just focuses the field.
+      document.getElementById(id)?.focus();
+      return;
+    }
     submit(text);
   }
 
@@ -178,9 +183,12 @@ export function AiSearchBox({
       : "Refine these results — e.g. “cheaper”, “add a garage”, “only Mississauga”"
     : variant === "panel"
       ? "e.g. 3 bed condo under $900K near a subway"
-      : "Describe your ideal home — e.g. “3 bed condo under $900K near a subway”";
+      : hero
+        ? "e.g. 3 bed condo under $900K near a subway"
+        : "Describe your ideal home — e.g. “3 bed condo under $900K near a subway”";
 
   const multiline = hero || variant === "panel";
+  const heroExamples = examples.slice(0, 3);
 
   return (
     <div className={cn("w-full min-w-0", className)}>
@@ -200,7 +208,7 @@ export function AiSearchBox({
 
       <form
         onSubmit={onSubmit}
-        className={cn("w-full min-w-0", collapsed && "hidden sm:block")}
+        className={cn("w-full min-w-0", collapsed && "hidden sm:block", hero && "space-y-3")}
         aria-busy={search.isPending}
       >
       <div className={cn("mb-1.5 flex items-center justify-between gap-2", hero && "sr-only")}>
@@ -218,57 +226,86 @@ export function AiSearchBox({
           </button>
         )}
       </div>
-      <div
-        className={cn(
-          "flex min-w-0 gap-2",
-          multiline ? "flex-col" : "flex-col sm:flex-row",
-        )}
-      >
-        {multiline ? (
+
+      {hero ? (
+        <div className="overflow-hidden rounded-control border border-line bg-surface-alt focus-within:border-navy/35 focus-within:ring-2 focus-within:ring-navy/10">
           <textarea
             id={id}
-            rows={variant === "panel" ? 6 : 3}
+            rows={3}
             maxLength={AI_QUERY_MAX_CHARS}
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
-              // Enter searches; Shift+Enter keeps a newline.
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                submit(text);
+                if (text.trim()) submit(text);
               }
             }}
             placeholder={placeholder}
-            className={cn(
-              "box-border w-full min-w-0 max-w-full resize-none rounded-control border border-line bg-surface text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10",
-              variant === "panel"
-                ? "min-h-[9.5rem] px-3.5 py-3 text-small leading-relaxed"
-                : "min-h-[4.75rem] px-3 py-2.5 text-small sm:min-h-[6rem] sm:px-4 sm:py-3 sm:text-body",
-            )}
+            className="box-border min-h-[5.5rem] w-full min-w-0 max-w-full resize-none border-0 bg-transparent px-3.5 py-3 text-small leading-relaxed text-ink placeholder:text-ink-subtle focus:outline-none sm:min-h-[6rem] sm:px-4"
           />
-        ) : (
-          <input
-            id={id}
-            type="search"
-            maxLength={AI_QUERY_MAX_CHARS}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={placeholder}
-            className="box-border h-11 w-full min-w-0 max-w-full flex-1 rounded-control border border-line bg-surface px-3.5 text-small text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10 [&::-webkit-search-cancel-button]:appearance-none"
-          />
-        )}
-        <Button
-          type="submit"
-          variant={hero ? "dark" : "primary"}
-          size={hero ? "lg" : "md"}
-          block={multiline}
-          disabled={!text.trim() || search.isPending}
-          className="w-full shrink-0"
+          <div className="border-t border-line/80 bg-surface p-2 sm:p-2.5">
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              block
+              disabled={search.isPending}
+              loading={search.isPending}
+              className="text-[14px]"
+            >
+              {search.isPending ? "Understanding your search…" : "Search with AI"}
+              {!search.isPending && <SparkleIcon className="text-gold" />}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "flex min-w-0 gap-2",
+            multiline ? "flex-col" : "flex-col sm:flex-row",
+          )}
         >
-          {search.isPending ? "Understanding your search…" : hero ? "Search with AI" : "Ask AI"}
-          {!search.isPending && <SparkleIcon />}
-        </Button>
-      </div>
+          {multiline ? (
+            <textarea
+              id={id}
+              rows={6}
+              maxLength={AI_QUERY_MAX_CHARS}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  submit(text);
+                }
+              }}
+              placeholder={placeholder}
+              className="box-border min-h-[9.5rem] w-full min-w-0 max-w-full resize-none rounded-control border border-line bg-surface px-3.5 py-3 text-small leading-relaxed text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10"
+            />
+          ) : (
+            <input
+              id={id}
+              type="search"
+              maxLength={AI_QUERY_MAX_CHARS}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={placeholder}
+              className="box-border h-11 w-full min-w-0 max-w-full flex-1 rounded-control border border-line bg-surface px-3.5 text-small text-ink placeholder:text-ink-subtle focus:border-navy/35 focus:outline-none focus:ring-2 focus:ring-navy/10 [&::-webkit-search-cancel-button]:appearance-none"
+            />
+          )}
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            block={multiline}
+            disabled={!text.trim() || search.isPending}
+            className="w-full shrink-0"
+          >
+            {search.isPending ? "Understanding your search…" : "Ask AI"}
+            {!search.isPending && <SparkleIcon className="text-gold" />}
+          </Button>
+        </div>
+      )}
 
       {canRefine && (
         <label className="mt-2 flex items-center gap-2 text-caption text-ink-muted">
@@ -288,25 +325,26 @@ export function AiSearchBox({
         </p>
       )}
 
-      {hero && examples.length > 0 && (
-        <div className="mt-3 sm:mt-4">
-          <p className="mb-1.5 text-eyebrow uppercase text-ink-muted sm:mb-2">Try</p>
-          <div className="flex flex-wrap gap-1.5 sm:gap-2">
-            {examples.map((example) => (
-              <button
-                key={example}
-                type="button"
-                disabled={search.isPending}
-                onClick={() => {
-                  setText(example);
-                  submit(example);
-                }}
-                className="max-w-full rounded-full border border-line px-2.5 py-1 text-left text-[11px] leading-snug text-ink transition-colors hover:border-gold hover:text-gold-deep disabled:opacity-50 sm:px-3 sm:py-1.5 sm:text-caption"
-              >
-                {example}
-              </button>
+      {hero && heroExamples.length > 0 && (
+        <div>
+          <p className="mb-2 text-caption text-ink-muted">Try an example</p>
+          <ul className="space-y-1.5">
+            {heroExamples.map((example) => (
+              <li key={example}>
+                <button
+                  type="button"
+                  disabled={search.isPending}
+                  onClick={() => {
+                    setText(example);
+                    submit(example);
+                  }}
+                  className="w-full rounded-control bg-navy-tint px-3 py-2 text-left text-caption leading-snug text-navy transition-colors hover:bg-navy/10 disabled:opacity-50 sm:text-small"
+                >
+                  {example}
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
       </form>

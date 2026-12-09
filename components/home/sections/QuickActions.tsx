@@ -17,14 +17,13 @@ import { listOf } from "@/lib/site/read";
  */
 const ACTIONS: Array<{
   label: string;
-  desc: string;
   href: string;
   Icon: ComponentType<{ className?: string }>;
 }> = [
-  { label: "Buy", desc: "Browse MLS® listings", href: "/listings?transaction_type=sale", Icon: IconBuy },
-  { label: "Rent", desc: "Find rental homes", href: "/listings?transaction_type=rent", Icon: IconRent },
-  { label: "Preconstruction", desc: "Invest early", href: "/listings?transaction_type=precon", Icon: IconPrecon },
-  { label: "Sell", desc: "List a home or get support", href: "/sell", Icon: IconSell },
+  { label: "Buy", href: "/listings?transaction_type=sale", Icon: IconBuy },
+  { label: "Rent", href: "/listings?transaction_type=rent", Icon: IconRent },
+  { label: "Preconstruction", href: "/listings?transaction_type=precon", Icon: IconPrecon },
+  { label: "Sell", href: "/sell", Icon: IconSell },
 ];
 
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {
@@ -35,15 +34,10 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
 };
 
 export function QuickActions({ content }: { content?: Record<string, unknown> }) {
-  const custom = listOf<{ icon?: string; label?: string; description?: string; href?: string }>(
-    content,
-    "items",
-    [],
-  );
+  const custom = listOf<{ icon?: string; label?: string; href?: string }>(content, "items", []);
   const actions = custom.length
     ? custom.map((item) => ({
         label: item.label || "Explore",
-        desc: item.description || "",
         href: item.href || "/listings?transaction_type=sale",
         Icon: ICONS[item.icon || "buy"] ?? IconBuy,
       }))
@@ -57,24 +51,16 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
             actions.length > 4 ? "lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"
           }`}
         >
-          {actions.map(({ label, desc, href, Icon }) => (
+          {actions.map(({ label, href, Icon }) => (
             <li key={label} className="min-w-0">
               <Link
                 href={href}
-                className="group flex h-full min-h-[9.5rem] flex-col items-start justify-between gap-5 rounded-control border border-transparent bg-surface p-5 shadow-card transition-all hover:border-gold/20 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40 sm:min-h-[11rem] sm:p-5 lg:min-h-[12rem] lg:p-6"
+                className="group flex h-full flex-col items-start justify-between gap-5 rounded-control border border-line bg-surface p-6 shadow-card transition-all hover:border-gold/30 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
               >
                 <Icon className="shrink-0 transition-transform group-hover:scale-110" />
-                <span className="flex w-full min-w-0 flex-col gap-1">
-                  <span className="block truncate text-small font-semibold text-ink sm:text-h3">
-                    {label}
-                  </span>
-                  <span className="block text-caption leading-snug text-ink-muted sm:text-small">
-                    {desc}
-                  </span>
-                  <span className="mt-1 flex items-center gap-1 text-caption font-medium text-ink group-hover:text-navy sm:text-small">
-                    Explore
-                    <IconArrowRight className="transition-transform group-hover:translate-x-0.5" />
-                  </span>
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="min-w-0 text-h3 font-semibold text-ink">{label}</span>
+                  <IconArrowRight className="text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-navy" />
                 </span>
               </Link>
             </li>
