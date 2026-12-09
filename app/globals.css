@@ -92,6 +92,11 @@
   --text-small: 0.8125rem;
   --text-small--line-height: 1.5;
 
+  /* Form controls — must stay ≥16px. iOS Safari zooms the page when a
+     focused input/textarea/select computes below that threshold. */
+  --text-control: 1rem;
+  --text-control--line-height: 1.5;
+
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.45;
 
@@ -285,6 +290,34 @@
   * {
     @apply border-border outline-ring/50;
   }
+}
+
+/* ==========================================================================
+   iOS Safari form zoom
+   --------------------------------------------------------------------------
+   Safari on iPhone auto-zooms the viewport when focusing an input, textarea,
+   or select whose computed font-size is under 16px. Our text-small / text-body
+   tokens are 13px / 15px, so every field triggered it.
+
+   Keep this rule unlayered so it wins over Tailwind utilities like text-small
+   that components still apply on controls. Non-text input types are excluded.
+   ========================================================================== */
+input:not(
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  [type="checkbox"],
+  [type="radio"],
+  [type="range"],
+  [type="file"],
+  [type="image"],
+  [type="hidden"],
+  [type="color"]
+),
+textarea,
+select {
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
 }
 
 /* ==========================================================================

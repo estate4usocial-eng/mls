@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 const CONTROL_BASE =
-  "w-full rounded-control border bg-surface text-small text-ink " +
+  "w-full rounded-control border bg-surface text-control text-ink " +
   "placeholder:text-ink-subtle transition-colors " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-subtle";
 
@@ -407,7 +407,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
         ref={inputRef}
-        className="h-full w-full bg-transparent text-small text-ink outline-none placeholder:text-ink-subtle"
+        className="h-full w-full bg-transparent text-control text-ink outline-none placeholder:text-ink-subtle"
         {...props}
       />
       {value && (

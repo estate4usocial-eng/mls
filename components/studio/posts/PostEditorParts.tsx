@@ -359,6 +359,6 @@ export function FieldRow({
 }
 
 export const inputClass =
-  "h-10 w-full rounded-lg border border-studio-input bg-white px-3 text-small text-studio-ink placeholder:text-studio-subtle";
+  "h-10 w-full rounded-lg border border-studio-input bg-white px-3 text-control text-studio-ink placeholder:text-studio-subtle";
 export const textareaClass =
-  "w-full rounded-lg border border-studio-input bg-white px-3 py-2 text-small text-studio-ink placeholder:text-studio-subtle";
+  "w-full rounded-lg border border-studio-input bg-white px-3 py-2 text-control text-studio-ink placeholder:text-studio-subtle";
