@@ -297,9 +297,9 @@ export async function PreconDetail({ segment }: { segment: string }) {
                 <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">{project.title}</h1>
                 <p className="mt-1 text-[14px] text-ink-muted">{address || "Location to be announced"}</p>
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label="Project">
+                  {stage ? <HeaderPill strong>{stage}</HeaderPill> : null}
                   {project.ownershipType ? <HeaderPill>{project.ownershipType}</HeaderPill> : null}
                   {project.occupancy ? <HeaderPill>Closing {project.occupancy}</HeaderPill> : null}
-                  {stage ? <HeaderPill strong>{stage}</HeaderPill> : null}
                 </ul>
               </div>
               <div className="sm:text-right">

@@ -276,7 +276,6 @@ function lotSize(value: string | null) {
 export function HomeTypesTable({ types, areaUnit }: { types: HomeCollection[]; areaUnit: string }) {
   if (types.length === 0) return null;
   const allRows: Array<{ label: string; value: (type: HomeCollection) => string | null; strong?: boolean }> = [
-    { label: "Home type", value: (t) => (t.homeType && t.homeType !== t.name ? t.homeType : null) },
     { label: "Starting price", value: (t) => (t.startingPrice ? money(t.startingPrice) : null), strong: true },
     { label: "Price notes", value: (t) => t.priceNotes },
     { label: "Bedrooms", value: (t) => t.bedrooms },
