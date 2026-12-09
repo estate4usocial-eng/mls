@@ -68,16 +68,16 @@ function IntroCard({ signedIn, onStart }: { signedIn: boolean; onStart: () => vo
         </div>
       }
     >
-      <ul className="grid gap-2 text-[13px] text-ink-soft sm:grid-cols-3">
-        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+      <ul className="grid min-w-0 gap-2 text-[13px] text-ink-soft sm:grid-cols-3">
+        <li className="min-w-0 rounded-control border border-line bg-surface-alt px-3 py-2.5">
           <span className="block text-[15px] font-semibold text-ink">Contract details</span>
           Project, builder, unit and key dates
         </li>
-        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+        <li className="min-w-0 rounded-control border border-line bg-surface-alt px-3 py-2.5">
           <span className="block text-[15px] font-semibold text-ink">Pricing</span>
           Asking price, deposit paid and assignment fee
         </li>
-        <li className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+        <li className="min-w-0 rounded-control border border-line bg-surface-alt px-3 py-2.5">
           <span className="block text-[15px] font-semibold text-ink">Photos and plans</span>
           Renderings, floor plans and declarations
         </li>

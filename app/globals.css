@@ -316,10 +316,28 @@ input:not(
 ),
 textarea,
 select {
+  box-sizing: border-box;
   font-family: inherit;
   font-size: var(--text-control);
   font-weight: 400;
   line-height: var(--text-control--line-height);
+  /* WebKit iOS gives selects/date fields a large intrinsic min-width; without
+     these they overflow flex/grid rows on iPhone even when desktop emulation
+     at the same viewport looks fine. */
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Date/time widgets are the worst offenders on iPhone Safari (/sell/list). */
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"],
+input[type="week"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* ==========================================================================

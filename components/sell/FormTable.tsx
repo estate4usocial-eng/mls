@@ -69,7 +69,7 @@ export function FormRow({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 sm:grid-cols-[11.5rem_minmax(0,1fr)]",
+        "grid min-w-0 max-w-full grid-cols-1 sm:grid-cols-[11.5rem_minmax(0,1fr)]",
         className,
       )}
     >
@@ -102,7 +102,7 @@ export function FormCells({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 divide-y divide-line",
+        "grid min-w-0 max-w-full grid-cols-1 divide-y divide-line",
         columns === 2 && "md:grid-cols-2 md:divide-x md:divide-y-0",
         columns === 3 && "md:grid-cols-3 md:divide-x md:divide-y-0",
         columns === 4 && "sm:grid-cols-2 xl:grid-cols-4 xl:divide-x xl:divide-y-0",

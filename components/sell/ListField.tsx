@@ -66,7 +66,7 @@ export function ListCard({
     <section
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
-      className="scroll-mt-28 rounded-surface border border-line bg-surface shadow-card"
+      className="min-w-0 max-w-full scroll-mt-28 overflow-x-clip rounded-surface border border-line bg-surface shadow-card"
     >
       <div className="flex items-start gap-3 rounded-t-surface border-b border-line bg-surface-alt px-4 py-3.5 sm:px-5">
         {step ? (
@@ -84,7 +84,9 @@ export function ListCard({
           {description && <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p>}
         </div>
       </div>
-      <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">{children}</div>
+      <div className="min-w-0 space-y-5 overflow-x-clip px-4 py-4 sm:px-5 sm:py-5">
+        {children}
+      </div>
       {footer}
     </section>
   );

@@ -131,7 +131,13 @@ export function FilterGroups({
                 className="grid grid-cols-1 gap-4 px-4 pb-5 pt-1 sm:grid-cols-2"
               >
                 {group.blocks.map((field) => (
-                  <div key={field} className={WIDE_FIELDS.has(field) ? "sm:col-span-2" : undefined}>
+                  <div
+                    key={field}
+                    className={cn(
+                      "min-w-0",
+                      WIDE_FIELDS.has(field) ? "sm:col-span-2" : undefined,
+                    )}
+                  >
                     {renderField(field)}
                   </div>
                 ))}

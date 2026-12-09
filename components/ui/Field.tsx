@@ -11,7 +11,9 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 const CONTROL_BASE =
-  "w-full rounded-control border bg-surface font-sans text-control font-normal text-ink " +
+  // min-w-0 / max-w-full: iOS Safari selects & date inputs have a large
+  // intrinsic width and will blow out flex/grid parents without this.
+  "box-border w-full min-w-0 max-w-full rounded-control border bg-surface font-sans text-control font-normal text-ink " +
   "placeholder:text-ink-subtle transition-colors " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-subtle";
 
@@ -52,7 +54,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("min-w-0 space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-small font-medium leading-snug text-ink">
         {label}
         {required && (
@@ -236,7 +238,7 @@ export const Select = forwardRef<
   Omit<ComponentPropsWithoutRef<"select">, "size"> & { size?: ControlSize }
 >(function Select({ className, size = "md", children, ...props }, ref) {
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0 max-w-full overflow-x-clip">
       <select
         ref={ref}
         className={cn(

@@ -84,7 +84,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <ListField
             label="Property type"
             htmlFor={controlProps("property_type", errors).id}
@@ -148,7 +148,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
             maxLength={255}
           />
         </ListField>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
           <ListField
             label="Unit / suite"
             htmlFor={controlProps("address_line_2", errors).id}
@@ -203,7 +203,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
         title="Size & rooms"
         description="Confirm the key attributes."
       >
-        <div className={`grid gap-3 sm:grid-cols-2 ${assignment ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        <div className={`grid min-w-0 gap-3 sm:grid-cols-2 ${assignment ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
           <ListField
             label="Interior size (sq ft)"
             htmlFor={controlProps("interior_area_sqft", errors).id}
@@ -284,7 +284,7 @@ export function DetailsStep({ form, errors, set }: StepProps) {
 
         {assignment && (
           <>
-            <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+            <div className="grid min-w-0 gap-3 border-t border-line pt-4 sm:grid-cols-3">
               {condo ? null : (
                 <ListField label="Garage" htmlFor={controlProps("garage", errors).id} error={errors.garage}>
                   <Input
@@ -349,7 +349,7 @@ function AssignmentFields({ form, errors, set }: StepProps) {
       title="Assignment contract"
       description="Pre-construction purchase details for review."
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <ListField
           label="Project name"
           htmlFor={controlProps("project_name", errors).id}
@@ -408,7 +408,7 @@ function AssignmentFields({ form, errors, set }: StepProps) {
         Deposit paid, assignment fee and signing amount appear on your public listing. The original price
         stays private.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <ListField
           label="Original price"
           htmlFor={controlProps("original_purchase_price", errors).id}
@@ -498,7 +498,7 @@ function HighlightsFields({ form, errors, set }: StepProps) {
       title="Incentives, amenities & features"
       description="Shown as lists on your assignment page. Leave a box empty if there is nothing to add."
     >
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
         {fields.map((field) => (
           <ListField
             key={field.key}

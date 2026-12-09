@@ -179,10 +179,10 @@ export function Modal({
 
         <div
           className={cn(
-            "min-h-0 flex-1",
+            "min-h-0 min-w-0 flex-1",
             size === "full"
               ? "flex flex-col overflow-hidden px-4 py-4 sm:px-6"
-              : "overflow-y-auto overscroll-contain px-6 py-5",
+              : "overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-5",
           )}
         >
           {children}
