@@ -78,11 +78,11 @@ export function PhoneInput({
   const selectHeight = size === "sm" ? "h-9" : "h-11";
 
   return (
-    <div className={cn("flex w-full min-w-0 max-w-full gap-2", className)}>
+    <div className={cn("flex min-w-0 gap-2", className)}>
       <label className="sr-only" htmlFor={`${inputId}-country`}>
         Country code
       </label>
-      <div className="relative w-[6.75rem] max-w-[42%] shrink-0 overflow-hidden">
+      <div className="relative shrink-0">
         <select
           id={`${inputId}-country`}
           value={country}
@@ -92,9 +92,7 @@ export function PhoneInput({
             report(event.target.value, national);
           }}
           className={cn(
-            // Fixed width + max-width: iOS Safari ignores width alone and grows
-            // with the selected option text, blowing out /sell/list rows.
-            "box-border w-full max-w-full cursor-pointer appearance-none rounded-control border border-line bg-surface pl-2.5 pr-7 font-sans text-control font-normal text-ink transition-colors",
+            "w-[6.75rem] cursor-pointer appearance-none rounded-control border border-line bg-surface pl-3 pr-7 font-sans text-control font-normal text-ink transition-colors",
             "hover:border-ink-subtle focus-visible:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/15 disabled:opacity-60",
             ariaInvalid && "border-danger",
             selectHeight,

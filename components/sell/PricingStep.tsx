@@ -18,7 +18,7 @@ export function PricingStep({ form, errors, set }: StepProps) {
         title="Pricing"
         description="Your asking price, availability and a short description."
       >
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <ListField
             label={rent ? "Monthly rent" : "Asking price"}
             htmlFor={controlProps("asking_price", errors).id}
@@ -84,7 +84,7 @@ export function PricingStep({ form, errors, set }: StepProps) {
             maxLength={255}
           />
         </ListField>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <ListField
             label="Email"
             htmlFor={controlProps("contact_email", errors).id}

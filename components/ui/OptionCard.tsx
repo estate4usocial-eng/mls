@@ -33,11 +33,11 @@ export function OptionCardGroup<T extends string>({
   className?: string;
 }) {
   return (
-    <fieldset className={cn("min-w-0 max-w-full", className)}>
+    <fieldset className={className}>
       <legend className="mb-1.5 block text-[14px] font-semibold leading-snug text-ink">{label}</legend>
       <div
         className={cn(
-          "grid min-w-0 gap-3",
+          "grid gap-3",
           columns === 2 && "sm:grid-cols-2",
           columns === 3 && "sm:grid-cols-3",
           columns === 4 && "sm:grid-cols-2 lg:grid-cols-4",
@@ -49,7 +49,7 @@ export function OptionCardGroup<T extends string>({
             <label
               key={option.value}
               className={cn(
-                "flex min-w-0 cursor-pointer items-start gap-3 rounded-control border px-3.5 py-3 transition-colors",
+                "flex cursor-pointer items-start gap-3 rounded-control border px-3.5 py-3 transition-colors",
                 "has-focus-visible:ring-2 has-focus-visible:ring-navy/15",
                 checked
                   ? "border-navy bg-navy-tint"

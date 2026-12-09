@@ -144,11 +144,8 @@ export function ListingWizardForm({
   if (done) return <ListingSuccess submission={done} />;
 
   return (
-    <div
-      ref={topRef}
-      className="grid w-full min-w-0 max-w-full scroll-mt-28 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"
-    >
-      <div className="min-w-0 max-w-full space-y-4 overflow-x-clip">
+    <div ref={topRef} className="grid w-full scroll-mt-28 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-4">
       <MobileProgress done={completed} total={sections.length} />
       {submission?.status === "needs_changes" && submission.review_note && (
         <div className="rounded-surface border border-gold bg-gold-soft px-4 py-3 text-small text-ink">

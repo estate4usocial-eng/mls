@@ -11,9 +11,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 const CONTROL_BASE =
-  // min-w-0 / max-w-full: iOS Safari selects & date inputs have a large
-  // intrinsic width and will blow out flex/grid parents without this.
-  "box-border w-full min-w-0 max-w-full rounded-control border bg-surface font-sans text-control font-normal text-ink " +
+  "w-full rounded-control border bg-surface font-sans text-control font-normal text-ink " +
   "placeholder:text-ink-subtle transition-colors " +
   "disabled:cursor-not-allowed disabled:bg-surface-alt disabled:text-ink-subtle";
 
@@ -54,7 +52,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("min-w-0 space-y-1.5", className)}>
+    <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-small font-medium leading-snug text-ink">
         {label}
         {required && (
@@ -78,17 +76,41 @@ export function Field({
   );
 }
 
+const DATE_INPUT_TYPES = new Set([
+  "date",
+  "datetime-local",
+  "month",
+  "time",
+  "week",
+]);
+
 export const Input = forwardRef<
   HTMLInputElement,
   Omit<ComponentPropsWithoutRef<"input">, "size"> & { size?: ControlSize }
->(function Input({ className, size = "md", ...props }, ref) {
-  return (
+>(function Input({ className, size = "md", type, ...props }, ref) {
+  const input = (
     <input
       ref={ref}
-      className={cn(CONTROL_BASE, CONTROL_STATE, controlSizeClass(size), className)}
+      type={type}
+      className={cn(
+        CONTROL_BASE,
+        CONTROL_STATE,
+        controlSizeClass(size),
+        // Date widgets need an explicit shrink hint; width:100% alone does not
+        // override their WebKit min-content size on iOS Safari.
+        type && DATE_INPUT_TYPES.has(type) && "min-w-0 max-w-full",
+        className,
+      )}
       {...props}
     />
   );
+
+  // Clip residual overflow from the native control so it cannot widen the page.
+  if (type && DATE_INPUT_TYPES.has(type)) {
+    return <div className="w-full min-w-0 max-w-full overflow-hidden">{input}</div>;
+  }
+
+  return input;
 });
 
 /**
@@ -238,7 +260,7 @@ export const Select = forwardRef<
   Omit<ComponentPropsWithoutRef<"select">, "size"> & { size?: ControlSize }
 >(function Select({ className, size = "md", children, ...props }, ref) {
   return (
-    <div className="relative w-full min-w-0 max-w-full overflow-x-clip">
+    <div className="relative">
       <select
         ref={ref}
         className={cn(

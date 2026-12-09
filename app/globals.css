@@ -316,28 +316,59 @@ input:not(
 ),
 textarea,
 select {
-  box-sizing: border-box;
   font-family: inherit;
   font-size: var(--text-control);
   font-weight: 400;
   line-height: var(--text-control--line-height);
-  /* WebKit iOS gives selects/date fields a large intrinsic min-width; without
-     these they overflow flex/grid rows on iPhone even when desktop emulation
-     at the same viewport looks fine. */
-  max-width: 100%;
-  min-width: 0;
 }
 
-/* Date/time widgets are the worst offenders on iPhone Safari (/sell/list). */
+/* ==========================================================================
+   iOS Safari date inputs
+   --------------------------------------------------------------------------
+   On iOS, WebKit paints date/time inputs as MenulistButton controls. After the
+   cascade it forces a locale-based min-width (widest date string at the field
+   font) and content-box sizing, so width:100% + padding overflows the card.
+
+   appearance: none opts out of that theme adjustment; the native picker still
+   opens on tap. Left-align the value because iOS defaults it to center.
+   ========================================================================== */
 input[type="date"],
 input[type="datetime-local"],
 input[type="month"],
 input[type="time"],
 input[type="week"] {
-  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  /* Flex + align-items: appearance:none drops the MenulistButton paint that
+     vertically centered the value; without this the text sits high/low. */
+  display: flex;
+  align-items: center;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  line-height: var(--text-control--line-height);
+}
+
+/* Desktop WebKit/Blink: segmented month/day/year edit. */
+input[type="date"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit,
+input[type="month"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit,
+input[type="week"]::-webkit-datetime-edit {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  height: 100%;
+  line-height: inherit;
+}
+
+/* iOS: one centered value box instead of segments — left-align and match height. */
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: auto 0;
+  line-height: inherit;
 }
 
 /* ==========================================================================

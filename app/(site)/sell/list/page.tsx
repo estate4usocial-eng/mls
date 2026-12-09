@@ -54,8 +54,8 @@ export default async function ListPropertyPage({
     <>
       <ListPropertyHero />
 
-      <section className="overflow-x-clip bg-surface pb-10 pt-5 sm:pb-12 sm:pt-6">
-        <div className="container-page min-w-0 max-w-full">
+      <section className="bg-surface pb-10 pt-5 sm:pb-12 sm:pt-6">
+        <div className="container-page">
           <HydrationBoundary state={dehydrate(client)}>
             <ListingWizard submissionId={submissionId} prefs={prefs} />
           </HydrationBoundary>
