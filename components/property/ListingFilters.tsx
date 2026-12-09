@@ -329,8 +329,9 @@ export function ListingFilters({
     : paramGet(params, "has_open_house")
       ? "openHouse"
       : "";
-  const eventsLabel =
-    EVENT_OPTIONS.find((option) => option.value === eventsValue)?.label ?? "Events";
+  const eventsLabel = eventsValue
+    ? (EVENT_OPTIONS.find((option) => option.value === eventsValue)?.label ?? "Any")
+    : "Any";
   const eventsActive = Boolean(eventsValue);
 
   return (
@@ -375,6 +376,7 @@ export function ListingFilters({
             <FilterChipMenu
               id="bar-transaction"
               label="Transaction type"
+              prefix="Type"
               display={transactionLabel}
               active
             >
@@ -410,7 +412,8 @@ export function ListingFilters({
             <FilterChipMenu
               id="bar-beds"
               label="Bedrooms"
-              display={bedsActive ? `${beds}+ beds` : "Beds"}
+              prefix="Beds"
+              display={bedsActive ? `${beds}+` : "Any"}
               active={bedsActive}
             >
               {(close) => (
@@ -444,7 +447,8 @@ export function ListingFilters({
             <FilterChipMenu
               id="bar-baths"
               label="Bathrooms"
-              display={bathsActive ? `${baths}+ baths` : "Baths"}
+              prefix="Baths"
+              display={bathsActive ? `${baths}+` : "Any"}
               active={bathsActive}
             >
               {(close) => (
@@ -479,6 +483,7 @@ export function ListingFilters({
               <FilterChipMenu
                 id="bar-events"
                 label="Events"
+                prefix="Events"
                 display={eventsLabel}
                 active={eventsActive}
               >
@@ -507,6 +512,7 @@ export function ListingFilters({
             <FilterChipMenu
               id="bar-sort"
               label="Sort listings"
+              prefix="Sort"
               display={sortLabel}
               active={sortActive}
             >

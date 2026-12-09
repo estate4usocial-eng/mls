@@ -27,12 +27,13 @@ export function PriceRangeChip({
   onChange: (next: { min: string | null; max: string | null }) => void;
 }) {
   const active = Boolean(min || max);
-  const display = priceChipLabel(min, max, priceLabel);
+  const display = active ? priceChipLabel(min, max, priceLabel) : "Any";
 
   return (
     <FilterChipMenu
       id={id}
       label={`${priceLabel} range`}
+      prefix={priceLabel}
       display={display}
       active={active}
       panelClassName="w-[min(20rem,calc(100vw-2rem))]"
@@ -85,7 +86,7 @@ function PriceRangePanel({
   return (
     <div className="flex max-h-80 flex-col">
       <div className="border-b border-line px-4 py-2.5">
-        <p className="text-caption font-semibold tracking-wide text-ink-muted uppercase">
+        <p className="text-small font-semibold tracking-wide text-ink-muted uppercase">
           {priceLabel}
         </p>
       </div>
@@ -123,7 +124,7 @@ function PriceRangePanel({
       </form>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5" role="listbox">
-        <p className="px-4 pb-1 pt-2 text-caption font-medium text-ink-muted">
+        <p className="px-4 pb-1 pt-2 text-small font-medium text-ink-muted">
           Quick picks
         </p>
         <FilterChipOption

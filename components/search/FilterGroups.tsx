@@ -91,7 +91,7 @@ export function FilterGroups({
             >
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
-                  <span className="text-small font-semibold text-ink">{group.title}</span>
+                  <span className="text-body font-semibold text-ink">{group.title}</span>
                   {group.summaries.length > 0 ? (
                     <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-caption font-medium text-white">
                       {group.summaries.length}
@@ -101,7 +101,7 @@ export function FilterGroups({
                     <span className="text-caption font-medium text-red-700">Check values</span>
                   ) : null}
                 </span>
-                <span className="mt-0.5 block truncate text-caption text-ink-muted">
+                <span className="mt-0.5 block truncate text-small text-ink-muted">
                   {group.summaries.length > 0
                     ? group.summaries.join(" · ")
                     : group.blocks.map((field) => FIELD_SHORT_LABELS[field]).join(", ")}

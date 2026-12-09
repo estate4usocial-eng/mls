@@ -12,6 +12,7 @@ export function FilterChipMenu({
   id,
   label,
   display,
+  prefix,
   active = false,
   align = "left",
   panelClassName,
@@ -20,6 +21,8 @@ export function FilterChipMenu({
   id: string;
   label: string;
   display: string;
+  /** Short category shown before the value (e.g. Beds · Any). */
+  prefix?: string;
   active?: boolean;
   align?: "left" | "right";
   panelClassName?: string;
@@ -49,7 +52,19 @@ export function FilterChipMenu({
               open && "border-navy/35 text-navy ring-2 ring-navy/10",
             )}
           >
-            <span className="max-w-[9.5rem] truncate sm:max-w-[12rem]">{display}</span>
+            <span className="max-w-[11rem] truncate sm:max-w-[14rem]">
+              {prefix ? (
+                <>
+                  <span className="font-medium text-ink-muted">{prefix}</span>
+                  <span className="mx-1 font-normal text-ink-subtle" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>{display}</span>
+                </>
+              ) : (
+                display
+              )}
+            </span>
             <Chevron open={open} />
           </button>
         )}
@@ -70,7 +85,7 @@ export function FilterMenuPanel({
   return (
     <div className="flex max-h-72 flex-col">
       <div className="border-b border-line px-4 py-2.5">
-        <p className="text-caption font-semibold tracking-wide text-ink-muted uppercase">
+        <p className="text-small font-semibold tracking-wide text-ink-muted uppercase">
           {title}
         </p>
       </div>

@@ -228,11 +228,11 @@ export function SideSheet({
 
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-0 sm:px-6 sm:pt-4">
           <div>
-            <h2 id={titleId} className="text-h3 text-ink">
+            <h2 id={titleId} className="text-h2 text-ink">
               {title}
             </h2>
             {description && (
-              <p id={descId} className="mt-1 text-caption text-ink-muted">
+              <p id={descId} className="mt-1 text-small text-ink-muted">
                 {description}
               </p>
             )}

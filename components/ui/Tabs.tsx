@@ -44,7 +44,7 @@ function tabClasses(variant: Variant, active: boolean, size: "sm" | "md") {
     case "pill":
       return cn(
         "rounded-full border font-medium transition-colors whitespace-nowrap",
-        size === "sm" ? "px-3 py-1.5 text-caption" : "px-4 py-2 text-caption",
+        size === "sm" ? "px-3 py-1.5 text-caption" : "px-4 py-2 text-small",
         active
           ? "border-navy bg-navy text-white"
           : "border-line text-ink-muted hover:border-navy hover:text-ink",

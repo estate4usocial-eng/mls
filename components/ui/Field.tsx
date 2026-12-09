@@ -53,7 +53,7 @@ export function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={htmlFor} className="block text-[14px] font-semibold leading-snug text-ink">
+      <label htmlFor={htmlFor} className="block text-small font-medium leading-snug text-ink">
         {label}
         {required && (
           <span className="ml-0.5 text-negative" aria-hidden="true">
@@ -443,7 +443,7 @@ export function ChipToggle({
       type="button"
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-3.5 py-1.5 text-caption font-medium transition-colors",
+        "rounded-full border px-3.5 py-1.5 text-small font-medium transition-colors",
         active
           ? "border-navy bg-navy text-white"
           : "border-line text-ink-muted hover:border-navy hover:text-ink",

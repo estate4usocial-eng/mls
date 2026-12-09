@@ -278,7 +278,12 @@ export function FilterPanel({
       >
         {HOME_TYPE_TO_UI[homeType] ?? homeType}
         {typeof count === "number" ? (
-          <span className={cn("ml-1", active ? "text-white/80" : "text-ink-muted")}>
+          <span
+            className={cn(
+              "ml-1 text-caption font-normal",
+              active ? "text-white/80" : "text-ink-muted",
+            )}
+          >
             ({formatNumber(count)})
           </span>
         ) : null}
@@ -338,7 +343,7 @@ export function FilterPanel({
           aria-labelledby={id("filters-tab-ai")}
           className="space-y-3"
         >
-          <p className="text-caption text-ink-muted">
+          <p className="text-small text-ink-muted">
             Describe what you want in plain English — we turn it into filters.
           </p>
           <AiSearchBox
@@ -360,10 +365,8 @@ export function FilterPanel({
           }}
         >
           {showSearch ? (
-            <section className="space-y-1.5">
-              <span className="block text-small font-medium text-ink">
-                Keyword search
-              </span>
+            <section className="space-y-3">
+              <h3 className="text-h3 text-ink">Keyword search</h3>
               <SearchInput
                 label="Search by address, city, postal code or MLS number"
                 value={draft.search}
@@ -375,77 +378,85 @@ export function FilterPanel({
             </section>
           ) : null}
 
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Transaction type" htmlFor={id("sheet-transaction")}>
-              <Select
-                id={id("sheet-transaction")}
-                value={draft.transaction}
-                onChange={(event) =>
-                  setDraftTransaction(event.target.value as ListingTransaction)
-                }
-              >
-                {TRANSACTION_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {withTabCount(option.label, option.value, draftMlsFacets)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+          <section className="space-y-3">
+            <h3 className="text-h3 text-ink">Basics</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Transaction type" htmlFor={id("sheet-transaction")}>
+                <Select
+                  id={id("sheet-transaction")}
+                  value={draft.transaction}
+                  onChange={(event) =>
+                    setDraftTransaction(event.target.value as ListingTransaction)
+                  }
+                >
+                  {TRANSACTION_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {withTabCount(option.label, option.value, draftMlsFacets)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
 
-            <Field label="Sort by" htmlFor={id("sheet-sort")}>
-              <Select
-                id={id("sheet-sort")}
-                value={draft.sort}
-                onChange={(event) =>
-                  setDraft((d) => ({ ...d, sort: event.target.value }))
-                }
-              >
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+              <Field label="Sort by" htmlFor={id("sheet-sort")}>
+                <Select
+                  id={id("sheet-sort")}
+                  value={draft.sort}
+                  onChange={(event) =>
+                    setDraft((d) => ({ ...d, sort: event.target.value }))
+                  }
+                >
+                  {sortOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
 
-            <PanelPriceField
-              id={id("sheet-price-min")}
-              label={`Min ${priceLabel}`}
-              placeholder="No min"
-              value={draft.priceMin}
-              options={priceOptions}
-              onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
-            />
-            <PanelPriceField
-              id={id("sheet-price-max")}
-              label={`Max ${priceLabel}`}
-              placeholder="No max"
-              value={draft.priceMax}
-              options={priceOptions}
-              onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
-            />
+              <PanelPriceField
+                id={id("sheet-price-min")}
+                label={`Min ${priceLabel}`}
+                placeholder="No min"
+                value={draft.priceMin}
+                options={priceOptions}
+                onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
+              />
+              <PanelPriceField
+                id={id("sheet-price-max")}
+                label={`Max ${priceLabel}`}
+                placeholder="No max"
+                value={draft.priceMax}
+                options={priceOptions}
+                onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
+              />
 
-            <CountSelect
-              id={id("sheet-beds")}
-              label="Bedrooms"
-              value={draft.beds}
-              options={schema.option_sets.bedrooms}
-              counts={mls ? (draftMlsFacets?.options.beds ?? null) : null}
-              onChange={(beds) => setDraft((d) => ({ ...d, beds }))}
-            />
-            <CountSelect
-              id={id("sheet-baths")}
-              label="Bathrooms"
-              value={draft.baths}
-              options={schema.option_sets.bathrooms}
-              counts={mls ? (draftMlsFacets?.options.baths ?? null) : null}
-              onChange={(baths) => setDraft((d) => ({ ...d, baths }))}
-            />
+              <CountSelect
+                id={id("sheet-beds")}
+                label="Bedrooms"
+                value={draft.beds}
+                options={schema.option_sets.bedrooms}
+                counts={mls ? (draftMlsFacets?.options.beds ?? null) : null}
+                onChange={(beds) => setDraft((d) => ({ ...d, beds }))}
+              />
+              <CountSelect
+                id={id("sheet-baths")}
+                label="Bathrooms"
+                value={draft.baths}
+                options={schema.option_sets.bathrooms}
+                counts={mls ? (draftMlsFacets?.options.baths ?? null) : null}
+                onChange={(baths) => setDraft((d) => ({ ...d, baths }))}
+              />
+            </div>
           </section>
 
           {propertyTypeApplicable ? (
             <section className="space-y-3 border-t border-line pt-5">
-              <h3 className="text-small font-semibold text-ink">Home type</h3>
+              <div>
+                <h3 className="text-h3 text-ink">Home type</h3>
+                <p className="mt-1 text-small text-ink-muted">
+                  Narrow results to the kinds of homes you want.
+                </p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <ChipToggle
                   active={draft.homeTypes.length === 0}
@@ -457,12 +468,12 @@ export function FilterPanel({
               </div>
               {mls ? (
                 <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
-                  <span className="text-caption text-ink-muted">Not homes:</span>
+                  <span className="text-small text-ink-muted">Not homes:</span>
                   {MLS_NON_HOME_TYPES.map(homeTypeChip)}
                 </div>
               ) : null}
               {mls && draft.homeTypes.length === 0 ? (
-                <p className="text-caption text-ink-muted">
+                <p className="text-small text-ink-muted">
                   Pick a home type for more filters: unit floor for condos, storeys for
                   houses, units for multiplexes, lot size for land. Shops, offices and
                   businesses show only when you pick Commercial.
@@ -473,10 +484,10 @@ export function FilterPanel({
 
           <section className="space-y-4 border-t border-line pt-5">
             <div>
-              <h3 className="text-small font-semibold text-ink">
+              <h3 className="text-h3 text-ink">
                 More details
               </h3>
-              <p className="mt-1 text-caption text-ink-muted">
+              <p className="mt-1 text-small text-ink-muted">
                 {dirty
                   ? "Edit freely, then tap Show homes."
                   : "Only filters that apply to your transaction and home type are shown."}
