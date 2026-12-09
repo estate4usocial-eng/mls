@@ -7,9 +7,19 @@ import { curatedPath, getCuratedPage } from "@/lib/seo/curatedPages";
 import type { ChromeDocument } from "@/lib/site/types";
 
 /** A few curated searches (scope #24) for the footer; the full set is on /site-map. */
-const POPULAR_SLUGS = ["power-of-sale", "detached-under-1m", "condos-under-500k", "luxury-homes", "open-houses", "condos-for-rent"];
+const POPULAR_SLUGS = [
+  "power-of-sale",
+  "detached-under-1m",
+  "condos-under-500k",
+  "luxury-homes",
+  "open-houses",
+  "condos-for-rent",
+];
 
-const COLUMNS: Array<{ heading: string; links: Array<{ label: string; href: string }> }> = [
+const COLUMNS: Array<{
+  heading: string;
+  links: Array<{ label: string; href: string }>;
+}> = [
   {
     heading: "Explore",
     links: [
@@ -81,13 +91,25 @@ const SOCIAL_LABELS: Record<string, string> = {
 };
 
 function withCompanyPages(
-  columns: Array<{ heading: string; links: Array<{ label: string; href: string }> }>,
+  columns: Array<{
+    heading: string;
+    links: Array<{ label: string; href: string }>;
+  }>,
 ) {
-  const known = new Set(columns.flatMap((column) => column.links.map((link) => link.href.split("?")[0])));
+  const known = new Set(
+    columns.flatMap((column) =>
+      column.links.map((link) => link.href.split("?")[0]),
+    ),
+  );
   const missing = COMPANY_PAGES.filter((link) => !known.has(link.href));
   if (missing.length === 0) return columns;
-  const next = columns.map((column) => ({ ...column, links: [...column.links] }));
-  const company = next.find((column) => column.heading.toLowerCase() === "company");
+  const next = columns.map((column) => ({
+    ...column,
+    links: [...column.links],
+  }));
+  const company = next.find(
+    (column) => column.heading.toLowerCase() === "company",
+  );
   if (company) {
     company.links = [...missing, ...company.links];
     return next;
@@ -103,11 +125,19 @@ export function Footer({
   contact?: ChromeDocument["contact"];
 }) {
   const agent = resolveCompanyContact(contact);
-  const columns = withCompanyPages(footer?.columns?.length ? footer.columns : COLUMNS);
+  const columns = withCompanyPages(
+    footer?.columns?.length ? footer.columns : COLUMNS,
+  );
   const socials = resolveSocials(footer?.socials).flatMap((item) => {
     const path = SOCIAL_PATHS[item.network];
     if (!path) return [];
-    return [{ label: SOCIAL_LABELS[item.network] || item.network, href: item.href, path }];
+    return [
+      {
+        label: SOCIAL_LABELS[item.network] || item.network,
+        href: item.href,
+        path,
+      },
+    ];
   });
   return (
     <footer className="bg-ink text-white">
@@ -146,10 +176,17 @@ export function Footer({
             <address className="mt-5 max-w-[320px] border-l-2 border-gold/60 pl-3.5 text-small not-italic leading-relaxed text-white/60 sm:mt-6">
               <p className="font-semibold text-white">
                 {agent.name}
-                {agent.title ? <span className="font-normal text-white/50">, {agent.title}</span> : null}
+                {agent.title ? (
+                  <span className="font-normal text-white/50">
+                    , {agent.title}
+                  </span>
+                ) : null}
               </p>
               {agent.email ? (
-                <a href={`mailto:${agent.email}`} className="break-all transition-colors hover:text-gold">
+                <a
+                  href={`mailto:${agent.email}`}
+                  className="break-all transition-colors hover:text-gold"
+                >
                   {agent.email}
                 </a>
               ) : null}
@@ -163,7 +200,7 @@ export function Footer({
                   height={412}
                   loading="lazy"
                   decoding="async"
-                  className="mt-4 h-20 w-auto max-w-[200px] object-contain object-left"
+                  className="mt-4 h-10 w-auto max-w-[200px] object-contain object-left"
                 />
               ) : null}
               {agent.brokerage ? (
@@ -212,8 +249,14 @@ export function Footer({
           </div>
 
           {columns.map((column) => (
-            <nav key={column.heading} aria-label={column.heading} className="min-w-0">
-              <h3 className="text-small font-semibold text-white">{column.heading}</h3>
+            <nav
+              key={column.heading}
+              aria-label={column.heading}
+              className="min-w-0"
+            >
+              <h3 className="text-small font-semibold text-white">
+                {column.heading}
+              </h3>
               <ul className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                 {column.links.map((link) => (
                   <li key={link.label}>
@@ -240,9 +283,9 @@ export function Footer({
             </Link>
           </p>
           <p className="max-w-2xl sm:text-right">
-            MLS®, REALTOR® and associated logos are trademarks of The Canadian Real
-            Estate Association. Listing data is provided for consumers&rsquo; personal,
-            non-commercial use.
+            MLS®, REALTOR® and associated logos are trademarks of The Canadian
+            Real Estate Association. Listing data is provided for
+            consumers&rsquo; personal, non-commercial use.
           </p>
         </div>
       </div>
