@@ -339,7 +339,7 @@ export function ListingFilters({
       <div className="flex items-center gap-2">
         <form
           onSubmit={submitSearch}
-          className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-control border border-line bg-surface pl-3.5 pr-1.5 shadow-card transition-colors focus-within:border-navy/35 focus-within:ring-2 focus-within:ring-navy/10 sm:h-13 sm:pl-4 sm:pr-2"
+          className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-control border border-line bg-surface pl-3.5 pr-1.5 shadow-card transition-colors focus-within:border-navy/35 focus-within:ring-navy/10 sm:h-13 sm:pl-4 sm:pr-2"
         >
           <SearchGlyph className="shrink-0 text-ink-muted" />
           <label htmlFor="listing-search-input" className="sr-only">

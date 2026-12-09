@@ -278,7 +278,7 @@ export function AiAssistant() {
                   <label htmlFor="assistant-question" className="sr-only">
                     Your question
                   </label>
-                  <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface-alt/80 p-1.5 shadow-inner transition focus-within:border-navy/35 focus-within:bg-surface focus-within:ring-2 focus-within:ring-navy/10">
+                  <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface-alt/80 p-1.5 shadow-inner transition focus-within:border-navy/35 focus-within:bg-surface focus-within:ring-navy/10">
                     <textarea
                       ref={inputRef}
                       id="assistant-question"

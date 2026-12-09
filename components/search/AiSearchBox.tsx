@@ -228,7 +228,7 @@ export function AiSearchBox({
       </div>
 
       {hero ? (
-        <div className="overflow-hidden rounded-control border border-line bg-surface-alt focus-within:border-navy/35 focus-within:ring-2 focus-within:ring-navy/10">
+        <div className="overflow-hidden rounded-control border border-line bg-surface-alt focus-within:border-navy/35 focus-within:ring-navy/10">
           <textarea
             id={id}
             rows={3}
