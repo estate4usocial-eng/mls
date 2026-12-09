@@ -186,7 +186,7 @@ export function HeroSearch({ content }: { content?: Record<string, unknown> } = 
         size="sm"
         value={mode}
         onChange={setMode}
-        className="mb-4 w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:text-[14px] sm:mb-5"
+        className="mb-4 w-full [&>button]:flex-1 [&>button]:justify-center sm:mb-5"
         items={[
           {
             id: "ai",
@@ -203,11 +203,9 @@ export function HeroSearch({ content }: { content?: Record<string, unknown> } = 
 
       {mode === "ai" ? (
         <div {...tabPanelProps(HERO_TABS_ID, "ai")} className="outline-none">
-          <header className="mb-3 sm:mb-4">
-            <h2 className="text-[1.05rem] font-semibold leading-snug text-ink sm:text-h3">
-              Describe the home you want
-            </h2>
-            <p className="mt-1 text-caption leading-relaxed text-ink-muted sm:text-small">
+          <header className="mb-4 space-y-1.5">
+            <h2 className="text-h3 text-ink">Describe the home you want</h2>
+            <p className="text-small leading-relaxed text-ink-muted">
               Plain English works — we turn it into filters you can adjust.
             </p>
           </header>
@@ -415,7 +413,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
         </div>
       </div>
 
-      <Button type="submit" variant="primary" size="md" block className="text-[14px]">
+      <Button type="submit" variant="primary" size="md" block>
         Search properties
         <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
           <path

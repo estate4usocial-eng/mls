@@ -52,16 +52,21 @@ export function HeroFrame({
       <div className="container-page flex items-center py-8 sm:min-h-150 sm:py-16 lg:min-h-180 lg:py-20">
         <div className="grid w-full items-center gap-7 sm:gap-10 lg:grid-cols-5 lg:gap-14">
           <div className="lg:col-span-2">
-            <Eyebrow>{textOf(content, "eyebrow", "GTA property intelligence")}</Eyebrow>
-            <h1 className="mt-3 text-[clamp(2.1rem,1.2rem+4.05vw,4.5rem)] font-semibold leading-[0.95] tracking-[-0.02em] text-white sm:mt-4">
+            <Eyebrow className="text-gold">
+              {textOf(content, "eyebrow", "GTA property intelligence")}
+            </Eyebrow>
+            <h1 className="mt-4 text-[clamp(2rem,1.15rem+3.6vw,4rem)] font-semibold leading-[1.08] tracking-[-0.02em] text-white sm:mt-5">
               {heading.map((line, index) => (
-                <span key={`${line}-${index}`}>
-                  {index > 0 && <br />}
-                  {index === accent ? <span className="font-normal text-gold">{line}</span> : line}
+                <span key={`${line}-${index}`} className="block">
+                  {index === accent ? (
+                    <span className="font-semibold text-gold">{line}</span>
+                  ) : (
+                    line
+                  )}
                 </span>
               ))}
             </h1>
-            <p className="mt-4 max-w-md text-body text-white/80 sm:mt-5">
+            <p className="mt-5 max-w-md text-body leading-relaxed text-white/90 sm:mt-6">
               {textOf(content, "description", DEFAULT_DESCRIPTION)}
             </p>
             {children}

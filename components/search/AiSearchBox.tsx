@@ -252,7 +252,6 @@ export function AiSearchBox({
               block
               disabled={search.isPending}
               loading={search.isPending}
-              className="text-[14px]"
             >
               {search.isPending ? "Understanding your search…" : "Search with AI"}
               {!search.isPending && <SparkleIcon className="text-gold" />}
@@ -327,7 +326,7 @@ export function AiSearchBox({
 
       {hero && heroExamples.length > 0 && (
         <div>
-          <p className="mb-2 text-caption text-ink-muted">Try an example</p>
+          <p className="mb-2 text-small text-ink-muted">Try an example</p>
           <ul className="space-y-1.5">
             {heroExamples.map((example) => (
               <li key={example}>
@@ -338,7 +337,7 @@ export function AiSearchBox({
                     setText(example);
                     submit(example);
                   }}
-                  className="w-full rounded-control border border-navy/10 bg-navy-tint px-3 py-2 text-left text-caption leading-snug text-navy transition-colors hover:border-navy/20 hover:bg-navy/10 disabled:opacity-50 sm:text-small"
+                  className="w-full rounded-control border border-navy/10 bg-navy-tint px-3 py-2 text-left text-small leading-snug text-navy transition-colors hover:border-navy/20 hover:bg-navy/10 disabled:opacity-50"
                 >
                   {example}
                 </button>

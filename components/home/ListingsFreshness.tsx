@@ -5,7 +5,7 @@ import { searchProperties } from "@/lib/api/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { formatNumber, formatTorontoDateTime } from "@/lib/utils/format";
 
-const LINE_CLASS = "mt-6 flex items-center gap-2 text-small text-white/75";
+const LINE_CLASS = "mt-5 flex items-center gap-2 text-small leading-relaxed text-white/80 sm:mt-6";
 
 /**
  * Hero "live listings · updated …" line — client fetch so Network shows JSON.
