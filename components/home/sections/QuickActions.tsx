@@ -53,7 +53,7 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
     <section aria-label="Quick actions" className="bg-surface py-6 sm:py-12 lg:py-16">
       <div className="container-page">
         <ul
-          className={`grid grid-cols-2 gap-2.5 sm:gap-4 lg:gap-5 ${
+          className={`grid grid-cols-2 gap-4 ${
             actions.length > 4 ? "lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"
           }`}
         >
@@ -61,19 +61,17 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
             <li key={label} className="min-w-0">
               <Link
                 href={href}
-                className="group flex h-full flex-row items-start gap-3 rounded-control border border-line bg-surface p-3 transition-all hover:border-gold/30 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40 sm:flex-col sm:gap-4 sm:p-5 lg:gap-5 lg:p-6"
+                className="group flex h-full min-h-[9.5rem] flex-col items-start justify-between gap-5 rounded-control border border-transparent bg-surface p-5 shadow-card transition-all hover:border-gold/20 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40 sm:min-h-[11rem] sm:p-5 lg:min-h-[12rem] lg:p-6"
               >
-                <Icon className="mt-0.5 shrink-0 transition-transform group-hover:scale-110 sm:mt-0" />
-                <span className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-0 sm:contents">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold leading-tight text-ink sm:text-h3 lg:text-h2">
-                      {label}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-muted sm:text-small">
-                      {desc}
-                    </span>
+                <Icon className="shrink-0 transition-transform group-hover:scale-110" />
+                <span className="flex w-full min-w-0 flex-col gap-1">
+                  <span className="block truncate text-small font-semibold text-ink sm:text-h3">
+                    {label}
                   </span>
-                  <span className="mt-1 flex items-center gap-1 text-[12px] font-medium text-ink group-hover:text-navy sm:mt-auto sm:text-small">
+                  <span className="block text-caption leading-snug text-ink-muted sm:text-small">
+                    {desc}
+                  </span>
+                  <span className="mt-1 flex items-center gap-1 text-caption font-medium text-ink group-hover:text-navy sm:text-small">
                     Explore
                     <IconArrowRight className="transition-transform group-hover:translate-x-0.5" />
                   </span>

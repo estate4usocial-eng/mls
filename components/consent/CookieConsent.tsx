@@ -98,25 +98,25 @@ export function CookieConsent({
     <div
       role="dialog"
       aria-label="Cookie choices"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface px-4 py-4 shadow-card sm:px-6"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface px-3 py-2.5 shadow-card sm:px-6 sm:py-3"
     >
-      <div className="container-page flex flex-col gap-3 pr-28 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-3xl text-small text-ink">
+      <div className="container-page flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="max-w-3xl text-caption leading-snug text-ink sm:text-small sm:leading-normal">
           We use essential cookies to run the site. Analytics and advertising tags load only if you
           allow them.
         </p>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 gap-1.5">
           <button
             type="button"
             onClick={() => choose("essential")}
-            className="rounded-control border border-line px-3 py-2 text-caption font-medium text-ink hover:border-navy"
+            className="rounded-control border border-line px-2.5 py-1.5 text-caption font-medium text-ink hover:border-navy"
           >
             Essential only
           </button>
           <button
             type="button"
             onClick={() => choose("accepted")}
-            className="rounded-control bg-navy px-3 py-2 text-caption font-medium text-white hover:bg-navy-deep"
+            className="rounded-control bg-navy px-2.5 py-1.5 text-caption font-medium text-white hover:bg-navy-deep"
           >
             Allow analytics
           </button>
