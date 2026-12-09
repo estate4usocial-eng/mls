@@ -45,7 +45,10 @@ export async function generateMetadata(): Promise<Metadata> {
       locale: "en_CA",
       title,
       description,
-      images: seo?.shareImageUrl ? [{ url: seo.shareImageUrl, alt: seo.shareImageAlt || title }] : undefined,
+      // Studio's share image wins; otherwise the HomeAtlas badge.
+      images: seo?.shareImageUrl
+        ? [{ url: seo.shareImageUrl, alt: seo.shareImageAlt || title }]
+        : [{ url: "/images/brand/homeatlas-share.png", width: 1200, height: 630, alt: "HomeAtlas" }],
     },
   };
 }
