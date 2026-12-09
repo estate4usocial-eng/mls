@@ -500,6 +500,26 @@ export function parseDocuments(
 }
 
 /**
+ * Chronological key for a deposit schedule row label ("On signing",
+ * "Balance to 5% · 30 days", "In 90 days"). Signing / offer first, then
+ * ascending day counts, then occupancy/closing, then anything else.
+ */
+export function depositScheduleSortKey(label: string): [number, number] {
+  const text = label.toLowerCase();
+  const days = text.match(/(\d+)\s*days?/);
+  if (days) return [1, Number(days[1])];
+  if (/\b(sign(ing)?|with offer|on offer|upon offer|immediate)\b/.test(text)) return [0, 0];
+  if (/\b(occupancy|closing|possession|completion|final)\b/.test(text)) return [3, 0];
+  return [2, 0];
+}
+
+export function compareDepositScheduleLabels(a: string, b: string): number {
+  const [ag, av] = depositScheduleSortKey(a);
+  const [bg, bv] = depositScheduleSortKey(b);
+  return ag - bg || av - bv || a.localeCompare(b);
+}
+
+/**
  * Incentives / key features grouped by home type for the public page.
  * Identical lists on every type show once; project-wide items not repeated on
  * a type come first under "All homes".

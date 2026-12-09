@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groupByHomeType, parseDepositPlans, parseHomeCollections } from "@/lib/precon/parse";
+import {
+  compareDepositScheduleLabels,
+  groupByHomeType,
+  parseDepositPlans,
+  parseHomeCollections,
+} from "@/lib/precon/parse";
 
 const TYPES = JSON.stringify([
   {
@@ -47,5 +52,22 @@ describe("per-type home records on the public page", () => {
   it("keeps deposit timing", () => {
     const [plan] = parseDepositPlans('[{"title":"All","installments":[{"milestone":"Balance to 5%","timing":"30 days","percentage":"2.5"}]}]');
     expect(plan.installments[0]).toEqual({ milestone: "Balance to 5%", timing: "30 days", amount: null, percentage: "2.5%" });
+  });
+
+  it("orders deposit rows signing first, then ascending days", () => {
+    const labels = [
+      "Balance to 10% · 90 days",
+      "On occupancy",
+      "With signing",
+      "In 30 days",
+      "Balance to 5% · 60 days",
+    ];
+    expect([...labels].sort(compareDepositScheduleLabels)).toEqual([
+      "With signing",
+      "In 30 days",
+      "Balance to 5% · 60 days",
+      "Balance to 10% · 90 days",
+      "On occupancy",
+    ]);
   });
 });

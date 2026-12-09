@@ -316,11 +316,6 @@ export async function PreconDetail({ segment }: { segment: string }) {
             </dl>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
-              {(homeTypeNames.length ? homeTypeNames : project.propertyTypes).slice(0, 4).map((type) => (
-                <span key={type} className="inline-flex items-center gap-2 rounded-xl bg-surface-alt px-3.5 py-2.5 text-[14px] sm:px-4">
-                  <span className="font-semibold text-ink">{type}</span>
-                </span>
-              ))}
               <Link
                 href="/listings?transaction_type=precon"
                 className="inline-flex max-w-full items-center gap-2 rounded-xl bg-gold px-3.5 py-2.5 text-[13px] font-bold text-navy hover:bg-gold-deep sm:px-5"

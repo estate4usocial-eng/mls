@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionCard } from "@/components/ui/SectionCard";
-import { splitHighlight, type DepositPlan, type HomeCollection, type NearbyPlace } from "@/lib/precon/parse";
+import {
+  compareDepositScheduleLabels,
+  splitHighlight,
+  type DepositPlan,
+  type HomeCollection,
+  type NearbyPlace,
+} from "@/lib/precon/parse";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
 
@@ -27,8 +33,8 @@ export function money(value: string): string {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Plans with amounts become one table: rows are milestones (in order of first
- * appearance), columns are plans — "With offer · 30 days · 60 days…" across
+ * Plans with amounts become one table: rows are milestones (signing first,
+ * then 30 / 60 / 90 days ascending), columns are plans — across
  * "30' / 38' / 45' detached". Text-only steps (the `deposit_structure`
  * fallback) are listed as numbered steps instead.
  */
@@ -46,6 +52,7 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
       if (!milestones.some((m) => m.toLowerCase() === label.toLowerCase())) milestones.push(label);
     }
   }
+  milestones.sort(compareDepositScheduleLabels);
   const cell = (plan: DepositPlan, milestone: string) => {
     const step = plan.installments.find((s) => rowOf(s).toLowerCase() === milestone.toLowerCase());
     if (!step) return null;
@@ -95,12 +102,16 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
         </div>
       ) : (
         <ol className="space-y-2">
-          {plans.flatMap((plan) => plan.installments).map((step, index) => (
-            <li key={`${step.milestone}-${index}`} className="flex items-start gap-3 rounded-control border border-line px-4 py-3">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-navy text-caption font-semibold text-white">{index + 1}</span>
-              <span className="text-small text-ink">{rowOf(step)}</span>
-            </li>
-          ))}
+          {plans
+            .flatMap((plan) => plan.installments)
+            .map((step) => rowOf(step))
+            .sort(compareDepositScheduleLabels)
+            .map((label, index) => (
+              <li key={`${label}-${index}`} className="flex items-start gap-3 rounded-control border border-line px-4 py-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-navy text-caption font-semibold text-white">{index + 1}</span>
+                <span className="text-small text-ink">{label}</span>
+              </li>
+            ))}
         </ol>
       )}
       {total ? <p className={cn("text-caption text-ink-muted", structured ? "border-t border-line px-5 py-3 sm:px-6" : "mt-3")}>Prices and deposit structures are subject to change without prior notice.</p> : null}
