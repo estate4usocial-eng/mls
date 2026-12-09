@@ -12,7 +12,6 @@ import {
   CheckSection,
   ClosingCta,
   DepositSchedule,
-  EnquiryBand,
   HomeTypesTable,
   IncentiveHighlight,
   type SiteContact,
@@ -205,7 +204,6 @@ export async function PreconDetail({ segment }: { segment: string }) {
           ) : null}
           <PreconFacts groups={facts} />
           <CheckSection id="features" title="Key features" groups={featureGroups} />
-          <EnquiryBand contact={contact} title={project.title} hasDocuments={hasDocuments} />
         </div>
       ),
     },

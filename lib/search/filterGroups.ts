@@ -193,6 +193,8 @@ export interface FilterSummaryValues {
   sqftMax?: Num;
   lotSizeMin?: Num;
   lotSizeMax?: Num;
+  /** Precon: the lot filter is frontage in feet, not area. */
+  lotFrontage?: boolean;
   garages?: Num;
   floorsMin?: Num;
   floorsMax?: Num;
@@ -240,7 +242,9 @@ export function summarizeFilterField(
     case "sqft":
       return rangeSummary(v.sqftMin, v.sqftMax, grouped, " sq ft");
     case "land":
-      return withPrefix("Lot ", rangeSummary(v.lotSizeMin, v.lotSizeMax, grouped, " sq ft"));
+      return v.lotFrontage
+        ? withPrefix("Lot frontage ", rangeSummary(v.lotSizeMin, v.lotSizeMax, grouped, " ft"))
+        : withPrefix("Lot ", rangeSummary(v.lotSizeMin, v.lotSizeMax, grouped, " sq ft"));
     case "garages":
       return toNum(v.garages) !== null ? `${toNum(v.garages)}+ garages` : null;
     case "storeys":

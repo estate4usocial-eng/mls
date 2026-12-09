@@ -808,11 +808,13 @@ function FilterFields({
         return (
           <fieldset>
             <legend className="text-small font-medium text-ink">
-              Lot size (sq ft)
+              {/* Projects state lots as frontage ("36' lots"); the backend
+                  matches precon lot filters against frontage in feet. */}
+              {transaction === "precon" ? "Lot frontage (ft)" : "Lot size (sq ft)"}
             </legend>
             <div className="mt-1.5 grid grid-cols-2 gap-3">
               <NumericInput
-                aria-label="Minimum lot size"
+                aria-label={transaction === "precon" ? "Minimum lot frontage" : "Minimum lot size"}
                 min={0}
                 max={10_000_000}
                 placeholder={rangePlaceholder("No min", ranges?.lotSize?.min)}
@@ -822,7 +824,7 @@ function FilterFields({
                 }
               />
               <NumericInput
-                aria-label="Maximum lot size"
+                aria-label={transaction === "precon" ? "Maximum lot frontage" : "Maximum lot size"}
                 min={0}
                 max={10_000_000}
                 placeholder={rangePlaceholder("No max", ranges?.lotSize?.max)}
@@ -1308,6 +1310,7 @@ function FilterFields({
     sqftMax: draft.sqftMax,
     lotSizeMin: draft.lotSizeMin,
     lotSizeMax: draft.lotSizeMax,
+    lotFrontage: transaction === "precon",
     garages: draft.garages,
     floorsMin: draft.floors,
     floorsMax: draft.floorsMax,

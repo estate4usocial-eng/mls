@@ -197,40 +197,6 @@ export interface SiteContact {
 
 const telHref = (display: string) => `tel:${display.replace(/[^\d+]/g, "")}`;
 
-export function EnquiryBand({ contact, title, hasDocuments }: { contact: SiteContact | null; title: string; hasDocuments: boolean }) {
-  const phone = contact?.phones?.[0];
-  const email = contact?.email;
-  return (
-    <section aria-labelledby="enquiry-heading" className="rounded-surface bg-navy px-5 py-6 text-white sm:px-7">
-      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        <div className="max-w-xl">
-          <h2 id="enquiry-heading" className="text-h3 text-white">
-            Interested in this property?
-          </h2>
-          <p className="mt-1 text-small text-white/75">Get current availability, floor plans, pricing and project details from our team.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {hasDocuments ? (
-            <CtaLink href="#documents" variant="gold">
-              Get floor plans &amp; pricing
-            </CtaLink>
-          ) : null}
-          {phone ? (
-            <CtaLink href={telHref(phone.display)} variant="outline">
-              Call {phone.display}
-            </CtaLink>
-          ) : null}
-          {email ? (
-            <CtaLink href={`mailto:${email}?subject=${encodeURIComponent(`Project enquiry: ${title}`)}`} variant="outline">
-              Email us
-            </CtaLink>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function ClosingCta({ contact }: { contact: SiteContact | null }) {
   const phone = contact?.phones?.[0];
   return (

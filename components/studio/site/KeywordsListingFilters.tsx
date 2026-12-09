@@ -611,14 +611,14 @@ export function KeywordsListingFilters({
         return (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextControl
-              label="Min lot size (sq ft)"
+              label={transaction === "precon" ? "Min lot frontage (ft)" : "Min lot size (sq ft)"}
               value={query.lotSizeMin != null ? String(query.lotSizeMin) : ""}
               max={9}
               error={errors[`${errorPrefix}.lotSizeMin`]}
               onChange={(value) => onChange({ lotSizeMin: positiveOrUndefined(value) })}
             />
             <TextControl
-              label="Max lot size (sq ft)"
+              label={transaction === "precon" ? "Max lot frontage (ft)" : "Max lot size (sq ft)"}
               value={query.lotSizeMax != null ? String(query.lotSizeMax) : ""}
               max={9}
               error={errors[`${errorPrefix}.lotSizeMax`]}
@@ -797,6 +797,7 @@ export function KeywordsListingFilters({
     event: eventValue,
     lotSizeMin: query.lotSizeMin,
     lotSizeMax: query.lotSizeMax,
+    lotFrontage: transaction === "precon",
     neighbourhood: query.neighbourhood,
     developerName: query.developerName,
     builderName: query.builderName,

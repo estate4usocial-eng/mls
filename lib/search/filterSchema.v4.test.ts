@@ -48,11 +48,14 @@ describe("visibleFieldsFor (v4)", () => {
     expect(v.has("keywords")).toBe(true);
   });
 
-  it("precon detached + condo is the intersection (no lot size / stories)", () => {
+  it("precon detached + condo is the intersection (no lot frontage / stories)", () => {
     const v = visibleFieldsFor(S, "precon", ["detached", "condo"]);
     expect(v.has("land")).toBe(false);
     expect(v.has("storeys")).toBe(false);
-    expect(v.has("garages")).toBe(false);
+    // Both home type cards ask for garage and parking.
+    expect(v.has("garages")).toBe(true);
+    expect(v.has("has_parking")).toBe(true);
+    expect(v.has("has_locker")).toBe(false);
   });
 
   it("assignment condo: fees + parking + locker, no stories", () => {
@@ -121,19 +124,19 @@ describe("toBackendParams (v4)", () => {
           garages_min: "1",
           neighbourhood: "Leslieville",
           builder_name: "X",
-          has_parking: "1",
+          has_locker: "1",
           status: "Sold",
         }),
       ),
     );
     expect(p.home_type).toEqual(["detached", "condo"]);
     expect(p.neighbourhood).toBe("Leslieville");
+    expect(p.garages_min).toBe(1);
     for (const key of [
       "lot_size_min",
       "stories_min",
-      "garages_min",
       "builder_name",
-      "has_parking",
+      "has_locker",
       "status",
       "status_group",
     ]) {
