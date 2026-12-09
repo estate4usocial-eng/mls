@@ -193,6 +193,14 @@ describe("parsePreconMeta / parseDocuments", () => {
     expect(fields.location).toBe("VMC, Vaughan, ON");
     expect(fields.depositTotal).toBe("20%");
     expect(fields.incentives).toEqual([]);
+    expect(fields.keyFeatures).toEqual([]);
+  });
+
+  it("reads project-wide key features from meta", () => {
+    const fields = parsePreconMeta(
+      toMeta({ key_features: "Modern architecture|Premium finishes|Open concept" }),
+    );
+    expect(fields.keyFeatures).toEqual(["Modern architecture", "Premium finishes", "Open concept"]);
   });
 
   it("uses column low + *_max high the way the Studio overview form stores ranges", () => {

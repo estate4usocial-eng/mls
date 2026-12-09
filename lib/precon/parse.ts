@@ -403,6 +403,8 @@ export interface PreconMetaFields {
   location: string | null;
   depositTotal: string | null;
   incentives: string[];
+  /** Project-wide key features (Studio section 06 “All home types”). */
+  keyFeatures: string[];
   amenities: string[];
   depositPlans: DepositPlan[];
   communityHighlights: string[];
@@ -476,6 +478,7 @@ export function parsePreconMeta(
     depositTotal:
       depositTotal && /^\d+(?:\.\d+)?$/.test(depositTotal) ? `${depositTotal}%` : depositTotal,
     incentives: splitList(meta.incentives, "|"),
+    keyFeatures: splitList(meta.key_features, "|"),
     amenities: splitList(meta.amenities, "|"),
     depositPlans: parseDepositPlans(meta.deposit_plans_json, meta.deposit_structure),
     communityHighlights: parseStringList(meta.community_highlights_json),

@@ -46,6 +46,10 @@ describe("per-type home records on the public page", () => {
       { heading: "All home types", items: ["Free upgrades"] },
     ]);
     expect(groupByHomeType([], types, (t) => t.keyFeatures)).toEqual([{ heading: "Urban Towns", items: ["9' ceilings"] }]);
+    expect(groupByHomeType(["9' ceilings", "Quartz counters"], types, (t) => t.keyFeatures)).toEqual([
+      { heading: "All homes", items: ["Quartz counters"] },
+      { heading: "Urban Towns", items: ["9' ceilings"] },
+    ]);
     expect(groupByHomeType(["A"], [], (t) => t.incentives)).toEqual([{ items: ["A"] }]);
   });
 

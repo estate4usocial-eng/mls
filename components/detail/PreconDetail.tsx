@@ -116,10 +116,12 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const hasLocation = project.latitude !== null && project.longitude !== null;
   const sizeLabel = project.areaRange ? `${project.areaRange} ${unit}` : project.area ? formatSqft(project.area) : null;
   const incentiveGroups = groupByHomeType(project.incentives, types, (type) => type.incentives);
+  // Project-wide “All key features” + per-type lists; empty groups are dropped
+  // so the Key features block is omitted when nothing was filled in.
   const featureGroups = [
     { heading: "Interior", items: project.interiorFeatures },
     { heading: "Exterior", items: project.exteriorFeatures },
-    ...(types.some((type) => type.keyFeatures.length > 0) ? groupByHomeType([], types, (type) => type.keyFeatures) : []),
+    ...groupByHomeType(project.keyFeatures, types, (type) => type.keyFeatures),
   ];
   const homeTypeNames = types.map((type) => type.name).filter(Boolean);
   const address =

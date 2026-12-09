@@ -726,7 +726,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   };
 
   /** A "|"-separated meta list edited one item per line. */
-  const linesField = (key: "incentives" | "amenities", label: string, hint: string, placeholder?: string) => (
+  const linesField = (
+    key: "incentives" | "key_features" | "amenities",
+    label: string,
+    hint: string,
+    placeholder?: string,
+  ) => (
     <Field label={label} htmlFor={fid(key)} hint={hint} error={errors[key]}>
       <Textarea
         id={fid(key)}
@@ -1060,7 +1065,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         </CardSection>
 
         {/* 06 Key features ------------------------------------------------- */}
-        <CardSection id="features" number={6} title="Key features" description="Enter the key selling points separately for each home type.">
+        <CardSection
+          id="features"
+          number={6}
+          title="Key features"
+          description="Enter the key selling points separately for each home type, or once for the whole project."
+        >
           <PerTypeLists
             records={form.homeTypes}
             field="key_features"
@@ -1068,6 +1078,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             placeholder={"Modern architecture\nOpen-concept layouts\nPremium finishes"}
             onChange={(homeTypes) => set("homeTypes", homeTypes)}
           />
+          {linesField(
+            "key_features",
+            "All home types — key features",
+            "Features for the whole project. One per line. Left blank, this block stays off the public page.",
+            "Modern architecture\nOpen-concept layouts\nPremium finishes",
+          )}
         </CardSection>
 
         {/* 07 Location highlights ------------------------------------------ */}

@@ -76,6 +76,7 @@ export const PRECON_META_FIELDS = [
   { key: "price_display", label: "Price shown to visitors", hint: "e.g. From $699,900" },
   { key: "deposit_structure", label: "Deposit structure", hint: "Steps separated with ; e.g. $10K on signing;$10K in 30 days", multiline: true },
   { key: "incentives", label: "Incentives", hint: "Separated with | e.g. $10,000 décor credit|Free assignment", multiline: true },
+  { key: "key_features", label: "Key features", hint: "Separated with | e.g. Modern architecture|Premium finishes", multiline: true },
   { key: "amenities", label: "Amenities", hint: "Separated with | e.g. Parks nearby|Minutes to GO", multiline: true },
   { key: "seo_title", label: "SEO title", hint: "Browser tab and search result title" },
 ] as const;
