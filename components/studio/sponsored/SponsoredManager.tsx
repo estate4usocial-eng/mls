@@ -10,6 +10,7 @@ import {
   mapSponsoredRows,
   type AgentSuggestion,
   type BrokerageSuggestion,
+  type SponsoredPropertyClass,
   type SponsoredSettings,
   type SponsoredSort,
   type SponsoredStudioBody,
@@ -24,6 +25,12 @@ const TRANSACTIONS: Array<{ value: SponsoredTransaction; label: string }> = [
   { value: "sale", label: "For sale" },
   { value: "rent", label: "For rent" },
   { value: "any", label: "Both" },
+];
+
+const PROPERTY_CLASSES: Array<{ value: SponsoredPropertyClass; label: string }> = [
+  { value: "any", label: "Any type" },
+  { value: "residential", label: "Residential" },
+  { value: "commercial", label: "Commercial" },
 ];
 
 const SORTS: Array<{ value: SponsoredSort; label: string }> = [
@@ -46,6 +53,7 @@ function sameSettings(a: SponsoredSettings, b: SponsoredSettings) {
       s.excluded_mls_numbers,
       s.cities,
       s.transaction,
+      s.property_class,
       s.sort,
     ]);
   return pick(a) === pick(b);
@@ -53,9 +61,9 @@ function sameSettings(a: SponsoredSettings, b: SponsoredSettings) {
 
 /**
  * Studio → Sponsored listings. The team chooses MLS® listings by brokerage,
- * agent or MLS® number (any of them matches), narrows by sale/rent and city,
- * hides single listings, and pins listings to lead. The preview shows what
- * the public page and homepage rail will show.
+ * agent or MLS® number (any of them matches), narrows by sale/rent, residential
+ * vs commercial and city, hides single listings, and pins listings to lead.
+ * The preview shows what the public page and homepage rail will show.
  */
 export function SponsoredManager({ initial, loadError }: { initial: SponsoredStudioBody | null; loadError: string | null }) {
   const feedback = useStudioFeedback();
@@ -66,10 +74,16 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
     excluded_mls_numbers: [],
     cities: [],
     transaction: "sale",
+    property_class: "any",
     sort: "newest",
   };
-  const [saved, setSaved] = useState<SponsoredSettings>(initial?.settings ?? empty);
-  const [draft, setDraft] = useState<SponsoredSettings>(initial?.settings ?? empty);
+  const withDefaults = (settings: SponsoredSettings | undefined): SponsoredSettings => ({
+    ...empty,
+    ...settings,
+    property_class: settings?.property_class ?? "any",
+  });
+  const [saved, setSaved] = useState<SponsoredSettings>(withDefaults(initial?.settings));
+  const [draft, setDraft] = useState<SponsoredSettings>(withDefaults(initial?.settings));
   const [mlsText, setMlsText] = useState(toLines(initial?.settings.mls_numbers ?? []));
   const [hiddenText, setHiddenText] = useState(toLines(initial?.settings.excluded_mls_numbers ?? []));
   const [preview, setPreview] = useState(initial?.preview ?? null);
@@ -90,10 +104,11 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
         body: current,
         fallback: "Could not save sponsored listings.",
       });
-      setSaved(body.settings);
-      setDraft(body.settings);
-      setMlsText(toLines(body.settings.mls_numbers));
-      setHiddenText(toLines(body.settings.excluded_mls_numbers));
+      const next = withDefaults(body.settings);
+      setSaved(next);
+      setDraft(next);
+      setMlsText(toLines(next.mls_numbers));
+      setHiddenText(toLines(next.excluded_mls_numbers));
       setPreview(body.preview);
       feedback.toast("Sponsored listings saved.");
     } catch (caught) {
@@ -213,6 +228,12 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
                 options={TRANSACTIONS}
                 value={draft.transaction}
                 onChange={(value) => set("transaction", value)}
+              />
+              <ChoiceRow
+                label="Property type"
+                options={PROPERTY_CLASSES}
+                value={draft.property_class}
+                onChange={(value) => set("property_class", value)}
               />
               <ChoiceRow label="Order" options={SORTS} value={draft.sort} onChange={(value) => set("sort", value)} />
               <CityInput cities={draft.cities} onChange={(cities) => set("cities", cities)} />

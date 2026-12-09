@@ -54,6 +54,7 @@ export async function getSponsoredListings(
 /* ---------------------------------------------------------------- Studio */
 
 export type SponsoredTransaction = "sale" | "rent" | "any";
+export type SponsoredPropertyClass = "any" | "residential" | "commercial";
 export type SponsoredSort = "newest" | "price_desc" | "price_asc";
 
 export interface SponsoredAgent {
@@ -68,6 +69,8 @@ export interface SponsoredSettings {
   excluded_mls_numbers: string[];
   cities: string[];
   transaction: SponsoredTransaction;
+  /** Narrow to homes only, commercial only, or both. */
+  property_class: SponsoredPropertyClass;
   sort: SponsoredSort;
   updated_at?: string | null;
 }
