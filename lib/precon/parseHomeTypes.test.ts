@@ -54,16 +54,18 @@ describe("per-type home records on the public page", () => {
     expect(plan.installments[0]).toEqual({ milestone: "Balance to 5%", timing: "30 days", amount: null, percentage: "2.5%" });
   });
 
-  it("orders deposit rows signing first, then ascending days", () => {
+  it("orders deposit rows signing, then firming, then ascending days", () => {
     const labels = [
       "Balance to 10% · 90 days",
       "On occupancy",
+      "Balance to 2.5% on firming",
       "With signing",
       "In 30 days",
       "Balance to 5% · 60 days",
     ];
     expect([...labels].sort(compareDepositScheduleLabels)).toEqual([
       "With signing",
+      "Balance to 2.5% on firming",
       "In 30 days",
       "Balance to 5% · 60 days",
       "Balance to 10% · 90 days",

@@ -264,7 +264,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
         <CommunityPanel
           city={project.city}
           neighbourhood={project.neighbourhood}
-          postalCode={null}
+          postalCode={project.postalCode}
           latitude={project.latitude}
           longitude={project.longitude}
         />
@@ -304,7 +304,6 @@ export async function PreconDetail({ segment }: { segment: string }) {
               <div className="sm:text-right">
                 <p className="text-[12px] text-ink-muted">Starting from</p>
                 <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">{price ?? "Price TBA"}</p>
-                {project.developer ? <p className="mt-0.5 text-[12px] text-ink-muted">by {project.developer}</p> : null}
               </div>
             </div>
             {hasIncentives ? <IncentiveHighlight items={allIncentives} href="#incentives" /> : null}

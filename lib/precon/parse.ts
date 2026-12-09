@@ -500,17 +500,20 @@ export function parseDocuments(
 }
 
 /**
- * Chronological key for a deposit schedule row label ("On signing",
- * "Balance to 5% · 30 days", "In 90 days"). Signing / offer first, then
- * ascending day counts, then occupancy/closing, then anything else.
+ * Chronological key for a deposit schedule row label. Order:
+ * signing / offer → firming / "balance to …" (no day count) → ascending
+ * day counts → other → occupancy / closing.
  */
 export function depositScheduleSortKey(label: string): [number, number] {
   const text = label.toLowerCase();
   const days = text.match(/(\d+)\s*days?/);
-  if (days) return [1, Number(days[1])];
+  // Day-tied rows keep their day order even when the label starts with "Balance to".
+  if (days) return [2, Number(days[1])];
   if (/\b(sign(ing)?|with offer|on offer|upon offer|immediate)\b/.test(text)) return [0, 0];
-  if (/\b(occupancy|closing|possession|completion|final)\b/.test(text)) return [3, 0];
-  return [2, 0];
+  // "Balance to 2.5% on firming" sits just under On Signing.
+  if (/\b(firming|balance\s+to)\b/.test(text)) return [1, 0];
+  if (/\b(occupancy|closing|possession|completion|final)\b/.test(text)) return [4, 0];
+  return [3, 0];
 }
 
 export function compareDepositScheduleLabels(a: string, b: string): number {
