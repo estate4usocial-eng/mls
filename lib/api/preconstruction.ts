@@ -10,6 +10,7 @@
  */
 
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
+import { PRECON_TAG, preconTag } from "@/lib/precon/cache";
 import { toNumber } from "@/lib/utils/format";
 import {
   getOverviewHtml,
@@ -197,6 +198,7 @@ export async function getPreconDeals(
     results?: BackendPrecon[];
   }>(`${MLS}/precon-properties/deals/`, {
     revalidate: personalized ? 60 : 300,
+    tags: [PRECON_TAG],
     ...rest,
     params: {
       ...toPreconDealsApiParams(history, { limit, fill }),
@@ -258,6 +260,7 @@ export async function getPreconProjects(
     cities?: string[];
   }>(`${MLS}/precon-properties/`, {
     revalidate: personalized ? 60 : 300,
+    tags: [PRECON_TAG],
     ...rest,
     params: { ...dealsParams, ...rest.params },
   });
@@ -283,7 +286,7 @@ export async function getSimilarPrecon(
 ): Promise<PreconProject[]> {
   const rows = await apiFetch<BackendPrecon[]>(
     `${MLS}/precon-properties/${id}/recommendations/`,
-    { revalidate: 300, ...options, params: { limit: 4 } },
+    { revalidate: 300, tags: [PRECON_TAG, preconTag(id)], ...options, params: { limit: 4 } },
   );
   return Array.isArray(rows) ? rows.map(mapPrecon) : [];
 }
@@ -364,9 +367,14 @@ export async function getPreconProject(
   id: number | string,
   options: RequestOptions = {},
 ): Promise<PreconProjectDetail> {
+  const { tags: extraTags, ...rest } = options;
   const raw = await apiFetch<BackendPreconDetail>(
     `${MLS}/precon-properties/${encodeURIComponent(String(id))}/`,
-    { revalidate: 300, ...options },
+    {
+      revalidate: 300,
+      ...rest,
+      tags: [PRECON_TAG, preconTag(id), ...(extraTags ?? [])],
+    },
   );
   return mapPreconDetail(raw);
 }

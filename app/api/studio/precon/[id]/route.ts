@@ -25,7 +25,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   try {
     const project = await updateStudioPrecon(session.token, id, body);
-    revalidatePreconPages();
+    revalidatePreconPages(id);
     return NextResponse.json({ project });
   } catch (error) {
     return errorResponse(error, "Could not save the project.");
@@ -41,7 +41,7 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   try {
     await deleteStudioPrecon(session.token, id);
-    revalidatePreconPages();
+    revalidatePreconPages(id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return errorResponse(error, "Could not delete the project.");
