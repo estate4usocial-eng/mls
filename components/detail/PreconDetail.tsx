@@ -308,19 +308,15 @@ export async function PreconDetail({ segment }: { segment: string }) {
             </div>
             {hasIncentives ? <IncentiveHighlight items={allIncentives} href="#incentives" /> : null}
 
-            {/* When home types exist, beds/baths/size live on those rows as
-                entered — do not show a project-wide rollup here. */}
-            {types.length === 0 ? (
-              <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
-                <StatPill label="Bedrooms" value={project.bedroomRange} />
-                <StatPill label="Bathrooms" value={project.bathroomRange} />
-                <StatPill
-                  label={unit === "sq ft" ? "Sq Ft" : unit}
-                  value={project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null)}
-                />
-                <StatPill label="Garage" value={project.garageCount} />
-              </dl>
-            ) : null}
+            <dl className="mt-4 flex flex-wrap gap-2 sm:gap-3">
+              <StatPill label="Bedrooms" value={project.bedroomRange} />
+              <StatPill label="Bathrooms" value={project.bathroomRange} />
+              <StatPill
+                label={unit === "sq ft" ? "Sq Ft" : unit}
+                value={project.areaRange ?? (project.area ? Math.round(project.area).toLocaleString("en-CA") : null)}
+              />
+              <StatPill label="Garage" value={project.garageCount} />
+            </dl>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
               <Link
