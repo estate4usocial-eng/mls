@@ -66,9 +66,9 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
   const withMedia = items.some((item) => item.imageUrl);
 
   return (
-    <section className="bg-surface py-10 sm:py-14 lg:py-16">
+    <section className="bg-surface py-5 sm:py-6 lg:py-6">
       <div className="container-page">
-        <div className="mb-10 text-center sm:mb-12">
+        <div className="mb-5 text-center sm:mb-6">
           <Eyebrow>{textOf(content, "eyebrow", "Your real estate network")}</Eyebrow>
           <h2 className="mt-3 text-display text-ink">
             {headingLines(textOf(content, "title", "Trusted Connections for\nYour Journey")).map((line, index) => (

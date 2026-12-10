@@ -45,8 +45,8 @@ export function NeighbourAlerts({ content }: { content?: Record<string, unknown>
   );
 
   return (
-    <section className="bg-surface py-10 sm:py-14 lg:py-16">
-      <div className="container-page grid items-center gap-10 lg:grid-cols-2">
+    <section className="bg-surface py-5 sm:py-6 lg:py-6">
+      <div className="container-page grid items-center gap-8 lg:grid-cols-2 lg:gap-10">
         <div>
           <Eyebrow>{textOf(content, "eyebrow", "For renters & neighbours")}</Eyebrow>
           <h2 className="mt-3 text-display text-ink">

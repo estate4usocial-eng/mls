@@ -44,7 +44,7 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
     : ACTIONS;
 
   return (
-    <section aria-label="Quick actions" className="bg-surface py-6 sm:py-12 lg:py-16">
+    <section aria-label="Quick actions" className="bg-surface py-4 sm:py-5 lg:py-6">
       <div className="container-page">
         <ul
           className={`grid grid-cols-2 gap-4 ${

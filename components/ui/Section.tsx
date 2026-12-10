@@ -31,13 +31,13 @@ export function Section({
     dark: "bg-ink text-white",
   };
 
-  // Vertical rhythm tracks the type scale: with headings ~25% smaller on
-  // phones, desktop section padding leaves the page feeling sparse.
+  // Adjacent same-tone rails stack top+bottom padding, so keep each side
+  // modest — especially on large screens where the old scale felt empty.
   return (
-    <section className={cn("py-10 sm:py-14 lg:py-16", tones[tone], className)}>
+    <section className={cn("py-5 sm:py-6 lg:py-6", tones[tone], className)}>
       <div className="container-page">
         {(eyebrow || title || action) && (
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-4 sm:mb-5">
             <div>
               {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
               {title && (

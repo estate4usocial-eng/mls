@@ -147,10 +147,10 @@ export function AlertsCta({ content }: { content?: Record<string, unknown> }) {
   return (
     <section
       id="smart-alerts"
-      className="scroll-mt-24 bg-navy py-12 sm:py-14 lg:py-16 lg:scroll-mt-28"
+      className="scroll-mt-24 bg-navy py-8 sm:py-10 lg:py-10 lg:scroll-mt-28"
     >
       <div className="container-page">
-        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12 xl:gap-16">
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-10">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/65">
               {textOf(content, "eyebrow", "Stay ahead of the market")}

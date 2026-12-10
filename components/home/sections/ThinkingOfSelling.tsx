@@ -94,7 +94,7 @@ const PROMISES = ["No obligation", "Free to list", "Reviewed by our team"];
 export function ThinkingOfSelling({ content }: { content?: Record<string, unknown> }) {
   const image = textOf(content, "imageUrl", sellingImage);
   return (
-    <section className="bg-surface py-10 sm:py-14 lg:py-16">
+    <section className="bg-surface py-5 sm:py-6 lg:py-6">
       <div className="container-page">
         <div className="relative grid overflow-hidden rounded-surface bg-ink lg:min-h-[26rem] lg:grid-cols-[1.1fr_1fr]">
           <div

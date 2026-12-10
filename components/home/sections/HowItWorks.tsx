@@ -13,8 +13,8 @@ export function HowItWorks({ content }: { content?: Record<string, unknown> }) {
     howItWorksSteps.map((step) => ({ title: step.title, description: step.desc })),
   );
   return (
-    <section className="bg-ink py-10 sm:py-14 lg:py-16">
-      <div className="container-page grid items-center gap-12 lg:grid-cols-2">
+    <section className="bg-ink py-5 sm:py-6 lg:py-6">
+      <div className="container-page grid items-center gap-8 lg:grid-cols-2 lg:gap-10">
         <div>
           <Eyebrow>{textOf(content, "eyebrow", "Simple & fast")}</Eyebrow>
           <h2 className="mt-3 text-display text-white">{textOf(content, "title", "How it works")}</h2>

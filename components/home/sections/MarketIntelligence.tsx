@@ -57,7 +57,7 @@ export function MarketIntelligence({ content }: { content?: Record<string, unkno
 
   return (
     <Section tone="alt">
-      <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-4 flex flex-col gap-4 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-xl">
           <Eyebrow>{textOf(content, "eyebrow", "Know before you move")}</Eyebrow>
           <h2 className="mt-2 text-display text-ink">

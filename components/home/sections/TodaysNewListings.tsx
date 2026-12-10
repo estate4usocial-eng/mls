@@ -38,9 +38,9 @@ export function TodaysNewListings({ content }: { content?: Record<string, unknow
   });
 
   return (
-    <section className="bg-surface py-10 sm:py-14 lg:py-16">
+    <section className="bg-surface py-5 sm:py-6 lg:py-6">
       <div className="container-page">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4 sm:mb-5">
           <div>
             <p className="flex items-center gap-2 text-eyebrow uppercase text-gold">
               <span

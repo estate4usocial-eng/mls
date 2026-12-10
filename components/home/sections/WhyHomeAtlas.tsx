@@ -11,9 +11,9 @@ export function WhyHomeAtlas({ content }: { content?: Record<string, unknown> })
     advantages.map((item) => ({ title: item.title, description: item.desc, icon: item.icon })),
   );
   return (
-    <section className="border-t border-line bg-surface-alt py-10 sm:py-14 lg:py-16">
+    <section className="border-t border-line bg-surface-alt py-5 sm:py-6 lg:py-6">
       <div className="container-page">
-        <div className="mb-10 text-center sm:mb-12">
+        <div className="mb-5 text-center sm:mb-6">
           <Eyebrow>{textOf(content, "eyebrow", "Our advantage")}</Eyebrow>
           <h2 className="mt-3 text-display text-ink">{textOf(content, "title", "Why Choose HomeAtlas")}</h2>
         </div>
