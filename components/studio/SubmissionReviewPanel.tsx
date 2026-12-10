@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton, type StudioButtonVariant } from "@/components/studio/StudioButton";
+import { SubmissionDeleteControl } from "@/components/studio/assignments/SubmissionDeleteControl";
 import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
 import { Banner } from "@/components/studio/ui/Banner";
 import { StatusBadge } from "@/components/studio/ui/Badge";
@@ -141,6 +142,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
 
       {submission.purpose === "assignment" && <PreconLink submission={submission} />}
       {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
+      <SubmissionDeleteControl submission={submission} />
     </div>
   );
 }

@@ -8,8 +8,8 @@ import {
   compareText,
 } from "@/components/studio/StudioListControls";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
-import { StudioRowMenu } from "@/components/studio/StudioRowMenu";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
+import { AssignmentRowActions } from "@/components/studio/assignments/AssignmentRowActions";
 import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
 import { Banner } from "@/components/studio/ui/Banner";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
@@ -301,15 +301,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                         ) : null}
                       </td>
                       <td className="relative z-[1] px-4 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <StudioLinkButton href={`/studio/assignments/${item.id}`} variant="secondary" size="sm">
-                            Review
-                          </StudioLinkButton>
-                          <StudioRowMenu
-                            label={`Actions for ${item.title}`}
-                            actions={[{ type: "link", label: "Review", href: `/studio/assignments/${item.id}` }]}
-                          />
-                        </div>
+                        <AssignmentRowActions item={item} />
                       </td>
                     </tr>
                   ))}

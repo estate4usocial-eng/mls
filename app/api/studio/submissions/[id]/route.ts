@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { guardStaff, isGuardFailure } from "@/app/api/studio/_guard";
+import { errorResponse, guardStaff, isGuardFailure } from "@/app/api/studio/_guard";
 import { revalidateAssignmentPages } from "@/app/api/studio/precon/_revalidate";
 import { ApiError } from "@/lib/api/client";
-import { updateSubmission, type SubmissionEditInput } from "@/lib/api/studioAdmin";
+import { deleteSubmission, updateSubmission, type SubmissionEditInput } from "@/lib/api/studioAdmin";
 
 /** DRF `{field: ["msg"]}` → `{field: "msg"}` for the edit form. */
 function flattenFieldErrors(payload: unknown): Record<string, string> {
@@ -48,5 +48,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       );
     }
     return NextResponse.json({ error: "Could not save those changes." }, { status: 500 });
+  }
+}
+
+/** DELETE /api/studio/submissions/<id> — permanently remove the listing/assignment. */
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await guardStaff();
+  if (isGuardFailure(session)) return session;
+  const id = Number.parseInt((await params).id, 10);
+  if (!Number.isFinite(id) || id <= 0) {
+    return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
+  }
+
+  try {
+    await deleteSubmission(session.token, id);
+    revalidateAssignmentPages();
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error, "Could not delete this submission.");
   }
 }

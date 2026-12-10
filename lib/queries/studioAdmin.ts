@@ -109,6 +109,16 @@ export function useUpdateSubmission(id: number) {
   });
 }
 
+export function useDeleteSubmission() {
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchJson<unknown>(`/api/studio/submissions/${id}`, {
+        method: "DELETE",
+        fallback: "Could not delete this submission.",
+      }),
+  });
+}
+
 export function useFeatureSubmission(id: number) {
   const router = useRouter();
   return useMutation({

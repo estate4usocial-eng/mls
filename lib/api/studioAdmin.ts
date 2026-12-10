@@ -654,3 +654,8 @@ export async function updateSubmission(token: string, id: number, input: Submiss
     await apiFetch<RawSubmission>(`${STUDIO}/submissions/${id}/`, { method: "PATCH", token, body: input }),
   );
 }
+
+/** Permanently remove a submission and its uploaded media. */
+export async function deleteSubmission(token: string, id: number): Promise<void> {
+  await apiFetch<void>(`${STUDIO}/submissions/${id}/`, { method: "DELETE", token });
+}
