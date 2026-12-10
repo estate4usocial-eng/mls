@@ -324,11 +324,17 @@ describe("listing key-fact helpers", () => {
     expect(deriveUnitNumber(null, "11 ELLINGTON DRIVE")).toBeNull();
   });
 
-  it("counts days on market from list entry to close or now", () => {
+  it("counts Toronto calendar days on market (not elapsed 24h chunks)", () => {
     vi.useFakeTimers();
+    // 12:00 UTC = 08:00 EDT → still Oct 28 in Toronto.
     vi.setSystemTime(new Date("2026-10-28T12:00:00Z"));
-    expect(deriveDaysOnMarket("2026-10-07T00:00:00Z", null)).toBe(21);
-    expect(deriveDaysOnMarket("2026-10-01T00:00:00Z", "2026-10-11T00:00:00Z")).toBe(10);
+    // Listed Oct 7 00:00 UTC = Oct 6 20:00 EDT → Toronto calendar day Oct 6.
+    expect(deriveDaysOnMarket("2026-10-07T00:00:00Z", null)).toBe(22);
+    // Afternoon list → morning "today" still counts full calendar span.
+    expect(deriveDaysOnMarket("2026-10-07T20:00:00Z", null)).toBe(21);
+    expect(deriveDaysOnMarket("2026-10-01", "2026-10-11")).toBe(10);
+    // Same calendar day in Toronto = 0 (listed today), not under-counted forever.
+    expect(deriveDaysOnMarket("2026-10-28T18:00:00Z", null)).toBe(0);
     expect(deriveDaysOnMarket(null, null)).toBeNull();
     vi.useRealTimers();
   });
@@ -390,7 +396,8 @@ describe("mapPropertyDetail listing fields", () => {
     expect(facts["Property tax/year"]).toBe("$3,200");
     expect(facts["Maintenance"]).toMatch(/\$650/);
     expect(facts["Included in maintenance cost"]).toMatch(/Heat/i);
-    expect(facts["CDOM"]).toBe("14 days");
+    // Listed 2026-10-14T00:00Z = Oct 13 evening Toronto → 15 calendar days to Oct 28.
+    expect(facts["CDOM"]).toBe("15 days");
     expect(facts["Under contract"]).toBe("Hot Water Tank");
     expect(detail.rentalItems).toBe("Hot Water Tank");
     // Features come from features[] / interior_features — not building/appliances.

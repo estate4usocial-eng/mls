@@ -36,6 +36,7 @@ import {
 } from "@/lib/types/domain";
 import {
   EMPTY,
+  LISTING_TIME_ZONE,
   daysSince,
   splitFeatures,
   titleCase,
@@ -613,19 +614,36 @@ export function deriveLocker(
 }
 
 /**
- * Calendar days from list entry to close (sold) or today (active).
- * Matches mls-v2 `avm_report._days_on_market`.
+ * Board calendar day (YYYY-MM-DD) in America/Toronto.
+ * Bare dates ("2026-10-07") are kept as written; timestamps convert to Toronto.
+ */
+function listingCalendarDay(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString("en-CA", { timeZone: LISTING_TIME_ZONE });
+}
+
+/**
+ * Calendar days from list entry to close (sold) or today (active), in Toronto.
+ * Matches mls-v2 `avm_report._days_on_market` (date difference, not elapsed hours).
+ * Using Math.floor(ms / 86400000) under-counts by one whenever the listing
+ * timestamp is later in the day than "now" on the end date.
  */
 export function deriveDaysOnMarket(
   listedAt: string | null | undefined,
   closeDate: string | null | undefined,
 ): number | null {
   if (!listedAt) return null;
-  const start = new Date(listedAt);
-  if (Number.isNaN(start.getTime())) return null;
-  const end = closeDate ? new Date(closeDate) : new Date();
-  if (Number.isNaN(end.getTime())) return null;
-  const days = Math.floor((end.getTime() - start.getTime()) / 86_400_000);
+  const startDay = listingCalendarDay(listedAt);
+  if (!startDay) return null;
+  const endDay = closeDate ? listingCalendarDay(closeDate) : listingCalendarDay(new Date().toISOString());
+  if (!endDay) return null;
+  // Noon UTC avoids DST edge cases when subtracting calendar days.
+  const days = Math.round(
+    (Date.parse(`${endDay}T12:00:00Z`) - Date.parse(`${startDay}T12:00:00Z`)) / 86_400_000,
+  );
   return days >= 0 ? days : null;
 }
 
