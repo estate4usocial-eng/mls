@@ -28,10 +28,10 @@ export const FIELD_HINTS: Record<string, string> = {
   display_order: "1 shows first. Existing rows keep their place when you add a new one.",
   reviewed_at: "Use a date like 2026-10-10, or leave it blank.",
   is_active: "Turn this off to keep the row here without showing it to visitors.",
-  is_hidden: "Hidden headlines leave the homepage. The feed can still bring them back in.",
+  is_hidden: "Hidden headlines leave the homepage and /news. Live RSS stories still appear.",
   image_url: "Upload a photo or paste an image link. At least 800×450 pixels.",
   logo_url: "Upload a logo or paste an image link.",
-  url: "Full https link visitors open from the Daily News card.",
+  url: "Full https link to the original article. The card opens a HomeAtlas news page with this link.",
   icon: "Pick the glyph shown on the homepage card.",
 };
 
@@ -107,9 +107,9 @@ export const EDITORIAL_RESOURCES: Record<EditorialResource, EditorialResourceCon
   news: {
     resource: "news",
     title: "News",
-    createTitle: "News",
-    lede: "Live GTA real-estate headlines on the homepage.",
-    createLede: "Manual headlines were removed. Preview the live feed from the News list.",
+    createTitle: "New headline",
+    lede: "Featured headlines for the homepage Daily News strip and /news. Live GTA RSS stories still refresh automatically below yours.",
+    createLede: "Add a headline visitors see first on the homepage and All News page.",
     listHref: "/studio/news",
     idKey: "id",
     fields: ["title", "source", "url", "image_url", "is_hidden"],

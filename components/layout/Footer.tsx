@@ -149,10 +149,7 @@ export function Footer({
               {footer?.bannerHeading || "Let our team find your perfect home."}
             </h2>
           </div>
-          <FooterBannerCta
-            label={footer?.bannerLabel || "Send us Enquiry"}
-            href={footer?.bannerHref || "/listings?transaction_type=sale"}
-          />
+          <FooterBannerCta label={footer?.bannerLabel || "Send us Enquiry"} />
         </div>
       </div>
 

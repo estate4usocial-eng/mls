@@ -428,7 +428,7 @@ export function validateChrome(document: unknown): FieldErrors {
   text(errors, "footer.bannerEyebrow", footer.bannerEyebrow, 40);
   text(errors, "footer.bannerHeading", footer.bannerHeading, 80);
   text(errors, "footer.bannerLabel", footer.bannerLabel, 32);
-  link(errors, "footer.bannerHref", footer.bannerHref);
+  // bannerHref is unused — the banner button opens the enquiry form.
   text(errors, "footer.blurb", footer.blurb, 280);
   const socials = Array.isArray(footer.socials) ? footer.socials : [];
   if (socials.length > 5) errors["footer.socials"] = "Use at most 5 social links.";

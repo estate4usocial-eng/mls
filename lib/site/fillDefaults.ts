@@ -123,6 +123,14 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
       // Removed from the product; drop stale keys from older drafts so Studio
       // and the public hero stop showing them.
       if (section.id === "hero") delete content.popularSearches;
+      // Daily News "All News" used to point at /blog or Google News; it now has its own page.
+      if (
+        section.id === "dailyNews" &&
+        (content.actionHref === "/blog" ||
+          (typeof content.actionHref === "string" && content.actionHref.includes("news.google.com")))
+      ) {
+        content.actionHref = "/news";
+      }
       // Older drafts point at /preconstruction, /assignments or ?status=Sold;
       // show (and save) the links the site actually uses.
       return { ...section, content: withCurrentCopy(withCurrentHrefs(content)) };

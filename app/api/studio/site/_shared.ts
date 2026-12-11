@@ -11,12 +11,14 @@ export function revalidateSite() {
   // expire: 0 — a publish must show on the next visit, not after one more
   // stale render (the "max" profile serves stale content once).
   revalidateTag(HOME_CONTENT_TAG, { expire: 0 });
+  revalidateTag("home-news", { expire: 0 });
   // The browser proxy keeps public /api/home answers (incentives, partners,
   // news, content, …) in memory; without this the homepage keeps getting the
   // pre-edit copy for up to 10 minutes even after its query refetches.
   purgeProxyCache("/api/home/");
   revalidatePath("/", "layout");
   revalidatePath("/");
+  revalidatePath("/news");
   revalidatePath("/communities");
   revalidatePath("/map-search");
   revalidatePath("/homes");

@@ -91,6 +91,10 @@ export default async function HtmlSitemapPage() {
             links={pages.map((page) => ({ label: page.label, href: curatedPath(page) }))}
           />
         ))}
+        <LinkGroup
+          title="News"
+          links={[{ label: "Daily real estate & financial news", href: "/news" }]}
+        />
         {posts.length > 0 && (
           <LinkGroup
             title="Blog"

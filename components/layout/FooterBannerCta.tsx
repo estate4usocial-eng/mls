@@ -1,44 +1,37 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 
 const SellEnquiryDialog = dynamic(
   () => import("@/components/sell/SellEnquiryDialog").then((mod) => mod.SellEnquiryDialog),
   { ssr: false, loading: () => null },
 );
 
-const BUTTON_CLASS = "w-full shrink-0 sm:w-auto";
-
 /**
- * Homepage footer banner opens the sale-or-rent market analysis enquiry.
- * Every other page follows the configured banner link.
+ * Footer banner CTA — always opens the sale-or-rent market analysis enquiry.
  */
-export function FooterBannerCta({ label, href }: { label: string; href: string }) {
+export function FooterBannerCta({ label }: { label: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const onHome = pathname === "/";
-
-  if (!onHome) {
-    return (
-      <LinkButton href={href} variant="accent" size="lg" className={BUTTON_CLASS}>
-        {label} →
-      </LinkButton>
-    );
-  }
 
   return (
     <>
-      <Button variant="accent" size="lg" className={BUTTON_CLASS} onClick={() => setOpen(true)}>
+      <Button
+        variant="accent"
+        size="lg"
+        className="w-full shrink-0 sm:w-auto"
+        onClick={() => setOpen(true)}
+      >
         {label} →
       </Button>
       {open ? (
         <SellEnquiryDialog
           kind="cma"
           onClose={() => setOpen(false)}
-          source={{ page: "/", entry: "home_footer_banner" }}
+          source={{ page: pathname || "/", entry: "footer_banner" }}
         />
       ) : null}
     </>

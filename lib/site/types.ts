@@ -208,7 +208,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   research: { label: "Research and insights", summary: "Topic cards. The latest posts still come from the blog.", canHide: true },
   partners: { label: "Trusted connections", summary: "Heading only. Partner cards are edited under Partners.", canHide: true },
   howItWorks: { label: "How it works", summary: "Steps and the WhatsApp message.", canHide: true },
-  dailyNews: { label: "Daily news", summary: "Heading and the newsletter blurb. Headlines come from the news feed.", canHide: true },
+  dailyNews: { label: "Daily news", summary: "Heading and the newsletter blurb. Headlines come from live feeds plus Studio → News.", canHide: true },
   resources: { label: "Resources and guides", summary: "Guide cards and their links.", canHide: true },
   keywords: {
     label: "Keyword searches",

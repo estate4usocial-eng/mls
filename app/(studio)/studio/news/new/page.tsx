@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Manual headlines were removed — Daily News is a live GTA feed only. */
+/** Create opens as a dialog on the News list. */
 export default function NewNewsRedirect() {
-  redirect("/studio/news");
+  redirect("/studio/news?create=1");
 }

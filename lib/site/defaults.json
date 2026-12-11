@@ -471,7 +471,7 @@
           "title": "Daily Real Estate & Financial News",
           "description": "Latest updates on GTA market, mortgage rates, and investment trends",
           "actionLabel": "All News",
-          "actionHref": "/blog",
+          "actionHref": "/news",
           "newsletterTitle": "Get Daily Market Updates in Your Inbox",
           "newsletterDescription": "GTA market news, rate changes, and investment opportunities — every morning."
         }

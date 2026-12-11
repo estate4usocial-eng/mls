@@ -17,7 +17,8 @@ const BASE = "/api/home";
 /* -------------------------------------------------------------------------- */
 
 export interface HomeNewsArticle {
-  id: number;
+  /** `c-{id}` for Studio-curated rows; `r-{hash}` for live RSS headlines. */
+  id: string;
   title: string;
   url: string;
   summary: string;
@@ -25,6 +26,7 @@ export interface HomeNewsArticle {
   tag: string;
   source: string;
   published_at: string | null;
+  origin?: "curated" | "rss";
 }
 
 export interface NearbyAlert {
@@ -78,24 +80,89 @@ export const NEARBY_RADIUS_MAX_KM = 5;
 /* News (Server Component read)                                                */
 /* -------------------------------------------------------------------------- */
 
+type RawNewsArticle = {
+  id?: number | string;
+  title?: string;
+  url?: string;
+  summary?: string;
+  image_url?: string;
+  tag?: string;
+  source?: string;
+  published_at?: string | null;
+  is_hidden?: boolean;
+};
+
+function normalizeCurated(raw: RawNewsArticle): HomeNewsArticle | null {
+  const title = typeof raw.title === "string" ? raw.title.trim() : "";
+  const url = typeof raw.url === "string" ? raw.url.trim() : "";
+  if (!title || !url || raw.is_hidden) return null;
+  const id = raw.id == null ? "" : String(raw.id);
+  if (!id) return null;
+  return {
+    id: id.startsWith("c-") ? id : `c-${id}`,
+    title,
+    url,
+    summary: typeof raw.summary === "string" ? raw.summary : "",
+    image_url: typeof raw.image_url === "string" ? raw.image_url : "",
+    tag: typeof raw.tag === "string" && raw.tag.trim() ? raw.tag : "HomeAtlas",
+    source: typeof raw.source === "string" && raw.source.trim() ? raw.source : "HomeAtlas",
+    published_at: raw.published_at ?? null,
+    origin: "curated",
+  };
+}
+
+function articleKey(article: HomeNewsArticle): string {
+  return `${article.url.split("&")[0].toLowerCase()}|${article.title.toLowerCase()}`;
+}
+
 /**
- * Latest headlines for the homepage Daily News strip.
- * Prefers free GTA real-estate RSS (Google News / CBC); falls back to the
- * backend curated feed when the live RSS is empty.
+ * Merged Daily News feed: Studio-curated headlines first, then live GTA /
+ * Ontario RSS. Deduped by URL and title. Empty only when both sources fail.
  */
 export async function getNews(limit = 4): Promise<HomeNewsArticle[] | null> {
+  const capped = Math.max(1, Math.min(limit, 48));
   const { getGtaRealEstateNews } = await import("@/lib/api/gtaNews");
-  const live = await getGtaRealEstateNews(limit).catch(() => []);
-  if (live.length > 0) return live;
 
-  return safeFetch(
-    apiFetch<{ results?: HomeNewsArticle[] }>(`${BASE}/news/`, {
-      params: { limit },
-      revalidate: 900,
-    }).then((data) => (Array.isArray(data?.results) ? data.results : [])),
-    null,
-    "home news",
-  );
+  const [curatedRaw, live] = await Promise.all([
+    safeFetch(
+      apiFetch<{ results?: RawNewsArticle[] }>(`${BASE}/news/`, {
+        // Over-fetch so image-less Studio rows can be dropped without shrinking the feed.
+        params: { limit: Math.min(capped * 3, 48) },
+        revalidate: 300,
+        tags: ["home-news"],
+      }).then((data) => (Array.isArray(data?.results) ? data.results : [])),
+      [] as RawNewsArticle[],
+      "home news",
+    ),
+    getGtaRealEstateNews(capped).catch(() => [] as HomeNewsArticle[]),
+  ]);
+
+  const curated = curatedRaw
+    .map(normalizeCurated)
+    .filter((article): article is HomeNewsArticle => Boolean(article))
+    .filter((article) => Boolean(article.image_url));
+
+  const seen = new Set<string>();
+  const merged: HomeNewsArticle[] = [];
+  for (const article of [...curated, ...live]) {
+    if (!article.image_url) continue;
+    const key = articleKey(article);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(article);
+    if (merged.length >= capped) break;
+  }
+
+  return merged.length > 0 ? merged : null;
+}
+
+/** One article from the merged feed, or null when it is gone. */
+export async function getNewsArticle(id: string): Promise<HomeNewsArticle | null> {
+  const needle = id.trim();
+  if (!needle) return null;
+  const articles = (await getNews(48)) ?? [];
+  const article = articles.find((row) => row.id === needle) ?? null;
+  return article?.image_url ? article : null;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -88,12 +88,17 @@ export function FooterEditor() {
         const rest = footerRest as Record<string, unknown>;
         // Split the footer into themed cards. Each card edits a slice of the same
         // object under the same "footer" path, so values and errors are unchanged.
+        // bannerHref is kept in stored chrome for older publishes but is unused —
+        // the banner button always opens the enquiry form.
+        const hiddenKeys = new Set(["bannerHref"]);
         const groups = FOOTER_GROUPS.map((group) => ({
           ...group,
-          keys: group.keys.filter((key) => key in rest),
+          keys: group.keys.filter((key) => key in rest && !hiddenKeys.has(key)),
         }));
         const grouped = new Set(FOOTER_GROUPS.flatMap((group) => group.keys));
-        const otherKeys = Object.keys(rest).filter((key) => !grouped.has(key));
+        const otherKeys = Object.keys(rest).filter(
+          (key) => !grouped.has(key) && !hiddenKeys.has(key),
+        );
         const cards = [...groups, { id: "footer-other", label: "More footer text", lede: "Other links and text shown in the footer.", keys: otherKeys }].filter(
           (group) => group.keys.length > 0,
         );
@@ -125,8 +130,8 @@ const FOOTER_GROUPS: Array<{ id: string; label: string; lede: string; keys: stri
   {
     id: "footer-banner",
     label: "Banner",
-    lede: "The call-to-action strip at the top of the footer. On the homepage the button opens the market analysis enquiry; on other pages it follows the banner link.",
-    keys: ["bannerEyebrow", "bannerHeading", "bannerLabel", "bannerHref"],
+    lede: "The call-to-action strip at the top of the footer. The button opens the market analysis enquiry form.",
+    keys: ["bannerEyebrow", "bannerHeading", "bannerLabel"],
   },
   { id: "footer-about", label: "About", lede: "The short description under the logo.", keys: ["blurb"] },
   {

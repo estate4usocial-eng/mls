@@ -1,41 +1,45 @@
 /**
  * Free GTA / Ontario real-estate headlines for the homepage Daily News strip.
  *
- * Uses Google News RSS (no API key) with GTA housing queries, plus Storeys
- * (image-rich Canadian housing feed) and CBC Toronto when reachable. Parsed on
- * the server only. Cards always get a photo: RSS media when present, otherwise
- * a stable curated cover so the strip never renders empty media slots.
+ * Sources (server-side only): Bing News RSS (publisher URL + article thumbnails),
+ * Storeys, and Google News. Card photos come from the article itself — RSS media,
+ * Bing thumbnails, or the publisher Open Graph image — never stock placeholders.
  */
 
 import type { HomeNewsArticle } from "@/lib/api/homeForms";
 
 const GOOGLE_FEEDS = [
-  // Greater Toronto Area housing / real estate
-  "https://news.google.com/rss/search?q=%22Greater%20Toronto%22%20(housing%20OR%20%22real%20estate%22%20OR%20condo%20OR%20homes)%20when%3A14d&hl=en-CA&gl=CA&ceid=CA:en",
-  // Mortgage rates / Bank of Canada / Ontario market
-  "https://news.google.com/rss/search?q=(Toronto%20OR%20GTA%20OR%20Ontario)%20(mortgage%20OR%20%22home%20prices%22%20OR%20TRREB%20OR%20CMHC)%20when%3A14d&hl=en-CA&gl=CA&ceid=CA:en",
+  "https://news.google.com/rss/search?q=%22Greater%20Toronto%22%20(%22real%20estate%22%20OR%20housing%20OR%20condo%20OR%20%22home%20sales%22%20OR%20%22home%20prices%22)%20when%3A14d&hl=en-CA&gl=CA&ceid=CA:en",
+  "https://news.google.com/rss/search?q=(Toronto%20OR%20GTA%20OR%20Ontario)%20(%22real%20estate%22%20OR%20housing%20OR%20TRREB%20OR%20CMHC%20OR%20%22home%20prices%22%20OR%20%22mortgage%20rate%22)%20when%3A14d&hl=en-CA&gl=CA&ceid=CA:en",
 ] as const;
 
-const CBC_TORONTO = "https://www.cbc.ca/webfeed/rss/rss-canada-toronto";
 const STOREYS = "https://storeys.com/feed/";
-
-/** Stable real-estate covers when a feed item has no media (Google News never does). */
-const COVER_POOL = [
-  "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=640&h=360&fit=crop",
+/** Bing News RSS — keep queries simple; `OR` / quoted operators often return empty channels. */
+const BING_FEEDS = [
+  "https://www.bing.com/news/search?q=Toronto+real+estate&format=rss&mkt=en-CA",
+  "https://www.bing.com/news/search?q=GTA+housing+market&format=rss&mkt=en-CA",
+  "https://www.bing.com/news/search?q=TRREB+home+sales&format=rss&mkt=en-CA",
 ] as const;
 
-const GTA_HINT =
-  /\b(toronto|gta|mississauga|vaughan|markham|oakville|brampton|hamilton|ontario|housing|real\s*estate|condo|mortgage|home\s*price|trreb|cmhc|rent)\b/i;
+const REAL_ESTATE_TOPIC =
+  /\b(real\s*estate|housing(\s+market)?|home\s*sales?|home\s*prices?|house\s*prices?|condo(minium)?s?|townhouse|detached|semi[\s-]?detached|mls®?|trreb|cmhc|mortgage(\s+rates?)?|listing(s)?|resale|pre[\s-]?construction|assignment(s)?|landlord|tenant|rental\s+(market|housing|tower|stock|units?)|purpose[\s-]?built\s+rental|property\s+(market|values?|taxes?)|zoning|affordable\s+housing|housing\s+(now|starts|supply)|downsizer|buyer(s)?|seller(s)?|power[\s-]?of[\s-]?sale)\b/i;
 
-export const GTA_NEWS_MORE_HREF =
-  "https://news.google.com/search?q=Greater+Toronto+real+estate+OR+housing&hl=en-CA&gl=CA&ceid=CA:en";
+const GTA_GEO =
+  /\b(toronto|gta|greater\s+toronto|mississauga|vaughan|markham|oakville|brampton|hamilton|burlington|milton|richmond\s+hill|newmarket|ajax|pickering|whitby|oshawa|ontario|trreb)\b/i;
+
+const OFF_TOPIC =
+  /\b(sports?|hockey|nba|mlb|nfl|soccer|crime|murder|shooting|election|politics|celebrity|movie|music|recipe|weather\s+alert|lottery)\b/i;
+
+/** Browser-like UA — publisher pages and Bing RSS often empty-bot custom agents. */
+const BOT_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+/** Public all-news page on this site. */
+export const GTA_NEWS_MORE_HREF = "/news";
+
+export function newsArticlePath(id: string): string {
+  return `/news/${encodeURIComponent(id)}`;
+}
 
 function decodeXml(value: string): string {
   return value
@@ -51,17 +55,26 @@ function decodeXml(value: string): string {
 }
 
 function tagText(block: string, tag: string): string {
+  const inner = rawTagInner(block, tag);
+  if (!inner) return "";
+  return inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Decoded tag body with HTML kept (for article summaries with paragraphs). */
+function rawTagInner(block: string, tag: string): string {
   const match =
     block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i")) ||
     block.match(new RegExp(`<${tag}[^>]*/>`, "i"));
   if (!match?.[1]) return "";
-  return decodeXml(match[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+  return decodeXml(match[1]).trim();
 }
 
 function sourceName(block: string, fallback: string): string {
-  const named = tagText(block, "source");
+  const named =
+    tagText(block, "News:Source") ||
+    tagText(block, "source") ||
+    tagText(block, "dc:creator");
   if (named) return named;
-  // Google titles often end with " - Outlet"
   const title = tagText(block, "title");
   const dash = title.lastIndexOf(" - ");
   if (dash > 0 && dash < title.length - 3) return title.slice(dash + 3).trim();
@@ -75,29 +88,52 @@ function cleanTitle(title: string, source: string): string {
   return title;
 }
 
-/** Pull a featured image from RSS media / enclosure / description HTML. */
+function isUsableImageUrl(url: string): boolean {
+  if (!/^https?:\/\//i.test(url)) return false;
+  if (/\.svg(\?|$)/i.test(url)) return false;
+  if (/pixel|spacer|1x1|tracking|favicon|logo[-_]?small|rsslogo/i.test(url)) return false;
+  if (/gstatic\.com\/gnews\/logo/i.test(url)) return false;
+  return true;
+}
+
+function preferHttps(url: string): string {
+  return url.replace(/^http:\/\//i, "https://");
+}
+
+/** Pull a featured image from RSS media / Bing News:Image / description HTML. */
 function extractImage(block: string): string {
   const decoded = decodeXml(block);
   const candidates = [
+    tagText(block, "News:Image"),
     decoded.match(/<media:(?:content|thumbnail)\b[^>]*\burl=["']([^"']+)["']/i)?.[1],
+    decoded.match(/<media:(?:content|thumbnail)\b[^>]*\burl=([^\s>]+)/i)?.[1],
     decoded.match(/<enclosure\b[^>]*\btype=["']image\/[^"']*["'][^>]*\burl=["']([^"']+)["']/i)?.[1],
     decoded.match(/<enclosure\b[^>]*\burl=["']([^"']+)["'][^>]*\btype=["']image\//i)?.[1],
     decoded.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1],
+    decoded.match(/<img\b[^>]*\bdata-src=["']([^"']+)["']/i)?.[1],
   ];
   for (const raw of candidates) {
     if (!raw) continue;
-    const url = decodeXml(raw).trim();
-    if (!/^https?:\/\//i.test(url)) continue;
-    if (/\.svg(\?|$)/i.test(url)) continue;
-    if (/pixel|spacer|1x1|tracking/i.test(url)) continue;
-    return url;
+    const url = preferHttps(decodeXml(raw).replace(/^["']|["']$/g, "").trim());
+    if (isUsableImageUrl(url)) return url;
   }
   return "";
 }
 
-function coverFor(seed: string): string {
-  const index = Math.abs(hashString(seed)) % COVER_POOL.length;
-  return COVER_POOL[index]!;
+/** Bing wraps the publisher URL inside an apiclick redirect. */
+function resolveArticleUrl(rawLink: string): string {
+  const link = decodeXml(rawLink).trim();
+  if (!/^https?:\/\//i.test(link)) return "";
+  try {
+    const parsed = new URL(link);
+    if (parsed.hostname.includes("bing.com") && parsed.pathname.includes("/news/apiclick")) {
+      const target = parsed.searchParams.get("url");
+      if (target && /^https?:\/\//i.test(target)) return target;
+    }
+  } catch {
+    /* keep original */
+  }
+  return link;
 }
 
 function parseItems(xml: string, fallbackSource: string): HomeNewsArticle[] {
@@ -105,16 +141,21 @@ function parseItems(xml: string, fallbackSource: string): HomeNewsArticle[] {
   const articles: HomeNewsArticle[] = [];
   for (const block of blocks) {
     const rawTitle = tagText(block, "title");
-    const url = tagText(block, "link") || tagText(block, "guid");
-    if (!rawTitle || !/^https?:\/\//i.test(url)) continue;
+    const url = resolveArticleUrl(tagText(block, "link") || tagText(block, "guid"));
+    if (!rawTitle || !url) continue;
     const source = sourceName(block, fallbackSource);
     const title = cleanTitle(rawTitle, source);
     const published = tagText(block, "pubDate") || tagText(block, "published") || null;
-    const summary = tagText(block, "description");
+    // Prefer full HTML body (WordPress content:encoded) so article pages can keep paragraphs.
+    const summary =
+      rawTagInner(block, "content:encoded") ||
+      rawTagInner(block, "description") ||
+      tagText(block, "description");
     const publishedAt = published ? new Date(published) : null;
     const image = extractImage(block);
+    const hash = Math.abs(hashString(url)) || articles.length + 1;
     articles.push({
-      id: Math.abs(hashString(url)) || articles.length + 1,
+      id: `r-${hash.toString(36)}`,
       title,
       url,
       summary,
@@ -122,6 +163,7 @@ function parseItems(xml: string, fallbackSource: string): HomeNewsArticle[] {
       tag: "GTA",
       source,
       published_at: publishedAt && !Number.isNaN(publishedAt.getTime()) ? publishedAt.toISOString() : null,
+      origin: "rss",
     });
   }
   return articles;
@@ -144,7 +186,7 @@ async function fetchFeed(
     const response = await fetch(url, {
       headers: {
         Accept: "application/rss+xml, application/xml, text/xml, */*",
-        "User-Agent": "HomeAtlasNewsBot/1.0 (+https://homeatlas.ca; daily news)",
+        "User-Agent": BOT_UA,
       },
       next: { revalidate: 900 },
       signal: AbortSignal.timeout(timeoutMs),
@@ -158,12 +200,31 @@ async function fetchFeed(
   }
 }
 
+function plainText(value: string): string {
+  return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function isRealEstateNews(article: HomeNewsArticle): boolean {
+  const title = plainText(article.title);
+  const summary = plainText(article.summary).slice(0, 400);
+  const hay = `${title} ${summary} ${article.source}`;
+  if (OFF_TOPIC.test(title) && !REAL_ESTATE_TOPIC.test(title)) return false;
+  if (REAL_ESTATE_TOPIC.test(title)) return true;
+  if (REAL_ESTATE_TOPIC.test(hay) && GTA_GEO.test(hay)) return true;
+  return false;
+}
+
 function scoreArticle(article: HomeNewsArticle): number {
-  const hay = `${article.title} ${article.summary} ${article.source}`;
+  const title = plainText(article.title);
+  const hay = `${title} ${plainText(article.summary).slice(0, 400)} ${article.source}`;
   let score = 0;
-  if (GTA_HINT.test(hay)) score += 5;
-  if (/\b(toronto|gta|mississauga|vaughan|markham|oakville|brampton)\b/i.test(hay)) score += 4;
-  if (/\b(real\s*estate|housing|condo|mortgage|home\s*price|trreb)\b/i.test(hay)) score += 3;
+  if (REAL_ESTATE_TOPIC.test(title)) score += 8;
+  else if (REAL_ESTATE_TOPIC.test(hay)) score += 4;
+  if (GTA_GEO.test(title)) score += 5;
+  else if (GTA_GEO.test(hay)) score += 2;
+  if (/\b(trreb|mls®?|home\s*sales?|home\s*prices?|housing\s+market|real\s*estate)\b/i.test(title)) {
+    score += 3;
+  }
   if (article.image_url) score += 2;
   if (article.published_at) {
     const ageHours = (Date.now() - new Date(article.published_at).getTime()) / 3_600_000;
@@ -174,28 +235,111 @@ function scoreArticle(article: HomeNewsArticle): number {
   return score;
 }
 
-function withCover(article: HomeNewsArticle): HomeNewsArticle {
-  if (article.image_url) return article;
-  return { ...article, image_url: coverFor(article.url || article.title) };
+function absoluteUrl(raw: string, base: string): string {
+  try {
+    return new URL(raw, base).href;
+  } catch {
+    return "";
+  }
+}
+
+function metaContent(html: string, key: string): string {
+  const patterns = [
+    new RegExp(
+      `<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']`,
+      "i",
+    ),
+    new RegExp(
+      `<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`,
+      "i",
+    ),
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern)?.[1]?.trim();
+    if (match) return match;
+  }
+  return "";
+}
+
+function isGoogleNewsUrl(url: string): boolean {
+  try {
+    return new URL(url).hostname.includes("news.google.");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read the publisher page for og:image / twitter:image.
+ * Skips Google News interstitial URLs (they never expose the article photo).
+ */
+async function fetchPublisherImage(articleUrl: string): Promise<string> {
+  if (isGoogleNewsUrl(articleUrl)) return "";
+  try {
+    const response = await fetch(articleUrl, {
+      headers: {
+        Accept: "text/html,application/xhtml+xml",
+        "User-Agent": BOT_UA,
+      },
+      redirect: "follow",
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(4_500),
+    });
+    if (!response.ok) return "";
+    const finalUrl = response.url || articleUrl;
+    const html = (await response.text()).slice(0, 100_000);
+    const raw =
+      metaContent(html, "og:image") ||
+      metaContent(html, "og:image:secure_url") ||
+      metaContent(html, "twitter:image") ||
+      metaContent(html, "twitter:image:src");
+    if (!raw) return "";
+    const url = preferHttps(absoluteUrl(decodeXml(raw), finalUrl));
+    return isUsableImageUrl(url) ? url : "";
+  } catch {
+    return "";
+  }
+}
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function run() {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index]!);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => run()));
+  return results;
+}
+
+/** Fill missing images from each article's own Open Graph photo. */
+async function withPublisherImages(articles: HomeNewsArticle[]): Promise<HomeNewsArticle[]> {
+  return mapPool(articles, 6, async (article) => {
+    if (article.image_url) return article;
+    const image_url = await fetchPublisherImage(article.url);
+    return image_url ? { ...article, image_url } : article;
+  });
 }
 
 /** Latest GTA / Ontario real-estate headlines from free RSS (no API key). */
 export async function getGtaRealEstateNews(limit = 4): Promise<HomeNewsArticle[]> {
   const batches = await Promise.all([
+    ...BING_FEEDS.map((feed) => fetchFeed(feed, "Bing News")),
+    fetchFeed(STOREYS, "Storeys"),
     ...GOOGLE_FEEDS.map((feed) => fetchFeed(feed, "Google News")),
-    fetchFeed(STOREYS, "Storeys").then((rows) =>
-      rows.filter((row) => GTA_HINT.test(`${row.title} ${row.summary}`)),
-    ),
-    // CBC often stalls from this host; keep a short budget so it can't delay the strip.
-    fetchFeed(CBC_TORONTO, "CBC Toronto", 3_500).then((rows) =>
-      rows.filter((row) => GTA_HINT.test(`${row.title} ${row.summary}`)),
-    ),
   ]);
 
   const seen = new Set<string>();
   const merged: HomeNewsArticle[] = [];
   for (const batch of batches) {
     for (const article of batch) {
+      if (!isRealEstateNews(article)) continue;
       const key = article.url.split("&")[0].toLowerCase();
       const titleKey = article.title.toLowerCase();
       if (seen.has(key) || seen.has(titleKey)) continue;
@@ -205,15 +349,24 @@ export async function getGtaRealEstateNews(limit = 4): Promise<HomeNewsArticle[]
     }
   }
 
-  return merged
+  const ranked = merged
     .map((article) => ({ article, score: scoreArticle(article) }))
-    .filter(({ score }) => score > 0)
+    .filter(({ score }) => score >= 8)
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       const aTime = a.article.published_at ? new Date(a.article.published_at).getTime() : 0;
       const bTime = b.article.published_at ? new Date(b.article.published_at).getTime() : 0;
       return bTime - aTime;
-    })
-    .slice(0, Math.max(1, Math.min(limit, 8)))
-    .map(({ article }) => withCover(article));
+    });
+
+  // Enrich a wide pool, then keep only stories that have a real article photo.
+  const poolSize = Math.min(Math.max(limit * 6, 24), 48);
+  const enriched = await withPublisherImages(ranked.slice(0, poolSize).map((row) => row.article));
+  const scoreById = new Map(ranked.map((row) => [row.article.id, row.score]));
+
+  const withPhotos = enriched
+    .filter((article) => Boolean(article.image_url))
+    .sort((a, b) => (scoreById.get(b.id) ?? 0) - (scoreById.get(a.id) ?? 0));
+
+  return withPhotos.slice(0, Math.max(1, Math.min(limit, 48)));
 }

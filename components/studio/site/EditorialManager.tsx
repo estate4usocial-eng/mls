@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Handshake,
   Layers,
+  Newspaper,
   Pencil,
   PenLine,
   Plus,
@@ -44,6 +45,7 @@ type Visibility = "all" | "visible" | "hidden";
 const RESOURCE_ICON: Record<string, LucideIcon> = {
   incentives: BadgePercent,
   partners: Handshake,
+  news: Newspaper,
 };
 
 function isHidden(resource: string, row: Record<string, unknown>) {
@@ -230,6 +232,9 @@ export function EditorialManager({
   /** The homepage's own cached copy (["home", "incentives"] / ["home", "partners"]). */
   function refreshPublicCopies() {
     void queryClient.invalidateQueries({ queryKey: ["home", resource] });
+    if (resource === "news") {
+      void queryClient.invalidateQueries({ queryKey: ["home", "news"] });
+    }
   }
 
   async function save(item: EditorialRow) {
@@ -266,7 +271,7 @@ export function EditorialManager({
   }
 
   async function create() {
-    if (!config || resource === "news") return;
+    if (!config) return;
     for (const field of requiredCreateFields(resource as EditorialResource)) {
       if (!String(createValues[field] ?? "").trim()) {
         setDialogError(`${FIELD_LABELS[field] || field} is required.`);
@@ -467,7 +472,13 @@ export function EditorialManager({
           <ListSearch
             value={search}
             onChange={setSearch}
-            placeholder={resource === "partners" ? "Search name or category" : "Search title, tag or amount"}
+            placeholder={
+              resource === "partners"
+                ? "Search name or category"
+                : resource === "news"
+                  ? "Search title or source"
+                  : "Search title, tag or amount"
+            }
             label={`Search ${title}`}
             className="min-w-[14rem] flex-1 sm:max-w-md"
           />
@@ -531,7 +542,7 @@ export function EditorialManager({
                 dirty={dirtyIds.has(item.saveId)}
                 busy={busy}
                 onEdit={() => setOpenId(item.saveId)}
-                onRemove={resource !== "news" ? () => confirmRemove(item, editorialHeading(item.data)) : undefined}
+                onRemove={() => confirmRemove(item, editorialHeading(item.data))}
               />
             ))}
           </ul>
@@ -564,11 +575,11 @@ export function EditorialManager({
         onPrimary={() => {
           if (openItem) void save(openItem);
         }}
-        secondaryLabel={resource !== "news" ? "Remove" : undefined}
+        secondaryLabel="Remove"
         secondaryTone="danger"
         secondaryDisabled={busy}
         onSecondary={
-          openItem && resource !== "news"
+          openItem
             ? () => {
                 void feedback
                   .confirm({
