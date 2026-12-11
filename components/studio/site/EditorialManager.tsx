@@ -384,12 +384,16 @@ export function EditorialManager({
   }
 
   const catalog = useMemo(() => {
-    const curated = items.map((item) => ({ ...item, live: false }));
-    const live = liveRows.map((data) => ({
-      saveId: `live:${String(data[idKey] ?? data.id ?? data.url ?? data.title)}`,
-      data: { ...data, origin: data.origin ?? "rss" },
-      live: true,
-    }));
+    const curated = items.map((item) => ({ ...item, live: false as const }));
+    const live = liveRows.map((data) => {
+      const row: Record<string, unknown> = { ...data };
+      if (row.origin == null || row.origin === "") row.origin = "rss";
+      return {
+        saveId: `live:${String(row[idKey] ?? row.id ?? row.url ?? row.title)}`,
+        data: row,
+        live: true as const,
+      };
+    });
     return [...curated, ...live];
   }, [items, liveRows, idKey]);
 
