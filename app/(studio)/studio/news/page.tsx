@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = { searchParams: Promise<{ created?: string; create?: string }> };
 
-/** Map a public feed article into the Studio list row shape (read-only live rows). */
+/** Map a public feed article into the Studio list row shape (editable live rows). */
 function liveRow(article: HomeNewsArticle): Record<string, unknown> {
   return {
     id: article.id,

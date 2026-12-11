@@ -49,7 +49,17 @@ const RESOURCE_ICON: Record<string, LucideIcon> = {
 };
 
 function isHidden(resource: string, row: Record<string, unknown>) {
-  return resource === "news" ? Boolean(row.is_hidden) : row.is_active === false;
+  if (resource === "news") {
+    const tag = typeof row.tag === "string" ? row.tag.trim().toLowerCase() : "";
+    return Boolean(row.is_hidden) || tag === "blocked";
+  }
+  return row.is_active === false;
+}
+
+function newsMatchKeys(row: Record<string, unknown>): string[] {
+  const title = typeof row.title === "string" ? row.title.trim().toLowerCase() : "";
+  const url = typeof row.url === "string" ? row.url.split("&")[0].toLowerCase() : "";
+  return [title, url].filter(Boolean);
 }
 
 /** The public link a row points at, if any. */
@@ -117,7 +127,7 @@ export function EditorialManager({
   title: string;
   lede: string;
   rows: Array<Record<string, unknown>>;
-  /** Read-only live feed rows (news) shown alongside curated Studio rows. */
+  /** Live feed rows (news) shown alongside curated Studio rows — editable / removable. */
   liveRows?: Array<Record<string, unknown>>;
   idKey: string;
   fields: string[];
@@ -137,6 +147,8 @@ export function EditorialManager({
       ? EDITORIAL_RESOURCES[resource]
       : null;
   const [items, setItems] = useState(() => toRows(rows, idKey));
+  const [liveFeedRows, setLiveFeedRows] = useState(liveRows);
+  const [seenLiveRows, setSeenLiveRows] = useState(liveRows);
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -155,6 +167,11 @@ export function EditorialManager({
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("all");
+
+  if (liveRows !== seenLiveRows) {
+    setSeenLiveRows(liveRows);
+    setLiveFeedRows(liveRows);
+  }
 
   if (openCreateOnMount !== seenCreateFlag) {
     setSeenCreateFlag(openCreateOnMount);
@@ -175,10 +192,6 @@ export function EditorialManager({
       return server.map((item) => dirty.get(item.saveId) ?? item);
     });
   }
-
-  const openItem = items.find((item) => item.saveId === openId) ?? null;
-  const openHeading = openItem ? editorialHeading(openItem.data) : "";
-  const editDirty = openId ? dirtyIds.has(openId) : false;
 
   function openCreate() {
     if (!config) return;
@@ -209,10 +222,27 @@ export function EditorialManager({
 
   function patchItem(saveId: string, field: string, value: unknown) {
     setDirtyIds((current) => new Set(current).add(saveId));
+    if (saveId.startsWith("live:")) {
+      const liveId = saveId.slice("live:".length);
+      setLiveFeedRows((current) =>
+        current.map((row) => {
+          const rowId = String(row[idKey] ?? row.id ?? row.url ?? row.title);
+          return rowId === liveId ? { ...row, [field]: value } : row;
+        }),
+      );
+      return;
+    }
     setItems((current) =>
       current.map((item) =>
         item.saveId === saveId ? { ...item, data: { ...item.data, [field]: value } } : item,
       ),
+    );
+  }
+
+  function dropLiveRow(row: Record<string, unknown>) {
+    const keys = new Set(newsMatchKeys(row));
+    setLiveFeedRows((current) =>
+      current.filter((item) => !newsMatchKeys(item).some((key) => keys.has(key))),
     );
   }
 
@@ -248,7 +278,7 @@ export function EditorialManager({
     }
   }
 
-  async function save(item: EditorialRow) {
+  async function save(item: EditorialRow & { live?: boolean }) {
     if (!item.saveId) {
       setDialogError("This row has no id yet. Refresh the page and try again.");
       return;
@@ -257,11 +287,24 @@ export function EditorialManager({
     setDialogError(null);
     setError(null);
     try {
-      await fetchJson(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, {
-        method: "PATCH",
-        body: buildSaveBody(item.data, fields),
-        fallback: "Could not save that.",
-      });
+      if (item.live || isLiveRow(item.data)) {
+        // Promote live RSS into a Studio-featured row so edits persist.
+        await fetchJson(`/api/studio/editorial/${resource}`, {
+          method: "POST",
+          body: {
+            ...buildSaveBody(item.data, fields),
+            is_hidden: Boolean(item.data.is_hidden),
+          },
+          fallback: "Could not save that.",
+        });
+        dropLiveRow(item.data);
+      } else {
+        await fetchJson(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, {
+          method: "PATCH",
+          body: buildSaveBody(item.data, fields),
+          fallback: "Could not save that.",
+        });
+      }
       const latest = await loadLatest();
       setDirtyIds((current) => {
         const next = new Set(current);
@@ -270,7 +313,7 @@ export function EditorialManager({
       });
       setItems(latest);
       refreshPublicCopies();
-      feedback.toast("Saved changes.");
+      feedback.toast(item.live || isLiveRow(item.data) ? "Saved — now a featured headline." : "Saved changes.");
       setOpenId(null);
     } catch (caught) {
       const message = errorMessage(caught, "Could not save that.");
@@ -312,7 +355,7 @@ export function EditorialManager({
     }
   }
 
-  async function remove(item: EditorialRow) {
+  async function remove(item: EditorialRow & { live?: boolean }) {
     if (!item.saveId) {
       setError("This row has no id yet. Refresh the page and try again.");
       return;
@@ -321,7 +364,26 @@ export function EditorialManager({
     setError(null);
     setDialogError(null);
     try {
-      await fetch(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, { method: "DELETE" });
+      if (item.live || isLiveRow(item.data)) {
+        // Tombstone row: public feed skips tag=Blocked / empty image, and
+        // matching live RSS URLs stay suppressed after refresh.
+        await fetchJson(`/api/studio/editorial/${resource}`, {
+          method: "POST",
+          body: {
+            ...buildSaveBody(item.data, fields),
+            title: String(item.data.title ?? "Blocked headline"),
+            url: String(item.data.url ?? ""),
+            source: String(item.data.source ?? "HomeAtlas"),
+            image_url: "",
+            is_hidden: false,
+            tag: "Blocked",
+          },
+          fallback: "Could not remove that.",
+        });
+        dropLiveRow(item.data);
+      } else {
+        await fetch(`/api/studio/editorial/${resource}/${encodeURIComponent(item.saveId)}`, { method: "DELETE" });
+      }
       const latest = await loadLatest();
       setDirtyIds((current) => {
         const next = new Set(current);
@@ -384,18 +446,25 @@ export function EditorialManager({
   }
 
   const catalog = useMemo(() => {
+    const curatedKeys = new Set(items.flatMap((item) => newsMatchKeys(item.data)));
     const curated = items.map((item) => ({ ...item, live: false as const }));
-    const live = liveRows.map((data) => {
-      const row: Record<string, unknown> = { ...data };
-      if (row.origin == null || row.origin === "") row.origin = "rss";
-      return {
-        saveId: `live:${String(row[idKey] ?? row.id ?? row.url ?? row.title)}`,
-        data: row,
-        live: true as const,
-      };
-    });
+    const live = liveFeedRows
+      .filter((data) => !newsMatchKeys(data).some((key) => curatedKeys.has(key)))
+      .map((data) => {
+        const row: Record<string, unknown> = { ...data };
+        if (row.origin == null || row.origin === "") row.origin = "rss";
+        return {
+          saveId: `live:${String(row[idKey] ?? row.id ?? row.url ?? row.title)}`,
+          data: row,
+          live: true as const,
+        };
+      });
     return [...curated, ...live];
-  }, [items, liveRows, idKey]);
+  }, [items, liveFeedRows, idKey]);
+
+  const openItem = catalog.find((item) => item.saveId === openId) ?? null;
+  const openHeading = openItem ? editorialHeading(openItem.data) : "";
+  const editDirty = openId ? dirtyIds.has(openId) : false;
 
   const visibleItems = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -569,10 +638,13 @@ export function EditorialManager({
                 resource={resource}
                 item={item}
                 live={item.live}
-                dirty={!item.live && dirtyIds.has(item.saveId)}
+                dirty={dirtyIds.has(item.saveId)}
                 busy={busy}
-                onEdit={item.live ? undefined : () => setOpenId(item.saveId)}
-                onRemove={item.live ? undefined : () => confirmRemove(item, editorialHeading(item.data))}
+                onEdit={() => {
+                  setDialogError(null);
+                  setOpenId(item.saveId);
+                }}
+                onRemove={() => confirmRemove(item, editorialHeading(item.data))}
               />
             ))}
           </ul>
@@ -584,11 +656,11 @@ export function EditorialManager({
               Showing <span className="font-semibold tabular-nums text-studio-ink">{visibleItems.length}</span> of{" "}
               <span className="font-semibold tabular-nums text-studio-ink">{catalog.length}</span>{" "}
               {catalog.length === 1 ? "item" : "items"}
-              {liveRows.length > 0 ? (
+              {catalog.some((item) => item.live) ? (
                 <>
                   {" "}
                   · <span className="tabular-nums">{items.length}</span> featured ·{" "}
-                  <span className="tabular-nums">{liveRows.length}</span> live
+                  <span className="tabular-nums">{catalog.filter((item) => item.live).length}</span> live
                 </>
               ) : null}
             </p>
@@ -687,8 +759,12 @@ export function EditorialManager({
                 next.delete(openId);
                 return next;
               });
-              // Reload that row from last server snapshot when discarding.
-              setItems(toRows(serverRows, idKey));
+              if (openId.startsWith("live:")) {
+                setLiveFeedRows(seenLiveRows);
+              } else {
+                // Reload that row from last server snapshot when discarding.
+                setItems(toRows(serverRows, idKey));
+              }
             }
           } else if (discardClose === "create") {
             setCreating(false);
