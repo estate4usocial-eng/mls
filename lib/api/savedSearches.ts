@@ -423,7 +423,9 @@ export function describeCriteria(query: ListingQuery): string[] {
   if (query.polygon?.length) {
     chips.push(
       query.schoolLabel
-        ? `Near ${query.schoolLabel}${query.schoolKm ? ` (${query.schoolKm} km)` : ""}`
+        ? query.schoolBoundary
+          ? `Boundary · ${query.schoolLabel}`
+          : `Near ${query.schoolLabel}${query.schoolKm ? ` (${query.schoolKm} km)` : ""}`
         : "Drawn area",
     );
   }

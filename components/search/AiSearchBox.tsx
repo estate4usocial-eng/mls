@@ -7,7 +7,7 @@ import { AI_QUERY_MAX_CHARS, aiFiltersToQuery, queryToAiFilters } from "@/lib/ap
 import {
   DEFAULT_SCHOOL_RADIUS_KM,
   extractSchoolQuery,
-  schoolSearchArea,
+  resolveSchoolSearchArea,
   type SchoolSearchHit,
 } from "@/lib/api/schools";
 import { saveAiSearchNotice, useAiSearch } from "@/lib/queries/aiSearch";
@@ -27,7 +27,7 @@ const DEFAULT_EXAMPLES = [
   "Detached house in Vaughan with a basement apartment",
 ];
 
-/** Resolve a named school in the prompt into a proximity polygon when possible. */
+/** Resolve a named school in the prompt into a catchment or proximity polygon. */
 async function attachSchoolFromPrompt(
   query: ListingQuery,
   prompt: string,
@@ -47,12 +47,14 @@ async function attachSchoolFromPrompt(
       const low = item.toLowerCase();
       return !low.includes("school") && !low.includes(schoolName.toLowerCase());
     });
+    const area = await resolveSchoolSearchArea(hit, DEFAULT_SCHOOL_RADIUS_KM);
     return {
       query: {
         ...query,
-        polygon: schoolSearchArea(hit.latitude, hit.longitude, DEFAULT_SCHOOL_RADIUS_KM),
+        polygon: area.ring,
         schoolLabel: hit.name,
-        schoolKm: DEFAULT_SCHOOL_RADIUS_KM,
+        schoolKm: area.mode === "radius" ? area.km ?? DEFAULT_SCHOOL_RADIUS_KM : undefined,
+        schoolBoundary: area.mode === "boundary" ? true : undefined,
       },
       unsupported: cleaned,
     };

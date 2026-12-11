@@ -413,12 +413,17 @@ export interface ListingQuery {
   /** Drawn map area, open ring. URL `poly=lat,lng;…` (lib/map/polygon.ts). */
   polygon?: Array<{ lat: number; lng: number }>;
   /**
-   * Display-only label when `polygon` came from a school proximity search.
+   * Display-only label when `polygon` came from a school search.
    * URL `school`. Never sent to the listings backend.
    */
   schoolLabel?: string;
-  /** Radius (km) used to build the school box. URL `schoolKm`. Display only. */
+  /** Radius (km) for proximity circle searches. URL `schoolKm`. Display only. */
   schoolKm?: number;
+  /**
+   * True when `polygon` is a board catchment ring (not a proximity circle).
+   * URL `schoolBoundary=1`. Display only.
+   */
+  schoolBoundary?: boolean;
   /** Normalised compact codes — FSAs ("L7A") and/or full codes ("L7A3K9"). */
   postalCodes?: string[];
   /** Only listings with an upcoming open house (today onwards). */

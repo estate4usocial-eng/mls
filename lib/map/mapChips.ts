@@ -27,7 +27,9 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
     chips.push({
       key: "polygon",
       label: query.schoolLabel
-        ? `Near ${query.schoolLabel}${query.schoolKm ? ` (${query.schoolKm} km)` : ""}`
+        ? query.schoolBoundary
+          ? `Boundary · ${query.schoolLabel}`
+          : `Near ${query.schoolLabel}${query.schoolKm ? ` (${query.schoolKm} km)` : ""}`
         : "Drawn area",
     });
   }
@@ -101,6 +103,7 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
         polygon: undefined,
         schoolLabel: undefined,
         schoolKm: undefined,
+        schoolBoundary: undefined,
       };
     case "status":
       return { ...query, status: undefined };
@@ -143,6 +146,7 @@ export function clearListingFilters(query: ListingQuery): ListingQuery {
     polygon: query.polygon,
     schoolLabel: query.schoolLabel,
     schoolKm: query.schoolKm,
+    schoolBoundary: query.schoolBoundary,
     transaction: query.transaction ?? "sale",
   };
 }

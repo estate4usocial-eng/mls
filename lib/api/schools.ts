@@ -9,7 +9,7 @@
 
 import { ApiError, apiFetch, type RequestOptions } from "@/lib/api/client";
 import { geocodePlace } from "@/lib/api/geo";
-import { serializePolygonParam } from "@/lib/map/polygon";
+import { MAX_SCHOOL_POLYGON_POINTS, serializePolygonParam } from "@/lib/map/polygon";
 
 const MLS = "/api/mls";
 
@@ -164,20 +164,29 @@ function cityFromLabel(label: string): string {
   return "";
 }
 
-/** ~km axis-aligned box around a school pin. Proxy for catchment, not a board boundary. */
+/**
+ * Circular ~km search area around a school pin (open ring for map `poly`).
+ * Ministry data has school points only — this is proximity, not a board
+ * attendance / catchment boundary.
+ */
 export function schoolSearchArea(
   lat: number,
   lng: number,
   km = DEFAULT_SCHOOL_RADIUS_KM,
+  segments = 48,
 ): Array<{ lat: number; lng: number }> {
+  const steps = Math.max(16, Math.min(96, Math.round(segments)));
   const latDelta = km / 111;
-  const lngDelta = km / (111 * Math.cos((lat * Math.PI) / 180));
-  return [
-    { lat: lat - latDelta, lng: lng - lngDelta },
-    { lat: lat - latDelta, lng: lng + lngDelta },
-    { lat: lat + latDelta, lng: lng + lngDelta },
-    { lat: lat + latDelta, lng: lng - lngDelta },
-  ];
+  const lngDelta = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const ring: Array<{ lat: number; lng: number }> = [];
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    ring.push({
+      lat: lat + latDelta * Math.sin(angle),
+      lng: lng + lngDelta * Math.cos(angle),
+    });
+  }
+  return ring;
 }
 
 export async function getSchoolsNear(
@@ -378,7 +387,7 @@ function officialToHit(school: OfficialSchool): SchoolSearchHit {
   };
 }
 
-/** Map search for listings inside a km box around a school. Not an attendance boundary. */
+/** Map search for listings inside a km radius around a school. Not an attendance boundary. */
 export function homesNearSchoolHref(
   lat: number,
   lng: number,
@@ -386,7 +395,7 @@ export function homesNearSchoolHref(
 ): string {
   const km = options.km ?? DEFAULT_SCHOOL_RADIUS_KM;
   const params = new URLSearchParams();
-  const poly = serializePolygonParam(schoolSearchArea(lat, lng, km));
+  const poly = serializePolygonParam(schoolSearchArea(lat, lng, km), MAX_SCHOOL_POLYGON_POINTS);
   if (poly) params.set("poly", poly);
   const name = options.name?.trim();
   if (name) {
@@ -396,6 +405,58 @@ export function homesNearSchoolHref(
   const qs = params.toString();
   const base = options.base ?? "/map-search";
   return qs ? `${base}?${qs}` : base;
+}
+
+export type SchoolAreaResult = {
+  ring: Array<{ lat: number; lng: number }>;
+  mode: "boundary" | "radius";
+  source: string;
+  km?: number;
+};
+
+/** Browser helper: board catchment when available, otherwise a proximity circle. */
+export async function resolveSchoolSearchArea(
+  school: Pick<SchoolSearchHit, "name" | "latitude" | "longitude" | "board" | "id">,
+  km = DEFAULT_SCHOOL_RADIUS_KM,
+): Promise<SchoolAreaResult> {
+  try {
+    const params = new URLSearchParams({
+      lat: String(school.latitude),
+      lng: String(school.longitude),
+      name: school.name.slice(0, 160),
+      km: String(km),
+    });
+    if (school.board) params.set("board", school.board.slice(0, 120));
+    if (school.id && !school.id.startsWith("place:")) params.set("id", school.id.slice(0, 32));
+    const response = await fetch(`/api/schools/boundary?${params}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) {
+      const body = (await response.json()) as {
+        mode?: string;
+        source?: string;
+        ring?: Array<{ lat: number; lng: number }>;
+        km?: number;
+      };
+      if (Array.isArray(body.ring) && body.ring.length >= 3) {
+        return {
+          ring: body.ring,
+          mode: body.mode === "boundary" ? "boundary" : "radius",
+          source: typeof body.source === "string" ? body.source : "proximity",
+          km: typeof body.km === "number" ? body.km : km,
+        };
+      }
+    }
+  } catch {
+    /* fall through */
+  }
+  return {
+    ring: schoolSearchArea(school.latitude, school.longitude, km),
+    mode: "radius",
+    source: "proximity",
+    km,
+  };
 }
 
 /** Pull a likely school name out of a free-text AI / hero prompt. */

@@ -356,6 +356,7 @@ export function MapResultsPanel({
                 polygon: undefined,
                 schoolLabel: undefined,
                 schoolKm: undefined,
+                schoolBoundary: undefined,
               })
             }
           />
@@ -494,13 +495,16 @@ function MapEmptyState({
     return (
       <li className="flex flex-col items-center gap-3 px-5 py-10 text-center">
         <p className="text-small text-ink-muted">
-          No listings within {query.schoolKm ?? DEFAULT_SCHOOL_RADIUS_KM} km of{" "}
-          {query.schoolLabel}.
+          {query.schoolBoundary
+            ? `No listings inside the attendance area for ${query.schoolLabel}.`
+            : `No listings within ${query.schoolKm ?? DEFAULT_SCHOOL_RADIUS_KM} km of ${query.schoolLabel}.`}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="secondary" size="sm" onClick={onWidenSchool}>
-            Widen to {(query.schoolKm ?? DEFAULT_SCHOOL_RADIUS_KM) + 2} km
-          </Button>
+          {!query.schoolBoundary ? (
+            <Button variant="secondary" size="sm" onClick={onWidenSchool}>
+              Widen to {(query.schoolKm ?? DEFAULT_SCHOOL_RADIUS_KM) + 2} km
+            </Button>
+          ) : null}
           <Button variant="ghost" size="sm" onClick={onClearArea}>
             Clear school
           </Button>

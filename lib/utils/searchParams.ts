@@ -1,7 +1,12 @@
 import { parseBasements } from "@/lib/search/basement";
 import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
-import { parsePolygonParam, serializePolygonParam } from "@/lib/map/polygon";
+import {
+  MAX_POLYGON_POINTS,
+  MAX_SCHOOL_POLYGON_POINTS,
+  parsePolygonParam,
+  serializePolygonParam,
+} from "@/lib/map/polygon";
 import { parsePostalList } from "@/lib/utils/postal";
 import { parseLotAcres, parseStoreys, parseUnitFloors, parseUnits } from "@/lib/search/mlsFilters";
 
@@ -233,6 +238,10 @@ export function parseListingParams(params: RawParams): ListingQuery {
       const km = int(pick(params, "schoolKm"));
       return km && km >= 1 && km <= 10 ? km : undefined;
     })(),
+    schoolBoundary: (() => {
+      const raw = pick(params, "schoolBoundary");
+      return raw === "1" || raw === "true" ? true : undefined;
+    })(),
     semantic,
     view: pick(params, "view") === "list" ? "list" : undefined,
     sort: sort === "relevance" && !semantic ? "newest" : sort,
@@ -332,11 +341,16 @@ export function buildListingQueryString(
   if (query.postalCodes?.length) params.set("postal_code", query.postalCodes.join(","));
   if (query.livestream) params.set("has_livestream", "1");
   else if (query.openHouse) params.set("has_open_house", "1");
-  const poly = serializePolygonParam(query.polygon);
+  const poly = serializePolygonParam(
+    query.polygon,
+    query.schoolLabel || query.schoolBoundary ? MAX_SCHOOL_POLYGON_POINTS : MAX_POLYGON_POINTS,
+  );
   if (poly) params.set("poly", poly);
   // School label only makes sense with an area; drop orphans from hand-edited URLs.
   if (poly && query.schoolLabel) params.set("school", query.schoolLabel);
-  if (poly && query.schoolLabel && query.schoolKm) {
+  if (poly && query.schoolLabel && query.schoolBoundary) {
+    params.set("schoolBoundary", "1");
+  } else if (poly && query.schoolLabel && query.schoolKm) {
     params.set("schoolKm", String(query.schoolKm));
   }
   if (query.semantic) params.set("semantic", query.semantic);

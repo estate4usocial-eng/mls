@@ -624,7 +624,7 @@ export function ListingFilters({
                 onRemove={() =>
                   update(
                     key === "poly"
-                      ? { poly: null, school: null, schoolKm: null }
+                      ? { poly: null, school: null, schoolKm: null, schoolBoundary: null }
                       : key === "semantic"
                         ? { semantic: null, sort: null }
                         : key === "stories_min" && params.get("stories_max")
@@ -870,6 +870,7 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
     case "poly": {
       const school = params.get("school")?.trim();
       if (!school) return "Drawn area";
+      if (params.get("schoolBoundary") === "1") return `Boundary · ${school}`;
       const km = params.get("schoolKm")?.trim();
       return km ? `Near ${school} (${km} km)` : `Near ${school}`;
     }

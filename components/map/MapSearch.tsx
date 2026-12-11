@@ -63,6 +63,7 @@ import type { ListingQuery, PropertySummary } from "@/lib/types/domain";
 import type { GeocodeResult, MapCluster } from "@/lib/api/geo";
 import {
   DEFAULT_SCHOOL_RADIUS_KM,
+  resolveSchoolSearchArea,
   schoolSearchArea,
   type SchoolSearchHit,
 } from "@/lib/api/schools";
@@ -436,7 +437,13 @@ export function MapSearch() {
     (aggregatesEnabled && !aggregatesSettled);
 
   const drawing = useMapDrawing(map, (points) =>
-    pushQuery({ ...query, polygon: points, schoolLabel: undefined, schoolKm: undefined }),
+    pushQuery({
+      ...query,
+      polygon: points,
+      schoolLabel: undefined,
+      schoolKm: undefined,
+      schoolBoundary: undefined,
+    }),
   );
 
   // Drawn / school areas own the search geometry — pan-to-search UI is noise.
@@ -460,25 +467,42 @@ export function MapSearch() {
 
   const clearShape = () => {
     drawing.cancel();
-    pushQuery({ ...query, polygon: undefined, schoolLabel: undefined, schoolKm: undefined });
+    pushQuery({
+      ...query,
+      polygon: undefined,
+      schoolLabel: undefined,
+      schoolKm: undefined,
+      schoolBoundary: undefined,
+    });
   };
 
   const applySchool = useCallback(
     (school: SchoolSearchHit, km = DEFAULT_SCHOOL_RADIUS_KM) => {
       forceSearchOnceRef.current = true;
       flyToPlace([school.latitude, school.longitude], 14);
+      // Optimistic circle while the board catchment request resolves.
       pushQuery({
         ...query,
         polygon: schoolSearchArea(school.latitude, school.longitude, km),
         schoolLabel: school.name,
         schoolKm: km,
+        schoolBoundary: undefined,
+      });
+      void resolveSchoolSearchArea(school, km).then((area) => {
+        pushQuery({
+          ...query,
+          polygon: area.ring,
+          schoolLabel: school.name,
+          schoolKm: area.mode === "radius" ? area.km ?? km : undefined,
+          schoolBoundary: area.mode === "boundary" ? true : undefined,
+        });
       });
     },
     [flyToPlace, pushQuery, query],
   );
 
   const widenSchool = useCallback(() => {
-    if (!query.schoolLabel || !polygon?.[0]) return;
+    if (!query.schoolLabel || !polygon?.[0] || query.schoolBoundary) return;
     const nextKm = (query.schoolKm ?? DEFAULT_SCHOOL_RADIUS_KM) + 2;
     // Rebuild around the polygon centroid.
     const lat =
@@ -489,6 +513,7 @@ export function MapSearch() {
       ...query,
       polygon: schoolSearchArea(lat, lng, nextKm),
       schoolKm: nextKm,
+      schoolBoundary: undefined,
     });
   }, [polygon, pushQuery, query]);
 
@@ -505,6 +530,7 @@ export function MapSearch() {
         polygon: undefined,
         schoolLabel: undefined,
         schoolKm: undefined,
+        schoolBoundary: undefined,
       });
     },
     [flyToPlace, pushQuery, query],
@@ -967,7 +993,8 @@ export function MapSearch() {
 /**
  * Place search overlaid on the map, backed by `locations/geocode/`, with
  * school suggestions when the query looks school-related.
- * Selecting a place flies the viewport; selecting a school sets a proximity area.
+ * Selecting a place flies the viewport; selecting a school sets the attendance
+ * boundary when available, otherwise a proximity circle.
  */
 function preferCanada(results: GeocodeResult[]): GeocodeResult | undefined {
   return results.find((result) => /canada/i.test(result.label)) ?? results[0];
@@ -1114,7 +1141,7 @@ export function PlaceSearch({
                   >
                     <span className="block text-caption font-medium text-ink">{school.name}</span>
                     <span className="block text-[11px] text-ink-muted">
-                      Homes within {DEFAULT_SCHOOL_RADIUS_KM} km · proximity, not catchment
+                      Board catchment when published · otherwise {DEFAULT_SCHOOL_RADIUS_KM} km radius
                     </span>
                   </button>
                 </li>

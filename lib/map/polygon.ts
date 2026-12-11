@@ -12,6 +12,12 @@ export type LatLngPoint = { lat: number; lng: number };
 /** Hand-drawn areas are capped so the URL (and the backend's scan) stays small. */
 export const MAX_POLYGON_POINTS = 20;
 
+/**
+ * School catchment / radius rings may use more points so the shape stays
+ * recognizable after URL round-trip (still capped for query-string size).
+ */
+export const MAX_SCHOOL_POLYGON_POINTS = 48;
+
 /** 5 decimals ≈ 1.1 m — finer than a finger tap, short enough for a URL. */
 const PRECISION = 5;
 
@@ -115,12 +121,33 @@ export function isPointInPolygon(
 }
 
 /**
+ * Evenly sample an open ring down to `maxPoints` vertices (keeps endpoints).
+ * Avoids `slice(0, n)`, which would turn a circle into a partial arc.
+ */
+export function downsampleRing(points: LatLngPoint[], maxPoints: number): LatLngPoint[] {
+  const ring = openRing(points.filter(validPoint));
+  if (ring.length <= maxPoints) return ring;
+  if (maxPoints < 3) return ring.slice(0, Math.max(0, maxPoints));
+  const out: LatLngPoint[] = [];
+  const last = ring.length - 1;
+  for (let i = 0; i < maxPoints; i++) {
+    const index = Math.round((i / (maxPoints - 1)) * last);
+    out.push(ring[index]!);
+  }
+  // Drop accidental duplicates from rounding to the same index.
+  return out.filter((point, i, arr) => i === 0 || !samePoint(point, arr[i - 1]!));
+}
+
+/**
  * `[{lat,lng}…]` → `"43.65,-79.38;43.7,-79.4;…"`. Open ring, 5 decimals.
  * Returns "" for anything that is not a usable polygon, so callers can drop it.
  */
-export function serializePolygonParam(points: LatLngPoint[] | undefined | null): string {
+export function serializePolygonParam(
+  points: LatLngPoint[] | undefined | null,
+  maxPoints = MAX_POLYGON_POINTS,
+): string {
   if (!points) return "";
-  const ring = openRing(points.filter(validPoint)).slice(0, MAX_POLYGON_POINTS);
+  const ring = downsampleRing(points, maxPoints);
   if (ring.length < 3) return "";
   return ring.map((point) => `${round(point.lat)},${round(point.lng)}`).join(";");
 }
@@ -133,7 +160,8 @@ export function serializePolygonParam(points: LatLngPoint[] | undefined | null):
 export function parsePolygonParam(raw: string | undefined | null): LatLngPoint[] | null {
   if (!raw) return null;
   const pairs = raw.split(";").filter(Boolean);
-  if (pairs.length < 3 || pairs.length > MAX_POLYGON_POINTS + 1) return null;
+  const maxAllowed = MAX_SCHOOL_POLYGON_POINTS + 1;
+  if (pairs.length < 3 || pairs.length > maxAllowed) return null;
 
   const points: LatLngPoint[] = [];
   for (const pair of pairs) {
@@ -145,5 +173,5 @@ export function parsePolygonParam(raw: string | undefined | null): LatLngPoint[]
   }
 
   const ring = openRing(points);
-  return ring.length >= 3 && ring.length <= MAX_POLYGON_POINTS ? ring : null;
+  return ring.length >= 3 && ring.length <= MAX_SCHOOL_POLYGON_POINTS ? ring : null;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_POLYGON_POINTS,
+  MAX_SCHOOL_POLYGON_POINTS,
+  downsampleRing,
   getBoundingBoxFromPoints,
   isPointInPolygon,
   normalizePolygonRing,
@@ -76,12 +77,23 @@ describe("poly URL param", () => {
     expect(parsePolygonParam("43,-79;abc,-78;44,-78")).toBeNull();
     expect(parsePolygonParam("43,-79,1;43,-78;44,-78")).toBeNull();
     expect(parsePolygonParam("95,-79;43,-78;44,-78")).toBeNull();
-    const tooMany = Array.from({ length: MAX_POLYGON_POINTS + 2 }, (_, i) => `43.${i},-79`);
+    const tooMany = Array.from({ length: MAX_SCHOOL_POLYGON_POINTS + 2 }, (_, i) => `43.${i},-79`);
     expect(parsePolygonParam(tooMany.join(";"))).toBeNull();
   });
 
   it("serializes nothing for an unusable shape", () => {
     expect(serializePolygonParam(undefined)).toBe("");
     expect(serializePolygonParam(square.slice(0, 2))).toBe("");
+  });
+
+  it("downsamples dense rings while keeping endpoints", () => {
+    const dense = Array.from({ length: 120 }, (_, i) => ({
+      lat: 43 + i * 0.001,
+      lng: -79 - (i % 10) * 0.001,
+    }));
+    const sampled = downsampleRing(dense, 20);
+    expect(sampled.length).toBeLessThanOrEqual(20);
+    expect(sampled[0]).toEqual(dense[0]);
+    expect(sampled[sampled.length - 1]).toEqual(dense[dense.length - 1]);
   });
 });

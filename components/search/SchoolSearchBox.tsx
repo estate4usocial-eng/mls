@@ -15,7 +15,8 @@ const EMPTY: SchoolSearchHit[] = [];
 
 /**
  * Typeahead for Ontario schools. Selecting a result asks the parent to open
- * homes near that location — proximity only, not board catchment.
+ * homes in the board attendance area when GIS is available, otherwise a
+ * proximity circle around the school pin.
  */
 export function SchoolSearchBox({
   onSelect,
@@ -174,8 +175,9 @@ export function SchoolSearchBox({
       )}
 
       <p className="mt-2 text-caption text-ink-muted">
-        Shows homes near the school location. Ontario boards assign by attendance
-        area — living nearby does not guarantee admission. Confirm with the board.
+        Uses the board attendance boundary when published; otherwise homes near
+        the school pin. Living in the area does not guarantee admission — confirm
+        with the board.
       </p>
     </form>
   );

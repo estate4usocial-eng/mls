@@ -7,11 +7,18 @@ import {
 } from "@/lib/api/schools";
 
 describe("schoolSearchArea", () => {
-  it("returns a 4-point box around the school", () => {
+  it("returns a circular ring around the school (not a square box)", () => {
     const ring = schoolSearchArea(43.56, -79.72, 2);
-    expect(ring).toHaveLength(4);
-    expect(ring[0].lat).toBeLessThan(43.56);
-    expect(ring[2].lat).toBeGreaterThan(43.56);
+    expect(ring.length).toBeGreaterThanOrEqual(16);
+    const lats = ring.map((p) => p.lat);
+    const lngs = ring.map((p) => p.lng);
+    expect(Math.min(...lats)).toBeLessThan(43.56);
+    expect(Math.max(...lats)).toBeGreaterThan(43.56);
+    expect(Math.min(...lngs)).toBeLessThan(-79.72);
+    expect(Math.max(...lngs)).toBeGreaterThan(-79.72);
+    // Axis-aligned box would only have 4 unique lat/lng extremes paired as corners.
+    const uniqueLats = new Set(ring.map((p) => p.lat.toFixed(6)));
+    expect(uniqueLats.size).toBeGreaterThan(4);
   });
 });
 
