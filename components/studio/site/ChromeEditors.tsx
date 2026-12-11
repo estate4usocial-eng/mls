@@ -125,7 +125,7 @@ const FOOTER_GROUPS: Array<{ id: string; label: string; lede: string; keys: stri
   {
     id: "footer-banner",
     label: "Banner",
-    lede: "The call-to-action strip at the top of the footer.",
+    lede: "The call-to-action strip at the top of the footer. On the homepage the button opens the market analysis enquiry; on other pages it follows the banner link.",
     keys: ["bannerEyebrow", "bannerHeading", "bannerLabel", "bannerHref"],
   },
   { id: "footer-about", label: "About", lede: "The short description under the logo.", keys: ["blurb"] },

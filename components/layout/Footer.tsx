@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { FooterBannerCta } from "@/components/layout/FooterBannerCta";
 import { Logo } from "@/components/layout/Logo";
-import { LinkButton } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Badge";
 import { resolveCompanyContact, resolveSocials } from "@/lib/content/company";
 import { curatedPath, getCuratedPage } from "@/lib/seo/curatedPages";
@@ -149,14 +149,10 @@ export function Footer({
               {footer?.bannerHeading || "Let our team find your perfect home."}
             </h2>
           </div>
-          <LinkButton
+          <FooterBannerCta
+            label={footer?.bannerLabel || "Send us Enquiry"}
             href={footer?.bannerHref || "/listings?transaction_type=sale"}
-            variant="accent"
-            size="lg"
-            className="w-full shrink-0 sm:w-auto"
-          >
-            {footer?.bannerLabel || "Browse all homes"} →
-          </LinkButton>
+          />
         </div>
       </div>
 

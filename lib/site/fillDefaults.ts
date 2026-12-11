@@ -74,6 +74,7 @@ export function withMissingSections<T extends { id: SectionId }>(
 const RETIRED_COPY: Record<string, string> = {
   "Homes that sold again for more than their previous sale price in the last 12 months.":
     "Homes that sold again for more than their previous sale price in the last 24 months.",
+  "Browse all homes": "Send us Enquiry",
 };
 
 export function withCurrentCopy<T extends Record<string, unknown>>(content: T): T {
@@ -132,8 +133,10 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
 export function fillChromeDefaults(draft: unknown): ChromeDocument {
   const filled = withCurrentHrefs(fillMissing(draft, defaults.chrome) as ChromeDocument);
   const links = Array.isArray(filled.nav?.links) ? filled.nav.links : [];
+  const footer = withCurrentCopy(filled.footer as unknown as Record<string, unknown>) as ChromeDocument["footer"];
   return {
     ...filled,
+    footer,
     nav: {
       ...filled.nav,
       // Older publishes still store Buy + Rent; fold them into Listings so

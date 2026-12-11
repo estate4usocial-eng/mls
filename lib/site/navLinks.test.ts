@@ -150,4 +150,34 @@ describe("retired shipped copy", () => {
     ).toBe("Homes that sold again for more than their previous sale price in the last 24 months.");
     expect(withCurrentCopy({ description: "Our own words." }).description).toBe("Our own words.");
   });
+
+  it("upgrades the old footer banner button label only", () => {
+    const doc = fillChromeDefaults({
+      nav: {
+        links: [
+          { label: "Homes", href: "/listings?transaction_type=sale" },
+          { label: "Sell", href: "/sell" },
+        ],
+        ctaLabel: "Home Evaluation",
+        ctaHref: "/home-evaluation",
+      },
+      footer: {
+        bannerEyebrow: "Still looking?",
+        bannerHeading: "Let our team find your perfect home.",
+        bannerLabel: "Browse all homes",
+        bannerHref: "/listings?transaction_type=sale",
+        blurb: "Blurb",
+        socials: [],
+        columns: [{ heading: "Explore", links: [{ label: "Buy", href: "/listings" }] }],
+      },
+      contact: { whatsapp: "14168214200" },
+    });
+    expect(doc.footer.bannerLabel).toBe("Send us Enquiry");
+    expect(
+      fillChromeDefaults({
+        ...doc,
+        footer: { ...doc.footer, bannerLabel: "Talk to us" },
+      }).footer.bannerLabel,
+    ).toBe("Talk to us");
+  });
 });

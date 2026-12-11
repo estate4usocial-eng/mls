@@ -57,6 +57,8 @@ const HINTS: Record<string, string> = {
   href: "A page on this site, such as /listings, or a full https link.",
   actionHref: "A page on this site, such as /listings, or a full https link.",
   ctaHref: "A page on this site, such as /home-evaluation.",
+  bannerLabel: "Button text visitors see. On the homepage this opens the market analysis enquiry.",
+  bannerHref: "Used on pages other than the homepage. A site path like /listings, or a full https link.",
   whatsapp: "Digits with the country code. Example: 14168214200.",
   focalX: "0 keeps the left side of the photo. 100 keeps the right side.",
   scrim: "A higher number darkens the photo so the heading stays easy to read.",

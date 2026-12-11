@@ -89,7 +89,7 @@ function parseMoney(raw: string): number | null {
 }
 
 /**
- * Stepped enquiry dialog used on /sell and /home-evaluation.
+ * Stepped enquiry dialog used on /sell, /home-evaluation, and the homepage footer.
  * CMA: sale or rent → property (fields follow the choice) → contact.
  * General (assignments only): assignment details → contact.
  */
