@@ -80,13 +80,21 @@ function errorMessage(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
 }
 
+function isLiveRow(row: Record<string, unknown>) {
+  return row.origin === "rss" || row.origin === "live";
+}
+
 function summaryLine(resource: string, row: Record<string, unknown>) {
   if (resource === "partners") {
     const bits = [row.category, row.is_active === false ? "Hidden" : null].filter(Boolean);
     return bits.map(String).join(" · ") || "Partner";
   }
   if (resource === "news") {
-    const bits = [row.source, row.is_hidden ? "Hidden" : null].filter(Boolean);
+    const bits = [
+      isLiveRow(row) ? "Live feed" : "Featured",
+      row.source,
+      row.is_hidden ? "Hidden" : null,
+    ].filter(Boolean);
     return bits.map(String).join(" · ") || "Headline";
   }
   const bits = [row.label, row.amount_text, row.is_active === false ? "Hidden" : null].filter(Boolean);
@@ -98,6 +106,7 @@ export function EditorialManager({
   title,
   lede,
   rows,
+  liveRows = [],
   idKey,
   fields,
   allowCreate = false,
@@ -108,6 +117,8 @@ export function EditorialManager({
   title: string;
   lede: string;
   rows: Array<Record<string, unknown>>;
+  /** Read-only live feed rows (news) shown alongside curated Studio rows. */
+  liveRows?: Array<Record<string, unknown>>;
   idKey: string;
   fields: string[];
   allowCreate?: boolean;
@@ -372,9 +383,19 @@ export function EditorialManager({
     }
   }
 
+  const catalog = useMemo(() => {
+    const curated = items.map((item) => ({ ...item, live: false }));
+    const live = liveRows.map((data) => ({
+      saveId: `live:${String(data[idKey] ?? data.id ?? data.url ?? data.title)}`,
+      data: { ...data, origin: data.origin ?? "rss" },
+      live: true,
+    }));
+    return [...curated, ...live];
+  }, [items, liveRows, idKey]);
+
   const visibleItems = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return items.filter((item) => {
+    return catalog.filter((item) => {
       const row = item.data;
       const hidden = isHidden(resource, row);
       if (visibility === "visible" && hidden) return false;
@@ -391,12 +412,12 @@ export function EditorialManager({
         .toLowerCase();
       return haystack.includes(term);
     });
-  }, [items, resource, search, visibility]);
+  }, [catalog, resource, search, visibility]);
 
   const counts = useMemo(() => {
-    const hidden = items.filter((item) => isHidden(resource, item.data)).length;
-    return { all: items.length, visible: items.length - hidden, hidden };
-  }, [items, resource]);
+    const hidden = catalog.filter((item) => isHidden(resource, item.data)).length;
+    return { all: catalog.length, visible: catalog.length - hidden, hidden };
+  }, [catalog, resource]);
 
   if (list.isPending && !list.data) return <EditorialListSkeleton />;
 
@@ -497,7 +518,7 @@ export function EditorialManager({
           ) : null}
         </div>
 
-        {items.length === 0 ? (
+        {catalog.length === 0 ? (
           <ListEmpty
             icon={ResourceIcon}
             title={`No ${noun} yet`}
@@ -511,7 +532,11 @@ export function EditorialManager({
               ) : undefined
             }
           >
-            {allowCreate ? "Add one and it appears on the homepage once it is shown." : "Nothing to show right now."}
+            {allowCreate
+              ? resource === "news"
+                ? "Live GTA headlines appear here automatically. You can also add a featured headline."
+                : "Add one and it appears on the homepage once it is shown."
+              : "Nothing to show right now."}
           </ListEmpty>
         ) : visibleItems.length === 0 ? (
           <ListEmpty
@@ -539,21 +564,29 @@ export function EditorialManager({
                 key={item.saveId || editorialHeading(item.data)}
                 resource={resource}
                 item={item}
-                dirty={dirtyIds.has(item.saveId)}
+                live={item.live}
+                dirty={!item.live && dirtyIds.has(item.saveId)}
                 busy={busy}
-                onEdit={() => setOpenId(item.saveId)}
-                onRemove={() => confirmRemove(item, editorialHeading(item.data))}
+                onEdit={item.live ? undefined : () => setOpenId(item.saveId)}
+                onRemove={item.live ? undefined : () => confirmRemove(item, editorialHeading(item.data))}
               />
             ))}
           </ul>
         )}
 
-        {items.length > 0 && visibleItems.length > 0 ? (
+        {catalog.length > 0 && visibleItems.length > 0 ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-studio-line-soft px-4 py-3">
             <p className="text-caption text-studio-muted">
               Showing <span className="font-semibold tabular-nums text-studio-ink">{visibleItems.length}</span> of{" "}
-              <span className="font-semibold tabular-nums text-studio-ink">{items.length}</span>{" "}
-              {items.length === 1 ? "item" : "items"}
+              <span className="font-semibold tabular-nums text-studio-ink">{catalog.length}</span>{" "}
+              {catalog.length === 1 ? "item" : "items"}
+              {liveRows.length > 0 ? (
+                <>
+                  {" "}
+                  · <span className="tabular-nums">{items.length}</span> featured ·{" "}
+                  <span className="tabular-nums">{liveRows.length}</span> live
+                </>
+              ) : null}
             </p>
             {"display_order" in (items[0]?.data ?? {}) ? (
               <p className="ml-auto text-caption text-studio-subtle">
@@ -673,6 +706,7 @@ export function EditorialManager({
 function EditorialCard({
   resource,
   item,
+  live = false,
   dirty,
   busy,
   onEdit,
@@ -680,15 +714,20 @@ function EditorialCard({
 }: {
   resource: string;
   item: EditorialRow;
+  live?: boolean;
   dirty: boolean;
   busy: boolean;
-  onEdit: () => void;
+  onEdit?: () => void;
   onRemove?: () => void;
 }) {
   const row = item.data;
   const heading = editorialHeading(row);
   const hidden = isHidden(resource, row);
   const link = externalUrl(row);
+  const sitePath =
+    live && row.id != null && String(row.id)
+      ? `/news/${encodeURIComponent(String(row.id))}`
+      : null;
   const image = row.image_url ?? row.logo_url;
   const imageUrl = image == null || image === "" ? null : String(image);
   const description = row.description == null ? "" : String(row.description).trim();
@@ -696,6 +735,7 @@ function EditorialCard({
   const tag = resource === "partners" ? row.category : resource === "news" ? row.source : row.label;
   const amount = resource === "incentives" && row.amount_text ? String(row.amount_text) : null;
   const FallbackIcon = RESOURCE_ICON[resource] ?? Layers;
+  const titleHref = sitePath || link;
 
   return (
     <li
@@ -725,16 +765,31 @@ function EditorialCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
-            <button
-              type="button"
-              onClick={onEdit}
-              className={cn(
-                "min-w-0 flex-1 text-left text-small font-semibold leading-snug after:absolute after:inset-0 after:rounded-[12px] hover:underline",
-                hidden ? "text-studio-muted" : "text-studio-ink",
-              )}
-            >
-              <span className="line-clamp-2">{heading}</span>
-            </button>
+            {onEdit ? (
+              <button
+                type="button"
+                onClick={onEdit}
+                className={cn(
+                  "min-w-0 flex-1 text-left text-small font-semibold leading-snug after:absolute after:inset-0 after:rounded-[12px] hover:underline",
+                  hidden ? "text-studio-muted" : "text-studio-ink",
+                )}
+              >
+                <span className="line-clamp-2">{heading}</span>
+              </button>
+            ) : titleHref ? (
+              <a
+                href={titleHref}
+                target={sitePath ? undefined : "_blank"}
+                rel={sitePath ? undefined : "noopener noreferrer"}
+                className="relative z-[1] min-w-0 flex-1 text-left text-small font-semibold leading-snug text-studio-ink hover:underline"
+              >
+                <span className="line-clamp-2">{heading}</span>
+              </a>
+            ) : (
+              <span className="min-w-0 flex-1 text-small font-semibold leading-snug text-studio-ink">
+                <span className="line-clamp-2">{heading}</span>
+              </span>
+            )}
             {order !== undefined && order !== null && order !== "" ? (
               <span
                 title="Order on the page"
@@ -762,13 +817,29 @@ function EditorialCard({
       )}
 
       <div className="mt-auto flex items-center gap-1.5 px-3.5 pb-3 pt-3">
-        <StatusBadge tone={hidden ? "warning" : "success"}>{hidden ? "Hidden" : "Shown"}</StatusBadge>
+        {live ? (
+          <StatusBadge tone="accent" dot={false}>
+            Live
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone={hidden ? "warning" : "success"}>{hidden ? "Hidden" : "Shown"}</StatusBadge>
+        )}
         {dirty ? (
           <StatusBadge tone="warning" dot={false}>
             Unsaved
           </StatusBadge>
         ) : null}
         <div className="relative z-[1] ml-auto flex items-center gap-0.5">
+          {sitePath ? (
+            <a
+              href={sitePath}
+              aria-label={`View ${heading} on the site`}
+              title="View on site"
+              className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ) : null}
           {link ? (
             <a
               href={link}
@@ -781,15 +852,17 @@ function EditorialCard({
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           ) : null}
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Edit ${heading}`}
-            title="Edit"
-            className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden />
-          </button>
+          {onEdit ? (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Edit ${heading}`}
+              title="Edit"
+              className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-studio-hover hover:text-studio-ink"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          ) : null}
           {onRemove ? (
             <button
               type="button"
