@@ -23,7 +23,7 @@ export function DailyNews({ content }: { content?: Record<string, unknown> }) {
       const body = await fetchJson<{ results?: HomeNewsArticle[] }>("/api/home/news?limit=4", {
         fallback: "Could not load news.",
       });
-      const rows = Array.isArray(body?.results) ? body.results.filter((row) => Boolean(row.image_url)) : [];
+      const rows = Array.isArray(body?.results) ? body.results : [];
       return rows.length > 0 ? rows : null;
     },
     null,

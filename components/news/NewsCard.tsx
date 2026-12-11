@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { newsArticlePath } from "@/lib/api/gtaNews";
 import type { HomeNewsArticle } from "@/lib/api/homeForms";
+import { NewsGlyph } from "@/components/home/sections/contentIcons";
 
 const CARD =
   "group flex h-full flex-col overflow-hidden rounded-control border border-line transition-shadow hover:shadow-card-hover";
@@ -25,14 +26,18 @@ export function NewsCard({ article }: { article: HomeNewsArticle }) {
   return (
     <Link href={newsArticlePath(article.id)} className={CARD}>
       <div className="relative flex h-35 items-center justify-center overflow-hidden bg-surface-alt">
-        {/* eslint-disable-next-line @next/next/no-img-element -- publisher / Studio images come from arbitrary hosts */}
-        <img
-          src={article.image_url}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+        {article.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- publisher / Studio images come from arbitrary hosts
+          <img
+            src={article.image_url}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <NewsGlyph className="h-10 w-10 text-ink-subtle" />
+        )}
         {article.tag ? (
           <Badge tone="navy" className="absolute left-3 top-3">
             {article.tag}

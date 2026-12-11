@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { relativeNewsTime } from "@/components/news/NewsCard";
 import type { HomeNewsArticle } from "@/lib/api/homeForms";
+import { NewsGlyph } from "@/components/home/sections/contentIcons";
 import { summaryParagraphs } from "@/lib/news/summary";
 import { cn } from "@/lib/utils/cn";
 
@@ -44,13 +45,19 @@ export function NewsArticleView({ article }: { article: HomeNewsArticle }) {
       </p>
 
       <div className="relative mt-6 overflow-hidden rounded-surface bg-surface-alt">
-        {/* eslint-disable-next-line @next/next/no-img-element -- publisher / Studio images come from arbitrary hosts */}
-        <img
-          src={article.image_url}
-          alt=""
-          className="aspect-video w-full object-cover"
-          referrerPolicy="no-referrer"
-        />
+        {article.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- publisher / Studio images come from arbitrary hosts
+          <img
+            src={article.image_url}
+            alt=""
+            className="aspect-video w-full object-cover"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="grid aspect-video place-items-center">
+            <NewsGlyph className="h-14 w-14 text-ink-subtle" />
+          </div>
+        )}
       </div>
 
       {paragraphs.length > 0 ? (

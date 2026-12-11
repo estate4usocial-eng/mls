@@ -151,10 +151,10 @@ export async function getNews(limit = 4): Promise<HomeNewsArticle[] | null> {
   ]);
 
   const blocked = new Set(curatedRaw.flatMap(curatedBlockKeys));
+  // Studio-featured rows always qualify (photo optional). Live RSS still needs a photo.
   const curated = curatedRaw
     .map(normalizeCurated)
-    .filter((article): article is HomeNewsArticle => Boolean(article))
-    .filter((article) => Boolean(article.image_url));
+    .filter((article): article is HomeNewsArticle => Boolean(article));
 
   const seen = new Set<string>();
   const merged: HomeNewsArticle[] = [];
@@ -187,8 +187,7 @@ export async function getNewsArticle(id: string): Promise<HomeNewsArticle | null
   const needle = id.trim();
   if (!needle) return null;
   const articles = (await getNews(48)) ?? [];
-  const article = articles.find((row) => row.id === needle) ?? null;
-  return article?.image_url ? article : null;
+  return articles.find((row) => row.id === needle) ?? null;
 }
 
 /* -------------------------------------------------------------------------- */
