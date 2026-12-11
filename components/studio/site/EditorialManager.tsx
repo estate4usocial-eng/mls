@@ -62,6 +62,9 @@ function newsMatchKeys(row: Record<string, unknown>): string[] {
   return [title, url].filter(Boolean);
 }
 
+/** Stable default — inline `= []` would be a new array every render and loop setState. */
+const EMPTY_LIVE_ROWS: Array<Record<string, unknown>> = [];
+
 /** The public link a row points at, if any. */
 function externalUrl(row: Record<string, unknown>): string | null {
   const raw = row.website_url ?? row.source_url ?? row.url;
@@ -116,7 +119,7 @@ export function EditorialManager({
   title,
   lede,
   rows,
-  liveRows = [],
+  liveRows,
   idKey,
   fields,
   allowCreate = false,
@@ -137,6 +140,7 @@ export function EditorialManager({
   /** True when redirected here after a successful create. */
   justCreated?: boolean;
 }) {
+  const incomingLiveRows = liveRows ?? EMPTY_LIVE_ROWS;
   const keys = useUserKeys();
   const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
@@ -147,8 +151,8 @@ export function EditorialManager({
       ? EDITORIAL_RESOURCES[resource]
       : null;
   const [items, setItems] = useState(() => toRows(rows, idKey));
-  const [liveFeedRows, setLiveFeedRows] = useState(liveRows);
-  const [seenLiveRows, setSeenLiveRows] = useState(liveRows);
+  const [liveFeedRows, setLiveFeedRows] = useState(incomingLiveRows);
+  const [seenLiveRows, setSeenLiveRows] = useState(incomingLiveRows);
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -168,9 +172,9 @@ export function EditorialManager({
   const [search, setSearch] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("all");
 
-  if (liveRows !== seenLiveRows) {
-    setSeenLiveRows(liveRows);
-    setLiveFeedRows(liveRows);
+  if (incomingLiveRows !== seenLiveRows) {
+    setSeenLiveRows(incomingLiveRows);
+    setLiveFeedRows(incomingLiveRows);
   }
 
   if (openCreateOnMount !== seenCreateFlag) {
