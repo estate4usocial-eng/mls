@@ -19,10 +19,13 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
-def _send_now(user_id: int, token: str) -> dict:
+def _send_now(user_id: int, token: str, to_email: str | None = None) -> dict:
     """
     Render the HTML template and fire the SendGrid API call.
     Returns {"sent": True} on success, {"sent": False, "reason": ...} on failure.
+
+    ``to_email`` sends the link to an address other than the account's own:
+    a requested email change is confirmed at the NEW address.
     """
     try:
         user = User.objects.get(pk=user_id)
@@ -42,27 +45,41 @@ def _send_now(user_id: int, token: str) -> dict:
     }
 
     html_body = render_to_string("emails/verify_email.html", context)
-    text_body = (
-        f"Hi {user.first_name or 'there'},\n\n"
-        f"Please verify your email address by visiting the link below.\n"
-        f"The link expires in 24 hours.\n\n"
-        f"{verification_url}\n\n"
-        f"If you did not create an account, you can safely ignore this email."
-    )
+    recipient = to_email or user.email
+    if to_email:
+        text_body = (
+            f"Hi {user.first_name or 'there'},\n\n"
+            f"You asked to change the email on your account to this address. "
+            f"Confirm it by visiting the link below; until then your current "
+            f"email stays in use. The link expires in 24 hours.\n\n"
+            f"{verification_url}\n\n"
+            f"If you did not ask for this, ignore this email and nothing will change."
+        )
+    else:
+        text_body = (
+            f"Hi {user.first_name or 'there'},\n\n"
+            f"Please verify your email address by visiting the link below.\n"
+            f"The link expires in 24 hours.\n\n"
+            f"{verification_url}\n\n"
+            f"If you did not create an account, you can safely ignore this email."
+        )
 
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@vsell4u.ca")
-    subject = "Verify your VSell4U email address"
+    subject = (
+        "Confirm your new VSell4U email address" if to_email
+        else "Verify your VSell4U email address"
+    )
 
     try:
         msg = EmailMultiAlternatives(
             subject=subject,
             body=text_body,
             from_email=from_email,
-            to=[user.email],
+            to=[recipient],
         )
         msg.attach_alternative(html_body, "text/html")
         msg.send(fail_silently=False)
-        logger.info("Verification email sent to %s (user_id=%s)", user.email, user_id)
+        logger.info("Verification email sent to %s (user_id=%s)", recipient, user_id)
         return {"sent": True}
     except Exception as exc:
         logger.error(

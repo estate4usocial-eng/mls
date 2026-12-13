@@ -107,6 +107,12 @@ class UserProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(required=False)
     avatar = serializers.URLField(source="avatar_url", read_only=True, allow_null=True)
     can_use_studio = serializers.BooleanField(read_only=True)
+    # A requested new email waiting for its confirmation link; the account
+    # keeps using ``email`` until then.
+    pending_email = serializers.SerializerMethodField()
+    # False for Google / Facebook accounts that never set one: the account
+    # page then offers "Set a password" without asking for a current one.
+    has_password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -118,14 +124,28 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'id', 'name', 'first_name', 'last_name', 'email',
             'phone', 'phone_verified', 'avatar', 'date_joined',
             'is_staff', 'can_author', 'can_use_studio',
+            'pending_email', 'has_password',
         )
         read_only_fields = (
             'id', 'phone_verified', 'avatar', 'date_joined',
             'is_staff', 'can_author', 'can_use_studio',
+            'pending_email', 'has_password',
         )
 
     def get_name(self, obj) -> str:
         return obj.full_name
+
+    def get_pending_email(self, obj) -> str | None:
+        from .models import EmailChangeRequest
+
+        try:
+            pending = obj.email_change_request
+        except EmailChangeRequest.DoesNotExist:
+            return None
+        return None if pending.is_expired() else pending.new_email
+
+    def get_has_password(self, obj) -> bool:
+        return obj.has_usable_password()
 
     def validate_email(self, value):
         normalized = (value or "").strip().lower()
@@ -158,3 +178,36 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     """
     token = serializers.UUIDField()
     password = serializers.CharField(write_only=True, validators=[validate_password])
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """
+    Signed-in password change.
+
+    ``current_password`` is required whenever the account has a usable
+    password, so a session left open on a shared computer cannot be used to
+    take the account over. Accounts created with Google / Facebook have none
+    and may set their first password without it. The new password goes
+    through the same Django policy as sign-up.
+    """
+    current_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    new_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = self.context["user"]
+        current = attrs.get("current_password") or ""
+        if user.has_usable_password():
+            if not current:
+                raise serializers.ValidationError({"current_password": "Enter your current password."})
+            if not user.check_password(current):
+                raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
+            if current == attrs["new_password"]:
+                raise serializers.ValidationError(
+                    {"new_password": "Choose a password different from your current one."}
+                )
+        try:
+            validate_password(attrs["new_password"], user)
+        except Exception as exc:
+            messages = getattr(exc, "messages", None) or [str(exc)]
+            raise serializers.ValidationError({"new_password": list(messages)})
+        return attrs

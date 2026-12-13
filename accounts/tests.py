@@ -518,3 +518,121 @@ class PhoneOtpViewTests(TestCase):
             format="json",
         )
         self.assertEqual(r.status_code, 400)
+
+
+# ---------------------------------------------------------------------------
+# Signed-in password change
+# ---------------------------------------------------------------------------
+
+class ChangePasswordViewTests(TestCase):
+    URL = "/api/auth/password/change/"
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = _active_user(email="pw@example.com", password="Old-secret-123", first_name="Pw")
+        self.client.force_authenticate(self.user)
+
+    def test_changes_password_with_correct_current(self):
+        r = self.client.post(self.URL, {"current_password": "Old-secret-123", "new_password": "New-secret-456"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("New-secret-456"))
+
+    def test_wrong_current_password_is_rejected(self):
+        r = self.client.post(self.URL, {"current_password": "nope", "new_password": "New-secret-456"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current_password", r.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Old-secret-123"))
+
+    def test_current_password_required(self):
+        r = self.client.post(self.URL, {"new_password": "New-secret-456"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current_password", r.data)
+
+    def test_weak_new_password_is_rejected(self):
+        r = self.client.post(self.URL, {"current_password": "Old-secret-123", "new_password": "123"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("new_password", r.data)
+
+    def test_social_account_sets_first_password_without_current(self):
+        social = _active_user(email="g@example.com", first_name="G")  # unusable password
+        self.client.force_authenticate(social)
+        profile = self.client.get("/api/auth/profile/")
+        self.assertFalse(profile.data["has_password"])
+        r = self.client.post(self.URL, {"new_password": "New-secret-456"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        social.refresh_from_db()
+        self.assertTrue(social.check_password("New-secret-456"))
+
+    def test_requires_sign_in(self):
+        r = APIClient().post(self.URL, {"new_password": "New-secret-456"}, format="json")
+        self.assertEqual(r.status_code, 401)
+
+
+# ---------------------------------------------------------------------------
+# Email / phone changes need verifying again
+# ---------------------------------------------------------------------------
+
+@patch("accounts.views.update_ghl_contact")
+@patch("accounts.views.create_ghl_contact", return_value=None)
+@patch("accounts.views._send_verification_email")
+class ProfileReverificationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = _active_user(
+            email="old@example.com", password="Old-secret-123", first_name="Old",
+            phone="+14165550000", phone_verified=True,
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_email_change_waits_for_confirmation(self, send, *_):
+        from accounts.models import EmailChangeRequest
+
+        r = self.client.patch("/api/auth/profile/", {"email": "New@Example.com"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data["email_verification_sent"])
+        self.assertEqual(r.data["pending_email"], "new@example.com")
+        self.assertEqual(r.data["email"], "old@example.com")
+        self.user.refresh_from_db()
+        # Still signed in, still on the verified address.
+        self.assertTrue(self.user.is_active)
+        self.assertEqual(self.user.email, "old@example.com")
+        change = EmailChangeRequest.objects.get(user=self.user)
+        send.assert_called_once_with(self.user.id, str(change.token), to_email="new@example.com")
+
+        confirm = APIClient().get(f"/api/auth/verify-email/{change.token}/")
+        self.assertEqual(confirm.status_code, 200)
+        self.assertTrue(confirm.data["email_changed"])
+        self.assertIsNone(confirm.data["user"]["pending_email"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertFalse(EmailChangeRequest.objects.filter(user=self.user).exists())
+
+    def test_expired_email_change_link(self, *_):
+        from accounts.models import EmailChangeRequest
+
+        change = EmailChangeRequest(user=self.user, new_email="new@example.com")
+        change.expires_at = timezone.now() - timedelta(seconds=1)
+        change.save()
+        r = APIClient().get(f"/api/auth/verify-email/{change.token}/")
+        self.assertEqual(r.status_code, 410)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "old@example.com")
+
+    def test_email_taken_meanwhile_is_refused(self, *_):
+        from accounts.models import EmailChangeRequest
+
+        change = EmailChangeRequest.objects.create(user=self.user, new_email="taken@example.com")
+        _active_user(email="taken@example.com", password="x-Secret-999", first_name="T")
+        r = APIClient().get(f"/api/auth/verify-email/{change.token}/")
+        self.assertEqual(r.status_code, 409)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "old@example.com")
+
+    def test_phone_change_clears_verification(self, *_):
+        r = self.client.patch("/api/auth/profile/", {"phone": "+14165551111"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.data["phone_verified"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.phone_verified)

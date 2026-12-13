@@ -474,6 +474,8 @@ REST_FRAMEWORK = {
         'saved_search_create': '60/hour',
         # SendOtpView: each request sends a paid Twilio SMS.
         'otp_send': '5/hour',
+        # ChangePasswordView: each call checks the current password.
+        'password_change': '10/hour',
         # Homepage newsletter / neighbour-alert sign-ups (homepage/views.py).
         'home_subscribe': '10/hour',
         # AI search (mls/views_ai.py): each uncached parse is a paid OpenAI call.

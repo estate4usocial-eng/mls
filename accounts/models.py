@@ -109,3 +109,38 @@ class EmailVerificationToken(models.Model):
     class Meta:
         verbose_name = 'Email Verification Token'
         verbose_name_plural = 'Email Verification Tokens'
+
+
+class EmailChangeRequest(models.Model):
+    """
+    A new email address waiting to be confirmed.
+
+    The account keeps its current, verified address — and stays signed in —
+    until the link sent to the new one is opened. Changing the address in
+    place used to deactivate the account at once, so a typo in the new email
+    locked the user out with no way back in.
+
+    One pending change per user: asking again replaces the earlier request,
+    which voids its link. The link uses the same /verify-email/<token> page as
+    sign-up verification, so it expires after 24 hours like that one.
+    """
+    user = models.OneToOneField(
+        'accounts.User',
+        on_delete=models.CASCADE,
+        related_name='email_change_request',
+    )
+    new_email = models.EmailField()
+    token = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    def save(self, *args, **kwargs):
+        if not self.pk and not self.expires_at:
+            self.expires_at = timezone.now() + timezone.timedelta(hours=24)
+        super().save(*args, **kwargs)
+
+    def is_expired(self) -> bool:
+        return timezone.now() > self.expires_at
+
+    def __str__(self):
+        return f"EmailChange({self.user_id} -> {self.new_email})"

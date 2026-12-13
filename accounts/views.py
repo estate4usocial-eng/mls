@@ -28,7 +28,7 @@ try:
 except ImportError:
     _twilio_available = False
 
-from .models import EmailVerificationToken, PasswordResetToken
+from .models import EmailChangeRequest, EmailVerificationToken, PasswordResetToken
 from .serializers import (
     RegisterSerializer,
     LoginSerializer,
@@ -38,6 +38,7 @@ from .serializers import (
     ResendVerificationSerializer,
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
+    ChangePasswordSerializer,
 )
 from .services import create_ghl_contact, update_ghl_contact
 from .tasks import _send_now as _send_verification_email
@@ -197,6 +198,9 @@ class VerifyEmailView(APIView):
         try:
             token_obj = EmailVerificationToken.objects.select_related('user').get(token=token)
         except EmailVerificationToken.DoesNotExist:
+            change = EmailChangeRequest.objects.select_related('user').filter(token=token).first()
+            if change is not None:
+                return self._confirm_email_change(change)
             return Response(
                 {'detail': 'Verification link is invalid or has already been used.'},
                 status=status.HTTP_404_NOT_FOUND,
@@ -224,6 +228,40 @@ class VerifyEmailView(APIView):
 
         # Auto-login: return JWT pair.
         return _issue_token_and_respond(user, extra={'detail': 'Email verified successfully.'})
+
+    def _confirm_email_change(self, change):
+        """A link sent to a requested new address: switch the account to it."""
+        if change.is_expired():
+            change.delete()
+            return Response(
+                {
+                    'detail': 'This link has expired. Change your email again from your account page.',
+                    'resend_required': True,
+                },
+                status=status.HTTP_410_GONE,
+            )
+        user = change.user
+        new_email = change.new_email.lower()
+        # Someone may have registered the address since the change was asked for.
+        if User.objects.exclude(pk=user.pk).filter(email__iexact=new_email).exists():
+            change.delete()
+            return Response(
+                {'detail': 'That email address is now used by another account.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        user.email = new_email
+        # Opening the link proves the mailbox, as at sign-up.
+        user.is_active = True
+        user.save(update_fields=['email', 'is_active'])
+        change.delete()
+        # Fresh instance: the one loaded with the request still caches it.
+        user = User.objects.get(pk=user.pk)
+        if user.ghl_contact_id:
+            update_ghl_contact(user.ghl_contact_id, email=new_email)
+        logger.info("Email changed for user id=%s", user.pk)
+        return _issue_token_and_respond(
+            user, extra={'detail': 'Your new email address is confirmed.', 'email_changed': True}
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -695,22 +733,24 @@ class ProfileView(APIView):
             if getattr(user, field) != serializer.validated_data[field]
         }
 
-        email_changed = "email" in changed
+        # A new email is not applied here: it waits in an EmailChangeRequest
+        # until the link sent to it is opened (VerifyEmailView), so the
+        # account keeps its verified address and stays signed in meanwhile.
+        new_email = changed.pop("email", None)
+        serializer.validated_data.pop("email", None)
+        email_changed = new_email is not None
 
         serializer.save()
 
+        # A new number must be confirmed again by SMS code (verify-otp/).
         if "phone" in changed:
             user.phone_verified = False
             user.save(update_fields=["phone_verified"])
 
-        # GAP-20: email edits are allowed but trigger re-verification: mark
-        # the account inactive until the new address is confirmed.
         if email_changed:
-            user.is_active = False
-            user.save(update_fields=["is_active"])
-            EmailVerificationToken.objects.filter(user=user).delete()
-            token_obj = EmailVerificationToken.objects.create(user=user)
-            _send_verification_email(user.id, str(token_obj.token))
+            EmailChangeRequest.objects.filter(user=user).delete()
+            change = EmailChangeRequest.objects.create(user=user, new_email=new_email)
+            _send_verification_email(user.id, str(change.token), to_email=new_email)
 
         # Sync any changed fields to GHL
         if changed and user.ghl_contact_id:
@@ -841,3 +881,43 @@ class PasswordResetConfirmView(APIView):
             {"detail": "Your password has been reset. You can now sign in."},
             status=status.HTTP_200_OK,
         )
+
+
+# ---------------------------------------------------------------------------
+# Change password (signed in)
+# ---------------------------------------------------------------------------
+
+@extend_schema(
+    tags=["Authentication"],
+    summary="Change the password of the signed-in account",
+    request=ChangePasswordSerializer,
+    responses={
+        200: OpenApiResponse(description="Password changed."),
+        400: OpenApiResponse(description="Wrong current password, or the new one is too weak."),
+        401: OpenApiResponse(description="Authentication is required."),
+    },
+)
+class ChangePasswordView(APIView):
+    """
+    POST /api/auth/password/change/
+    Body: {"current_password": "...", "new_password": "..."}
+
+    ``current_password`` may be left out only by accounts that have never had
+    one (Google / Facebook sign-up). Throttled per user: each call checks a
+    password, so an open session must not become a guessing oracle.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_change'
+
+    def post(self, request):
+        user = request.user
+        serializer = ChangePasswordSerializer(data=request.data, context={"user": user})
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        # Any reset link still in an inbox would undo this; void them.
+        PasswordResetToken.objects.filter(user=user, used_at__isnull=True).delete()
+        logger.info("Password changed for user id=%s", user.pk)
+        return Response({"detail": "Your password has been changed."})
