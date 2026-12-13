@@ -51,6 +51,7 @@ export function EditorialFields({
   uploading,
   onChange,
   onUpload,
+  homepagePin,
 }: {
   resource: EditorialResource | string;
   fields: string[];
@@ -59,9 +60,17 @@ export function EditorialFields({
   uploading?: boolean;
   onChange: (field: string, value: unknown) => void;
   onUpload?: (field: string, file: File) => void;
+  /** Partners / incentives: pin up to 3 cards on the homepage via Order 1–3. */
+  homepagePin?: {
+    pinned: boolean;
+    pinnedCount: number;
+    max: number;
+    onToggle: (pinned: boolean) => void;
+  };
 }) {
   const baseId = useId();
   const groups = groupFields(fields, values);
+  const pinFull = Boolean(homepagePin && !homepagePin.pinned && homepagePin.pinnedCount >= homepagePin.max);
 
   function renderField(field: string) {
     const label = FIELD_LABELS[field] || field;
@@ -213,6 +222,35 @@ export function EditorialFields({
 
   return (
     <div className="divide-y divide-studio-line-soft">
+      {homepagePin ? (
+        <section className="pb-4">
+          <div
+            className={cn(
+              "flex items-center justify-between gap-4 rounded-[10px] border px-3.5 py-3 transition-colors",
+              homepagePin.pinned ? "border-studio-line bg-studio-soft" : "border-studio-line-soft bg-white",
+            )}
+          >
+            <span className="min-w-0">
+              <span id={`${baseId}-homepage-pin-label`} className="block text-small font-semibold text-studio-ink">
+                Pin to homepage
+              </span>
+              <span className="mt-0.5 block text-caption text-studio-muted">
+                {homepagePin.pinned
+                  ? `Showing on the homepage (${homepagePin.pinnedCount} of ${homepagePin.max}).`
+                  : pinFull
+                    ? `Homepage is full (${homepagePin.max} pinned). Unpin another card first.`
+                    : `Up to ${homepagePin.max} cards. Currently ${homepagePin.pinnedCount} pinned.`}
+              </span>
+            </span>
+            <Switch
+              aria-labelledby={`${baseId}-homepage-pin-label`}
+              checked={homepagePin.pinned}
+              disabled={disabled || pinFull}
+              onCheckedChange={(checked) => homepagePin.onToggle(checked)}
+            />
+          </div>
+        </section>
+      ) : null}
       {groups.map((group, index) => (
         <section key={group.key} aria-labelledby={`${baseId}-${group.key}`} className="py-4 first:pt-0 last:pb-0">
           <div className="mb-3 flex items-start gap-2.5">

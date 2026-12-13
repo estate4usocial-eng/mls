@@ -26,7 +26,7 @@ export const FIELD_LABELS: Record<string, string> = {
 export const FIELD_HINTS: Record<string, string> = {
   city_key: "Lowercase city name, such as mississauga or richmond hill. The tile uses this to find the photo.",
   display_order:
-    "1 shows first. For partners and incentives, the three lowest orders appear on the homepage; all active rows appear on /partners or /incentives.",
+    "Use Pin to homepage (Order 1–3) for partners and incentives. Or set Order manually — 1–3 show on the homepage.",
   reviewed_at: "Use a date like 2026-10-10, or leave it blank.",
   is_active: "Turn this off to keep the row here without showing it to visitors.",
   is_hidden: "Hidden headlines leave the homepage and /news until you show them again.",

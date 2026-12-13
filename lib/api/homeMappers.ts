@@ -587,14 +587,23 @@ export function mapIncentives(payload: unknown): Incentive[] {
   });
 }
 
-/** Active incentives for the homepage strip: lowest display_order first, capped. */
+/**
+ * Homepage incentives: prefer explicitly pinned rows (Order 1–3), otherwise the
+ * lowest orders (legacy data). Always capped at `limit`.
+ */
 export function selectHomeIncentives(
   incentives: Incentive[],
   limit = HOME_INCENTIVES_LIMIT,
 ): Incentive[] {
-  return [...incentives]
-    .sort((a, b) => a.displayOrder - b.displayOrder || a.title.localeCompare(b.title))
-    .slice(0, Math.max(0, limit));
+  const capped = Math.max(0, limit);
+  const byOrder = (a: Incentive, b: Incentive) =>
+    a.displayOrder - b.displayOrder || a.title.localeCompare(b.title);
+  const pinned = incentives
+    .filter((row) => row.displayOrder >= 1 && row.displayOrder <= capped)
+    .sort(byOrder)
+    .slice(0, capped);
+  if (pinned.length > 0) return pinned;
+  return [...incentives].sort(byOrder).slice(0, capped);
 }
 
 /* -------------------------------------------------------------- partners */
@@ -632,14 +641,23 @@ export function mapPartners(payload: unknown): Partner[] {
   });
 }
 
-/** Active partners for the homepage strip: lowest display_order first, capped. */
+/**
+ * Homepage partners: prefer explicitly pinned rows (Order 1–3), otherwise the
+ * lowest orders (legacy data). Always capped at `limit`.
+ */
 export function selectHomePartners(
   partners: Partner[],
   limit = HOME_PARTNERS_LIMIT,
 ): Partner[] {
-  return [...partners]
-    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
-    .slice(0, Math.max(0, limit));
+  const capped = Math.max(0, limit);
+  const byOrder = (a: Partner, b: Partner) =>
+    a.displayOrder - b.displayOrder || a.name.localeCompare(b.name);
+  const pinned = partners
+    .filter((partner) => partner.displayOrder >= 1 && partner.displayOrder <= capped)
+    .sort(byOrder)
+    .slice(0, capped);
+  if (pinned.length > 0) return pinned;
+  return [...partners].sort(byOrder).slice(0, capped);
 }
 
 /** Free-text partner category → the closest section glyph. */

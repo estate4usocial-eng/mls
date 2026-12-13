@@ -5,7 +5,7 @@ import { Eyebrow } from "@/components/ui/Badge";
 import { Section } from "@/components/ui/Section";
 import { IncentiveCard } from "@/components/incentives/IncentiveCard";
 import { getIncentives } from "@/lib/api/home";
-import { selectHomeIncentives, type Incentive } from "@/lib/api/homeMappers";
+import { HOME_INCENTIVES_LIMIT, selectHomeIncentives, type Incentive } from "@/lib/api/homeMappers";
 import { WhatsappLink } from "@/components/providers/WhatsappProvider";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
@@ -20,7 +20,7 @@ import { WhatsAppGlyph } from "./sectionIcons";
 const CTA_MESSAGE = "Hi, I'd like to know which buyer incentives I qualify for.";
 
 function sampleIncentives(): Incentive[] {
-  return buyerIncentives.slice(0, 3).map((item, index) => ({
+  return buyerIncentives.slice(0, HOME_INCENTIVES_LIMIT).map((item, index) => ({
     id: item.title,
     title: item.title,
     label: item.label,
@@ -29,7 +29,7 @@ function sampleIncentives(): Incentive[] {
     description: item.desc,
     sourceUrl: null,
     reviewedAt: null,
-    displayOrder: index,
+    displayOrder: index + 1,
   }));
 }
 
@@ -44,11 +44,13 @@ export function BuyersIncentives({ content }: { content?: Record<string, unknown
     null,
   );
 
-  const items =
-    live && live.length > 0 ? selectHomeIncentives(live) : samples;
+  const items = (
+    live && live.length > 0 ? selectHomeIncentives(live) : samples
+  ).slice(0, HOME_INCENTIVES_LIMIT);
   const total = live?.length ?? 0;
   const viewAllHref = textOf(content, "actionHref", "/incentives");
   const viewAllLabel = textOf(content, "actionLabel", "View all incentives");
+  const showViewAll = total > HOME_INCENTIVES_LIMIT;
 
   return (
     <Section>
@@ -76,13 +78,12 @@ export function BuyersIncentives({ content }: { content?: Record<string, unknown
       </ul>
 
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-        {total > items.length || viewAllHref ? (
+        {showViewAll ? (
           <Link
             href={viewAllHref}
             className="text-small font-semibold text-navy underline-offset-4 hover:underline"
           >
-            {viewAllLabel}
-            {total > items.length ? ` (${total})` : ""} →
+            {viewAllLabel} ({total}) →
           </Link>
         ) : null}
         <WhatsappLink

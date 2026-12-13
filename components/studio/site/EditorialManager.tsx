@@ -492,12 +492,16 @@ export function EditorialManager({
     return { all: catalog.length, visible: catalog.length - hidden, hidden };
   }, [catalog, resource]);
 
-  /** Partner / incentive saveIds in the 3 homepage slots (by display_order). */
+  /** Partner / incentive saveIds pinned to the homepage (Order 1–3). */
   const homepagePinnedIds = useMemo(() => {
     if (resource !== "partners" && resource !== "incentives") return new Set<string>();
     return new Set(
       [...catalog]
         .filter((item) => !isHidden(resource, item.data))
+        .filter((item) => {
+          const order = Number(item.data.display_order) || 0;
+          return order >= 1 && order <= 3;
+        })
         .sort((a, b) => {
           const ao = Number(a.data.display_order) || 0;
           const bo = Number(b.data.display_order) || 0;
@@ -740,6 +744,42 @@ export function EditorialManager({
             uploading={uploadingId === openItem.saveId}
             onChange={(field, value) => patchItem(openItem.saveId, field, value)}
             onUpload={(field, file) => void uploadImage("edit", field, file, openItem.saveId)}
+            homepagePin={
+              resource === "partners" || resource === "incentives"
+                ? {
+                    pinned: homepagePinnedIds.has(openItem.saveId),
+                    pinnedCount: homepagePinnedIds.size,
+                    max: 3,
+                    onToggle: (pinned) => {
+                      setDialogError(null);
+                      if (pinned) {
+                        if (
+                          !homepagePinnedIds.has(openItem.saveId) &&
+                          homepagePinnedIds.size >= 3
+                        ) {
+                          setDialogError(
+                            "Only 3 cards can be on the homepage. Unpin another card first.",
+                          );
+                          return;
+                        }
+                        const used = new Set(
+                          [...catalog]
+                            .filter(
+                              (item) =>
+                                item.saveId !== openItem.saveId &&
+                                homepagePinnedIds.has(item.saveId),
+                            )
+                            .map((item) => Number(item.data.display_order) || 0),
+                        );
+                        const next = [1, 2, 3].find((slot) => !used.has(slot)) ?? 1;
+                        patchItem(openItem.saveId, "display_order", next);
+                      } else {
+                        patchItem(openItem.saveId, "display_order", 10);
+                      }
+                    },
+                  }
+                : undefined
+            }
           />
         ) : null}
       </FormDialog>
@@ -768,6 +808,39 @@ export function EditorialManager({
               setCreateValues((current) => ({ ...current, [field]: value }));
             }}
             onUpload={(field, file) => void uploadImage("create", field, file)}
+            homepagePin={
+              resource === "partners" || resource === "incentives"
+                ? {
+                    pinned: (() => {
+                      const order = Number(createValues.display_order) || 0;
+                      return order >= 1 && order <= 3;
+                    })(),
+                    pinnedCount: homepagePinnedIds.size,
+                    max: 3,
+                    onToggle: (pinned) => {
+                      setDialogError(null);
+                      setCreateDirty(true);
+                      if (pinned) {
+                        if (homepagePinnedIds.size >= 3) {
+                          setDialogError(
+                            "Only 3 cards can be on the homepage. Unpin another card first.",
+                          );
+                          return;
+                        }
+                        const used = new Set(
+                          [...catalog]
+                            .filter((item) => homepagePinnedIds.has(item.saveId))
+                            .map((item) => Number(item.data.display_order) || 0),
+                        );
+                        const next = [1, 2, 3].find((slot) => !used.has(slot)) ?? 1;
+                        setCreateValues((current) => ({ ...current, display_order: next }));
+                      } else {
+                        setCreateValues((current) => ({ ...current, display_order: 10 }));
+                      }
+                    },
+                  }
+                : undefined
+            }
           />
         </FormDialog>
       ) : null}

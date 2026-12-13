@@ -351,13 +351,25 @@ describe("content mappers", () => {
     expect(connectionIconFor("Something else")).toBe("planning");
   });
 
-  it("selects up to three homepage partners by display order", () => {
+  it("selects up to three homepage partners by pin order 1–3", () => {
     const partners = mapPartners({
       results: [
         { id: 1, name: "C", category: "A", display_order: 3 },
         { id: 2, name: "A", category: "A", display_order: 1 },
         { id: 3, name: "B", category: "A", display_order: 2 },
         { id: 4, name: "D", category: "A", display_order: 4 },
+      ],
+    });
+    expect(selectHomePartners(partners).map((row) => row.name)).toEqual(["A", "B", "C"]);
+  });
+
+  it("falls back to lowest orders when nothing is pinned 1–3", () => {
+    const partners = mapPartners({
+      results: [
+        { id: 1, name: "C", category: "A", display_order: 30 },
+        { id: 2, name: "A", category: "A", display_order: 10 },
+        { id: 3, name: "B", category: "A", display_order: 20 },
+        { id: 4, name: "D", category: "A", display_order: 40 },
       ],
     });
     expect(selectHomePartners(partners).map((row) => row.name)).toEqual(["A", "B", "C"]);
