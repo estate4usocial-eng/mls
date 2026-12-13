@@ -30,28 +30,26 @@ export function IncentiveCard({ incentive }: { incentive: Incentive }) {
       ) : (
         <div className="mb-4 flex-1" />
       )}
-      {(incentive.reviewedAt || incentive.sourceUrl) && (
-        <p className="mb-3 flex flex-wrap items-center gap-x-3 text-caption text-ink-subtle">
-          {incentive.reviewedAt ? <span>Verified {formatDay(incentive.reviewedAt)}</span> : null}
-          {incentive.sourceUrl ? (
-            <a
-              href={incentive.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-navy underline-offset-2 hover:underline"
-            >
-              Source
-              <span className="sr-only">
-                {" "}
-                for {incentive.title} (opens in a new tab)
-              </span>
-            </a>
-          ) : null}
-        </p>
-      )}
+      {incentive.reviewedAt ? (
+        <p className="mb-3 text-caption text-ink-subtle">Verified {formatDay(incentive.reviewedAt)}</p>
+      ) : null}
+      {incentive.sourceUrl ? (
+        <a
+          href={incentive.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 self-start text-caption font-medium text-ink-muted underline-offset-2 hover:text-navy hover:underline"
+        >
+          Visit website
+          <span className="sr-only">
+            {" "}
+            for {incentive.title} (opens in a new tab)
+          </span>
+        </a>
+      ) : null}
       <WhatsappLink
         message={`Hi, I'd like to know if I qualify for the ${incentive.title}.`}
-        className="inline-flex items-center gap-1 self-start text-small font-medium text-navy transition-colors hover:text-gold-deep"
+        className="mt-4 inline-flex items-center gap-1 self-start text-small font-medium text-navy transition-colors hover:text-gold-deep"
       >
         Learn if you qualify
         <ArrowGlyph />

@@ -38,7 +38,12 @@ function groupFields(fields: string[], values: Record<string, unknown>): Group[]
   }
   return [
     { key: "content", title: "Content", description: "What visitors read on the homepage card.", fields: content },
-    { key: "links", title: "Links & media", description: "Where the card points, and the picture it shows.", fields: links },
+    {
+      key: "links",
+      title: "Links & media",
+      description: "Website URL (Visit website on the public card) and any images.",
+      fields: links,
+    },
     { key: "visibility", title: "Visibility & order", description: "Whether it shows, and where it sits in the list.", fields: visibility },
   ].filter((group) => group.fields.length > 0);
 }
@@ -198,6 +203,50 @@ export function EditorialFields({
               )}
             </div>
           </div>
+        </div>
+      );
+    }
+
+    const isLink =
+      field === "source_url" || field === "website_url" || field === "url";
+    const linkValue = values[field] == null ? "" : String(values[field]).trim();
+    const linkHref =
+      isLink && linkValue
+        ? /^https?:\/\//i.test(linkValue)
+          ? linkValue
+          : `https://${linkValue}`
+        : "";
+
+    if (isLink) {
+      return (
+        <div key={field} className="col-span-full min-w-0">
+          <label htmlFor={id} className="mb-1.5 block text-caption font-semibold text-studio-ink">
+            {label}
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id={id}
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              className={cn(inputClass, "min-w-0 flex-1")}
+              value={values[field] == null ? "" : String(values[field])}
+              placeholder="https://…"
+              disabled={disabled}
+              onChange={(event) => onChange(field, event.target.value)}
+            />
+            {linkHref ? (
+              <a
+                href={linkHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-studio-line bg-white px-3 text-caption font-semibold text-studio-ink hover:bg-studio-hover"
+              >
+                Open link
+              </a>
+            ) : null}
+          </div>
+          {hint ? <p className="mt-1 text-caption text-studio-muted">{hint}</p> : null}
         </div>
       );
     }

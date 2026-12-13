@@ -6,7 +6,7 @@ export const FIELD_LABELS: Record<string, string> = {
   icon: "Icon",
   amount_text: "Amount shown",
   description: "Description",
-  source_url: "Official source link",
+  source_url: "Website URL",
   reviewed_at: "Last checked",
   is_active: "Show on the site",
   display_order: "Order on the page",
@@ -33,6 +33,8 @@ export const FIELD_HINTS: Record<string, string> = {
   image_url: "Upload a photo or paste an image link. At least 800×450 pixels.",
   logo_url: "Upload a logo or paste an image link.",
   url: "Full https link to the original article. The card opens a HomeAtlas news page with this link.",
+  source_url: "Full https link. Shown on the card as Visit website and opens in a new tab.",
+  website_url: "Full https link. Shown on the card as Visit website.",
   icon: "Pick the glyph shown on the homepage card.",
 };
 
@@ -68,7 +70,7 @@ export const EDITORIAL_RESOURCES: Record<EditorialResource, EditorialResourceCon
     title: "Buyer incentives",
     createTitle: "New incentive",
     lede: "All programs appear on /incentives. Set Order to pin up to three on the homepage (lowest numbers first).",
-    createLede: "Details for the card. Use a low Order (1–3) to pin it on the homepage.",
+    createLede: "Details for the card, including a website URL for Visit website. Use Pin to homepage for the home strip.",
     listHref: "/studio/incentives",
     idKey: "id",
     fields: ["title", "label", "icon", "amount_text", "description", "source_url", "reviewed_at", "is_active", "display_order"],
