@@ -17,6 +17,7 @@ export function MapControls({
   basemap = "streets",
   pinMode = "status",
   shareUrl,
+  bottomInset = 0,
   onZoomIn,
   onZoomOut,
   onLocate,
@@ -24,6 +25,7 @@ export function MapControls({
   onClear,
   onBasemap,
   onPinMode,
+  onLayersOpenChange,
 }: {
   drawMode: DrawMode | null;
   hasShape: boolean;
@@ -31,6 +33,8 @@ export function MapControls({
   basemap?: BasemapId;
   pinMode?: PinColorMode;
   shareUrl?: string;
+  /** Pixels covered by the mobile results sheet — style panel must stay above it. */
+  bottomInset?: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLocate: () => void;
@@ -38,6 +42,7 @@ export function MapControls({
   onClear: () => void;
   onBasemap?: (next: BasemapId) => void;
   onPinMode?: (next: PinColorMode) => void;
+  onLayersOpenChange?: (open: boolean) => void;
 }) {
   const [layersOpen, setLayersOpen] = useState(false);
   /*
@@ -51,11 +56,16 @@ export function MapControls({
   }>({ up: false, maxHeight: 520 });
   const layersRef = useRef<HTMLDivElement>(null);
 
+  const setOpen = (open: boolean) => {
+    setLayersOpen(open);
+    onLayersOpenChange?.(open);
+  };
+
   const toggleLayers = () => {
     if (!layersOpen && layersRef.current) {
       const rect = layersRef.current.getBoundingClientRect();
       // Measure against the map's clipping box (it sits under the site
-      // header), not the whole window.
+      // header), not the whole window — and keep clear of the results sheet.
       let bounds = { top: 0, bottom: window.innerHeight };
       for (let node = layersRef.current.parentElement; node; node = node.parentElement) {
         const { overflow, overflowY } = getComputedStyle(node);
@@ -65,14 +75,16 @@ export function MapControls({
           break;
         }
       }
+      bounds.bottom = Math.max(bounds.top + 160, bounds.bottom - Math.max(0, bottomInset));
       const margin = 12;
       const below = bounds.bottom - rect.top - margin;
       const above = rect.bottom - bounds.top - margin;
       const wanted = 470;
-      const up = below < wanted && above > below;
-      setLayersPlacement({ up, maxHeight: Math.max(220, Math.floor(up ? above : below)) });
+      // Prefer opening upward on short mobile viewports with a bottom sheet.
+      const up = bottomInset > 0 ? above >= 200 || above > below : below < wanted && above > below;
+      setLayersPlacement({ up, maxHeight: Math.max(200, Math.floor(up ? above : below)) });
     }
-    setLayersOpen((open) => !open);
+    setOpen(!layersOpen);
   };
   const layersEnabled = Boolean(onBasemap && onPinMode);
 
@@ -80,11 +92,11 @@ export function MapControls({
     if (!layersOpen) return;
     const onDown = (event: MouseEvent) => {
       if (!layersRef.current?.contains(event.target as Node)) {
-        setLayersOpen(false);
+        setOpen(false);
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLayersOpen(false);
+      if (event.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);

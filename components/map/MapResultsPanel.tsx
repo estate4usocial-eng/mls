@@ -31,32 +31,55 @@ import { buildListingHref } from "@/lib/utils/searchParams";
 
 export type SheetSnap = "peek" | "mid" | "full";
 
-const SNAP_VH: Record<SheetSnap, number> = {
-  peek: 28,
+/**
+ * Mobile sheet heights (vh). Peek is a fallback until the header chrome is
+ * measured — at peek the listing list is hidden so only filters stay visible.
+ */
+export const SNAP_VH: Record<SheetSnap, number> = {
+  peek: 20,
   mid: 50,
   full: 85,
 };
 
 const SNAP_ORDER: SheetSnap[] = ["peek", "mid", "full"];
 
-function snapHeightCss(snap: SheetSnap) {
+function snapVh(snap: SheetSnap, peekPx: number | null): number {
+  if (snap === "peek" && peekPx != null && typeof window !== "undefined") {
+    return (peekPx / window.innerHeight) * 100;
+  }
+  return SNAP_VH[snap];
+}
+
+function snapHeightPx(snap: SheetSnap, peekPx: number | null): number {
+  if (snap === "peek" && peekPx != null) return peekPx;
+  return (SNAP_VH[snap] / 100) * window.innerHeight;
+}
+
+function snapHeightCss(snap: SheetSnap, peekPx: number | null): string {
+  if (snap === "peek" && peekPx != null) return `${peekPx}px`;
   return `${SNAP_VH[snap]}vh`;
 }
 
-function heightToSnap(heightPx: number, velocityY: number): SheetSnap {
+function heightToSnap(
+  heightPx: number,
+  velocityY: number,
+  peekPx: number | null,
+): SheetSnap {
   const vh = (heightPx / window.innerHeight) * 100;
+  const points = SNAP_ORDER.map((snap) => ({ snap, vh: snapVh(snap, peekPx) }));
   // Flick: negative velocity = finger up = expand; positive = collapse.
   // Threshold ~350px/s feels snappy on phones without needing a long swipe.
   if (velocityY < -0.35) {
-    const above = SNAP_ORDER.find((snap) => SNAP_VH[snap] > vh + 1.5);
-    if (above) return above;
+    const above = points.find((p) => p.vh > vh + 1.5);
+    if (above) return above.snap;
   }
   if (velocityY > 0.35) {
-    const below = [...SNAP_ORDER].reverse().find((snap) => SNAP_VH[snap] < vh - 1.5);
-    if (below) return below;
+    const below = [...points].reverse().find((p) => p.vh < vh - 1.5);
+    if (below) return below.snap;
   }
-  return SNAP_ORDER.reduce((best, snap) =>
-    Math.abs(SNAP_VH[snap] - vh) < Math.abs(SNAP_VH[best] - vh) ? snap : best,
+  return points.reduce((best, p) =>
+    Math.abs(p.vh - vh) < Math.abs(snapVh(best, peekPx) - vh) ? p.snap : best,
+    "peek" as SheetSnap,
   );
 }
 
@@ -93,6 +116,7 @@ export function MapResultsPanel({
   mobile,
   sheetSnap,
   onSheetSnap,
+  onSheetHeightChange,
   listCollapsed,
   onToggleCollapse,
   dragHandle,
@@ -127,6 +151,8 @@ export function MapResultsPanel({
   mobile: boolean;
   sheetSnap: SheetSnap;
   onSheetSnap: (snap: SheetSnap) => void;
+  /** Live sheet height in px — used to keep map overlays above the drawer. */
+  onSheetHeightChange?: (px: number) => void;
   listCollapsed: boolean;
   onToggleCollapse: () => void;
   dragHandle?: ReactNode;
@@ -136,6 +162,8 @@ export function MapResultsPanel({
     ? [RELEVANCE_SORT, ...LISTING_SORTS]
     : LISTING_SORTS;
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
+  const [peekPx, setPeekPx] = useState<number | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startY: number;
@@ -145,16 +173,41 @@ export function MapResultsPanel({
     velocityY: number;
   } | null>(null);
 
+  // Size peek to the filters chrome so the first listing never forces height.
+  useEffect(() => {
+    if (!mobile) {
+      setPeekPx(null);
+      return;
+    }
+    const el = headerRef.current;
+    if (!el) return;
+    const measure = () => setPeekPx(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mobile, countLabel]);
+
   // Drop the live drag height once the snap prop catches up.
   useEffect(() => {
     setDragHeightPx(null);
   }, [sheetSnap]);
 
+  // Tell the map column how tall the sheet is so style panels clear it.
+  useEffect(() => {
+    if (!mobile || !onSheetHeightChange) return;
+    const px =
+      dragHeightPx ??
+      (typeof window !== "undefined"
+        ? snapHeightPx(sheetSnap, peekPx)
+        : (SNAP_VH[sheetSnap] / 100) * 800);
+    onSheetHeightChange(px);
+  }, [mobile, sheetSnap, dragHeightPx, peekPx, onSheetHeightChange]);
+
   const onHandlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!mobile) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const startHeight =
-      dragHeightPx ?? (SNAP_VH[sheetSnap] / 100) * window.innerHeight;
+    const startHeight = dragHeightPx ?? snapHeightPx(sheetSnap, peekPx);
     dragRef.current = {
       pointerId: event.pointerId,
       startY: event.clientY,
@@ -177,8 +230,8 @@ export function MapResultsPanel({
     drag.velocityY = drag.velocityY * 0.65 + sample * 0.35;
     drag.lastY = event.clientY;
     drag.lastT = now;
-    const min = (SNAP_VH.peek / 100) * window.innerHeight;
-    const max = (SNAP_VH.full / 100) * window.innerHeight;
+    const min = snapHeightPx("peek", peekPx);
+    const max = snapHeightPx("full", peekPx);
     const next = Math.min(
       max,
       Math.max(min, drag.startHeight - (event.clientY - drag.startY)),
@@ -194,25 +247,24 @@ export function MapResultsPanel({
     } catch {
       // Already released.
     }
-    const height =
-      dragHeightPx ?? (SNAP_VH[sheetSnap] / 100) * window.innerHeight;
-    const next = heightToSnap(height, drag.velocityY);
+    const height = dragHeightPx ?? snapHeightPx(sheetSnap, peekPx);
+    const next = heightToSnap(height, drag.velocityY, peekPx);
     dragRef.current = null;
     onSheetSnap(next);
     // Keep the pixel height until sheetSnap updates to avoid a flash.
-    setDragHeightPx((SNAP_VH[next] / 100) * window.innerHeight);
+    setDragHeightPx(snapHeightPx(next, peekPx));
   };
 
   const body = (
     <>
-      <header className="shrink-0 border-b border-line px-4 py-3 sm:px-5">
+      <header ref={headerRef} className="shrink-0 border-b border-line px-4 py-3 sm:px-5">
         {mobile && (
           <div
             role="slider"
             aria-label="Resize results sheet"
-            aria-valuemin={SNAP_VH.peek}
+            aria-valuemin={snapVh("peek", peekPx)}
             aria-valuemax={SNAP_VH.full}
-            aria-valuenow={SNAP_VH[sheetSnap]}
+            aria-valuenow={snapVh(sheetSnap, peekPx)}
             aria-valuetext={
               sheetSnap === "peek"
                 ? "Collapsed"
@@ -322,6 +374,8 @@ export function MapResultsPanel({
         aria-busy={loading || undefined}
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain transition-opacity duration-200",
+          // Peek is filters chrome only — keep the first listing off-screen.
+          mobile && sheetSnap === "peek" && "hidden",
           refreshing && "pointer-events-none opacity-50",
         )}
         onMouseLeave={() => onActivate(null)}
@@ -434,7 +488,10 @@ export function MapResultsPanel({
             "transition-[height] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
         )}
         style={{
-          height: dragHeightPx !== null ? `${dragHeightPx}px` : snapHeightCss(sheetSnap),
+          height:
+            dragHeightPx !== null
+              ? `${dragHeightPx}px`
+              : snapHeightCss(sheetSnap, peekPx),
           willChange: dragging ? "height" : undefined,
         }}
       >

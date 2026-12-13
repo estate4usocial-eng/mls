@@ -269,6 +269,8 @@ export function MapSearch() {
   });
   // Peek by default so map chrome stays clear; drag up for the list.
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>("peek");
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [sheetHeightPx, setSheetHeightPx] = useState(0);
   const searchAsMoveRef = useRef(true);
   const forceSearchOnceRef = useRef(false);
   const [liveViewport, setLiveViewport] = useState<MapViewport | null>(null);
@@ -691,6 +693,7 @@ export function MapSearch() {
       mobile={!isDesktop}
       sheetSnap={sheetSnap}
       onSheetSnap={setSheetSnap}
+      onSheetHeightChange={setSheetHeightPx}
       listCollapsed={prefs.listCollapsed}
       onToggleCollapse={() => patchPrefs({ listCollapsed: !prefs.listCollapsed })}
       dragHandle={
@@ -929,7 +932,9 @@ export function MapSearch() {
       */}
       <div
         className={cn(
-          "pointer-events-none absolute inset-y-0 left-0 z-[480] transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+          "pointer-events-none absolute inset-y-0 left-0 transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+          // Style panel lives in this stack — raise above the sheet (z-500) while open.
+          layersOpen ? "z-[560]" : "z-[480]",
           !isDesktop && sheetSnap === "full" && "pointer-events-none opacity-0",
         )}
         style={{
@@ -959,6 +964,7 @@ export function MapSearch() {
             basemap={prefs.basemap}
             pinMode={prefs.pinMode}
             shareUrl={shareUrl}
+            bottomInset={!isDesktop ? sheetHeightPx : 0}
             onZoomIn={() => map?.zoomIn()}
             onZoomOut={() => map?.zoomOut()}
             onLocate={userLocation.locate}
@@ -966,6 +972,10 @@ export function MapSearch() {
             onClear={clearShape}
             onBasemap={(next: BasemapId) => patchPrefs({ basemap: next })}
             onPinMode={(next: PinColorMode) => patchPrefs({ pinMode: next })}
+            onLayersOpenChange={(open) => {
+              setLayersOpen(open);
+              if (open && !isDesktop) setSheetSnap("peek");
+            }}
           />
           <AnimatePresence initial={false}>
             {listCollapsed && (
