@@ -309,7 +309,13 @@ export function BuyerEnquiryDialog({
                   setPrefErrors((current) => ({ ...current, lookingFor: undefined }));
                 }}
               />
-              <Field label="Preferred location" htmlFor="buyer-enq-location" required error={prefErrors.location}>
+              <Field
+                label="Preferred location"
+                htmlFor="buyer-enq-location"
+                required
+                error={prefErrors.location}
+                reserveErrorSpace
+              >
                 <Input
                   id="buyer-enq-location"
                   name="location"
@@ -367,7 +373,13 @@ export function BuyerEnquiryDialog({
           </>
         ) : (
           <>
-            <Field label="Full name" htmlFor="buyer-enq-name" required error={contactErrors.name}>
+            <Field
+              label="Full name"
+              htmlFor="buyer-enq-name"
+              required
+              error={contactErrors.name}
+              reserveErrorSpace
+            >
               <Input
                 id="buyer-enq-name"
                 name="name"
@@ -381,7 +393,13 @@ export function BuyerEnquiryDialog({
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Phone" htmlFor="buyer-enq-phone" required error={contactErrors.phone}>
+              <Field
+                label="Phone"
+                htmlFor="buyer-enq-phone"
+                required
+                error={contactErrors.phone}
+                reserveErrorSpace
+              >
                 <PhoneInput
                   id="buyer-enq-phone"
                   name="phone"
@@ -394,7 +412,13 @@ export function BuyerEnquiryDialog({
                   aria-invalid={Boolean(contactErrors.phone)}
                 />
               </Field>
-              <Field label="Email" htmlFor="buyer-enq-email" required error={contactErrors.email}>
+              <Field
+                label="Email"
+                htmlFor="buyer-enq-email"
+                required
+                error={contactErrors.email}
+                reserveErrorSpace
+              >
                 <Input
                   id="buyer-enq-email"
                   name="email"
@@ -449,7 +473,14 @@ function SelectField({
   className?: string;
 }) {
   return (
-    <Field label={label} htmlFor={id} required={required} error={error} className={className}>
+    <Field
+      label={label}
+      htmlFor={id}
+      required={required}
+      error={error}
+      reserveErrorSpace
+      className={className}
+    >
       <Select
         id={id}
         value={value ?? ""}

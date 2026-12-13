@@ -40,6 +40,7 @@ export function Field({
   hint,
   error,
   required,
+  reserveErrorSpace = false,
   className,
   children,
 }: {
@@ -48,9 +49,14 @@ export function Field({
   hint?: string;
   error?: string | null;
   required?: boolean;
+  /** Keep a caption-height slot under the control so error text does not shift layout. */
+  reserveErrorSpace?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const showHint = Boolean(hint && !error);
+  const showErrorSlot = Boolean(error) || (reserveErrorSpace && !showHint);
+
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-small font-medium leading-snug text-ink">
@@ -62,16 +68,24 @@ export function Field({
         )}
       </label>
       {children}
-      {hint && !error && (
+      {showHint ? (
         <p id={`${htmlFor}-hint`} className="text-caption text-ink-muted">
           {hint}
         </p>
-      )}
-      {error && (
-        <p id={`${htmlFor}-error`} className="text-caption text-negative" role="alert">
-          {error}
+      ) : null}
+      {showErrorSlot ? (
+        <p
+          id={error ? `${htmlFor}-error` : undefined}
+          className={cn(
+            "min-h-[1.25rem] text-caption leading-5",
+            error ? "text-negative" : "invisible",
+          )}
+          role={error ? "alert" : undefined}
+          aria-hidden={!error}
+        >
+          {error || "\u00a0"}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }
