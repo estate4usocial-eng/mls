@@ -63,6 +63,11 @@ def _variant_of(media_key: str) -> tuple[str, str]:
 
 
 def _is_photo_row(row: dict[str, Any]) -> bool:
+    # AMPRE keeps photos an agent removed, marked MediaStatus "Deleted"
+    # (W14247034: 53 photos listed, 25 deleted, 28 live). Showing them put
+    # removed and replaced photos back in the gallery.
+    if str(row.get("MediaStatus") or "").strip().lower() == "deleted":
+        return False
     category = str(row.get("MediaCategory") or "").strip().lower()
     url = str(row.get("MediaURL") or "").strip().lower()
     if category in PHOTO_CATEGORIES:
@@ -147,6 +152,7 @@ def fetch_ampre_photos_for_listing_id(listing_id: str) -> list[dict[str, Any]]:
             "Order",
             "PreferredPhotoYN",
             "MediaCategory",
+            "MediaStatus",
         ],
         orderby="Order",
         top=200,
