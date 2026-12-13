@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Eyebrow } from "@/components/ui/Badge";
 import { PartnerCard } from "@/components/partners/PartnerCard";
+import { Section } from "@/components/ui/Section";
 import { getPartners } from "@/lib/api/home";
 import {
   HOME_PARTNERS_LIMIT,
@@ -12,11 +11,11 @@ import {
 } from "@/lib/api/homeMappers";
 import { trustedConnections } from "@/lib/home/contentSections";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
-import { headingLines, textOf } from "@/lib/site/read";
+import { textOf } from "@/lib/site/read";
 
 /**
  * Homepage trusted partners — up to three cards pinned in Studio → Partners.
- * Remaining partners live on /partners. View all only when more than three exist.
+ * Remaining partners live on /partners. View all sits in the section header.
  */
 export function TrustedConnections({ content }: { content?: Record<string, unknown> }) {
   const { data: partners } = useMlsQuery(["home", "partners"], () => getPartners(), null);
@@ -35,48 +34,27 @@ export function TrustedConnections({ content }: { content?: Record<string, unkno
   const withMedia = partnersWithMedia(items);
   const total = partners?.length ?? 0;
   const viewAllHref = textOf(content, "actionHref", "/partners");
-  const viewAllLabel = textOf(content, "actionLabel", "View all partners");
+  const viewAllLabel = textOf(content, "actionLabel", "View all");
   const showViewAll = total > HOME_PARTNERS_LIMIT;
 
   return (
-    <section className="bg-surface py-5 sm:py-6 lg:py-6">
-      <div className="container-page">
-        <div className="mb-5 text-center sm:mb-6">
-          <Eyebrow>{textOf(content, "eyebrow", "Your real estate network")}</Eyebrow>
-          <h2 className="mt-3 text-display text-ink">
-            {headingLines(textOf(content, "title", "Trusted Connections for\nYour Journey")).map((line, index) => (
-              <span key={line}>
-                {index > 0 && <br />}
-                {line}
-              </span>
-            ))}
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-body text-ink-muted">
-            {textOf(
-              content,
-              "description",
-              "We connect you with top-tier professionals to ensure every aspect of your real estate experience is seamless, secure, and exceptional.",
-            )}
-          </p>
-        </div>
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((partner) => (
-            <li key={partner.id}>
-              <PartnerCard partner={partner} withMedia={withMedia} />
-            </li>
-          ))}
-        </ul>
-        {showViewAll ? (
-          <div className="mt-8 flex justify-center">
-            <Link
-              href={viewAllHref}
-              className="text-small font-semibold text-navy underline-offset-4 hover:underline"
-            >
-              {viewAllLabel} ({total}) →
-            </Link>
-          </div>
-        ) : null}
-      </div>
-    </section>
+    <Section
+      eyebrow={textOf(content, "eyebrow", "Your real estate network")}
+      title={textOf(content, "title", "Trusted Connections for Your Journey").replace(/\n/g, " ")}
+      description={textOf(
+        content,
+        "description",
+        "We connect you with top-tier professionals to ensure every aspect of your real estate experience is seamless, secure, and exceptional.",
+      )}
+      action={showViewAll ? { label: viewAllLabel, href: viewAllHref } : undefined}
+    >
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((partner) => (
+          <li key={partner.id}>
+            <PartnerCard partner={partner} withMedia={withMedia} />
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
