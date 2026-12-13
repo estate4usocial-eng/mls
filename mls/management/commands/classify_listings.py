@@ -28,6 +28,11 @@ READ_FIELDS = (
 )
 
 
+# classify_property also fixes lease_amount (rent copied from the price, or a
+# $1 placeholder cleared on a sale).
+WRITE_FIELDS = (*CLASSIFIED_FIELDS, "lease_amount")
+
+
 class Command(BaseCommand):
     help = "Classify listings for search: sale/rent, home type, storeys, unit floor."
 
@@ -53,7 +58,7 @@ class Command(BaseCommand):
             last_id = batch[-1].id
             changed = [prop for prop in batch if classify_property(prop)]
             if changed:
-                Property.objects.bulk_update(changed, CLASSIFIED_FIELDS, batch_size=500)
+                Property.objects.bulk_update(changed, WRITE_FIELDS, batch_size=500)
             seen += len(batch)
             updated += len(changed)
             self.stdout.write(f"  {seen:,}/{total:,} checked, {updated:,} updated")

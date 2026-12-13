@@ -35,6 +35,10 @@ STOREY_LABELS = ("1", "1.5", "2", "2.5", "3+", "split")
 
 # A list price this low is a monthly rent typed into the price field.
 RENT_PRICE_CEILING = Decimal("10000")
+# Below this an amount is a placeholder ("$1", price on request), not a real
+# price or rent. Agents list homes for sale at $1; the feed may copy it into
+# LeaseAmount too, which made them $1/month rentals.
+PLACEHOLDER_AMOUNT = Decimal("100")
 
 CLASSIFIED_FIELDS = (
     "txn_type",
@@ -58,6 +62,11 @@ def _amount(value) -> Decimal | None:
     except Exception:
         return None
     return amount if amount > 0 else None
+
+
+def _real_amount(value) -> Decimal | None:
+    amount = _amount(value)
+    return amount if amount is not None and amount >= PLACEHOLDER_AMOUNT else None
 
 
 # --------------------------------------------------------------------------
@@ -88,8 +97,11 @@ def classify_transaction(
     status = _text(standard_status)
     if status in {"leased", "rented"}:
         return RENT
-    rent = _amount(lease_amount) or _amount(total_actual_rent)
-    price = _amount(list_price)
+    raw_amounts = [_amount(v) for v in (lease_amount, total_actual_rent, list_price)]
+    if any(raw_amounts) and all(a is None or a < PLACEHOLDER_AMOUNT for a in raw_amounts):
+        return SALE  # only placeholder amounts: a home for sale, price on request
+    rent = _real_amount(lease_amount) or _real_amount(total_actual_rent)
+    price = _real_amount(list_price)
     if rent:
         # Income properties for sale state their rent roll too; their asking
         # price is many times the monthly rent.
@@ -360,5 +372,15 @@ def classify_property(prop) -> list[str]:
         and hasattr(prop, "lease_amount")
     ):
         prop.lease_amount = prop.list_price
+        changed.append("lease_amount")
+    # A sale whose lease field holds only a placeholder ($1) is not a rental;
+    # the cards treat any lease amount as a rent.
+    lease = _amount(getattr(prop, "lease_amount", None))
+    if (
+        getattr(prop, "txn_type", None) == SALE
+        and lease is not None
+        and lease < PLACEHOLDER_AMOUNT
+    ):
+        prop.lease_amount = None
         changed.append("lease_amount")
     return changed

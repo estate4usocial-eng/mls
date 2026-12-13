@@ -186,6 +186,8 @@ class PropertySerializer(serializers.ModelSerializer):
             'bedrooms_total', 'bathrooms_total_integer', 'building_area_total',"listing_id","city","directions","city_region",
             # Cards show beds as "3+2" (above + below grade) and baths as "2+1" (full + partial).
             'bedrooms_above_grade', 'bedrooms_below_grade', 'bathrooms_partial',
+            # "sale" / "rent" as search classified it; cards trust it over the lease fields.
+            'txn_type',
             'year_built', 'public_remarks', 'listing_url', 'category_type',"state_or_province","lease_amount",
             # Most DDF rentals carry their monthly rent here, not in lease_amount.
             "total_actual_rent",

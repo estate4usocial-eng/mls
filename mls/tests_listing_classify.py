@@ -34,6 +34,35 @@ class TransactionTests(SimpleTestCase):
         self.assertEqual(classify_transaction(current="rent"), "rent")
         self.assertEqual(classify_transaction(), "sale")
 
+    def test_placeholder_price_is_sale(self):
+        """C13534956: a bungalow for sale listed at $1 price and $1 lease."""
+        self.assertEqual(classify_transaction(list_price=1, lease_amount=1, current="rent"), "sale")
+        self.assertEqual(classify_transaction(list_price=1), "sale")
+        self.assertEqual(classify_transaction(list_price="1.00", lease_amount="1.00"), "sale")
+
+    def test_placeholder_rent_with_real_price(self):
+        self.assertEqual(classify_transaction(list_price=899_000, lease_amount=1), "sale")
+        self.assertEqual(classify_transaction(list_price=2400, lease_amount=1), "rent")
+
+    def test_placeholder_lease_cleared_on_sale(self):
+        from types import SimpleNamespace
+
+        from mls.services.listing_classify import classify_property
+
+        prop = SimpleNamespace(
+            structure_type="House", property_sub_type="Single Family", architectural_style=None,
+            property_attached_yn=False, stories=1, storeys=None, unit_number=None,
+            unparsed_address="203 GODDARD STREET", list_price=Decimal("1.00"),
+            lease_amount=Decimal("1.00"), total_actual_rent=None, standard_status="Active",
+            txn_type="rent", home_type="detached", storeys_label="1", unit_floor=None,
+            is_penthouse=False,
+        )
+        changed = classify_property(prop)
+        self.assertEqual(prop.txn_type, "sale")
+        self.assertIsNone(prop.lease_amount)
+        self.assertIn("txn_type", changed)
+        self.assertIn("lease_amount", changed)
+
     def test_ampre_transaction_type(self):
         self.assertEqual(transaction_from_ampre("For Lease"), "rent")
         self.assertEqual(transaction_from_ampre("For Sale"), "sale")
