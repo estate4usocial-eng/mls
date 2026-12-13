@@ -41,6 +41,8 @@ SECTION_MIN = (800, 450)
 LOGO_MIN = (120, 40)
 # Reviewer photos are shown as small circles.
 AVATAR_MIN = (120, 120)
+# Footer social icons are drawn at 13px; 32px keeps an upload sharp.
+ICON_MIN = (32, 32)
 MAX_UPLOAD_MB = 8
 
 
@@ -266,7 +268,7 @@ class StudioSiteMediaView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         role = (request.query_params.get("role") or request.data.get("role") or "section").strip()
-        minimum = {"hero": HERO_MIN, "logo": LOGO_MIN, "avatar": AVATAR_MIN}.get(role, SECTION_MIN)
+        minimum = {"hero": HERO_MIN, "logo": LOGO_MIN, "avatar": AVATAR_MIN, "icon": ICON_MIN}.get(role, SECTION_MIN)
         try:
             with Image.open(upload) as image:
                 width, height = image.size

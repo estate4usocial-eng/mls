@@ -32,6 +32,7 @@ SOCIALS = ("facebook", "instagram", "youtube", "x", "linkedin")
 CUSTOM_SOCIAL = "custom"
 MAX_CUSTOM_SOCIALS = 10
 MAX_SOCIALS = len(SOCIALS) + MAX_CUSTOM_SOCIALS
+SOCIAL_ICON_KEY = re.compile(r"^[a-z]{1,20}$")
 
 SECTION_IDS = (
     "hero",
@@ -945,7 +946,16 @@ def _chrome(document: dict, errors: dict) -> dict:
             href = _link_value(row.get("href"), f"footer.socials.{i}.href", errors)
             if href and not href.startswith("https://"):
                 _err(errors, f"footer.socials.{i}.href", "Social links must start with https://.")
-            cleaned_socials.append({"network": CUSTOM_SOCIAL, "label": label, "href": href})
+            row_out = {"network": CUSTOM_SOCIAL, "label": label, "href": href}
+            icon = row.get("icon")
+            if isinstance(icon, str) and icon.strip():
+                icon = icon.strip()
+                # A built-in icon key (see lib/content/socialIcons.ts) or an uploaded image.
+                if len(icon) > 300 or not (SOCIAL_ICON_KEY.match(icon) or icon.startswith("https://")):
+                    _err(errors, f"footer.socials.{i}.icon", "Pick an icon from the list or upload one.")
+                else:
+                    row_out["icon"] = icon
+            cleaned_socials.append(row_out)
             continue
         if network not in SOCIALS or network in seen:
             _err(errors, f"footer.socials.{i}.network", "Choose Facebook, Instagram, YouTube, X, or LinkedIn once each.")

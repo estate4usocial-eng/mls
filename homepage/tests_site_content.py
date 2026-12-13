@@ -22,6 +22,19 @@ class SiteContentValidationTests(SimpleTestCase):
             {"network": "custom", "label": "TikTok", "href": "https://www.tiktok.com/@agent"},
         )
 
+    def test_custom_social_icon_is_a_known_key_or_https_image(self):
+        document = default_documents()["chrome"]
+        document["footer"]["socials"] += [
+            {"network": "custom", "label": "TikTok", "href": "https://www.tiktok.com/@a", "icon": "tiktok"},
+            {"network": "custom", "label": "Blog", "href": "https://blog.example.com", "icon": "https://cdn.example.com/i.png"},
+        ]
+        saved = validate_document("chrome", document)
+        self.assertEqual(saved["footer"]["socials"][-2]["icon"], "tiktok")
+        self.assertEqual(saved["footer"]["socials"][-1]["icon"], "https://cdn.example.com/i.png")
+        document["footer"]["socials"][-1]["icon"] = "javascript:alert(1)"
+        with self.assertRaises(SiteValidationError):
+            validate_document("chrome", document)
+
     def test_custom_social_needs_label_and_https_link(self):
         document = default_documents()["chrome"]
         document["footer"]["socials"].append({"network": "custom", "label": "", "href": "http://x.example"})
