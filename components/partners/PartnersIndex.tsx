@@ -1,5 +1,5 @@
-import { PartnerCard, partnersWithMedia } from "@/components/partners/PartnerCard";
-import type { Partner } from "@/lib/api/homeMappers";
+import { PartnerCard } from "@/components/partners/PartnerCard";
+import { partnersWithMedia, type Partner } from "@/lib/api/homeMappers";
 
 export function PartnersIndex({ partners }: { partners: Partner[] }) {
   if (partners.length === 0) {

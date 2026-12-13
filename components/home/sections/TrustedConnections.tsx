@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { Eyebrow } from "@/components/ui/Badge";
-import { PartnerCard, partnersWithMedia } from "@/components/partners/PartnerCard";
+import { PartnerCard } from "@/components/partners/PartnerCard";
 import { getPartners } from "@/lib/api/home";
-import { HOME_PARTNERS_LIMIT, selectHomePartners, type Partner } from "@/lib/api/homeMappers";
+import {
+  HOME_PARTNERS_LIMIT,
+  partnersWithMedia,
+  selectHomePartners,
+  type Partner,
+} from "@/lib/api/homeMappers";
 import { trustedConnections } from "@/lib/home/contentSections";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { headingLines, textOf } from "@/lib/site/read";

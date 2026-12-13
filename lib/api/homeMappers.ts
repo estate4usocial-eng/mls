@@ -641,6 +641,11 @@ export function mapPartners(payload: unknown): Partner[] {
   });
 }
 
+/** True when at least one partner has a logo (keeps the card grid even). */
+export function partnersWithMedia(partners: Partner[]): boolean {
+  return partners.some((partner) => Boolean(partner.logoUrl));
+}
+
 /**
  * Homepage partners: prefer explicitly pinned rows (Order 1–3), otherwise the
  * lowest orders (legacy data). Always capped at `limit`.

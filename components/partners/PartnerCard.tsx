@@ -73,7 +73,3 @@ export function PartnerCard({
     </article>
   );
 }
-
-export function partnersWithMedia(partners: Partner[]): boolean {
-  return partners.some((partner) => Boolean(partner.logoUrl));
-}
