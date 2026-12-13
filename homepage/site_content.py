@@ -27,6 +27,11 @@ QUICK_ICONS = {"buy", "rent", "precon", "sell"}
 TYPE_ICONS = {"detached", "semiDetached", "condo", "townhome", "luxury", "openHouse", "rental"}
 ADVANTAGE_ICONS = {"mls", "precon", "local", "guidance"}
 SOCIALS = ("facebook", "instagram", "youtube", "x", "linkedin")
+# Any other profile (TikTok, WhatsApp channel, Pinterest, a blog...) is saved
+# as network "custom" with its own label; the footer picks its icon from the link.
+CUSTOM_SOCIAL = "custom"
+MAX_CUSTOM_SOCIALS = 10
+MAX_SOCIALS = len(SOCIALS) + MAX_CUSTOM_SOCIALS
 
 SECTION_IDS = (
     "hero",
@@ -918,7 +923,7 @@ def _chrome(document: dict, errors: dict) -> dict:
     nav = _obj(document.get("nav"))
     links = _items(nav.get("links"), "nav.links", errors, 2, 8)
     footer = _obj(document.get("footer"))
-    socials = _items(footer.get("socials"), "footer.socials", errors, 0, 5)
+    socials = _items(footer.get("socials"), "footer.socials", errors, 0, MAX_SOCIALS)
     columns = _items(footer.get("columns"), "footer.columns", errors, 1, 4)
     contact = _obj(document.get("contact"))
     whatsapp = contact.get("whatsapp")
@@ -927,9 +932,21 @@ def _chrome(document: dict, errors: dict) -> dict:
         _err(errors, "contact.whatsapp", "Enter a WhatsApp number with country code, digits only.")
     cleaned_socials = []
     seen = set()
-    for i, item in enumerate(socials[:5]):
+    custom_count = 0
+    for i, item in enumerate(socials[:MAX_SOCIALS]):
         row = _obj(item)
         network = row.get("network")
+        if network == CUSTOM_SOCIAL:
+            custom_count += 1
+            if custom_count > MAX_CUSTOM_SOCIALS:
+                _err(errors, f"footer.socials.{i}.network", f"Add at most {MAX_CUSTOM_SOCIALS} other social links.")
+                continue
+            label = _text(row.get("label"), f"footer.socials.{i}.label", errors, 30)
+            href = _link_value(row.get("href"), f"footer.socials.{i}.href", errors)
+            if href and not href.startswith("https://"):
+                _err(errors, f"footer.socials.{i}.href", "Social links must start with https://.")
+            cleaned_socials.append({"network": CUSTOM_SOCIAL, "label": label, "href": href})
+            continue
         if network not in SOCIALS or network in seen:
             _err(errors, f"footer.socials.{i}.network", "Choose Facebook, Instagram, YouTube, X, or LinkedIn once each.")
             continue

@@ -11,6 +11,34 @@ class SiteContentValidationTests(SimpleTestCase):
         for key, document in documents.items():
             self.assertEqual(validate_document(key, document), document)
 
+    def test_custom_socials_are_kept_with_their_label(self):
+        document = default_documents()["chrome"]
+        document["footer"]["socials"].append(
+            {"network": "custom", "label": "TikTok", "href": "https://www.tiktok.com/@agent"}
+        )
+        saved = validate_document("chrome", document)
+        self.assertEqual(
+            saved["footer"]["socials"][-1],
+            {"network": "custom", "label": "TikTok", "href": "https://www.tiktok.com/@agent"},
+        )
+
+    def test_custom_social_needs_label_and_https_link(self):
+        document = default_documents()["chrome"]
+        document["footer"]["socials"].append({"network": "custom", "label": "", "href": "http://x.example"})
+        index = len(document["footer"]["socials"]) - 1
+        with self.assertRaises(SiteValidationError) as caught:
+            validate_document("chrome", document)
+        self.assertIn(f"footer.socials.{index}.label", caught.exception.fields)
+        self.assertIn(f"footer.socials.{index}.href", caught.exception.fields)
+
+    def test_at_most_ten_custom_socials(self):
+        document = default_documents()["chrome"]
+        document["footer"]["socials"] += [
+            {"network": "custom", "label": f"Site {i}", "href": f"https://example.com/{i}"} for i in range(11)
+        ]
+        with self.assertRaises(SiteValidationError):
+            validate_document("chrome", document)
+
     def test_hero_heading_that_would_overflow_is_rejected(self):
         document = default_documents()["homepage"]
         document["sections"][0]["content"]["lines"][0] = "This heading is far too long"
