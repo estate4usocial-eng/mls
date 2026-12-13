@@ -65,11 +65,20 @@ export function updateProfileRequest(input: {
   return fetchJson<{
     user?: AuthUser | null;
     emailVerificationSent?: boolean;
+    pendingEmail?: string | null;
     detail?: string;
   }>("/api/auth/profile", {
     method: "PATCH",
     body: input,
     fallback: "Could not update profile.",
+  });
+}
+
+export function changePasswordRequest(input: { currentPassword?: string; newPassword: string }) {
+  return fetchJson<{ detail?: string }>("/api/auth/password", {
+    method: "POST",
+    body: input,
+    fallback: "Could not change your password.",
   });
 }
 

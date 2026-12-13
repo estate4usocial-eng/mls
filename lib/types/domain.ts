@@ -313,6 +313,10 @@ export interface AuthUser {
   canUseStudio: boolean;
   /** True for full admins — gates team management within the Studio. */
   isStaff: boolean;
+  /** New email waiting to be confirmed; `email` stays in use until then. */
+  pendingEmail: string | null;
+  /** False for Google / Facebook accounts that never set a password. */
+  hasPassword: boolean;
 }
 
 /** Normalized list envelope used by every paginated view. */

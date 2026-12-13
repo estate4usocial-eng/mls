@@ -64,7 +64,10 @@ interface AuthContextValue {
   setSignedInUser: (user: AuthUser) => void;
   /** Phone verification dialog; resolves true once the phone is verified. */
   phoneDialogOpen: boolean;
-  verifyPhone: () => Promise<boolean>;
+  /** Number the dialog opens with: the one passed to verifyPhone, else the account's. */
+  phonePrefill: string | null;
+  /** Pass a number to verify (and switch the account to) that one. */
+  verifyPhone: (phone?: string) => Promise<boolean>;
   finishPhoneVerification: (verified: boolean) => void;
 }
 
@@ -92,6 +95,9 @@ function parseUserSnapshot(raw: string | null): AuthUser | null {
       avatar: typeof value.avatar === "string" ? value.avatar : null,
       canUseStudio: Boolean(value.canUseStudio),
       isStaff: Boolean(value.isStaff),
+      // Not kept in the snapshot; /me fills them in.
+      pendingEmail: null,
+      hasPassword: true,
     };
   } catch {
     return null;
@@ -177,6 +183,7 @@ export function AuthProvider({
     mode: "signup",
   });
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
+  const [phonePrefill, setPhonePrefill] = useState<string | null>(null);
 
   const afterAuthRef = useRef<(() => void) | null>(null);
   const phoneResolverRef = useRef<((verified: boolean) => void) | null>(null);
@@ -331,9 +338,10 @@ export function AuthProvider({
     }
   }, [logoutAsync, setUser]);
 
-  const verifyPhone = useCallback(() => {
+  const verifyPhone = useCallback((phone?: string) => {
     // A second request while the dialog is open supersedes the first.
     phoneResolverRef.current?.(false);
+    setPhonePrefill(phone ?? null);
     setPhoneDialogOpen(true);
     return new Promise<boolean>((resolve) => {
       phoneResolverRef.current = resolve;
@@ -362,6 +370,7 @@ export function AuthProvider({
       refresh,
       setSignedInUser,
       phoneDialogOpen,
+      phonePrefill,
       verifyPhone,
       finishPhoneVerification,
     }),
@@ -377,6 +386,7 @@ export function AuthProvider({
       refresh,
       setSignedInUser,
       phoneDialogOpen,
+      phonePrefill,
       verifyPhone,
       finishPhoneVerification,
     ],

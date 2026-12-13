@@ -39,7 +39,7 @@ function otpErrorMessage(error: unknown): string {
 type Step = "phone" | "code";
 
 export function PhoneVerifyModal() {
-  const { user, phoneDialogOpen, finishPhoneVerification, refresh } = useAuth();
+  const { user, phoneDialogOpen, phonePrefill, finishPhoneVerification, refresh } = useAuth();
   const [step, setStep] = useState<Step>("phone");
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function PhoneVerifyModal() {
     setWasOpen(phoneDialogOpen);
     if (phoneDialogOpen) {
       setStep("phone");
-      setPhoneInput(user?.phone ?? "");
+      setPhoneInput(phonePrefill ?? user?.phone ?? "");
       setPhone(null);
       setCode("");
       setError(null);

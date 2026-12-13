@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 // The token is single-use; never cache the result.
 export const dynamic = "force-dynamic";
 
-type Outcome = "verified" | "expired" | "invalid" | "error";
+type Outcome = "verified" | "changed" | "expired" | "taken" | "invalid" | "error";
 
 /**
  * Landing page for the verification link sent at registration.
@@ -30,16 +30,18 @@ export default async function VerifyEmailPage({
   let outcome: Outcome = "error";
 
   try {
-    const tokens = await apiFetch<BackendTokenPair>(
+    const tokens = await apiFetch<BackendTokenPair & { email_changed?: boolean }>(
       `/api/auth/verify-email/${encodeURIComponent(token)}/`,
     );
     if (tokens?.access) {
       await setSessionCookies(tokens);
     }
-    outcome = "verified";
+    // The same link confirms a new address requested on the account page.
+    outcome = tokens?.email_changed ? "changed" : "verified";
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 410) outcome = "expired";
+      else if (error.status === 409) outcome = "taken";
       else if (error.status === 404) outcome = "invalid";
     }
   }
@@ -50,10 +52,20 @@ export default async function VerifyEmailPage({
       title: "Your email is verified",
       body: "You're signed in and ready to save homes, follow areas and set up alerts.",
     },
+    changed: {
+      eyebrow: "Email updated",
+      title: "Your new email is confirmed",
+      body: "Your account now uses this address for sign-in and notifications.",
+    },
+    taken: {
+      eyebrow: "Email in use",
+      title: "That email belongs to another account",
+      body: "It was registered after you asked for the change, so your email stayed the same. Choose a different one from your account page.",
+    },
     expired: {
       eyebrow: "Link expired",
       title: "That link has expired",
-      body: "Verification links are valid for 24 hours. Sign in to have a new one sent.",
+      body: "Verification links are valid for 24 hours. Sign in to have a new one sent, or change your email again from your account page.",
     },
     invalid: {
       eyebrow: "Already used",

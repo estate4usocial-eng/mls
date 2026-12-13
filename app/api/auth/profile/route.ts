@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { mapUser } from "@/lib/api/mappers";
-import { requireAccessToken, clearSessionCookies } from "@/lib/auth/session";
+import { requireAccessToken } from "@/lib/auth/session";
 import type { BackendUserProfile } from "@/lib/types/backend";
 
 /**
  * GET /api/auth/profile — current user profile.
  * PATCH /api/auth/profile — update name / email / phone (proxies mls-v2 profile/).
  *
- * Email changes trigger re-verification on the backend (`email_verification_sent`).
- * Phone changes clear `phone_verified`.
+ * A new email is held as `pending_email` until the link sent to it is opened;
+ * the account keeps its current address and stays signed in meanwhile.
+ * Phone changes clear `phone_verified` (the account page changes the number
+ * through the SMS code flow instead, so it is verified as it changes).
  */
 
 export async function GET() {
@@ -62,14 +64,13 @@ export async function PATCH(request: Request) {
       { method: "PUT", token, body: payload },
     );
 
-    // Email change deactivates the account until re-verified — clear the local
-    // session so the UI does not keep acting as signed-in against a dead token.
     if (profile.email_verification_sent) {
-      await clearSessionCookies();
+      const user = mapUser(profile);
       return NextResponse.json({
-        user: mapUser(profile),
+        user,
         emailVerificationSent: true,
-        detail: "Check your new email address for a verification link.",
+        pendingEmail: user.pendingEmail,
+        detail: `We sent a confirmation link to ${user.pendingEmail ?? "your new email"}. Your email changes once you open it.`,
       });
     }
 

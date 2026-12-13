@@ -438,6 +438,10 @@ export interface BackendUserProfile {
   can_author?: boolean;
   /** Server-computed `is_staff || can_author` — the flag to branch on. */
   can_use_studio?: boolean;
+  /** A requested new email waiting for its confirmation link. */
+  pending_email?: string | null;
+  /** False for social sign-ups that never set a password. */
+  has_password?: boolean;
 }
 
 /** SimpleJWT pair returned by login / verify-email / social auth. */

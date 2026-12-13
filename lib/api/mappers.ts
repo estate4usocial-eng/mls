@@ -1471,5 +1471,8 @@ export function mapUser(raw: BackendUserProfile): AuthUser {
     // Default to false: an unknown flag must never open a privileged door.
     canUseStudio: Boolean(raw.can_use_studio ?? (raw.is_staff || raw.can_author)),
     isStaff: Boolean(raw.is_staff),
+    pendingEmail: raw.pending_email ?? null,
+    // An older backend omits it; assume a password so the form asks for it.
+    hasPassword: raw.has_password ?? true,
   };
 }
