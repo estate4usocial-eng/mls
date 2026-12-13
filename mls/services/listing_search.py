@@ -104,6 +104,7 @@ FILTER_GROUPS: dict[str, FilterGroup] = {
         FilterGroup("structure_type", ("structure_type",)),
         FilterGroup("common_interest", ("common_interest",)),
         FilterGroup("sold_within_days", ("sold_within_days",)),
+        FilterGroup("sold_date", ("sold_from", "sold_to")),
         FilterGroup("location", ("search", "city", "postal_code", "polygon", "lat_min", "lat_max", "lng_min", "lng_max")),
     )
 }
@@ -543,7 +544,7 @@ def tab_params(params: Params, txn: str) -> Params:
     """Params for one transaction tab: prices are not comparable across tabs."""
     p = drop_groups(params, ["price"]).without(["status", "standard_status"])
     if txn != "sold":
-        p = drop_groups(p, ["sold_within_days"])
+        p = drop_groups(p, ["sold_within_days", "sold_date"])
     return p.with_values(transaction_type=txn, status_group=TAB_STATUS[txn])
 
 

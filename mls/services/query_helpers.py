@@ -78,9 +78,24 @@ MAP_FILTER_KEYS = {
     "hasOpenHouse",
     "hasLivestream",
     "sold_within_days",
+    "sold_from",
+    "sold_to",
     "garages_min",
     "basement",
 }
+
+def _iso_day(value):
+    """A YYYY-MM-DD param as a date; None when missing or malformed."""
+    from django.utils.dateparse import parse_date
+
+    text = str(value or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return None
+    try:
+        return parse_date(text)
+    except ValueError:
+        return None
+
 
 # REALTOR.ca Property Type group → TREB PropertySubType / keyword filters.
 PROPERTY_TYPE_GROUP_FILTERS: dict[str, Q] = {
@@ -648,6 +663,14 @@ def _apply_common_filters(
     ):
         days = int(params.get("sold_within_days"))
         qs = qs.filter(close_date__gte=(timezone.localdate() - timedelta(days=days)))
+    # Sold date range (inclusive YYYY-MM-DD days), sold queries only.
+    if txn == "sold" or "sold" in (params.get("status_group") or "").lower():
+        sold_from = _iso_day(params.get("sold_from"))
+        sold_to = _iso_day(params.get("sold_to"))
+        if sold_from:
+            qs = qs.filter(close_date__gte=sold_from)
+        if sold_to:
+            qs = qs.filter(close_date__lte=sold_to)
     if params.get("keywords"):
         terms = keyword_terms(params.get("keywords", ""))
         if terms:

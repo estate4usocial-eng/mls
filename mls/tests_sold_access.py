@@ -37,6 +37,8 @@ class SoldAccessHelperTests(SimpleTestCase):
         self.assertTrue(request_is_sold_query({"status_group": "sold"}))
         self.assertTrue(request_is_sold_query({"status": "Closed"}))
         self.assertTrue(request_is_sold_query({"sold_within_days": "30"}))
+        self.assertTrue(request_is_sold_query({"sold_from": "2026-01-01"}))
+        self.assertTrue(request_is_sold_query({"sold_to": "2026-06-30"}))
         self.assertFalse(request_is_sold_query({"transaction_type": "sale"}))
         self.assertFalse(request_is_sold_query({}))
 
@@ -229,3 +231,43 @@ class SoldAccessAPITests(TestCase):
         self.assertIsNone(body.get("median_sold_price"))
         self.assertIsNone(body.get("avg_days_on_market"))
         self.assertEqual(body.get("active_listings"), 50)
+
+
+class SoldDateRangeFilterTests(TestCase):
+    """sold_from / sold_to narrow sold listings by close date, inclusive."""
+
+    def setUp(self):
+        from datetime import date
+
+        from mls.models import Property
+
+        for key, closed in (("S1", date(2026, 1, 15)), ("S2", date(2026, 3, 1)), ("S3", date(2026, 6, 30))):
+            Property.objects.create(
+                listing_key=key,
+                listing_id=key,
+                standard_status="Closed",
+                close_date=closed,
+                close_price=900000,
+                list_price=899000,
+            )
+
+    def _keys(self, **params):
+        from mls.models import Property
+        from mls.services.query_helpers import _apply_common_filters
+
+        qs = _apply_common_filters(
+            Property.objects.all(),
+            {"transaction_type": "sold", **params},
+            allow_delisted=True,
+        )
+        return sorted(qs.values_list("listing_key", flat=True))
+
+    def test_from_and_to_are_inclusive(self):
+        self.assertEqual(self._keys(sold_from="2026-03-01", sold_to="2026-06-30"), ["S2", "S3"])
+
+    def test_open_ended_ranges(self):
+        self.assertEqual(self._keys(sold_from="2026-02-01"), ["S2", "S3"])
+        self.assertEqual(self._keys(sold_to="2026-02-01"), ["S1"])
+
+    def test_malformed_dates_are_ignored(self):
+        self.assertEqual(self._keys(sold_from="01/02/2026"), ["S1", "S2", "S3"])

@@ -68,6 +68,8 @@ def request_is_sold_query(params: Mapping[str, Any] | None) -> bool:
         return True
     if params.get("sold_within_days") not in (None, ""):
         return True
+    if params.get("sold_from") not in (None, "") or params.get("sold_to") not in (None, ""):
+        return True
     if params.get("sold_days") not in (None, ""):
         return True
     groups = {g.strip().lower() for g in _split_csv(str(params.get("status_group") or ""))}
