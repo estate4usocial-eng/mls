@@ -1,8 +1,16 @@
 import type { PropertyDetail, PropertyFact } from "@/lib/types/domain";
 import type { ListingEngagement } from "@/lib/api/neighbourhood";
+import { CumulativeDom, type CumulativeDomInput } from "@/components/property/CumulativeDom";
 
 /** Listing Details card — Overview / More details two-column fact grids. */
-export function KeyFacts({ groups }: { groups: PropertyDetail["factGroups"] }) {
+export function KeyFacts({
+  groups,
+  cdom,
+}: {
+  groups: PropertyDetail["factGroups"];
+  /** Lets the CDOM row add earlier listings of the home from Listing History. */
+  cdom?: CumulativeDomInput;
+}) {
   if (groups.length === 0) return null;
   const total = groups.reduce((sum, group) => sum + group.left.length + group.right.length, 0);
   const provided = groups.reduce((sum, group) => sum + group.facts.length, 0);
@@ -23,8 +31,8 @@ export function KeyFacts({ groups }: { groups: PropertyDetail["factGroups"] }) {
             </p>
           </div>
           <div className="grid sm:grid-cols-2">
-            <FactColumn facts={group.left} />
-            <FactColumn facts={group.right} borderOnMobile />
+            <FactColumn facts={group.left} cdom={cdom} />
+            <FactColumn facts={group.right} cdom={cdom} borderOnMobile />
           </div>
         </div>
       ))}
@@ -34,9 +42,11 @@ export function KeyFacts({ groups }: { groups: PropertyDetail["factGroups"] }) {
 
 function FactColumn({
   facts,
+  cdom,
   borderOnMobile = false,
 }: {
   facts: PropertyFact[];
+  cdom?: CumulativeDomInput;
   /** Right column: top border on stacked mobile so columns separate cleanly. */
   borderOnMobile?: boolean;
 }) {
@@ -55,7 +65,11 @@ function FactColumn({
           className="flex items-baseline justify-between gap-3 border-b border-line-soft px-4 py-3 text-[13px] sm:px-6"
         >
           <dt className="shrink-0 text-ink-muted">{item.label}</dt>
-          {item.missing ? (
+          {item.label === "CDOM" && cdom && !item.missing ? (
+            <dd className="min-w-0 break-words text-right font-medium text-ink">
+              <CumulativeDom input={cdom} fallback={item.value} />
+            </dd>
+          ) : item.missing ? (
             <dd className="min-w-0 text-right text-ink-muted">
               <span aria-hidden="true">{item.value}</span>
               <span className="sr-only">Not provided</span>

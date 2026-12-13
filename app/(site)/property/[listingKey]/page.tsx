@@ -438,7 +438,16 @@ export default async function PropertyPage({
                   label: "Overview",
                   content: (
                     <div className="space-y-8">
-                      <KeyFacts groups={property.factGroups} />
+                      <KeyFacts
+                        groups={property.factGroups}
+                        cdom={{
+                          listingKey: property.id,
+                          listingId: property.mls,
+                          listedAt: property.listedAt,
+                          daysOnMarket: property.daysOnMarket,
+                          isLease: property.isLease,
+                        }}
+                      />
                       <Suspense fallback={null}>
                         <DemandPanel listingKey={property.id} />
                       </Suspense>

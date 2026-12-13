@@ -92,6 +92,12 @@ export interface BackendPropertySummary {
   price?: string | number | null;
   bedrooms?: number | null;
   bathrooms?: number | string | null;
+  /** Pre-con Studio range ceiling (cards show max beds/baths). */
+  bedrooms_max?: number | string | null;
+  bathrooms_max?: number | string | null;
+  /** Pre-con living-area band when not normalized to living_area_*. */
+  area_min?: string | number | null;
+  area_max?: string | number | null;
   list_price: string | null;
   lease_amount: string | null;
   /** Where most DDF rentals carry their monthly rent. Older backends omit it. */

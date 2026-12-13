@@ -148,12 +148,22 @@ const FOOTER_GROUPS: Array<{ id: string; label: string; lede: string; keys: stri
   },
 ];
 
-type SocialNetwork = "facebook" | "instagram" | "youtube";
+type SocialNetwork = "facebook" | "instagram" | "youtube" | "x" | "linkedin";
+
+const SOCIAL_NETWORKS: SocialNetwork[] = [
+  "facebook",
+  "instagram",
+  "youtube",
+  "x",
+  "linkedin",
+];
 
 type CompanyView = {
   facebook: string;
   instagram: string;
   youtube: string;
+  x: string;
+  linkedin: string;
   whatsapp: string;
   name: string;
   title: string;
@@ -189,6 +199,8 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     facebook: profileHref(chrome.footer?.socials, "facebook"),
     instagram: profileHref(chrome.footer?.socials, "instagram"),
     youtube: profileHref(chrome.footer?.socials, "youtube"),
+    x: profileHref(chrome.footer?.socials, "x"),
+    linkedin: profileHref(chrome.footer?.socials, "linkedin"),
     whatsapp: typeof contact?.whatsapp === "string" ? contact.whatsapp : "",
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
@@ -212,11 +224,10 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
     ...chrome,
     footer: {
       ...chrome.footer,
-      socials: [
-        { network: "facebook", href: view.facebook.trim() },
-        { network: "instagram", href: view.instagram.trim() },
-        { network: "youtube", href: view.youtube.trim() },
-      ],
+      socials: SOCIAL_NETWORKS.map((network) => ({
+        network,
+        href: view[network].trim(),
+      })),
     },
     contact: {
       ...chrome.contact,
@@ -301,40 +312,42 @@ function SocialsContactForm({
     update(applyCompany(chrome, next));
   }
 
-  const socialRows: Array<{
-    key: SocialNetwork;
-    label: string;
-    value: string;
-    placeholder: string;
-    error?: string;
-    onChange: (value: string) => void;
-  }> = [
-    {
-      key: "facebook",
+  const socialMeta: Record<
+    SocialNetwork,
+    { label: string; placeholder: string }
+  > = {
+    facebook: {
       label: "Facebook",
-      value: view.facebook,
       placeholder: "https://www.facebook.com/your-page",
-      error: errors["footer.socials.0.href"],
-      onChange: (facebook) => write({ ...view, facebook }),
     },
-    {
-      key: "instagram",
+    instagram: {
       label: "Instagram",
-      value: view.instagram,
       placeholder: "https://www.instagram.com/your-handle",
-      error: errors["footer.socials.1.href"],
-      onChange: (instagram) => write({ ...view, instagram }),
     },
-    {
-      key: "youtube",
+    youtube: {
       label: "YouTube",
-      value: view.youtube,
       placeholder: "https://www.youtube.com/@your-channel",
-      error: errors["footer.socials.2.href"],
-      onChange: (youtube) => write({ ...view, youtube }),
     },
-  ];
+    x: {
+      label: "X (Twitter)",
+      placeholder: "https://x.com/your-handle",
+    },
+    linkedin: {
+      label: "LinkedIn",
+      placeholder: "https://www.linkedin.com/company/your-page",
+    },
+  };
 
+  const socialRows = SOCIAL_NETWORKS.map((key, index) => ({
+    key,
+    label: socialMeta[key].label,
+    value: view[key],
+    placeholder: socialMeta[key].placeholder,
+    error: errors[`footer.socials.${index}.href`],
+    onChange: (value: string) => write({ ...view, [key]: value }),
+  }));
+
+  const socialSlotCount = SOCIAL_NETWORKS.length;
   const filledSocials = socialRows.filter((row) => row.value.trim()).length;
   const filledPhones = view.phones.filter((phone) => phone.label.trim() || phone.display.trim()).length;
   const filledHours = view.hours.filter((row) => row.days.trim() || row.hours.trim()).length;
@@ -350,7 +363,9 @@ function SocialsContactForm({
         <StudioSegment label="Contact sections">
           <button type="button" className={segmentItem(tab === "socials")} aria-pressed={tab === "socials"} onClick={() => setTab("socials")}>
             Social profiles
-            <span className="ml-1.5 font-normal tabular-nums opacity-70">{filledSocials}/3</span>
+            <span className="ml-1.5 font-normal tabular-nums opacity-70">
+              {filledSocials}/{socialSlotCount}
+            </span>
           </button>
           <button type="button" className={segmentItem(tab === "office")} aria-pressed={tab === "office"} onClick={() => setTab("office")}>
             Office details
@@ -366,7 +381,7 @@ function SocialsContactForm({
           <CardSection
             number={1}
             title="Social and video links"
-            description="Each URL must start with https. Leave a field blank to hide that icon on the site."
+            description="Facebook, Instagram, YouTube, X, and LinkedIn. Each URL must start with https. Leave a field blank to hide that icon on the site."
           >
             <ul className="space-y-3">
               {socialRows.map((row) => {
@@ -416,8 +431,8 @@ function SocialsContactForm({
             <Eyebrow>Live checklist</Eyebrow>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <MiniStat label="Ready" value={filledSocials} />
-              <MiniStat label="Missing" value={3 - filledSocials} />
-              <MiniStat label="Total" value={3} />
+              <MiniStat label="Missing" value={socialSlotCount - filledSocials} />
+              <MiniStat label="Total" value={socialSlotCount} />
             </div>
             <ul className="mt-4 divide-y divide-studio-line-soft text-small">
               {socialRows.map((row) => (

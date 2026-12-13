@@ -504,20 +504,18 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     isLease,
     beds:
       inventoryKind === "precon"
-        ? toNumber((raw as { bedrooms_max?: unknown }).bedrooms_max) ??
+        ? toNumber(raw.bedrooms_max) ??
           raw.bedrooms_total ??
-          toNumber((raw as { bedrooms?: unknown }).bedrooms) ??
+          toNumber(raw.bedrooms) ??
           null
-        : raw.bedrooms_total ?? toNumber((raw as { bedrooms?: unknown }).bedrooms) ?? null,
+        : raw.bedrooms_total ?? toNumber(raw.bedrooms) ?? null,
     baths:
       inventoryKind === "precon"
-        ? toNumber((raw as { bathrooms_max?: unknown }).bathrooms_max) ??
+        ? toNumber(raw.bathrooms_max) ??
           raw.bathrooms_total_integer ??
-          toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
+          toNumber(raw.bathrooms) ??
           null
-        : raw.bathrooms_total_integer ??
-          toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
-          null,
+        : raw.bathrooms_total_integer ?? toNumber(raw.bathrooms) ?? null,
     type:
       inventoryKind === "precon"
         ? "Preconstruction"
