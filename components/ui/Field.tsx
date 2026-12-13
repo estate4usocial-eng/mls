@@ -58,7 +58,9 @@ export function Field({
   const showErrorSlot = Boolean(error) || (reserveErrorSpace && !showHint);
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    // min-w-0: a grid/flex cell otherwise grows to the control's intrinsic
+    // width (iOS date inputs), pushing the form past the screen edge.
+    <div className={cn("min-w-0 space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-small font-medium leading-snug text-ink">
         {label}
         {required && (

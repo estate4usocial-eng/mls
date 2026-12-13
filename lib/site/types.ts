@@ -58,7 +58,11 @@ export interface ChromeDocument {
     bannerLabel: string;
     bannerHref: string;
     blurb: string;
-    socials: Array<{ network: "facebook" | "instagram" | "youtube" | "x" | "linkedin"; href: string }>;
+    /**
+     * The five built-in networks (each at most once), then up to
+     * MAX_CUSTOM_SOCIALS "custom" profiles — any other network, with its own label.
+     */
+    socials: Array<{ network: SocialNetworkKey | "custom"; href: string; label?: string }>;
     columns: Array<{ heading: string; links: LinkItem[] }>;
   };
   contact: {
@@ -225,3 +229,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     canHide: true,
   },
 };
+
+export type SocialNetworkKey = "facebook" | "instagram" | "youtube" | "x" | "linkedin";
+/** Other social profiles a site can add beyond the five built-in networks. */
+export const MAX_CUSTOM_SOCIALS = 10;

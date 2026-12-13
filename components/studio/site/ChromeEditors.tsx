@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Eraser, ExternalLink, Eye, Mail, MapPin, Phone } from "lucide-react";
+import { Eraser, ExternalLink, Eye, Mail, MapPin, Phone, Plus, Trash2 } from "lucide-react";
 import { StudioSegment, segmentItem } from "@/components/studio/chrome";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
@@ -19,7 +19,7 @@ import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
 import { TreeForm } from "@/components/studio/site/TreeForm";
 import { COMPANY_CONTACT, COMPANY_SOCIALS, isGenericSocialHome } from "@/lib/content/company";
-import type { ChromeDocument, SeoDocument } from "@/lib/site/types";
+import { MAX_CUSTOM_SOCIALS, type ChromeDocument, type SeoDocument } from "@/lib/site/types";
 import { validateChrome, validateSeo, type FieldErrors } from "@/lib/site/validate";
 import { cn } from "@/lib/utils/cn";
 
@@ -158,12 +158,16 @@ const SOCIAL_NETWORKS: SocialNetwork[] = [
   "linkedin",
 ];
 
+type CustomSocial = { label: string; href: string };
+
 type CompanyView = {
   facebook: string;
   instagram: string;
   youtube: string;
   x: string;
   linkedin: string;
+  /** Any other networks (TikTok, Pinterest, a WhatsApp channel...), in order. */
+  custom: CustomSocial[];
   whatsapp: string;
   name: string;
   title: string;
@@ -201,6 +205,9 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     youtube: profileHref(chrome.footer?.socials, "youtube"),
     x: profileHref(chrome.footer?.socials, "x"),
     linkedin: profileHref(chrome.footer?.socials, "linkedin"),
+    custom: (chrome.footer?.socials ?? [])
+      .filter((item) => item.network === "custom")
+      .map((item) => ({ label: item.label ?? "", href: item.href ?? "" })),
     whatsapp: typeof contact?.whatsapp === "string" ? contact.whatsapp : "",
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
@@ -224,10 +231,17 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
     ...chrome,
     footer: {
       ...chrome.footer,
-      socials: SOCIAL_NETWORKS.map((network) => ({
-        network,
-        href: view[network].trim(),
-      })),
+      socials: [
+        ...SOCIAL_NETWORKS.map((network) => ({
+          network,
+          href: view[network].trim(),
+        })),
+        ...view.custom.map((item) => ({
+          network: "custom" as const,
+          label: item.label,
+          href: item.href.trim(),
+        })),
+      ],
     },
     contact: {
       ...chrome.contact,
@@ -253,7 +267,11 @@ function companyMatches(chrome: ChromeDocument, view: CompanyView) {
     next.footer.socials.length === currentSocials.length &&
     next.footer.socials.every((item, index) => {
       const current = currentSocials[index];
-      return current?.network === item.network && current.href === item.href;
+      return (
+        current?.network === item.network &&
+        current.href === item.href &&
+        (current.label ?? "") === (item.label ?? "")
+      );
     });
   const contact = chrome.contact;
   const savedPhones = contact?.phones ?? [];
@@ -347,8 +365,23 @@ function SocialsContactForm({
     onChange: (value: string) => write({ ...view, [key]: value }),
   }));
 
-  const socialSlotCount = SOCIAL_NETWORKS.length;
-  const filledSocials = socialRows.filter((row) => row.value.trim()).length;
+  const customRows = view.custom.map((item, index) => ({
+    ...item,
+    // Custom profiles follow the five built-in networks in footer.socials.
+    labelError: errors[`footer.socials.${SOCIAL_NETWORKS.length + index}.label`],
+    hrefError: errors[`footer.socials.${SOCIAL_NETWORKS.length + index}.href`],
+  }));
+  const updateCustom = (index: number, patch: Partial<CustomSocial>) =>
+    write({ ...view, custom: view.custom.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)) });
+  const removeCustom = (index: number) =>
+    write({ ...view, custom: view.custom.filter((_, itemIndex) => itemIndex !== index) });
+  const addCustom = () => write({ ...view, custom: [...view.custom, { label: "", href: "" }] });
+  const canAddCustom = view.custom.length < MAX_CUSTOM_SOCIALS;
+
+  const socialSlotCount = SOCIAL_NETWORKS.length + view.custom.length;
+  const filledSocials =
+    socialRows.filter((row) => row.value.trim()).length +
+    view.custom.filter((item) => item.href.trim()).length;
   const filledPhones = view.phones.filter((phone) => phone.label.trim() || phone.display.trim()).length;
   const filledHours = view.hours.filter((row) => row.days.trim() || row.hours.trim()).length;
 
@@ -381,7 +414,7 @@ function SocialsContactForm({
           <CardSection
             number={1}
             title="Social and video links"
-            description="Facebook, Instagram, YouTube, X, and LinkedIn. Each URL must start with https. Leave a field blank to hide that icon on the site."
+            description="Facebook, Instagram, YouTube, X, and LinkedIn, plus any other network you add below. Each URL must start with https. Leave a built-in field blank to hide that icon on the site."
           >
             <ul className="space-y-3">
               {socialRows.map((row) => {
@@ -425,6 +458,84 @@ function SocialsContactForm({
                 );
               })}
             </ul>
+
+            <div className="mt-5 border-t border-studio-line-soft pt-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-small font-semibold text-studio-ink">Other social links</p>
+                  <p className="text-caption text-studio-muted">
+                    TikTok, Pinterest, Threads, a WhatsApp channel, a blog... any profile. Up to {MAX_CUSTOM_SOCIALS}.
+                  </p>
+                </div>
+                <StudioButton type="button" variant="secondary" size="sm" onClick={addCustom} disabled={!canAddCustom}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add social link
+                </StudioButton>
+              </div>
+              {customRows.length === 0 ? (
+                <p className="rounded-[10px] border border-dashed border-studio-line px-3.5 py-4 text-center text-caption text-studio-muted">
+                  No other links yet.
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {customRows.map((row, index) => (
+                    <li key={index} className="rounded-[10px] border border-studio-line bg-studio-soft p-3.5">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-caption font-bold uppercase text-studio-ink shadow-studio">
+                            {row.label.trim().slice(0, 1) || "+"}
+                          </span>
+                          <p className="min-w-0 truncate text-small font-semibold text-studio-ink">
+                            {row.label.trim() || `Social link ${index + 1}`}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {row.href.trim() ? (
+                            <a
+                              href={row.href}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-caption font-semibold text-studio-ink-soft hover:bg-white hover:text-studio-ink"
+                            >
+                              Open
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                            </a>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => removeCustom(index)}
+                            aria-label={`Remove ${row.label.trim() || `social link ${index + 1}`}`}
+                            className="grid h-8 w-8 place-items-center rounded-lg text-studio-muted hover:bg-white hover:text-studio-danger"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </div>
+                      </div>
+                      <FieldGrid columns={2}>
+                        <TextControl
+                          id={`custom-social-${index}-label`}
+                          label="Name"
+                          value={row.label}
+                          max={30}
+                          error={row.labelError}
+                          hint="Shown in the footer, e.g. TikTok"
+                          onChange={(label) => updateCustom(index, { label })}
+                        />
+                        <TextControl
+                          id={`custom-social-${index}-href`}
+                          label="URL"
+                          value={row.href}
+                          max={300}
+                          error={row.hrefError}
+                          hint="https://..."
+                          onChange={(href) => updateCustom(index, { href })}
+                        />
+                      </FieldGrid>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </CardSection>
 
           <Card as="aside" className="lg:sticky lg:top-[calc(var(--studio-header-h,0px)+18px)]">
@@ -435,9 +546,16 @@ function SocialsContactForm({
               <MiniStat label="Total" value={socialSlotCount} />
             </div>
             <ul className="mt-4 divide-y divide-studio-line-soft text-small">
-              {socialRows.map((row) => (
+              {[
+                ...socialRows.map((row) => ({ key: row.key, label: row.label, value: row.value })),
+                ...view.custom.map((item, index) => ({
+                  key: `custom-${index}`,
+                  label: item.label.trim() || `Social link ${index + 1}`,
+                  value: item.href,
+                })),
+              ].map((row) => (
                 <li key={row.key} className="flex items-center justify-between gap-2 py-2">
-                  <span className="text-studio-ink">{row.label}</span>
+                  <span className="min-w-0 truncate text-studio-ink">{row.label}</span>
                   <span className={row.value.trim() ? "font-semibold text-studio-success" : "text-studio-subtle"}>
                     {row.value.trim() ? "Ready" : "Missing"}
                   </span>

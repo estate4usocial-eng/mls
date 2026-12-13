@@ -92,6 +92,21 @@ const SOCIAL_LABELS: Record<string, string> = {
   linkedin: "LinkedIn",
 };
 
+/** Built-in network a link points at, from its host; null for any other site. */
+function networkFromHref(href: string): string | null {
+  try {
+    const host = new URL(href).hostname.replace(/^(www|m)\./, "");
+    if (host === "facebook.com" || host === "fb.com") return "facebook";
+    if (host === "instagram.com") return "instagram";
+    if (host === "youtube.com" || host === "youtu.be") return "youtube";
+    if (host === "x.com" || host === "twitter.com") return "x";
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return "linkedin";
+  } catch {
+    // Not a URL: shown as a labelled link.
+  }
+  return null;
+}
+
 function withCompanyPages(
   columns: Array<{
     heading: string;
@@ -131,15 +146,15 @@ export function Footer({
     footer?.columns?.length ? footer.columns : COLUMNS,
   );
   const socials = resolveSocials(footer?.socials).flatMap((item) => {
-    const path = SOCIAL_PATHS[item.network];
-    if (!path) return [];
-    return [
-      {
-        label: SOCIAL_LABELS[item.network] || item.network,
-        href: item.href,
-        path,
-      },
-    ];
+    // A custom link to a network we draw (e.g. a second Instagram) keeps its icon.
+    const network = item.network === "custom" ? networkFromHref(item.href) : item.network;
+    const path = network ? SOCIAL_PATHS[network] : undefined;
+    const label =
+      (item.network === "custom" ? item.label?.trim() : "") ||
+      (network ? SOCIAL_LABELS[network] : "") ||
+      item.network;
+    if (!path && item.network !== "custom") return [];
+    return [{ label, href: item.href, path: path ?? null }];
   });
   return (
     <footer className="bg-ink text-white">
@@ -219,25 +234,54 @@ export function Footer({
               ) : null}
             </address>
             <ul className="mt-5 flex flex-wrap gap-2.5 sm:mt-6">
-              {socials.map((social) => (
-                <li key={social.label}>
-                  <a
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`HomeAtlas on ${social.label}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/50 transition-colors hover:border-gold hover:text-gold"
-                  >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
+              {socials.map((social, index) => (
+                <li key={`${social.href}-${index}`}>
+                  {social.path ? (
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`HomeAtlas on ${social.label}`}
+                      title={social.label}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/50 transition-colors hover:border-gold hover:text-gold"
                     >
-                      <path d={social.path} />
-                    </svg>
-                  </a>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path d={social.path} />
+                      </svg>
+                    </a>
+                  ) : (
+                    // Any other network: a labelled pill, since we have no icon for it.
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`HomeAtlas on ${social.label}`}
+                      className="flex h-9 max-w-[12rem] items-center gap-1.5 rounded-full border border-white/20 px-3.5 text-[12px] font-medium text-white/60 transition-colors hover:border-gold hover:text-gold"
+                    >
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        className="shrink-0"
+                      >
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                      </svg>
+                      <span className="truncate">{social.label}</span>
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

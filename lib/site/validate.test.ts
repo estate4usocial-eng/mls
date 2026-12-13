@@ -88,3 +88,32 @@ describe("validateChrome testimonials", () => {
     expect(validateChrome(withReviews(many))["testimonials.items"]).toBeTruthy();
   });
 });
+
+describe("validateChrome custom socials", () => {
+  const withSocials = (socials: unknown[]) => ({
+    ...defaults.chrome,
+    footer: { ...defaults.chrome.footer, socials: [...defaults.chrome.footer.socials, ...socials] },
+  });
+  const base = defaults.chrome.footer.socials.length;
+
+  it("accepts a named custom profile", () => {
+    expect(
+      validateChrome(withSocials([{ network: "custom", label: "TikTok", href: "https://www.tiktok.com/@agent" }])),
+    ).toEqual({});
+  });
+
+  it("needs a name and an https link", () => {
+    const errors = validateChrome(withSocials([{ network: "custom", label: "", href: "http://example.com" }]));
+    expect(errors[`footer.socials.${base}.label`]).toBeTruthy();
+    expect(errors[`footer.socials.${base}.href`]).toBeTruthy();
+  });
+
+  it("allows at most ten custom profiles", () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({
+      network: "custom",
+      label: `Site ${i}`,
+      href: `https://example.com/${i}`,
+    }));
+    expect(validateChrome(withSocials(many))["footer.socials"]).toBeTruthy();
+  });
+});

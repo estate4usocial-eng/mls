@@ -347,6 +347,8 @@ input[type="week"] {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  text-align: left;
+  vertical-align: top;
   line-height: var(--text-control--line-height);
 }
 
@@ -363,12 +365,34 @@ input[type="week"]::-webkit-datetime-edit {
   line-height: inherit;
 }
 
-/* iOS: one centered value box instead of segments — left-align and match height. */
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper,
+input[type="month"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+input[type="week"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+/* iOS: one value box instead of segments. WebKit centers it and gives it its
+   own margins and intrinsic width, which is what made the text sit off-center
+   and push past the field's right edge. Let it fill the field instead, left
+   aligned, and keep its height when the field is empty so empty and filled
+   fields line up with the inputs next to them. */
 input[type="date"]::-webkit-date-and-time-value,
-input[type="datetime-local"]::-webkit-date-and-time-value {
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="week"]::-webkit-date-and-time-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 1.5em;
+  margin: 0;
+  padding: 0;
   text-align: left;
-  margin: auto 0;
   line-height: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ==========================================================================

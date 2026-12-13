@@ -21,7 +21,13 @@ import {
   isHeroPriceValue,
   isHeroPropertyTypeValue,
 } from "@/lib/site/heroFilters";
-import { SECTION_IDS, TESTIMONIALS_MAX, type HomepageDocument, type SectionId } from "@/lib/site/types";
+import {
+  MAX_CUSTOM_SOCIALS,
+  SECTION_IDS,
+  TESTIMONIALS_MAX,
+  type HomepageDocument,
+  type SectionId,
+} from "@/lib/site/types";
 import { parsePostalList } from "@/lib/utils/postal";
 
 export type FieldErrors = Record<string, string>;
@@ -437,10 +443,17 @@ export function validateChrome(document: unknown): FieldErrors {
   // bannerHref is unused — the banner button opens the enquiry form.
   text(errors, "footer.blurb", footer.blurb, 280);
   const socials = Array.isArray(footer.socials) ? footer.socials : [];
-  if (socials.length > 5) errors["footer.socials"] = "Use at most 5 social links.";
+  const customSocials = socials.filter((item) => isRecord(item) && item.network === "custom").length;
+  if (customSocials > MAX_CUSTOM_SOCIALS) errors["footer.socials"] = `Add at most ${MAX_CUSTOM_SOCIALS} other social links.`;
   socials.forEach((item, index) => {
     const row = isRecord(item) ? item : {};
     const href = typeof row.href === "string" ? row.href.trim() : "";
+    if (row.network === "custom") {
+      const label = typeof row.label === "string" ? row.label.trim() : "";
+      if (!label) errors[`footer.socials.${index}.label`] = "Name this link, e.g. TikTok.";
+      else if (label.length > 30) errors[`footer.socials.${index}.label`] = "Keep the name to 30 characters or fewer.";
+      if (!href) errors[`footer.socials.${index}.href`] = "Enter the profile link.";
+    }
     if (href && !href.startsWith("https://")) errors[`footer.socials.${index}.href`] = "Social links must start with https://.";
   });
   const columns = count(errors, "footer.columns", footer.columns, 1, 4);
