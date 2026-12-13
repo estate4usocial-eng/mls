@@ -88,6 +88,8 @@ export const PANEL_FIELDS = [
   { draft: "ownership", url: "common_interest" },
   { draft: "keywords", url: "keywords" },
   { draft: "soldWithinDays", url: "sold_within_days" },
+  { draft: "soldFrom", url: "sold_from" },
+  { draft: "soldTo", url: "sold_to" },
   { draft: "salesStage", url: "sales_stage" },
   { draft: "developerName", url: "developer_name" },
   { draft: "builderName", url: "builder_name" },
@@ -117,6 +119,12 @@ export type Draft = DetailDraft & {
 };
 
 export type PanelTab = "filters" | "ai";
+
+/** A YYYY-MM-DD day, or "" for anything else (a hand-edited URL). */
+function isoDayOrEmpty(value: string | null | undefined): string {
+  const text = value?.trim() ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+}
 
 /** Canonical (+ a few display-only) keys that count toward the Filters badge. */
 export const ALL_KEYS = [
@@ -163,6 +171,8 @@ export const EMPTY_DETAILS: DetailDraft = {
   ownership: "",
   keywords: "",
   soldWithinDays: "",
+  soldFrom: "",
+  soldTo: "",
   salesStage: "",
   developerName: "",
   builderName: "",
@@ -196,6 +206,7 @@ export const SHEET_FIELD_DRAFT_KEYS: Partial<
   ownership: ["ownership"],
   keywords: ["keywords"],
   sold_within_days: ["soldWithinDays"],
+  sold_date: ["soldFrom", "soldTo"],
   open_houses: ["event"],
   sales_stage: ["salesStage"],
   developer_name: ["developerName"],
@@ -331,6 +342,8 @@ export function draftFromParams(params: URLSearchParams): Draft {
     ownership: paramGet(params, "common_interest", "ownership"),
     keywords: paramGet(params, "keywords"),
     soldWithinDays: paramGet(params, "sold_within_days", "soldWithinDays"),
+    soldFrom: isoDayOrEmpty(paramGet(params, "sold_from", "soldFrom")),
+    soldTo: isoDayOrEmpty(paramGet(params, "sold_to", "soldTo")),
     salesStage: paramGet(params, "sales_stage", "salesStage"),
     developerName: paramGet(params, "developer_name", "developerName"),
     builderName: paramGet(params, "builder_name"),
@@ -381,6 +394,7 @@ export const SHEET_FIELD_URL_KEYS: Partial<Record<SheetFieldKey, string[]>> = {
   ownership: ["common_interest"],
   open_houses: ["has_open_house", "has_livestream"],
   sold_within_days: ["sold_within_days"],
+  sold_date: ["sold_from", "sold_to"],
   sales_stage: ["sales_stage", "exclude_stage"],
   developer_name: ["developer_name"],
   builder_name: ["builder_name"],
@@ -434,6 +448,8 @@ export function clearHiddenDraftFields(
   }
   next.event = "";
   next.soldWithinDays = "";
+  next.soldFrom = "";
+  next.soldTo = "";
   next.listedSince = "";
   next.building = "";
   next.status = "Active";
@@ -487,6 +503,8 @@ export function hiddenUrlClears(
   clears.has_open_house = null;
   clears.has_livestream = null;
   clears.sold_within_days = null;
+  clears.sold_from = null;
+  clears.sold_to = null;
   clears.listed_since = null;
   clears.structure_type = null;
   clears.status = null;
@@ -618,6 +636,9 @@ export function draftToParamChanges(
         .join(",") || null,
     sold_within_days:
       draft.transaction === "sold" ? draft.soldWithinDays || null : null,
+    // Sold date range (close date), inclusive. Sold transaction only.
+    sold_from: draft.transaction === "sold" ? isoDayOrEmpty(draft.soldFrom) || null : null,
+    sold_to: draft.transaction === "sold" ? isoDayOrEmpty(draft.soldTo) || null : null,
     sales_stage:
       draft.transaction === "precon" ? draft.salesStage || null : null,
     developer_name:

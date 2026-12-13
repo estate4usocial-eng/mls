@@ -51,6 +51,12 @@ function int(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
+/** A YYYY-MM-DD day; anything else (a hand-edited URL) is dropped. */
+function isoDay(value: string | undefined): string | undefined {
+  const text = value?.trim() ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
+}
+
 function parseKeywords(value: string | undefined): string[] | undefined {
   const words = (value ?? "").split(",").map((word) => word.trim()).filter(Boolean).slice(0, 30);
   return words.length > 0 ? words : undefined;
@@ -198,6 +204,8 @@ export function parseListingParams(params: RawParams): ListingQuery {
     bedsMin: int(pick(params, "bedrooms", "beds_min", "beds")),
     bathsMin: int(pick(params, "bathrooms", "baths_min", "baths")),
     soldWithinDays: int(pick(params, "sold_within_days", "soldWithinDays")),
+    soldFrom: isoDay(pick(params, "sold_from", "soldFrom")),
+    soldTo: isoDay(pick(params, "sold_to", "soldTo")),
     salesStage: pick(params, "sales_stage", "salesStage") || undefined,
     excludeStage: pick(params, "exclude_stage") || undefined,
     developerName: pick(params, "developer_name", "developerName") || undefined,
@@ -307,6 +315,8 @@ export function buildListingQueryString(
   if (query.soldWithinDays) {
     params.set("sold_within_days", String(query.soldWithinDays));
   }
+  if (query.soldFrom) params.set("sold_from", query.soldFrom);
+  if (query.soldTo) params.set("sold_to", query.soldTo);
   // Luxury is a size band (≥3500 sq ft); keep the URL in sync when type=Luxury.
   const sqftMin =
     query.type === "Luxury" ? Math.max(query.sqftMin ?? 0, LUXURY_MIN_SQFT) : query.sqftMin;
@@ -391,6 +401,8 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.bedsMin ||
       query.bathsMin ||
       query.soldWithinDays ||
+      query.soldFrom ||
+      query.soldTo ||
       query.salesStage ||
       query.excludeStage ||
       query.developerName ||

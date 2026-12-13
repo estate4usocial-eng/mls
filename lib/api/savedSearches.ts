@@ -288,6 +288,8 @@ export function fromBackendParams(
     bedsMin: intParam(filters.bedrooms) ?? intParam(filters.beds_min),
     bathsMin: intParam(filters.bathrooms) ?? intParam(filters.baths_min),
     soldWithinDays: intParam(filters.sold_within_days),
+    soldFrom: /^\d{4}-\d{2}-\d{2}$/.test(filters.sold_from ?? "") ? filters.sold_from : undefined,
+    soldTo: /^\d{4}-\d{2}-\d{2}$/.test(filters.sold_to ?? "") ? filters.sold_to : undefined,
     sqftMin:
       intParam(filters.sqft_min) ?? intParam(filters.building_area_min),
     sqftMax:

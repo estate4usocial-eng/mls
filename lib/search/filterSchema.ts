@@ -30,6 +30,7 @@ export type SheetFieldKey =
   | "open_houses"
   | "keywords"
   | "sold_within_days"
+  | "sold_date"
   | "basement"
   | "garages"
   | "city"
@@ -60,6 +61,7 @@ export const ALL_SHEET_FIELDS: readonly SheetFieldKey[] = [
   "open_houses",
   "keywords",
   "sold_within_days",
+  "sold_date",
   "basement",
   "garages",
   "city",
@@ -234,6 +236,7 @@ const MLS_HIDE_FOR_NON_MLS: SheetFieldKey[] = [
   "year_built",
   "open_houses",
   "sold_within_days",
+  "sold_date",
 ];
 
 export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
@@ -277,6 +280,7 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
       ],
       hide: [
         "sold_within_days",
+        "sold_date",
         "sales_stage",
         "developer_name",
         "builder_name",
@@ -311,6 +315,7 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
       ],
       hide: [
         "sold_within_days",
+        "sold_date",
         "tax",
         "land",
         "sales_stage",
@@ -345,6 +350,7 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
         "city",
         "postal_code",
         "sold_within_days",
+        "sold_date",
       ],
       hide: [
         "open_houses",
@@ -534,6 +540,9 @@ const API_FIELD_TO_SHEET: Record<string, SheetFieldKey | SheetFieldKey[]> = {
   has_livestream: "open_houses",
   keywords: "keywords",
   sold_within_days: "sold_within_days",
+  sold_from: "sold_date",
+  sold_to: "sold_date",
+  sold_date: "sold_date",
   basement: "basement",
   garages: "garages",
   garages_min: "garages",

@@ -366,6 +366,10 @@ export interface ListingQuery {
   bathsMin?: number;
   /** Sold in the last N days (`sold_within_days`) — sold transaction only. */
   soldWithinDays?: number;
+  /** Sold (closed) on or after this YYYY-MM-DD day — sold transaction only. URL `sold_from`. */
+  soldFrom?: string;
+  /** Sold (closed) on or before this YYYY-MM-DD day — sold transaction only. URL `sold_to`. */
+  soldTo?: string;
   sqftMin?: number;
   sqftMax?: number;
   yearBuiltMin?: number;

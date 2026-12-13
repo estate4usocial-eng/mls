@@ -56,7 +56,7 @@ export const FILTER_GROUPS: readonly FilterGroupDef[] = [
   {
     id: "listing",
     title: "Listing activity",
-    fields: ["listed_since", "sold_within_days", "open_houses"],
+    fields: ["listed_since", "sold_within_days", "sold_date", "open_houses"],
   },
   { id: "keywords", title: "Keywords", fields: ["keywords"] },
 ];
@@ -72,6 +72,7 @@ export const WIDE_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFieldKey>([
   "basement",
   "year_built",
   "maintenance",
+  "sold_date",
   "occupancy_year",
   "has_parking",
   "has_locker",
@@ -106,6 +107,7 @@ export const FIELD_SHORT_LABELS: Record<SheetFieldKey, string> = {
   precon_property: "Project ID",
   listed_since: "Listed since",
   sold_within_days: "Sold in last",
+  sold_date: "Sold date",
   open_houses: "Events",
   keywords: "Keywords",
 };
@@ -222,6 +224,8 @@ export interface FilterSummaryValues {
   occupancyYearMax?: Num;
   listedSince?: string;
   soldWithinDays?: Num;
+  soldFrom?: string;
+  soldTo?: string;
   event?: string;
   keywords?: string;
 }
@@ -302,6 +306,11 @@ export function summarizeFilterField(
       return toNum(v.soldWithinDays) !== null
         ? `Sold in last ${toNum(v.soldWithinDays)} days`
         : null;
+    case "sold_date":
+      if (v.soldFrom && v.soldTo) return `Sold ${v.soldFrom} to ${v.soldTo}`;
+      if (v.soldFrom) return `Sold from ${v.soldFrom}`;
+      if (v.soldTo) return `Sold until ${v.soldTo}`;
+      return null;
     case "open_houses":
       return v.event
         ? (EVENT_OPTIONS.find((option) => option.value === v.event)?.label ?? null)

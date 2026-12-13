@@ -267,6 +267,8 @@ export function toBackendParams(
     bathrooms: query.bathsMin,
     sold_within_days:
       transaction === "sold" ? query.soldWithinDays : undefined,
+    sold_from: transaction === "sold" ? query.soldFrom : undefined,
+    sold_to: transaction === "sold" ? query.soldTo : undefined,
     sqft_min: effectiveSqftMin(query),
     sqft_max: query.sqftMax,
     year_built_min: query.yearBuiltMin,

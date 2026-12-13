@@ -231,6 +231,7 @@ export const FILTER_GROUP_REMOVAL: Record<
   structure_type: { label: "building type", clear: ["buildingType"] },
   common_interest: { label: "ownership", clear: ["ownership"] },
   sold_within_days: { label: "sold within", clear: ["soldWithinDays"] },
+  sold_date: { label: "sold date", clear: ["soldFrom", "soldTo"] },
 };
 
 /** `query` without the filter group the empty-result hint names; null if unknown. */

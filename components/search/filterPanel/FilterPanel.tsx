@@ -216,6 +216,8 @@ export function FilterPanel({
           event:
             next === "sold" || !isMlsTransaction(next) ? "" : current.event,
           soldWithinDays: next === "sold" ? current.soldWithinDays : "",
+          soldFrom: next === "sold" ? current.soldFrom : "",
+          soldTo: next === "sold" ? current.soldTo : "",
           listedSince: next === "sold" ? "" : current.listedSince,
         },
         schema,
@@ -1279,6 +1281,37 @@ function FilterFields({
           </Field>
         );
 
+      case "sold_date": {
+        // A reversed range would match nothing; flag it instead of sending it.
+        const reversed = Boolean(draft.soldFrom && draft.soldTo && draft.soldFrom > draft.soldTo);
+        return (
+          <fieldset className="min-w-0">
+            <legend className="mb-1.5 text-small font-medium leading-snug text-ink">Sold date</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="From" htmlFor="sheet-sold-from">
+                <Input
+                  id="sheet-sold-from"
+                  type="date"
+                  value={draft.soldFrom}
+                  max={draft.soldTo || undefined}
+                  onChange={(event) => setDraft((d) => ({ ...d, soldFrom: event.target.value }))}
+                />
+              </Field>
+              <Field label="To" htmlFor="sheet-sold-to" error={reversed ? "Pick a date after From." : null}>
+                <Input
+                  id="sheet-sold-to"
+                  type="date"
+                  value={draft.soldTo}
+                  min={draft.soldFrom || undefined}
+                  aria-invalid={reversed || undefined}
+                  onChange={(event) => setDraft((d) => ({ ...d, soldTo: event.target.value }))}
+                />
+              </Field>
+            </div>
+          </fieldset>
+        );
+      }
+
       case "open_houses":
         return (
           <Field label="Events" htmlFor="sheet-events">
@@ -1357,6 +1390,8 @@ function FilterFields({
     occupancyYearMax: draft.occupancyYearMax,
     listedSince: draft.listedSince,
     soldWithinDays: draft.soldWithinDays,
+    soldFrom: draft.soldFrom,
+    soldTo: draft.soldTo,
     event: draft.event,
     keywords: draft.keywords,
   };
