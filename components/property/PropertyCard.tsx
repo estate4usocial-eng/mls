@@ -144,7 +144,12 @@ export function PropertyCard({
         </motion.div>
 
         {badge && !soldLocked && (
-          <PropertyBadgePill badge={badge} className="absolute left-3 top-3 z-10" />
+          <PropertyBadgePill
+            badge={badge}
+            // Leave room for the heart on phones — long "Open …" labels used
+            // to slide under the save control.
+            className="absolute left-3 top-3 z-10 max-w-[calc(100%-3.5rem)] truncate"
+          />
         )}
 
         {soldLocked && <SoldLockedOverlay dense className="rounded-t-surface" />}
@@ -154,7 +159,7 @@ export function PropertyCard({
         // Outside the photo's `isolate` box on purpose: a z-index inside it
         // can't rise above the stretched card link (painted later), which then
         // swallowed every save / compare click and opened the listing.
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[210px]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[210px]">
           <SaveButton
             listingKey={id}
             address={address}

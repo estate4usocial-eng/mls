@@ -24,14 +24,17 @@ const TONES: Record<BadgeTone, string> = {
 export function Badge({
   tone = "neutral",
   className,
+  title,
   children,
 }: {
   tone?: BadgeTone;
   className?: string;
+  title?: string;
   children: ReactNode;
 }) {
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
         TONES[tone],
@@ -64,8 +67,12 @@ export function PropertyBadgePill({
   className?: string;
 }) {
   return (
-    <Badge tone={PROPERTY_BADGE_TONES[badge.tone]} className={className}>
-      {badge.label}
+    <Badge
+      tone={PROPERTY_BADGE_TONES[badge.tone]}
+      className={cn("min-w-0", className)}
+      title={badge.label}
+    >
+      <span className="truncate">{badge.label}</span>
     </Badge>
   );
 }

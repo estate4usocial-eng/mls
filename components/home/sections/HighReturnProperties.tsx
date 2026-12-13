@@ -33,7 +33,12 @@ export function HighReturnProperties({ content }: { content?: Record<string, unk
     null,
   );
   if (feed === null || !feed || feed.picks.length === 0) return null;
-  const caption = feed.basisNote ?? textOf(content, "caption", DEFAULT_BASIS);
+  // Studio Caption wins when set; API basisNote is only the fallback.
+  const caption = textOf(
+    content,
+    "caption",
+    feed.basisNote?.trim() || DEFAULT_BASIS,
+  );
 
   return (
     <Section

@@ -161,19 +161,34 @@ export function MapResultsPanel({
   const sortOptions = query.semantic
     ? [RELEVANCE_SORT, ...LISTING_SORTS]
     : LISTING_SORTS;
-  const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [peekPx, setPeekPx] = useState<number | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startY: number;
     startHeight: number;
+    height: number;
     lastY: number;
     lastT: number;
     velocityY: number;
   } | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const peekPxRef = useRef<number | null>(null);
+  peekPxRef.current = peekPx;
 
-  // Size peek to the filters chrome so the first listing never forces height.
+  const applySheetHeight = (px: number, withTransition: boolean) => {
+    const node = sheetRef.current;
+    if (!node) return;
+    node.style.transition = withTransition
+      ? "height 420ms cubic-bezier(0.32, 0.72, 0, 1)"
+      : "none";
+    node.style.height = `${Math.round(px)}px`;
+  };
+
+  // Size peek to the filters chrome. Only refresh while collapsed — mid/full
+  // headers are taller (sort control) and must not rewrite the peek target.
   useEffect(() => {
     if (!mobile) {
       setPeekPx(null);
@@ -181,42 +196,47 @@ export function MapResultsPanel({
     }
     const el = headerRef.current;
     if (!el) return;
-    const measure = () => setPeekPx(el.offsetHeight);
+    const measure = () => {
+      if (sheetSnap !== "peek" && peekPxRef.current != null) return;
+      setPeekPx(el.offsetHeight);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [mobile, countLabel]);
+  }, [mobile, countLabel, sheetSnap]);
 
-  // Drop the live drag height once the snap prop catches up.
+  // Sync CSS height when snap/peek change outside of an active drag.
+  // Height is owned by the DOM (not React style) so drag frames stay smooth.
   useEffect(() => {
-    setDragHeightPx(null);
-  }, [sheetSnap]);
+    if (!mobile || dragging) return;
+    applySheetHeight(snapHeightPx(sheetSnap, peekPx), true);
+  }, [mobile, sheetSnap, peekPx, dragging]);
 
-  // Tell the map column how tall the sheet is so style panels clear it.
+  // Tell the map column how tall the sheet is (skip mid-drag to avoid jank).
   useEffect(() => {
-    if (!mobile || !onSheetHeightChange) return;
-    const px =
-      dragHeightPx ??
-      (typeof window !== "undefined"
-        ? snapHeightPx(sheetSnap, peekPx)
-        : (SNAP_VH[sheetSnap] / 100) * 800);
-    onSheetHeightChange(px);
-  }, [mobile, sheetSnap, dragHeightPx, peekPx, onSheetHeightChange]);
+    if (!mobile || !onSheetHeightChange || dragging) return;
+    if (typeof window === "undefined") return;
+    onSheetHeightChange(snapHeightPx(sheetSnap, peekPx));
+  }, [mobile, sheetSnap, peekPx, dragging, onSheetHeightChange]);
 
   const onHandlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!mobile) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const startHeight = dragHeightPx ?? snapHeightPx(sheetSnap, peekPx);
+    const startHeight =
+      sheetRef.current?.getBoundingClientRect().height ??
+      snapHeightPx(sheetSnap, peekPx);
     dragRef.current = {
       pointerId: event.pointerId,
       startY: event.clientY,
       startHeight,
+      height: startHeight,
       lastY: event.clientY,
       lastT: performance.now(),
       velocityY: 0,
     };
-    setDragHeightPx(startHeight);
+    setDragging(true);
+    applySheetHeight(startHeight, false);
   };
 
   const onHandlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -236,7 +256,12 @@ export function MapResultsPanel({
       max,
       Math.max(min, drag.startHeight - (event.clientY - drag.startY)),
     );
-    setDragHeightPx(next);
+    drag.height = next;
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      applySheetHeight(next, false);
+    });
   };
 
   const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -247,12 +272,16 @@ export function MapResultsPanel({
     } catch {
       // Already released.
     }
-    const height = dragHeightPx ?? snapHeightPx(sheetSnap, peekPx);
-    const next = heightToSnap(height, drag.velocityY, peekPx);
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    const next = heightToSnap(drag.height, drag.velocityY, peekPx);
+    const target = snapHeightPx(next, peekPx);
     dragRef.current = null;
-    onSheetSnap(next);
-    // Keep the pixel height until sheetSnap updates to avoid a flash.
-    setDragHeightPx(snapHeightPx(next, peekPx));
+    applySheetHeight(target, true);
+    setDragging(false);
+    if (next !== sheetSnap) onSheetSnap(next);
   };
 
   const body = (
@@ -478,22 +507,17 @@ export function MapResultsPanel({
   );
 
   if (mobile) {
-    const dragging = dragHeightPx !== null && dragRef.current !== null;
     return (
       <aside
-        className={cn(
-          // Above map search + controls (z-480) so a full sheet covers them.
-          "absolute inset-x-0 bottom-0 z-[500] flex flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-pop",
-          !dragging &&
-            "transition-[height] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
-        )}
-        style={{
-          height:
-            dragHeightPx !== null
-              ? `${dragHeightPx}px`
-              : snapHeightCss(sheetSnap, peekPx),
-          willChange: dragging ? "height" : undefined,
+        ref={(node) => {
+          sheetRef.current = node;
+          // First paint before effects — avoid a 0-height flash.
+          if (node && !node.style.height) {
+            node.style.height = snapHeightCss(sheetSnap, peekPx);
+          }
         }}
+        className="absolute inset-x-0 bottom-0 z-[500] flex flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-pop"
+        style={{ willChange: dragging ? "height" : undefined }}
       >
         {body}
       </aside>
