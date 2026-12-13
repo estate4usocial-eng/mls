@@ -130,7 +130,11 @@ export function MapControls({
 
       <div className="mt-2 flex flex-col gap-2">
         <ControlButton
-          label={drawMode === "polygon" ? "Cancel drawing" : "Draw an area"}
+          label={
+            drawMode === "polygon"
+              ? "Cancel drawing"
+              : "Draw a custom area — tap corners on the map"
+          }
           active={drawMode === "polygon"}
           onClick={() => onDraw("polygon")}
         >
@@ -145,7 +149,11 @@ export function MapControls({
           <circle cx="12" cy="5" r="1.25" fill="currentColor" />
         </ControlButton>
         <ControlButton
-          label={drawMode === "rectangle" ? "Cancel drawing" : "Draw a rectangle"}
+          label={
+            drawMode === "rectangle"
+              ? "Cancel drawing"
+              : "Draw a box — tap two opposite corners"
+          }
           active={drawMode === "rectangle"}
           onClick={() => onDraw("rectangle")}
         >
@@ -245,64 +253,80 @@ function ControlButton({
 }
 
 /**
- * Instruction pill shown while drawing. Finish and Cancel are real buttons
- * because a phone has no double-click, right-click or Escape key.
+ * Coaching card while drawing. Finish / Undo / Cancel are real buttons because
+ * a phone has no double-click, right-click, or Escape. Sits above the results
+ * sheet on mobile via `bottomOffset`.
  */
 export function DrawHint({
   mode,
   pointCount,
+  bottomOffset = 16,
   onFinish,
   onUndo,
   onCancel,
 }: {
   mode: DrawMode;
   pointCount: number;
+  /** Distance from the map bottom — clear of the mobile results sheet. */
+  bottomOffset?: number;
   onFinish: () => void;
   onUndo: () => void;
   onCancel: () => void;
 }) {
-  const message =
-    mode === "rectangle"
+  const isBox = mode === "rectangle";
+  const title = isBox ? "Draw a box" : "Draw a custom area";
+  const step =
+    isBox
       ? pointCount === 0
-        ? "Tap one corner of the area"
-        : "Now tap the opposite corner"
+        ? "1 of 2 — tap one corner on the map"
+        : "2 of 2 — tap the opposite corner"
       : pointCount === 0
-        ? "Tap the map to start your area"
+        ? "Tap the map to drop your first point"
         : pointCount < 3
-          ? `Keep tapping to add points (${pointCount}/${MAX_POLYGON_POINTS})`
-          : `Tap the first point or Finish to close (${pointCount}/${MAX_POLYGON_POINTS})`;
+          ? `Keep tapping corners (${pointCount} so far · need 3+)`
+          : `Tap the first point or Finish (${pointCount}/${MAX_POLYGON_POINTS})`;
+  const tip = isBox
+    ? "Don’t drag — tap twice. Map panning is paused while you draw."
+    : "Don’t drag — tap each corner. Map panning is paused while you draw.";
 
   return (
     <div
       role="status"
-      className="absolute bottom-4 left-1/2 z-[400] flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-caption text-white shadow-pop"
+      style={{ bottom: bottomOffset }}
+      className="pointer-events-auto absolute left-1/2 z-[560] w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-2xl border border-white/10 bg-ink px-4 py-3 text-white shadow-pop"
     >
-      <span>{message}</span>
-      {pointCount > 0 && (
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+        {title}
+      </p>
+      <p className="mt-1 text-small font-medium leading-snug">{step}</p>
+      <p className="mt-1 text-caption leading-snug text-white/65">{tip}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {pointCount > 0 && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="rounded-full px-3 py-1.5 text-caption font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Undo
+          </button>
+        )}
+        {mode === "polygon" && pointCount >= 3 && (
+          <button
+            type="button"
+            onClick={onFinish}
+            className="rounded-full bg-gold px-3.5 py-1.5 text-caption font-semibold text-ink transition-colors hover:bg-gold-deep"
+          >
+            Finish area
+          </button>
+        )}
         <button
           type="button"
-          onClick={onUndo}
-          className="rounded-full px-3 py-1 font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          onClick={onCancel}
+          className="ml-auto rounded-full px-3 py-1.5 text-caption font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
-          Undo
+          Cancel
         </button>
-      )}
-      {mode === "polygon" && pointCount >= 3 && (
-        <button
-          type="button"
-          onClick={onFinish}
-          className="rounded-full bg-gold px-3 py-1 font-semibold text-ink transition-colors hover:bg-gold-deep"
-        >
-          Finish
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={onCancel}
-        className="rounded-full px-3 py-1 font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-      >
-        Cancel
-      </button>
+      </div>
     </div>
   );
 }

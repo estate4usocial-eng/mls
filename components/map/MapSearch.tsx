@@ -463,8 +463,13 @@ export function MapSearch() {
       liveViewport.zoom !== searchViewport.zoom);
 
   const toggleDraw = (mode: DrawMode) => {
-    if (drawing.mode === mode) drawing.cancel();
-    else drawing.start(mode);
+    if (drawing.mode === mode) {
+      drawing.cancel();
+      return;
+    }
+    // Collapse the list so the map + draw coach stay visible on phones.
+    if (!isDesktop) setSheetSnap("peek");
+    drawing.start(mode);
   };
 
   const clearShape = () => {
@@ -880,16 +885,6 @@ export function MapSearch() {
           <MapPreviewCard property={hovered} ephemeral />
         )}
 
-        {drawing.mode && (
-          <DrawHint
-            mode={drawing.mode}
-            pointCount={drawing.pointCount}
-            onFinish={drawing.finish}
-            onUndo={drawing.undo}
-            onCancel={drawing.cancel}
-          />
-        )}
-
         {loading && properties.length === 0 && (
           <div className="pointer-events-none absolute left-1/2 top-[4.5rem] z-[400] flex -translate-x-1/2 items-center gap-2 rounded-full bg-surface px-4 py-2 shadow-pop">
             <Spinner className="text-navy" />
@@ -933,20 +928,25 @@ export function MapSearch() {
       <div
         className={cn(
           "pointer-events-none absolute inset-y-0 left-0 transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-          // Style panel lives in this stack — raise above the sheet (z-500) while open.
-          layersOpen ? "z-[560]" : "z-[480]",
-          !isDesktop && sheetSnap === "full" && "pointer-events-none opacity-0",
+          // Raise above the sheet (z-500) while drawing or editing map style.
+          layersOpen || drawing.mode ? "z-[560]" : "z-[480]",
+          // Keep draw coach visible even if the sheet was dragged to full.
+          !isDesktop && sheetSnap === "full" && !drawing.mode && "pointer-events-none opacity-0",
         )}
         style={{
           right:
             isDesktop && !listCollapsed ? `${listWidthPct * 100}%` : 0,
         }}
-        aria-hidden={!isDesktop && sheetSnap === "full" ? true : undefined}
+        aria-hidden={
+          !isDesktop && sheetSnap === "full" && !drawing.mode ? true : undefined
+        }
       >
         <div
           className={cn(
             "absolute left-4 top-4 w-[min(320px,calc(100%-5.5rem))]",
-            !isDesktop && sheetSnap === "full" ? "pointer-events-none" : "pointer-events-auto",
+            !isDesktop && sheetSnap === "full" && !drawing.mode
+              ? "pointer-events-none"
+              : "pointer-events-auto",
           )}
         >
           <PlaceSearch onSelect={applyPlace} onSelectSchool={applySchool} />
@@ -954,7 +954,9 @@ export function MapSearch() {
         <div
           className={cn(
             "absolute right-4 top-4 flex flex-col items-end gap-2",
-            !isDesktop && sheetSnap === "full" ? "pointer-events-none" : "pointer-events-auto",
+            !isDesktop && sheetSnap === "full" && !drawing.mode
+              ? "pointer-events-none"
+              : "pointer-events-auto",
           )}
         >
           <MapControls
@@ -994,6 +996,16 @@ export function MapSearch() {
             )}
           </AnimatePresence>
         </div>
+        {drawing.mode && (
+          <DrawHint
+            mode={drawing.mode}
+            pointCount={drawing.pointCount}
+            bottomOffset={!isDesktop ? Math.max(16, sheetHeightPx + 12) : 16}
+            onFinish={drawing.finish}
+            onUndo={drawing.undo}
+            onCancel={drawing.cancel}
+          />
+        )}
       </div>
     </div>
   );
