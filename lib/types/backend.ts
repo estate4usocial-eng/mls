@@ -114,6 +114,11 @@ export interface BackendPropertySummary {
   state_or_province: string | null;
   bedrooms_total: number | null;
   bathrooms_total_integer: number | null;
+  /** Above / below grade split behind "3+2" beds. Older backends omit them on cards. */
+  bedrooms_above_grade?: number | null;
+  bedrooms_below_grade?: number | null;
+  /** Half baths included in bathrooms_total_integer, behind "2+1" baths. */
+  bathrooms_partial?: number | null;
   building_area_total: string | null;
   year_built: number | null;
   public_remarks: string | null;

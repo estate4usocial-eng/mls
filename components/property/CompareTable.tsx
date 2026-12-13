@@ -108,7 +108,7 @@ export const COMPARE_ROWS: Array<{
   },
   {
     label: "Number of Washrooms", section: "Size & rooms",
-    value: (p) => (p.baths === null ? EMPTY : formatNumber(p.baths)),
+    value: (p) => p.bathsLabel ?? (p.baths === null ? EMPTY : formatNumber(p.baths)),
     numeric: (p) => p.baths,
   },
   {

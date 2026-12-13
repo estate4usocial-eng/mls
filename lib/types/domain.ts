@@ -108,6 +108,13 @@ export interface PropertySummary {
   isLease: boolean;
   beds: number | null;
   baths: number | null;
+  /**
+   * Beds as the listing states them: "3+2" (above + below grade) when the
+   * feed splits them, else the total. Show this; `beds` is for sorting/filters.
+   */
+  bedsLabel?: string | null;
+  /** Baths as "2+1" (full + partial) when the feed has half baths, else the total. */
+  bathsLabel?: string | null;
   /** Normalized display label, e.g. "Detached". Falls back to the raw RESO value. */
   type: string | null;
   /** Raw RESO `property_sub_type` for valuation / filters that need the feed value. */

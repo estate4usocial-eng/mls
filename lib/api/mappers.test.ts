@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapAvmDetails } from "./valuation";
 import {
+  bathsLabelFrom,
+  bedsLabelFrom,
   deriveCondoLevel,
   deriveDaysOnMarket,
   deriveLocker,
@@ -108,7 +110,7 @@ describe("mapPropertySummary inventory kinds", () => {
     expect(summary.beds).toBe(4);
     expect(summary.baths).toBe(3);
     expect(summary.sqftIsRange).toBe(true);
-    expect(summary.sqftLabel).toBe("1,200–1,800 sq ft");
+    expect(summary.sqftLabel).toBe("1200-1800 sq ft");
   });
 
   it("maps assignment rows without fabricating coordinates", () => {
@@ -248,7 +250,7 @@ describe("resolveSqft", () => {
   it("uses the DDF living-area band when exact sqft is missing", () => {
     expect(
       resolveSqft({ living_area_minimum: "800", living_area_maximum: "899" }),
-    ).toEqual({ sqft: 800, sqftLabel: "800–899 sq ft", isRange: true });
+    ).toEqual({ sqft: 800, sqftLabel: "800-899 sq ft", isRange: true });
   });
 
   it("treats living_area equal to the band floor as a band, not a measurement", () => {
@@ -259,7 +261,7 @@ describe("resolveSqft", () => {
         living_area_minimum: "1500.00",
         living_area_maximum: "2000.00",
       }),
-    ).toEqual({ sqft: 1500, sqftLabel: "1,500–2,000 sq ft", isRange: true });
+    ).toEqual({ sqft: 1500, sqftLabel: "1500-2000 sq ft", isRange: true });
   });
 
   it("keeps an exact living area", () => {
@@ -836,5 +838,42 @@ describe("mapPropertyDetail listing details coverage", () => {
     const provided = detail.factGroups.flatMap((g) => g.facts);
     expect(provided.every((row) => !row.missing)).toBe(true);
     expect(provided.length).toBeLessThan(rows.length);
+  });
+});
+
+describe("bed and bath labels", () => {
+  it("shows beds as above+below grade, as the listing states them", () => {
+    expect(bedsLabelFrom(5, 3, 2)).toBe("3+2");
+    expect(bedsLabelFrom(5, null, 2)).toBe("3+2");
+    expect(bedsLabelFrom(3, 3, 0)).toBe("3");
+    expect(bedsLabelFrom(3, null, null)).toBe("3");
+    expect(bedsLabelFrom(null, null, null)).toBeNull();
+  });
+
+  it("shows baths as full+partial", () => {
+    expect(bathsLabelFrom(3, 1)).toBe("2+1");
+    expect(bathsLabelFrom(2, 0)).toBe("2");
+    expect(bathsLabelFrom(2, null)).toBe("2");
+    expect(bathsLabelFrom(null, 1)).toBeNull();
+  });
+
+  it("puts the labels on MLS cards", () => {
+    const card = mapPropertySummary({
+      listing_key: "K1",
+      list_price: "999000",
+      lease_amount: null,
+      bedrooms_total: 5,
+      bedrooms_above_grade: 3,
+      bedrooms_below_grade: 2,
+      bathrooms_total_integer: 4,
+      bathrooms_partial: 1,
+      living_area_minimum: "1200",
+      living_area_maximum: "1399",
+      media: [],
+    } as unknown as Parameters<typeof mapPropertySummary>[0]);
+    expect(card.beds).toBe(5);
+    expect(card.bedsLabel).toBe("3+2");
+    expect(card.bathsLabel).toBe("3+1");
+    expect(card.sqftLabel).toBe("1200-1399 sq ft");
   });
 });

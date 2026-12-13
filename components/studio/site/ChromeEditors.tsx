@@ -148,14 +148,15 @@ const FOOTER_GROUPS: Array<{ id: string; label: string; lede: string; keys: stri
   },
 ];
 
-type SocialNetwork = "facebook" | "instagram" | "youtube" | "x" | "linkedin";
+type SocialNetwork = "facebook" | "instagram" | "youtube";
 
-const SOCIAL_NETWORKS: SocialNetwork[] = [
-  "facebook",
-  "instagram",
-  "youtube",
-  "x",
-  "linkedin",
+/** Built-in rows. Anything else (X, LinkedIn, TikTok...) is an "Other social link". */
+const SOCIAL_NETWORKS: SocialNetwork[] = ["facebook", "instagram", "youtube"];
+
+/** Networks that used to be built-in rows; a saved link moves to Other social links. */
+const RETIRED_NETWORKS: Array<{ network: string; label: string }> = [
+  { network: "x", label: "X" },
+  { network: "linkedin", label: "LinkedIn" },
 ];
 
 type CustomSocial = { label: string; href: string };
@@ -164,8 +165,6 @@ type CompanyView = {
   facebook: string;
   instagram: string;
   youtube: string;
-  x: string;
-  linkedin: string;
   /** Any other networks (TikTok, Pinterest, a WhatsApp channel...), in order. */
   custom: CustomSocial[];
   whatsapp: string;
@@ -203,11 +202,16 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
     facebook: profileHref(chrome.footer?.socials, "facebook"),
     instagram: profileHref(chrome.footer?.socials, "instagram"),
     youtube: profileHref(chrome.footer?.socials, "youtube"),
-    x: profileHref(chrome.footer?.socials, "x"),
-    linkedin: profileHref(chrome.footer?.socials, "linkedin"),
-    custom: (chrome.footer?.socials ?? [])
-      .filter((item) => item.network === "custom")
-      .map((item) => ({ label: item.label ?? "", href: item.href ?? "" })),
+    custom: [
+      // X / LinkedIn links saved before they stopped being built-in rows.
+      ...RETIRED_NETWORKS.flatMap(({ network, label }) => {
+        const href = chrome.footer?.socials?.find((item) => item.network === network)?.href?.trim() ?? "";
+        return href && !isGenericSocialHome(href) ? [{ label, href }] : [];
+      }),
+      ...(chrome.footer?.socials ?? [])
+        .filter((item) => item.network === "custom")
+        .map((item) => ({ label: item.label ?? "", href: item.href ?? "" })),
+    ],
     whatsapp: typeof contact?.whatsapp === "string" ? contact.whatsapp : "",
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
     title: typeof contact?.title === "string" ? contact.title : COMPANY_CONTACT.title,
@@ -346,14 +350,6 @@ function SocialsContactForm({
       label: "YouTube",
       placeholder: "https://www.youtube.com/@your-channel",
     },
-    x: {
-      label: "X (Twitter)",
-      placeholder: "https://x.com/your-handle",
-    },
-    linkedin: {
-      label: "LinkedIn",
-      placeholder: "https://www.linkedin.com/company/your-page",
-    },
   };
 
   const socialRows = SOCIAL_NETWORKS.map((key, index) => ({
@@ -414,7 +410,7 @@ function SocialsContactForm({
           <CardSection
             number={1}
             title="Social and video links"
-            description="Facebook, Instagram, YouTube, X, and LinkedIn, plus any other network you add below. Each URL must start with https. Leave a built-in field blank to hide that icon on the site."
+            description="Facebook, Instagram and YouTube, plus any other network you add below (X, LinkedIn, TikTok...). Each URL must start with https. Leave a built-in field blank to hide that icon on the site."
           >
             <ul className="space-y-3">
               {socialRows.map((row) => {
@@ -464,7 +460,7 @@ function SocialsContactForm({
                 <div className="min-w-0">
                   <p className="text-small font-semibold text-studio-ink">Other social links</p>
                   <p className="text-caption text-studio-muted">
-                    TikTok, Pinterest, Threads, a WhatsApp channel, a blog... any profile. Up to {MAX_CUSTOM_SOCIALS}.
+                    X, LinkedIn, TikTok, Pinterest, a WhatsApp channel, a blog... any profile. Up to {MAX_CUSTOM_SOCIALS}.
                   </p>
                 </div>
                 <StudioButton type="button" variant="secondary" size="sm" onClick={addCustom} disabled={!canAddCustom}>

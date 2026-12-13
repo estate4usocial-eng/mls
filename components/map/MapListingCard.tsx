@@ -32,8 +32,8 @@ function headlinePrice(
 
 function specs(property: PropertySummary): string {
   return [
-    property.beds === null ? null : `${formatNumber(property.beds)} bd`,
-    property.baths === null ? null : `${formatNumber(property.baths)} ba`,
+    property.beds === null ? null : `${property.bedsLabel ?? formatNumber(property.beds)} bd`,
+    property.baths === null ? null : `${property.bathsLabel ?? formatNumber(property.baths)} ba`,
     property.sqftLabel ?? (property.sqft ? `${formatNumber(property.sqft)} sq ft` : null),
     property.type,
   ]

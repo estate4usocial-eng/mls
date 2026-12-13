@@ -73,7 +73,7 @@ function CompactSimilar({ property }: { property: PropertySummary }) {
         <span className="block text-[13px] font-semibold text-ink">{price}</span>
         <span className="block truncate text-[11px] text-ink-muted">{property.address}</span>
         <span className="block text-[11px] text-ink-muted">
-          {property.beds ?? EMPTY}bd · {property.baths ?? EMPTY}ba
+          {property.bedsLabel ?? property.beds ?? EMPTY}bd · {property.bathsLabel ?? property.baths ?? EMPTY}ba
           {property.type ? ` · ${property.type}` : ""}
         </span>
       </span>

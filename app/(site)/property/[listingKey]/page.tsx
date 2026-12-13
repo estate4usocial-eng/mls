@@ -127,7 +127,7 @@ export async function generateMetadata({
     title: `${property.address} — ${price}`,
     description:
       property.description?.slice(0, 155) ??
-      `${property.beds ?? EMPTY} bed, ${property.baths ?? EMPTY} bath home in ${property.community ?? "the GTA"}.`,
+      `${property.bedsLabel ?? property.beds ?? EMPTY} bed, ${property.bathsLabel ?? property.baths ?? EMPTY} bath home in ${property.community ?? "the GTA"}.`,
     alternates: { canonical: propertyPath(property.id) },
     openGraph: property.image
       ? { images: [{ url: property.image }], title: property.address }
@@ -306,7 +306,7 @@ export default async function PropertyPage({
             <StatPill label="Bedrooms" value={property.bedsLabel ?? formatNumber(property.beds)} />
           ) : null}
           {property.baths !== null && (
-            <StatPill label="Bathrooms" value={formatNumber(property.baths)} />
+            <StatPill label="Bathrooms" value={property.bathsLabel ?? formatNumber(property.baths)} />
           )}
           {property.garageSpaces !== null && (
             <StatPill label="Garages" value={formatNumber(property.garageSpaces)} />

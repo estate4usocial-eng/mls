@@ -213,11 +213,11 @@ export function PropertyRow({
         <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink">
           <Spec
             label={inventoryKind === "precon" ? "Max beds" : "Beds"}
-            value={beds === null ? EMPTY : formatNumber(beds)}
+            value={property.bedsLabel ?? (beds === null ? EMPTY : formatNumber(beds))}
           />
           <Spec
             label={inventoryKind === "precon" ? "Max baths" : "Baths"}
-            value={baths === null ? EMPTY : formatNumber(baths)}
+            value={property.bathsLabel ?? (baths === null ? EMPTY : formatNumber(baths))}
           />
           {type && <Spec label="Type" value={type} />}
           <Spec

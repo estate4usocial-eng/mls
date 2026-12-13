@@ -43,7 +43,7 @@ describe("card summaries", () => {
       mls: "HA112",
     });
     expect(card.sqftIsRange).toBe(true);
-    expect(card.sqftLabel).toBe("900–1,400 sq ft");
+    expect(card.sqftLabel).toBe("900-1400 sq ft");
     expect(card.badge?.tone).toBe("precon");
     expect(propertySummaryHref(card)).toContain("12");
   });

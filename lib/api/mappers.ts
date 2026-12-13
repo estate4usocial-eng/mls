@@ -174,19 +174,20 @@ export function resolveSqft(raw: {
     return { sqft: exact, sqftLabel: `${formatNumber(exact)} sq ft`, isRange: false };
   }
 
+  // Bands read as the board writes them ("1200-1399"), not reformatted.
   if (isBand && min && max) {
     return {
       sqft: min,
-      sqftLabel: `${formatNumber(min)}–${formatNumber(max)} sq ft`,
+      sqftLabel: `${Math.round(min)}-${Math.round(max)} sq ft`,
       isRange: true,
     };
   }
   if (min && min > 0) {
     // "5000+" band: a floor, not a measurement.
-    return { sqft: min, sqftLabel: `${formatNumber(min)}+ sq ft`, isRange: true };
+    return { sqft: min, sqftLabel: `${Math.round(min)}+ sq ft`, isRange: true };
   }
   if (max && max > 0) {
-    return { sqft: max, sqftLabel: `Under ${formatNumber(max)} sq ft`, isRange: true };
+    return { sqft: max, sqftLabel: `Under ${Math.round(max)} sq ft`, isRange: true };
   }
 
   const fromRemarks = raw.public_remarks?.match(
@@ -200,6 +201,31 @@ export function resolveSqft(raw: {
   }
 
   return { sqft: null, sqftLabel: null, isRange: false };
+}
+
+/**
+ * Beds the way listings state them: "3+2" is three above grade plus two below
+ * (basement). Falls back to the total when the feed does not split them.
+ */
+export function bedsLabelFrom(
+  total: number | null,
+  aboveGrade: unknown,
+  belowGrade: unknown,
+): string | null {
+  const below = toNumber(belowGrade);
+  const above = toNumber(aboveGrade) ?? (total !== null && below !== null ? total - below : null);
+  if (above !== null && above >= 0 && below !== null && below > 0) return `${above}+${below}`;
+  return total === null ? null : formatNumber(total);
+}
+
+/**
+ * Baths as "2+1": full baths plus partial (half) baths. The feed's total
+ * already includes the partial ones.
+ */
+export function bathsLabelFrom(total: number | null, partial: unknown): string | null {
+  const half = toNumber(partial);
+  if (total !== null && half !== null && half > 0 && total > half) return `${total - half}+${half}`;
+  return total === null ? null : formatNumber(total);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -455,6 +481,20 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
   // building_area_total is the RESO primary; fall through LivingArea, the
   // DDF min/max band, above-grade, then a sqft mention in public remarks.
   const { sqft, sqftLabel, isRange: sqftIsRange } = resolveSqft(raw);
+  const isPrecon = inventoryKind === "precon";
+  const beds = isPrecon
+    ? toNumber(raw.bedrooms_max) ?? raw.bedrooms_total ?? toNumber(raw.bedrooms) ?? null
+    : raw.bedrooms_total ?? toNumber(raw.bedrooms) ?? null;
+  const baths = isPrecon
+    ? toNumber(raw.bathrooms_max) ?? raw.bathrooms_total_integer ?? toNumber(raw.bathrooms) ?? null
+    : raw.bathrooms_total_integer ?? toNumber(raw.bathrooms) ?? null;
+  // Pre-con shows plain max counts; MLS listings show "3+2" / "2+1" as stated.
+  const bedsLabel = isPrecon
+    ? beds === null ? null : formatNumber(beds)
+    : bedsLabelFrom(beds, raw.bedrooms_above_grade, raw.bedrooms_below_grade);
+  const bathsLabel = isPrecon
+    ? baths === null ? null : formatNumber(baths)
+    : bathsLabelFrom(baths, raw.bathrooms_partial);
   const kindBadge = inventoryBadge(raw, inventoryKind);
   const listingKey =
     raw.listing_key?.trim() ||
@@ -502,20 +542,10 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     community: municipality || (raw.city?.trim() || null),
     price: isLease ? leaseAmount : listPrice,
     isLease,
-    beds:
-      inventoryKind === "precon"
-        ? toNumber(raw.bedrooms_max) ??
-          raw.bedrooms_total ??
-          toNumber(raw.bedrooms) ??
-          null
-        : raw.bedrooms_total ?? toNumber(raw.bedrooms) ?? null,
-    baths:
-      inventoryKind === "precon"
-        ? toNumber(raw.bathrooms_max) ??
-          raw.bathrooms_total_integer ??
-          toNumber(raw.bathrooms) ??
-          null
-        : raw.bathrooms_total_integer ?? toNumber(raw.bathrooms) ?? null,
+    beds,
+    baths,
+    bedsLabel,
+    bathsLabel,
     type:
       inventoryKind === "precon"
         ? "Preconstruction"
@@ -964,10 +994,12 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
   const assocFee = toNumber(raw.association_fee);
   const lotFrontage = toNumber(raw.frontage_length_numeric);
 
-  const above = toNumber(raw.bedrooms_above_grade);
   const below = toNumber(raw.bedrooms_below_grade);
+  // "3+1" only when the feed splits beds; null keeps the plain total elsewhere.
   const bedsLabel =
-    above !== null && below !== null && below > 0 ? `${above}+${below}` : null;
+    below !== null && below > 0
+      ? bedsLabelFrom(summary.beds, raw.bedrooms_above_grade, raw.bedrooms_below_grade)
+      : null;
   const roomSignals = deriveRoomSignals(raw.rooms);
   const roomCountFromRooms = (raw.rooms ?? []).filter((room) =>
     titleCase(room.room_type),
@@ -1211,7 +1243,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
             : formatNumber(raw.parking_total),
         ),
         fact("Family room", yesNoFromFlag(familyRoom)),
-        fact("Number of washrooms", summary.baths),
+        fact("Number of washrooms", summary.bathsLabel ?? summary.baths),
         fact("Year built", yearBuilt),
         fact(
           "POTL monthly fee",
