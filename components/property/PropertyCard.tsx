@@ -74,14 +74,14 @@ export function PropertyCard({
     closeDate,
     inventoryKind,
     developerName,
-    projectName,
-    builderName,
     title,
   } = property;
   const isMls = inventoryKind === "mls";
   const headline = title || address;
+  // Assignments: project is the headline — don't repeat it or show builder.
+  // Pre-con: developer under the title (address is its own line below).
   const metaLine = [
-    inventoryKind === "assignment" ? projectName || builderName : developerName,
+    inventoryKind === "assignment" ? null : developerName,
     [neighbourhood, community].filter(Boolean).join(", ") || null,
   ]
     .filter(Boolean)
@@ -222,13 +222,17 @@ export function PropertyCard({
             {headline}
           </Link>
         </h3>
-        <p className="mt-0.5 text-caption text-ink-muted">
-          {metaLine || EMPTY}
-          {isSold && soldOn && (
-            <span className="ml-1.5">· Sold {formatDate(soldOn)}</span>
-          )}
-        </p>
-        {!isMls && title && address && title !== address ? (
+        {(metaLine || (isSold && soldOn)) && (
+          <p className="mt-0.5 text-caption text-ink-muted">
+            {metaLine || null}
+            {isSold && soldOn && (
+              <span className={metaLine ? "ml-1.5" : undefined}>
+                {metaLine ? "· " : null}Sold {formatDate(soldOn)}
+              </span>
+            )}
+          </p>
+        )}
+        {!isMls && address && address !== headline ? (
           <p className="mt-0.5 text-caption text-ink-muted">{address}</p>
         ) : null}
 
@@ -237,11 +241,20 @@ export function PropertyCard({
         <div className="flex-1" aria-hidden="true" />
 
         <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-caption text-ink">
-          <Spec label="Beds" value={beds === null ? EMPTY : formatNumber(beds)} />
-          <Spec label="Baths" value={baths === null ? EMPTY : formatNumber(baths)} />
+          <Spec
+            label={inventoryKind === "precon" ? "Max beds" : "Beds"}
+            value={beds === null ? EMPTY : formatNumber(beds)}
+          />
+          <Spec
+            label={inventoryKind === "precon" ? "Max baths" : "Baths"}
+            value={baths === null ? EMPTY : formatNumber(baths)}
+          />
           {type && <Spec label="Type" value={type} />}
-          {sqft !== null && (
-            <Spec label="Area" value={sqftLabel ?? `${formatNumber(sqft)} sq ft`} />
+          {(sqft !== null || sqftLabel) && (
+            <Spec
+              label="Area"
+              value={sqftLabel ?? (sqft !== null ? `${formatNumber(sqft)} sq ft` : EMPTY)}
+            />
           )}
         </dl>
         {isMls ? (
@@ -253,7 +266,9 @@ export function PropertyCard({
             className="mt-3"
           />
         ) : (
-          <p className="mt-2 text-caption text-ink-muted">{mls}</p>
+          <p className="mt-2 text-caption text-ink-muted">
+            {inventoryKind === "precon" ? `ID ${mls}` : mls}
+          </p>
         )}
       </div>
     </motion.article>

@@ -84,6 +84,31 @@ describe("mapPropertySummary inventory kinds", () => {
     expect(summary.badge).toEqual({ label: "Now Selling", tone: "precon" });
     expect(summary.image).toBe("https://cdn.example/precon.jpg");
     expect(summary.latitude).toBe(43.7);
+    expect(summary.mls).toBe("HA142");
+  });
+
+  it("prefers precon max beds/baths and size range on cards", () => {
+    const summary = mapPropertySummary(
+      row({
+        inventory_kind: "precon",
+        id: 1,
+        listing_key: "precon-1",
+        title: "Lakeview",
+        list_price: "900000",
+        bedrooms_total: 2,
+        bathrooms_total_integer: 2,
+        bedrooms_max: 4,
+        bathrooms_max: 3,
+        living_area_minimum: "1200",
+        living_area_maximum: "1800",
+        living_area: "1200",
+      }),
+    );
+    expect(summary.mls).toBe("HA101");
+    expect(summary.beds).toBe(4);
+    expect(summary.baths).toBe(3);
+    expect(summary.sqftIsRange).toBe(true);
+    expect(summary.sqftLabel).toBe("1,200–1,800 sq ft");
   });
 
   it("maps assignment rows without fabricating coordinates", () => {

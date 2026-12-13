@@ -19,6 +19,7 @@ import type {
   BackendWashroomInfo,
 } from "@/lib/types/backend";
 import { salesStageLabel, type PreconSalesStage } from "@/lib/api/preconstruction";
+import { preconPublicId } from "@/lib/precon/publicId";
 import {
   UI_PROPERTY_TYPES,
   type AuthUser,
@@ -149,15 +150,18 @@ export function statusLabel(status: PropertyStatus): string {
  * `isRange` so nothing computes a price per sq ft from the floor.
  */
 export function resolveSqft(raw: {
-  building_area_total?: string | null;
-  living_area?: string | null;
-  living_area_minimum?: string | null;
-  living_area_maximum?: string | null;
+  building_area_total?: string | number | null;
+  living_area?: string | number | null;
+  living_area_minimum?: string | number | null;
+  living_area_maximum?: string | number | null;
+  /** Pre-con Studio aliases when the list payload has not been normalized. */
+  area_min?: string | number | null;
+  area_max?: string | number | null;
   above_grade_finished_area?: string | null;
   public_remarks?: string | null;
 }): { sqft: number | null; sqftLabel: string | null; isRange: boolean } {
-  const min = toNumber(raw.living_area_minimum);
-  const max = toNumber(raw.living_area_maximum);
+  const min = toNumber(raw.living_area_minimum) ?? toNumber(raw.area_min);
+  const max = toNumber(raw.living_area_maximum) ?? toNumber(raw.area_max);
   const isBand = Boolean(min && max && min > 0 && max > min);
   const living = toNumber(raw.living_area);
   const livingIsBandFloor = isBand && living !== null && living === min;
@@ -498,11 +502,22 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     community: municipality || (raw.city?.trim() || null),
     price: isLease ? leaseAmount : listPrice,
     isLease,
-    beds: raw.bedrooms_total ?? toNumber((raw as { bedrooms?: unknown }).bedrooms) ?? null,
+    beds:
+      inventoryKind === "precon"
+        ? toNumber((raw as { bedrooms_max?: unknown }).bedrooms_max) ??
+          raw.bedrooms_total ??
+          toNumber((raw as { bedrooms?: unknown }).bedrooms) ??
+          null
+        : raw.bedrooms_total ?? toNumber((raw as { bedrooms?: unknown }).bedrooms) ?? null,
     baths:
-      raw.bathrooms_total_integer ??
-      toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
-      null,
+      inventoryKind === "precon"
+        ? toNumber((raw as { bathrooms_max?: unknown }).bathrooms_max) ??
+          raw.bathrooms_total_integer ??
+          toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
+          null
+        : raw.bathrooms_total_integer ??
+          toNumber((raw as { bathrooms?: unknown }).bathrooms) ??
+          null,
     type:
       inventoryKind === "precon"
         ? "Preconstruction"
@@ -529,7 +544,8 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
       inventoryKind === "mls"
         ? raw.listing_id?.trim() || raw.listing_key
         : inventoryKind === "precon"
-          ? title || `Project #${entityId ?? listingKey}`
+          ? raw.listing_id?.trim() ||
+            (entityId != null ? preconPublicId(entityId) : `HA${listingKey}`)
           : title || `Assignment #${entityId ?? listingKey}`,
     image: summaryImage(raw),
     photosCount: raw.photos_count ?? 0,

@@ -43,9 +43,7 @@ function specs(property: PropertySummary): string {
 
 function location(property: PropertySummary): string {
   const kindMeta =
-    property.inventoryKind === "assignment"
-      ? property.projectName || property.builderName
-      : property.developerName;
+    property.inventoryKind === "assignment" ? null : property.developerName;
   return (
     [kindMeta, [property.neighbourhood, property.community].filter(Boolean).join(", ") || null]
       .filter(Boolean)
@@ -141,7 +139,12 @@ export const MapListingCard = forwardRef<
             {title}
           </Link>
         </h3>
-        <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
+        {location(property) !== EMPTY && (
+          <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
+        )}
+        {address && address !== title ? (
+          <p className="mt-0.5 truncate text-caption text-ink-muted">{address}</p>
+        ) : null}
         {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
         {isMls ? (
           <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />
@@ -233,7 +236,12 @@ export function MapPreviewCard({
               </Link>
             )}
           </h3>
-          <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
+          {location(property) !== EMPTY && (
+            <p className="mt-0.5 truncate text-caption text-ink-muted">{location(property)}</p>
+          )}
+          {property.address && property.address !== cardTitle(property) ? (
+            <p className="mt-0.5 truncate text-caption text-ink-muted">{property.address}</p>
+          ) : null}
           {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
           {property.inventoryKind === "mls" ? (
             <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />

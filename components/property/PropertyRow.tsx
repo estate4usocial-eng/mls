@@ -69,15 +69,13 @@ export function PropertyRow({
     closeDate,
     inventoryKind,
     developerName,
-    projectName,
-    builderName,
     title,
   } = property;
 
   const isMls = inventoryKind === "mls";
   const headline = title || address;
   const location = [
-    inventoryKind === "assignment" ? projectName || builderName : developerName,
+    inventoryKind === "assignment" ? null : developerName,
     [neighbourhood, community].filter(Boolean).join(", ") || null,
   ]
     .filter(Boolean)
@@ -188,12 +186,19 @@ export function PropertyRow({
                 {headline}
               </Link>
             </h3>
-            <p className="mt-0.5 truncate text-caption text-ink-muted">
-              {location || EMPTY}
-              {isSold && soldOn && (
-                <span className="ml-1.5">· Sold {formatDate(soldOn)}</span>
-              )}
-            </p>
+            {(location || (isSold && soldOn)) && (
+              <p className="mt-0.5 truncate text-caption text-ink-muted">
+                {location || null}
+                {isSold && soldOn && (
+                  <span className={location ? "ml-1.5" : undefined}>
+                    {location ? "· " : null}Sold {formatDate(soldOn)}
+                  </span>
+                )}
+              </p>
+            )}
+            {!isMls && address && address !== headline ? (
+              <p className="mt-0.5 truncate text-caption text-ink-muted">{address}</p>
+            ) : null}
           </div>
 
           {isMls && status === "active" && (
@@ -206,14 +211,25 @@ export function PropertyRow({
         </div>
 
         <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink">
-          <Spec label="Beds" value={beds === null ? EMPTY : formatNumber(beds)} />
-          <Spec label="Baths" value={baths === null ? EMPTY : formatNumber(baths)} />
+          <Spec
+            label={inventoryKind === "precon" ? "Max beds" : "Beds"}
+            value={beds === null ? EMPTY : formatNumber(beds)}
+          />
+          <Spec
+            label={inventoryKind === "precon" ? "Max baths" : "Baths"}
+            value={baths === null ? EMPTY : formatNumber(baths)}
+          />
           {type && <Spec label="Type" value={type} />}
           <Spec
             label="Area"
-            value={sqft === null ? EMPTY : `${formatNumber(sqft)} sq ft`}
+            value={
+              property.sqftLabel ??
+              (sqft === null ? EMPTY : `${formatNumber(sqft)} sq ft`)
+            }
           />
-          <span className="text-ink-muted">{isMls ? `MLS® ${mls}` : mls}</span>
+          <span className="text-ink-muted">
+            {isMls ? `MLS® ${mls}` : inventoryKind === "precon" ? `ID ${mls}` : mls}
+          </span>
         </dl>
         {isMls ? (
           <ListingBrokerage name={property.listingBrokerage} className="mt-1" />

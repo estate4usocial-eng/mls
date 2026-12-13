@@ -26,8 +26,11 @@ import {
   type PreconMetaFields,
 } from "@/lib/precon/parse";
 import { isPreconSalesStage, type PreconSalesStage } from "@/lib/precon/stages";
+import { preconPublicId } from "@/lib/precon/publicId";
 
 const MLS = "/api/mls";
+
+export { preconPublicId };
 
 /** Backend enum; the UI renders the label, never the raw key. */
 export { salesStageLabel, type PreconSalesStage } from "@/lib/precon/stages";
@@ -36,6 +39,8 @@ export type PreconDealSource = "pinned" | "history" | "local" | "newest" | strin
 
 export interface PreconProject {
   id: number;
+  /** Public card id — HA101, HA102, … */
+  publicId: string;
   title: string;
   slug: string | null;
   address: string | null;
@@ -43,9 +48,16 @@ export interface PreconProject {
   developer: string | null;
   salesStage: PreconSalesStage | null;
   price: number | null;
+  /** Floor of the bedroom range (column / bedrooms_min). */
   bedrooms: number | null;
+  /** Ceiling of the bedroom range when Studio set one. */
+  bedroomsMax: number | null;
   bathrooms: number | null;
+  bathroomsMax: number | null;
+  /** Floor of the living-area band. */
   area: number | null;
+  areaMin: number | null;
+  areaMax: number | null;
   image: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -61,8 +73,12 @@ interface BackendPrecon {
   price: string | number | null;
   bedrooms: number | null;
   bathrooms: number | null;
+  bedrooms_max?: string | number | null;
+  bathrooms_max?: string | number | null;
   garages: number | null;
   area: string | number | null;
+  area_min?: string | number | null;
+  area_max?: string | number | null;
   lot_size: string | number | null;
   developer_name?: string | null;
   sales_stage?: string | null;
@@ -70,12 +86,21 @@ interface BackendPrecon {
   longitude: string | number | null;
   featured_image_url: string | null;
   deal_source?: string | null;
+  meta?: unknown;
 }
 
 function mapPrecon(raw: BackendPrecon): PreconProject {
   const dealSource = raw.deal_source?.trim() || null;
+  const meta = toMeta(raw.meta);
+  const bedrooms = raw.bedrooms ?? toNumber(meta.bedrooms_min) ?? toNumber(meta.bedrooms);
+  const bathrooms =
+    toNumber(raw.bathrooms) ?? toNumber(meta.bathrooms_min) ?? toNumber(meta.bathrooms);
+  const area = toNumber(raw.area);
+  const areaMin = toNumber(raw.area_min) ?? toNumber(meta.area_min) ?? area;
+  const areaMax = toNumber(raw.area_max) ?? toNumber(meta.area_max);
   return {
     id: raw.id,
+    publicId: preconPublicId(raw.id),
     title: raw.title?.trim() || `Project #${raw.id}`,
     slug: raw.slug ?? null,
     address: raw.address?.trim() || null,
@@ -83,9 +108,13 @@ function mapPrecon(raw: BackendPrecon): PreconProject {
     // Guarded: an unrecognised value is dropped rather than shown raw.
     salesStage: isPreconSalesStage(raw.sales_stage) ? raw.sales_stage : null,
     price: toNumber(raw.price),
-    bedrooms: raw.bedrooms ?? null,
-    bathrooms: raw.bathrooms ?? null,
-    area: toNumber(raw.area),
+    bedrooms,
+    bedroomsMax: toNumber(raw.bedrooms_max) ?? toNumber(meta.bedrooms_max),
+    bathrooms,
+    bathroomsMax: toNumber(raw.bathrooms_max) ?? toNumber(meta.bathrooms_max),
+    area,
+    areaMin,
+    areaMax,
     image: raw.featured_image_url?.trim() || null,
     latitude: toNumber(raw.latitude),
     longitude: toNumber(raw.longitude),
