@@ -3,12 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, Textarea } from "@/components/ui/Field";
+import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Stepper } from "@/components/ui/Stepper";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
-import { cn } from "@/lib/utils/cn";
 import { validateEmail, validateName, validatePhone } from "@/lib/utils/validation";
 
 const STEPS = ["Preferences", "Contact"];
@@ -270,86 +269,101 @@ export function BuyerEnquiryDialog({
 
         {step === 0 ? (
           <>
-            <ChipGroup
-              label="Intent to buy a property"
-              required
-              error={prefErrors.intent}
-              options={BUYER_INTENTS}
-              value={intent}
-              onChange={(value) => {
-                setIntent(value);
-                setPrefErrors((current) => ({ ...current, intent: undefined }));
-              }}
-            />
-            <ChipGroup
-              label="Type of home"
-              required
-              error={prefErrors.homeType}
-              options={HOME_TYPES}
-              value={homeType}
-              onChange={(value) => {
-                setHomeType(value);
-                setPrefErrors((current) => ({ ...current, homeType: undefined }));
-              }}
-            />
-            <ChipGroup
-              label="What are you looking for"
-              required
-              error={prefErrors.lookingFor}
-              options={LOOKING_FOR}
-              value={lookingFor}
-              onChange={(value) => {
-                setLookingFor(value);
-                setPrefErrors((current) => ({ ...current, lookingFor: undefined }));
-              }}
-            />
-            <Field label="Preferred location" htmlFor="buyer-enq-location" required error={prefErrors.location}>
-              <Input
-                id="buyer-enq-location"
-                name="location"
-                autoComplete="address-level2"
-                placeholder="e.g. Mississauga, Vaughan, Downtown Toronto"
-                value={location}
-                onChange={(event) => {
-                  setLocation(event.target.value);
-                  setPrefErrors((current) => ({ ...current, location: undefined }));
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                id="buyer-enq-intent"
+                label="Intent to buy a property"
+                placeholder="Select intent"
+                required
+                error={prefErrors.intent}
+                options={BUYER_INTENTS}
+                value={intent}
+                onChange={(value) => {
+                  setIntent((value || null) as Intent | null);
+                  setPrefErrors((current) => ({ ...current, intent: undefined }));
                 }}
-                aria-invalid={Boolean(prefErrors.location)}
               />
-            </Field>
-            <ChipGroup
-              label="Price range"
-              required
-              error={prefErrors.priceRange}
-              options={PRICE_RANGES}
-              value={priceRange}
-              onChange={(value) => {
-                setPriceRange(value);
-                setPrefErrors((current) => ({ ...current, priceRange: undefined }));
-              }}
-            />
-            <ChipGroup
-              label="Bedrooms"
-              required
-              error={prefErrors.beds}
-              options={BEDROOMS}
-              value={beds}
-              onChange={(value) => {
-                setBeds(value);
-                setPrefErrors((current) => ({ ...current, beds: undefined }));
-              }}
-            />
-            <ChipGroup
-              label="Ideal move-in date"
-              required
-              error={prefErrors.moveIn}
-              options={MOVE_IN}
-              value={moveIn}
-              onChange={(value) => {
-                setMoveIn(value);
-                setPrefErrors((current) => ({ ...current, moveIn: undefined }));
-              }}
-            />
+              <SelectField
+                id="buyer-enq-home-type"
+                label="Type of home"
+                placeholder="Select home type"
+                required
+                error={prefErrors.homeType}
+                options={HOME_TYPES}
+                value={homeType}
+                onChange={(value) => {
+                  setHomeType((value || null) as HomeType | null);
+                  setPrefErrors((current) => ({ ...current, homeType: undefined }));
+                }}
+              />
+              <SelectField
+                id="buyer-enq-looking-for"
+                label="What are you looking for"
+                placeholder="Select option"
+                required
+                error={prefErrors.lookingFor}
+                options={LOOKING_FOR}
+                value={lookingFor}
+                onChange={(value) => {
+                  setLookingFor((value || null) as LookingFor | null);
+                  setPrefErrors((current) => ({ ...current, lookingFor: undefined }));
+                }}
+              />
+              <Field label="Preferred location" htmlFor="buyer-enq-location" required error={prefErrors.location}>
+                <Input
+                  id="buyer-enq-location"
+                  name="location"
+                  autoComplete="address-level2"
+                  placeholder="e.g. Mississauga, Vaughan, Downtown Toronto"
+                  value={location}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    setPrefErrors((current) => ({ ...current, location: undefined }));
+                  }}
+                  aria-invalid={Boolean(prefErrors.location)}
+                />
+              </Field>
+              <SelectField
+                id="buyer-enq-price"
+                label="Price range"
+                placeholder="Select price range"
+                required
+                error={prefErrors.priceRange}
+                options={PRICE_RANGES}
+                value={priceRange}
+                onChange={(value) => {
+                  setPriceRange((value || null) as PriceRange | null);
+                  setPrefErrors((current) => ({ ...current, priceRange: undefined }));
+                }}
+              />
+              <SelectField
+                id="buyer-enq-beds"
+                label="Bedrooms"
+                placeholder="Select bedrooms"
+                required
+                error={prefErrors.beds}
+                options={BEDROOMS}
+                value={beds}
+                onChange={(value) => {
+                  setBeds((value || null) as Beds | null);
+                  setPrefErrors((current) => ({ ...current, beds: undefined }));
+                }}
+              />
+              <SelectField
+                id="buyer-enq-move-in"
+                label="Ideal move-in date"
+                placeholder="Select move-in date"
+                required
+                error={prefErrors.moveIn}
+                options={MOVE_IN}
+                value={moveIn}
+                onChange={(value) => {
+                  setMoveIn((value || null) as MoveIn | null);
+                  setPrefErrors((current) => ({ ...current, moveIn: undefined }));
+                }}
+                className="sm:col-span-2"
+              />
+            </div>
           </>
         ) : (
           <>
@@ -413,58 +427,43 @@ export function BuyerEnquiryDialog({
   );
 }
 
-function ChipGroup<T extends string>({
+function SelectField({
+  id,
   label,
+  placeholder,
   required,
   error,
   options,
   value,
   onChange,
+  className,
 }: {
+  id: string;
   label: string;
+  placeholder: string;
   required?: boolean;
   error?: string;
-  options: ReadonlyArray<{ value: T; label: string }>;
-  value: T | null;
-  onChange: (value: T) => void;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  value: string | null;
+  onChange: (value: string) => void;
+  className?: string;
 }) {
-  const errorId = `${label.replace(/\s+/g, "-").toLowerCase()}-error`;
   return (
-    <fieldset aria-describedby={error ? errorId : undefined}>
-      <legend className="text-small font-medium text-ink">
-        {label}
-        {required ? (
-          <span className="ml-0.5 text-negative" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-      </legend>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange(option.value)}
-              className={cn(
-                "h-10 rounded-control border px-3 text-caption font-semibold transition-colors",
-                active
-                  ? "border-navy bg-navy text-white"
-                  : "border-line bg-surface-alt text-ink hover:border-navy/50",
-              )}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-      {error ? (
-        <p id={errorId} role="alert" className="mt-1.5 text-caption text-negative">
-          {error}
-        </p>
-      ) : null}
-    </fieldset>
+    <Field label={label} htmlFor={id} required={required} error={error} className={className}>
+      <Select
+        id={id}
+        value={value ?? ""}
+        required={required}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
