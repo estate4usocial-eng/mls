@@ -464,9 +464,16 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
   // Monthly rent. DDF / TRREB often fill total_actual_rent (or lease_amount)
   // AND still set list_price to the asking rent — treat any positive rent
   // field as a lease so For Rent / Watched grouping stays correct.
+  // The backend's txn_type wins when sent: a sale listed at a $1 placeholder
+  // can carry "1.00" in lease_amount too. Without it, amounts under $100 are
+  // placeholders, not rents.
   const leaseAmount = toNumber(raw.lease_amount) ?? toNumber(raw.total_actual_rent);
+  const txnType = raw.txn_type?.toLowerCase();
   const isLease =
-    inventoryKind === "mls" && Boolean(leaseAmount && leaseAmount > 0);
+    inventoryKind === "mls" &&
+    (txnType === "rent" || txnType === "sale"
+      ? txnType === "rent"
+      : Boolean(leaseAmount && leaseAmount >= 100));
   const { label, uiType } = resolvePropertyType(
     raw.property_sub_type || (raw as { property_type?: string | null }).property_type,
     raw.structure_type,

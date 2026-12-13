@@ -119,6 +119,8 @@ export interface BackendPropertySummary {
   bedrooms_below_grade?: number | null;
   /** Half baths included in bathrooms_total_integer, behind "2+1" baths. */
   bathrooms_partial?: number | null;
+  /** "sale" | "rent", as the backend's search classified the listing. */
+  txn_type?: string | null;
   building_area_total: string | null;
   year_built: number | null;
   public_remarks: string | null;
