@@ -274,6 +274,8 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     text(errors, `${path}.eyebrow`, content.eyebrow, 40);
     text(errors, `${path}.title`, content.title, 60);
     text(errors, `${path}.description`, content.description, 220);
+    text(errors, `${path}.actionLabel`, content.actionLabel, 32);
+    link(errors, `${path}.actionHref`, content.actionHref);
     return;
   }
   if (id === "marketIntelligence" || id === "partners") {

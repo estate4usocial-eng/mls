@@ -558,7 +558,11 @@ export interface Incentive {
   description: string;
   sourceUrl: string | null;
   reviewedAt: string | null;
+  displayOrder: number;
 }
+
+/** Max incentive cards on the homepage — pinned via Studio display order. */
+export const HOME_INCENTIVES_LIMIT = 3;
 
 export function mapIncentives(payload: unknown): Incentive[] {
   return results(payload).flatMap((raw): Incentive[] => {
@@ -566,6 +570,7 @@ export function mapIncentives(payload: unknown): Incentive[] {
     const title = str(r.title);
     if (!title) return [];
     const icon = str(r.icon) as IncentiveIcon | null;
+    const orderRaw = Number(r.display_order);
     return [
       {
         id: String(r.id ?? title),
@@ -576,9 +581,20 @@ export function mapIncentives(payload: unknown): Incentive[] {
         description: str(r.description) ?? "",
         sourceUrl: safeUrl(r.source_url),
         reviewedAt: str(r.reviewed_at),
+        displayOrder: Number.isFinite(orderRaw) ? orderRaw : 0,
       },
     ];
   });
+}
+
+/** Active incentives for the homepage strip: lowest display_order first, capped. */
+export function selectHomeIncentives(
+  incentives: Incentive[],
+  limit = HOME_INCENTIVES_LIMIT,
+): Incentive[] {
+  return [...incentives]
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.title.localeCompare(b.title))
+    .slice(0, Math.max(0, limit));
 }
 
 /* -------------------------------------------------------------- partners */

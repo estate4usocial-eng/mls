@@ -298,7 +298,9 @@
         "content": {
           "eyebrow": "Maximize your savings",
           "title": "Buyer's Incentives",
-          "description": "Explore government programs and financial incentives available to GTA homebuyers. Choose from multiple options that apply to your situation."
+          "description": "Explore government programs and financial incentives available to GTA homebuyers. Choose from multiple options that apply to your situation.",
+          "actionLabel": "View all incentives",
+          "actionHref": "/incentives"
         }
       },
       {

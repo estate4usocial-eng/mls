@@ -13,6 +13,7 @@ import {
   mapProfitableInvestments,
   mapSoldBelow,
   safeUrl,
+  selectHomeIncentives,
   selectHomePartners,
   snapshotStats,
 } from "./homeMappers";
@@ -301,6 +302,7 @@ describe("content mappers", () => {
           amount_text: "$40K",
           source_url: "javascript:alert(1)",
           reviewed_at: "2026-09-01",
+          display_order: 2,
         },
         { id: 4, title: "" },
       ],
@@ -310,7 +312,20 @@ describe("content mappers", () => {
       icon: "home",
       sourceUrl: null,
       reviewedAt: "2026-09-01",
+      displayOrder: 2,
     });
+  });
+
+  it("selects up to three homepage incentives by display order", () => {
+    const incentives = mapIncentives({
+      results: [
+        { id: 1, title: "C", icon: "home", display_order: 3 },
+        { id: 2, title: "A", icon: "home", display_order: 1 },
+        { id: 3, title: "B", icon: "home", display_order: 2 },
+        { id: 4, title: "D", icon: "home", display_order: 4 },
+      ],
+    });
+    expect(selectHomeIncentives(incentives).map((row) => row.title)).toEqual(["A", "B", "C"]);
   });
 
   it("maps partners and picks a glyph by category", () => {

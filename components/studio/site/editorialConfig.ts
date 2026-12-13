@@ -26,7 +26,7 @@ export const FIELD_LABELS: Record<string, string> = {
 export const FIELD_HINTS: Record<string, string> = {
   city_key: "Lowercase city name, such as mississauga or richmond hill. The tile uses this to find the photo.",
   display_order:
-    "1 shows first. For partners, the three lowest orders appear on the homepage; all active partners appear on /partners.",
+    "1 shows first. For partners and incentives, the three lowest orders appear on the homepage; all active rows appear on /partners or /incentives.",
   reviewed_at: "Use a date like 2026-10-10, or leave it blank.",
   is_active: "Turn this off to keep the row here without showing it to visitors.",
   is_hidden: "Hidden headlines leave the homepage and /news until you show them again.",
@@ -67,8 +67,8 @@ export const EDITORIAL_RESOURCES: Record<EditorialResource, EditorialResourceCon
     resource: "incentives",
     title: "Buyer incentives",
     createTitle: "New incentive",
-    lede: "Programs shown in the homepage incentives section.",
-    createLede: "Details visitors see on the homepage. You can fine-tune after creating.",
+    lede: "All programs appear on /incentives. Set Order to pin up to three on the homepage (lowest numbers first).",
+    createLede: "Details for the card. Use a low Order (1–3) to pin it on the homepage.",
     listHref: "/studio/incentives",
     idKey: "id",
     fields: ["title", "label", "icon", "amount_text", "description", "source_url", "reviewed_at", "is_active", "display_order"],
@@ -81,7 +81,7 @@ export const EDITORIAL_RESOURCES: Record<EditorialResource, EditorialResourceCon
       source_url: "",
       reviewed_at: "",
       is_active: true,
-      display_order: 0,
+      display_order: 10,
     },
     headingKeys: ["title"],
   },

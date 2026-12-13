@@ -54,6 +54,7 @@ const COLUMNS: Array<{
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
       { label: "Partners", href: "/partners" },
+      { label: "Buyer incentives", href: "/incentives" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Saved homes", href: "/watched" },

@@ -194,7 +194,11 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
       "Heading and optional school names. Named cards lead when they match Ministry schools; otherwise EQAO results follow visitor search history and IP city.",
     canHide: true,
   },
-  incentives: { label: "Buyer incentives", summary: "Heading only. The programs themselves are edited under Incentives.", canHide: true },
+  incentives: {
+    label: "Buyer incentives",
+    summary: "Heading and View all link (3 homepage cards). Pin programs under Incentives via Order; /incentives lists all.",
+    canHide: true,
+  },
   marketIntelligence: { label: "Market intelligence", summary: "Heading only. The snapshot figures stay live.", canHide: true },
   neighbourAlerts: {
     label: "Neighbour alerts",

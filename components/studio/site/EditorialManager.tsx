@@ -492,9 +492,9 @@ export function EditorialManager({
     return { all: catalog.length, visible: catalog.length - hidden, hidden };
   }, [catalog, resource]);
 
-  /** Partner saveIds that currently occupy the 3 homepage slots (by display_order). */
+  /** Partner / incentive saveIds in the 3 homepage slots (by display_order). */
   const homepagePinnedIds = useMemo(() => {
-    if (resource !== "partners") return new Set<string>();
+    if (resource !== "partners" && resource !== "incentives") return new Set<string>();
     return new Set(
       [...catalog]
         .filter((item) => !isHidden(resource, item.data))
@@ -626,7 +626,9 @@ export function EditorialManager({
                 ? "Add a headline to show it on the homepage and /news."
                 : resource === "partners"
                   ? "Add a partner for /partners. Give it a low Order (1–3) to pin it on the homepage."
-                  : "Add one and it appears on the homepage once it is shown."
+                  : resource === "incentives"
+                    ? "Add a program for /incentives. Give it a low Order (1–3) to pin it on the homepage."
+                    : "Add one and it appears on the homepage once it is shown."
               : "Nothing to show right now."}
           </ListEmpty>
         ) : visibleItems.length === 0 ? (
@@ -687,7 +689,9 @@ export function EditorialManager({
               <p className="ml-auto text-caption text-studio-subtle">
                 {resource === "partners"
                   ? "Lowest Order values (up to 3) pin on the homepage; all shown partners appear on /partners."
-                  : `Change “${FIELD_LABELS.display_order}” on a card to reorder.`}
+                  : resource === "incentives"
+                    ? "Lowest Order values (up to 3) pin on the homepage; all shown programs appear on /incentives."
+                    : `Change “${FIELD_LABELS.display_order}” on a card to reorder.`}
               </p>
             ) : null}
           </div>
