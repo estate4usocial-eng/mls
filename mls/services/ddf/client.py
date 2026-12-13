@@ -360,6 +360,10 @@ def fetch_all_open_houses(
     select_fields = [
         "OpenHouseKey",
         "ListingKey",
+        # The MLS number. Listings AMPRE wrote first are stored under it, not
+        # under DDF's numeric ListingKey; without it those never get their
+        # open houses (open_house_cache._parents_by_ddf_key matches on it).
+        "ListingId",
         "OpenHouseDate",
         "OpenHouseStartTime",
         "OpenHouseEndTime",

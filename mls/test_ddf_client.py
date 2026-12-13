@@ -10,6 +10,15 @@ from mls.services.ddf.client import (
 )
 
 class DDFClientTests(SimpleTestCase):
+    @patch("mls.services.ddf.client.requests.get")
+    def test_open_houses_request_the_mls_number(self, mock_get):
+        """N14248354: stored under its MLS number, so its open house is matched on ListingId."""
+        mock_get.return_value = Mock(status_code=200, json=Mock(return_value={"value": []}))
+        fetch_all_open_houses(headers={"Authorization": "Bearer token"})
+        select = mock_get.call_args.kwargs["params"]["$select"].split(",")
+        self.assertIn("ListingId", select)
+        self.assertIn("ListingKey", select)
+
     @patch("mls.services.ddf.client.time.sleep")
     @patch("mls.services.ddf.client.requests.get")
     def test_retries_timeout_then_returns_successful_response(
