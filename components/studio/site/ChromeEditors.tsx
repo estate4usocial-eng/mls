@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Eraser, ExternalLink, Eye, Mail, MapPin, Phone, Plus, Trash2 } from "lucide-react";
+import { Eraser, ExternalLink, Eye, Mail, MapPin, Phone, Plus, Trash2, Upload } from "lucide-react";
 import { StudioSegment, segmentItem } from "@/components/studio/chrome";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
@@ -17,6 +17,8 @@ import {
 } from "@/components/studio/ui";
 import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
+import { SocialIcon } from "@/components/layout/SocialIcon";
+import { isIconImageUrl, resolveSocialIcon, SOCIAL_ICON_OPTIONS } from "@/lib/content/socialIcons";
 import { TreeForm } from "@/components/studio/site/TreeForm";
 import { COMPANY_CONTACT, COMPANY_SOCIALS, isGenericSocialHome } from "@/lib/content/company";
 import { MAX_CUSTOM_SOCIALS, type ChromeDocument, type SeoDocument } from "@/lib/site/types";
@@ -159,7 +161,7 @@ const RETIRED_NETWORKS: Array<{ network: string; label: string }> = [
   { network: "linkedin", label: "LinkedIn" },
 ];
 
-type CustomSocial = { label: string; href: string };
+type CustomSocial = { label: string; href: string; icon: string };
 
 type CompanyView = {
   facebook: string;
@@ -206,11 +208,11 @@ function viewFromChrome(chrome: ChromeDocument): CompanyView {
       // X / LinkedIn links saved before they stopped being built-in rows.
       ...RETIRED_NETWORKS.flatMap(({ network, label }) => {
         const href = chrome.footer?.socials?.find((item) => item.network === network)?.href?.trim() ?? "";
-        return href && !isGenericSocialHome(href) ? [{ label, href }] : [];
+        return href && !isGenericSocialHome(href) ? [{ label, href, icon: "" }] : [];
       }),
       ...(chrome.footer?.socials ?? [])
         .filter((item) => item.network === "custom")
-        .map((item) => ({ label: item.label ?? "", href: item.href ?? "" })),
+        .map((item) => ({ label: item.label ?? "", href: item.href ?? "", icon: item.icon ?? "" })),
     ],
     whatsapp: typeof contact?.whatsapp === "string" ? contact.whatsapp : "",
     name: typeof contact?.name === "string" ? contact.name : COMPANY_CONTACT.name,
@@ -244,6 +246,8 @@ function applyCompany(chrome: ChromeDocument, view: CompanyView): ChromeDocument
           network: "custom" as const,
           label: item.label,
           href: item.href.trim(),
+          // Only stored when chosen; empty means "pick from the link".
+          ...(item.icon.trim() ? { icon: item.icon.trim() } : {}),
         })),
       ],
     },
@@ -274,7 +278,8 @@ function companyMatches(chrome: ChromeDocument, view: CompanyView) {
       return (
         current?.network === item.network &&
         current.href === item.href &&
-        (current.label ?? "") === (item.label ?? "")
+        (current.label ?? "") === (item.label ?? "") &&
+        (current.icon ?? "") === ("icon" in item ? (item.icon ?? "") : "")
       );
     });
   const contact = chrome.contact;
@@ -366,12 +371,13 @@ function SocialsContactForm({
     // Custom profiles follow the five built-in networks in footer.socials.
     labelError: errors[`footer.socials.${SOCIAL_NETWORKS.length + index}.label`],
     hrefError: errors[`footer.socials.${SOCIAL_NETWORKS.length + index}.href`],
+    iconError: errors[`footer.socials.${SOCIAL_NETWORKS.length + index}.icon`],
   }));
   const updateCustom = (index: number, patch: Partial<CustomSocial>) =>
     write({ ...view, custom: view.custom.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)) });
   const removeCustom = (index: number) =>
     write({ ...view, custom: view.custom.filter((_, itemIndex) => itemIndex !== index) });
-  const addCustom = () => write({ ...view, custom: [...view.custom, { label: "", href: "" }] });
+  const addCustom = () => write({ ...view, custom: [...view.custom, { label: "", href: "", icon: "" }] });
   const canAddCustom = view.custom.length < MAX_CUSTOM_SOCIALS;
 
   const socialSlotCount = SOCIAL_NETWORKS.length + view.custom.length;
@@ -478,8 +484,8 @@ function SocialsContactForm({
                     <li key={index} className="rounded-[10px] border border-studio-line bg-studio-soft p-3.5">
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-caption font-bold uppercase text-studio-ink shadow-studio">
-                            {row.label.trim().slice(0, 1) || "+"}
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#151515] text-white/80 shadow-studio">
+                            <SocialIcon icon={resolveSocialIcon({ network: "custom", href: row.href, icon: row.icon })} size={14} />
                           </span>
                           <p className="min-w-0 truncate text-small font-semibold text-studio-ink">
                             {row.label.trim() || `Social link ${index + 1}`}
@@ -527,6 +533,13 @@ function SocialsContactForm({
                           onChange={(href) => updateCustom(index, { href })}
                         />
                       </FieldGrid>
+                      <SocialIconPicker
+                        index={index}
+                        value={row.icon}
+                        href={row.href}
+                        error={row.iconError}
+                        onChange={(icon) => updateCustom(index, { icon })}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -942,6 +955,132 @@ function NumberedLayout({ sections, children }: { sections: SectionNavItem[]; ch
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[245px_minmax(0,1fr)] lg:gap-6">
       <SectionNav items={sections} />
       <div className="min-w-0 space-y-[17px]">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Icon for a custom social link: Auto (from the link), a built-in icon, or an
+ * uploaded image. Every choice is drawn as a round footer icon, like Facebook.
+ */
+function SocialIconPicker({
+  index,
+  value,
+  href,
+  error,
+  onChange,
+}: {
+  index: number;
+  value: string;
+  href: string;
+  error?: string;
+  onChange: (icon: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploaded = isIconImageUrl(value) ? value : "";
+  const inputId = `custom-social-${index}-icon-file`;
+
+  async function upload(file: File) {
+    setUploadError(null);
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadError("Icons must be 2 MB or smaller.");
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    body.append("role", "icon");
+    setUploading(true);
+    try {
+      const response = await fetch("/api/studio/site/media", { method: "POST", body });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.url !== "string") {
+        setUploadError(typeof data?.error === "string" ? data.error : "Could not upload that icon.");
+        return;
+      }
+      onChange(data.url);
+    } catch {
+      setUploadError("Could not upload that icon.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const tile = (selected: boolean) =>
+    cn(
+      "grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-[#151515] text-white/70 transition-colors hover:text-white",
+      selected ? "border-studio-ink ring-2 ring-studio-ink ring-offset-2 ring-offset-studio-soft" : "border-transparent",
+    );
+
+  return (
+    <div className="mt-3">
+      <p className="mb-2 text-small font-medium text-studio-ink">Icon</p>
+      <div role="radiogroup" aria-label="Icon" className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!value}
+          title="Auto: picked from the link"
+          onClick={() => onChange("")}
+          className={cn(tile(!value), "w-auto gap-1.5 px-3 text-caption font-semibold")}
+        >
+          <SocialIcon icon={resolveSocialIcon({ network: "custom", href })} size={13} />
+          Auto
+        </button>
+        {SOCIAL_ICON_OPTIONS.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            role="radio"
+            aria-checked={value === option.key}
+            aria-label={option.label}
+            title={option.label}
+            onClick={() => onChange(option.key)}
+            className={tile(value === option.key)}
+          >
+            <SocialIcon icon={resolveSocialIcon({ network: "custom", href: "", icon: option.key })} size={14} />
+          </button>
+        ))}
+        {uploaded ? (
+          <button
+            type="button"
+            role="radio"
+            aria-checked
+            aria-label="Uploaded icon"
+            title="Uploaded icon"
+            className={tile(true)}
+          >
+            <SocialIcon icon={{ kind: "image", url: uploaded }} size={14} />
+          </button>
+        ) : null}
+        <label
+          htmlFor={inputId}
+          className={cn(
+            "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-studio-line bg-white px-3 text-caption font-semibold text-studio-ink hover:bg-studio-hover",
+            uploading && "pointer-events-none opacity-60",
+          )}
+        >
+          <Upload className="h-3.5 w-3.5" aria-hidden />
+          {uploading ? "Uploading…" : uploaded ? "Replace icon" : "Upload icon"}
+        </label>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/png,image/webp"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void upload(file);
+          }}
+        />
+      </div>
+      <p className={cn("mt-2 text-caption", error || uploadError ? "text-studio-danger" : "text-studio-muted")}>
+        {error ||
+          uploadError ||
+          "Auto picks the icon from the link. To upload your own, use a square PNG with a transparent background, at least 32×32."}
+      </p>
     </div>
   );
 }

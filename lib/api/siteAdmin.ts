@@ -55,7 +55,11 @@ export function restoreSiteRevision(token: string, key: SiteKey, revisionId: num
   });
 }
 
-export function uploadSiteImage(token: string, file: File, role: "hero" | "section" | "logo" | "avatar") {
+export function uploadSiteImage(
+  token: string,
+  file: File,
+  role: "hero" | "section" | "logo" | "avatar" | "icon",
+) {
   const body = new FormData();
   body.append("file", file);
   body.append("role", role);

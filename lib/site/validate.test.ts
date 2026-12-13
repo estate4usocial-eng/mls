@@ -117,3 +117,26 @@ describe("validateChrome custom socials", () => {
     expect(validateChrome(withSocials(many))["footer.socials"]).toBeTruthy();
   });
 });
+
+describe("validateChrome custom social icons", () => {
+  const withIcon = (icon: string) => ({
+    ...defaults.chrome,
+    footer: {
+      ...defaults.chrome.footer,
+      socials: [
+        ...defaults.chrome.footer.socials,
+        { network: "custom", label: "TikTok", href: "https://www.tiktok.com/@a", icon },
+      ],
+    },
+  });
+  const index = defaults.chrome.footer.socials.length;
+
+  it("accepts a built-in icon key or an uploaded https image", () => {
+    expect(validateChrome(withIcon("tiktok"))).toEqual({});
+    expect(validateChrome(withIcon("https://cdn.example.com/icon.png"))).toEqual({});
+  });
+
+  it("rejects anything else", () => {
+    expect(validateChrome(withIcon("javascript:alert(1)"))[`footer.socials.${index}.icon`]).toBeTruthy();
+  });
+});

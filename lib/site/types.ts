@@ -62,7 +62,13 @@ export interface ChromeDocument {
      * The five built-in networks (each at most once), then up to
      * MAX_CUSTOM_SOCIALS "custom" profiles — any other network, with its own label.
      */
-    socials: Array<{ network: SocialNetworkKey | "custom"; href: string; label?: string }>;
+    socials: Array<{
+      network: SocialNetworkKey | "custom";
+      href: string;
+      label?: string;
+      /** Custom only: an icon key from SOCIAL_ICON_OPTIONS or an uploaded https image. Empty = auto. */
+      icon?: string;
+    }>;
     columns: Array<{ heading: string; links: LinkItem[] }>;
   };
   contact: {

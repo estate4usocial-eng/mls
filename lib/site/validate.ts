@@ -29,6 +29,7 @@ import {
   type SectionId,
 } from "@/lib/site/types";
 import { parsePostalList } from "@/lib/utils/postal";
+import { isSocialIconKey } from "@/lib/content/socialIcons";
 
 export type FieldErrors = Record<string, string>;
 
@@ -453,6 +454,12 @@ export function validateChrome(document: unknown): FieldErrors {
       if (!label) errors[`footer.socials.${index}.label`] = "Name this link, e.g. TikTok.";
       else if (label.length > 30) errors[`footer.socials.${index}.label`] = "Keep the name to 30 characters or fewer.";
       if (!href) errors[`footer.socials.${index}.href`] = "Enter the profile link.";
+      const icon = typeof row.icon === "string" ? row.icon.trim() : "";
+      if (icon && !isSocialIconKey(icon) && !icon.startsWith("https://")) {
+        errors[`footer.socials.${index}.icon`] = "Pick an icon from the list or upload one.";
+      } else if (icon.length > 300) {
+        errors[`footer.socials.${index}.icon`] = "This icon link is too long.";
+      }
     }
     if (href && !href.startsWith("https://")) errors[`footer.socials.${index}.href`] = "Social links must start with https://.";
   });
