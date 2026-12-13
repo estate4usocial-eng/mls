@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
-const SellEnquiryDialog = dynamic(
-  () => import("@/components/sell/SellEnquiryDialog").then((mod) => mod.SellEnquiryDialog),
+const BuyerEnquiryDialog = dynamic(
+  () => import("@/components/home/BuyerEnquiryDialog").then((mod) => mod.BuyerEnquiryDialog),
   { ssr: false, loading: () => null },
 );
 
 /**
- * Footer banner CTA — always opens the sale-or-rent market analysis enquiry.
+ * Footer banner CTA — opens the buyer enquiry (intent, home type, budget, contact).
  */
 export function FooterBannerCta({ label }: { label: string }) {
   const pathname = usePathname();
@@ -28,10 +28,9 @@ export function FooterBannerCta({ label }: { label: string }) {
         {label} →
       </Button>
       {open ? (
-        <SellEnquiryDialog
-          kind="cma"
+        <BuyerEnquiryDialog
           onClose={() => setOpen(false)}
-          source={{ page: pathname || "/", entry: "footer_banner" }}
+          sourcePage={pathname || "/"}
         />
       ) : null}
     </>
