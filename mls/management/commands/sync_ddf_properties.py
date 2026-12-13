@@ -1,10 +1,11 @@
+import gc
 import os
 import time
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import connections, transaction
+from django.db import connections, reset_queries, transaction
 from django.utils import timezone
 
 from mls.helpers import get_access_token
@@ -256,6 +257,30 @@ class Command(BaseCommand):
             ),
         )
 
+    def advance_watermark(self, rows, downloaded_count):
+        """Move the DDF resume point up to the newest row in ``rows``.
+
+        Only for oldest-first incremental runs, after the batch committed.
+        Never moves it backwards.
+        """
+        newest = None
+        for row in rows:
+            ts = safe_datetime(row.get("ModificationTimestamp"))
+            if ts and (newest is None or ts > newest):
+                newest = ts
+        if newest is None:
+            return
+        current = ListingSyncStatus.objects.filter(key=WATERMARK_KEY).first()
+        if current is not None and newest <= current.last_successful_at:
+            return
+        ListingSyncStatus.objects.update_or_create(
+            key=WATERMARK_KEY,
+            defaults={
+                "last_successful_at": newest,
+                "listing_count": downloaded_count,
+            },
+        )
+
     def build_incremental_filter(self):
         """
         Build the DDF filter used for an incremental sync.
@@ -353,6 +378,7 @@ class Command(BaseCommand):
 
         else:
             max_pages = options["max_pages"]
+            incremental = False
 
             if options["full"]:
                 filter_expression = EXCLUDE_AG_INDUSTRY_CLAUSE
@@ -378,6 +404,10 @@ class Command(BaseCommand):
                 filter_expression = (
                     self.build_incremental_filter()
                 )
+                # Oldest first, so the watermark can follow each committed
+                # batch: a run killed part-way (the worker is capped at
+                # 400 MB) keeps what it saved instead of starting over.
+                incremental = True
 
             if cache_is_empty:
                 # First-ever seed: pull the full Active catalogue
@@ -405,7 +435,15 @@ class Command(BaseCommand):
                 filter_expression=filter_expression,
                 max_pages=max_pages,
                 progress_callback=self.stdout.write,
+                orderby=(
+                    "ModificationTimestamp asc" if incremental
+                    else "ModificationTimestamp desc"
+                ),
             )
+            # Per-batch resume point (incremental only, and only while every
+            # batch so far has committed: rows are oldest first, so all rows
+            # up to this timestamp are saved).
+            save_progress = incremental and not cache_is_empty and not max_pages
 
             def flush_chunk(chunk):
                 """Write chunk; on numeric overflow, bisect until bad rows skip."""
@@ -424,6 +462,8 @@ class Command(BaseCommand):
                         f"Committed batch of {len(chunk):,} "
                         f"(total {downloaded_count:,})."
                     )
+                    if save_progress and not had_failures:
+                        self.advance_watermark(chunk, downloaded_count)
                 except Exception as exc:
                     msg = str(exc).lower()
                     if len(chunk) > 1 and (
@@ -458,6 +498,11 @@ class Command(BaseCommand):
                 chunk = buffer
                 buffer = []
                 flush_chunk(chunk)
+                del chunk
+                # Keep the worker under its 400 MB cap across a long
+                # catch-up: drop per-batch objects (and DEBUG's query log).
+                reset_queries()
+                gc.collect()
 
             for page in pages_iter:
                 if not isinstance(page, list):

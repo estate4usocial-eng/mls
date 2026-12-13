@@ -1,4 +1,5 @@
 from celery import shared_task
+from celery.signals import worker_ready
 
 from mls.services.newsletter_notifications import send_daily_listing_newsletters
 
@@ -20,6 +21,32 @@ def run_saved_search_alerts() -> dict:
     from mls.services.saved_search_alerts import send_saved_search_alerts
 
     return send_saved_search_alerts()
+
+
+# Every lock _run_exclusive takes. Kept here so a restarting worker can clear them.
+EXCLUSIVE_LOCKS = (
+    "sync_ddf_listing_cache",
+    "refresh_ddf_open_houses",
+    "reconcile_ddf_listings",
+    "sync_ampre_inactive_listings",
+)
+
+
+@worker_ready.connect
+def _clear_stale_task_locks(**_kwargs) -> None:
+    """Drop locks left by a worker that was killed mid-task.
+
+    The worker runs the solo pool, one task at a time, and production has a
+    single worker: when it starts, nothing can be running. A run killed by
+    the OOM killer never reaches ``finally``, so its lock used to block that
+    task for its full timeout (3 hours for the DDF sync).
+    """
+    from django.core.cache import cache
+
+    try:
+        cache.delete_many([f"task-lock:{name}" for name in EXCLUSIVE_LOCKS])
+    except Exception:  # never stop the worker from starting
+        pass
 
 
 def _run_exclusive(lock_name: str, timeout_seconds: int, fn) -> dict:
@@ -61,7 +88,9 @@ def sync_ddf_listing_cache() -> dict:
         3 * 60 * 60,
         lambda: call_command(
             "sync_ddf_properties",
-            batch_size=int(os.environ.get("DDF_SYNC_BATCH_SIZE", "1000")),
+            # 300, not 1000: a 1000-row batch plus its photos and AMPRE
+            # enrichment pushed the 400 MB worker into the OOM killer.
+            batch_size=int(os.environ.get("DDF_SYNC_BATCH_SIZE", "300")),
             # AMPRE has its own beat task (sync_ampre_inactive_listings).
             skip_ampre=True,
         ),

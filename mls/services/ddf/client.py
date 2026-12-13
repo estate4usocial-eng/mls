@@ -128,6 +128,7 @@ def iter_property_pages(
     max_pages=0,
     progress_callback=None,
     select_fields=None,
+    orderby="ModificationTimestamp desc",
 ):
     """
     Generator variant of :func:`fetch_all_properties`.
@@ -138,10 +139,13 @@ def iter_property_pages(
     and progress is visible page-by-page.
 
     Final yield: an ``int`` giving the total number of pages downloaded.
+
+    ``orderby``: the incremental sync asks for oldest first, so it can move
+    its resume point forward after every committed batch.
     """
     params = {
         "$top": 100,
-        "$orderby": "ModificationTimestamp desc",
+        "$orderby": orderby,
     }
     if filter_expression:
         params["$filter"] = filter_expression
