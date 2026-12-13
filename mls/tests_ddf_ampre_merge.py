@@ -140,6 +140,11 @@ class AmpreMappingTests(SimpleTestCase):
         mapped = map_ampre_row({**AMPRE_ROW, "ApproximateAge": "6-15"})
         self.assertIsNone(mapped["year_built"])
 
+    def test_approximate_age_band_is_kept_as_the_board_writes_it(self):
+        self.assertEqual(map_ampre_row({**AMPRE_ROW, "ApproximateAge": "6-15"})["approximate_age"], "6-15")
+        self.assertEqual(map_ampre_row({**AMPRE_ROW, "ApproximateAge": "New"})["approximate_age"], "New")
+        self.assertIsNone(map_ampre_row({**AMPRE_ROW, "ApproximateAge": None})["approximate_age"])
+
 
 class DdfAddressTests(SimpleTestCase):
     def test_full_address_from_parts(self):

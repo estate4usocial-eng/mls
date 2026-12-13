@@ -355,6 +355,7 @@ def map_property_defaults(data):
         "property_features": safe_list(data.get("PropertyFeatures"))
         or safe_list(data.get("Features")),
         "washrooms_json": _map_washrooms_json(data),
+        "approximate_age": safe_str(data.get("ApproximateAge"))[:50] or None,
         "year_built": safe_int(data.get("YearBuilt"))
         or _year_from_approximate_age(data.get("ApproximateAge"))
         or _year_from_approximate_age(data.get("PropertyAge"))

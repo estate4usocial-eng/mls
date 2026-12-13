@@ -291,6 +291,14 @@ def _year_from_age(raw):
     return timezone.now().year - age
 
 
+def _approximate_age(raw) -> str | None:
+    """ApproximateAge as the board writes it ("6-15", "New", "100+"), trimmed."""
+    if raw is None:
+        return None
+    text = " ".join(str(raw).split())[:50]
+    return text or None
+
+
 def _yn_bool(value):
     raw = str(value or "").strip().lower()
     if raw in {"y", "yes", "true", "1"}:
@@ -477,6 +485,7 @@ def map_ampre_row(row: dict) -> dict:
         "above_grade_finished_area": _dec(row.get("AboveGradeFinishedArea")),
         "building_area_total": _dec(row.get("BuildingAreaTotal")),
         "year_built": _int(row.get("YearBuilt")) or _year_from_age(row.get("ApproximateAge")),
+        "approximate_age": _approximate_age(row.get("ApproximateAge")),
         "tax_annual_amount": _dec(row.get("TaxAnnualAmount")),
         "association_fee": _dec(row.get("AssociationFee")),
         "association_fee_frequency": _str_or_join(row.get("AssociationFeeFrequency"), 50),

@@ -197,6 +197,9 @@ class Property(models.Model):
     # Washroom pieces table: [{count, pieces, level}, ...]
     washrooms_json = models.JSONField(default=list, blank=True)
     year_built = models.IntegerField(null=True, blank=True)
+    # The board's age as it sends it: TRREB uses bands ("New", "0-5", "6-15",
+    # "100+"), which have no single year, so year_built stays empty for them.
+    approximate_age = models.CharField(max_length=50, null=True, blank=True)
     bathrooms_partial = models.IntegerField(null=True, blank=True)
     bathrooms_total_integer = models.IntegerField(null=True, blank=True)
     bedrooms_total = models.IntegerField(null=True, blank=True)
