@@ -492,6 +492,22 @@ export function EditorialManager({
     return { all: catalog.length, visible: catalog.length - hidden, hidden };
   }, [catalog, resource]);
 
+  /** Partner saveIds that currently occupy the 3 homepage slots (by display_order). */
+  const homepagePinnedIds = useMemo(() => {
+    if (resource !== "partners") return new Set<string>();
+    return new Set(
+      [...catalog]
+        .filter((item) => !isHidden(resource, item.data))
+        .sort((a, b) => {
+          const ao = Number(a.data.display_order) || 0;
+          const bo = Number(b.data.display_order) || 0;
+          return ao - bo || editorialHeading(a.data).localeCompare(editorialHeading(b.data));
+        })
+        .slice(0, 3)
+        .map((item) => item.saveId),
+    );
+  }, [catalog, resource]);
+
   if (list.isPending && !list.data) return <EditorialListSkeleton />;
 
   const ResourceIcon = RESOURCE_ICON[resource] ?? Layers;
@@ -608,7 +624,9 @@ export function EditorialManager({
             {allowCreate
               ? resource === "news"
                 ? "Add a headline to show it on the homepage and /news."
-                : "Add one and it appears on the homepage once it is shown."
+                : resource === "partners"
+                  ? "Add a partner for /partners. Give it a low Order (1–3) to pin it on the homepage."
+                  : "Add one and it appears on the homepage once it is shown."
               : "Nothing to show right now."}
           </ListEmpty>
         ) : visibleItems.length === 0 ? (
@@ -638,6 +656,7 @@ export function EditorialManager({
                 resource={resource}
                 item={item}
                 live={item.live}
+                homepagePinned={homepagePinnedIds.has(item.saveId)}
                 dirty={dirtyIds.has(item.saveId)}
                 busy={busy}
                 onEdit={() => {
@@ -666,7 +685,9 @@ export function EditorialManager({
             </p>
             {"display_order" in (items[0]?.data ?? {}) ? (
               <p className="ml-auto text-caption text-studio-subtle">
-                Change “{FIELD_LABELS.display_order}” on a card to reorder.
+                {resource === "partners"
+                  ? "Lowest Order values (up to 3) pin on the homepage; all shown partners appear on /partners."
+                  : `Change “${FIELD_LABELS.display_order}” on a card to reorder.`}
               </p>
             ) : null}
           </div>
@@ -787,6 +808,7 @@ function EditorialCard({
   resource,
   item,
   live = false,
+  homepagePinned = false,
   dirty,
   busy,
   onEdit,
@@ -795,6 +817,7 @@ function EditorialCard({
   resource: string;
   item: EditorialRow;
   live?: boolean;
+  homepagePinned?: boolean;
   dirty: boolean;
   busy: boolean;
   onEdit?: () => void;
@@ -904,6 +927,11 @@ function EditorialCard({
         ) : (
           <StatusBadge tone={hidden ? "warning" : "success"}>{hidden ? "Hidden" : "Shown"}</StatusBadge>
         )}
+        {homepagePinned && !hidden ? (
+          <StatusBadge tone="accent" dot={false}>
+            Homepage
+          </StatusBadge>
+        ) : null}
         {dirty ? (
           <StatusBadge tone="warning" dot={false}>
             Unsaved

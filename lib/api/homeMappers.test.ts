@@ -13,6 +13,7 @@ import {
   mapProfitableInvestments,
   mapSoldBelow,
   safeUrl,
+  selectHomePartners,
   snapshotStats,
 } from "./homeMappers";
 
@@ -320,6 +321,7 @@ describe("content mappers", () => {
           name: "Acme Law",
           category: "Legal",
           website_url: "https://acme.ca",
+          display_order: 2,
         },
       ],
     });
@@ -327,10 +329,23 @@ describe("content mappers", () => {
       name: "Acme Law",
       websiteUrl: "https://acme.ca/",
       logoUrl: null,
+      displayOrder: 2,
     });
     expect(connectionIconFor("Mortgage")).toBe("mortgage");
     expect(connectionIconFor("Home Inspection")).toBe("inspection");
     expect(connectionIconFor("Something else")).toBe("planning");
+  });
+
+  it("selects up to three homepage partners by display order", () => {
+    const partners = mapPartners({
+      results: [
+        { id: 1, name: "C", category: "A", display_order: 3 },
+        { id: 2, name: "A", category: "A", display_order: 1 },
+        { id: 3, name: "B", category: "A", display_order: 2 },
+        { id: 4, name: "D", category: "A", display_order: 4 },
+      ],
+    });
+    expect(selectHomePartners(partners).map((row) => row.name)).toEqual(["A", "B", "C"]);
   });
 
   it("keys community images by lower-cased city", () => {

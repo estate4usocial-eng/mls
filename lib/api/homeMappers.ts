@@ -590,13 +590,18 @@ export interface Partner {
   description: string;
   logoUrl: string | null;
   websiteUrl: string | null;
+  displayOrder: number;
 }
+
+/** Max partner cards on the homepage — pinned via Studio display order. */
+export const HOME_PARTNERS_LIMIT = 3;
 
 export function mapPartners(payload: unknown): Partner[] {
   return results(payload).flatMap((raw): Partner[] => {
     const r = record(raw);
     const name = str(r.name);
     if (!name) return [];
+    const orderRaw = Number(r.display_order);
     return [
       {
         id: String(r.id ?? name),
@@ -605,9 +610,20 @@ export function mapPartners(payload: unknown): Partner[] {
         description: str(r.description) ?? "",
         logoUrl: safeUrl(r.logo_url),
         websiteUrl: safeUrl(r.website_url),
+        displayOrder: Number.isFinite(orderRaw) ? orderRaw : 0,
       },
     ];
   });
+}
+
+/** Active partners for the homepage strip: lowest display_order first, capped. */
+export function selectHomePartners(
+  partners: Partner[],
+  limit = HOME_PARTNERS_LIMIT,
+): Partner[] {
+  return [...partners]
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name))
+    .slice(0, Math.max(0, limit));
 }
 
 /** Free-text partner category → the closest section glyph. */

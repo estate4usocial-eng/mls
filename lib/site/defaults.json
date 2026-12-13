@@ -434,7 +434,9 @@
         "content": {
           "eyebrow": "Your real estate network",
           "title": "Trusted Connections for\nYour Journey",
-          "description": "We connect you with top-tier professionals to ensure every aspect of your real estate experience is seamless, secure, and exceptional."
+          "description": "We connect you with top-tier professionals to ensure every aspect of your real estate experience is seamless, secure, and exceptional.",
+          "actionLabel": "View all partners",
+          "actionHref": "/partners"
         }
       },
       {

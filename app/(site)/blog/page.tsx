@@ -24,7 +24,7 @@ export default async function BlogIndexPage({ searchParams }: PageProps<"/blog">
       <header className="border-b border-line bg-surface-alt py-8 sm:py-12">
         <div className="container-page">
           <Eyebrow>Research</Eyebrow>
-          <h1 className="mt-3 text-h1 text-ink">Insights &amp; guides</h1>
+          <h1 className="mt-3 text-h1 text-ink">Blogs</h1>
           <p className="mt-2 max-w-2xl text-small text-ink-muted">
             Market analysis and buying guides from our team.
           </p>

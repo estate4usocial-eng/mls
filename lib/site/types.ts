@@ -206,7 +206,11 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   thinkingOfSelling: { label: "Thinking of selling", summary: "The split call-to-action, buttons, and photo. Below it, four fixed seller-tool cards link to Home evaluation, Realtor analysis, List your property and the assignment enquiry.", canHide: true },
   whyHomeAtlas: { label: "Why HomeAtlas", summary: "The advantage cards.", canHide: true },
   research: { label: "Research and insights", summary: "Topic cards. The latest posts still come from the blog.", canHide: true },
-  partners: { label: "Trusted connections", summary: "Heading only. Partner cards are edited under Partners.", canHide: true },
+  partners: {
+    label: "Trusted connections",
+    summary: "Heading and View all link (3 homepage cards). Pin partners under Partners via Order; /partners lists all.",
+    canHide: true,
+  },
   howItWorks: { label: "How it works", summary: "Steps and the WhatsApp message.", canHide: true },
   dailyNews: { label: "Daily news", summary: "Heading and the newsletter blurb. Headlines come from Studio → News (manual only).", canHide: true },
   resources: { label: "Resources and guides", summary: "Guide cards and their links.", canHide: true },

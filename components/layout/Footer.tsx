@@ -53,6 +53,7 @@ const COLUMNS: Array<{
     links: [
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
+      { label: "Partners", href: "/partners" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Saved homes", href: "/watched" },

@@ -283,7 +283,11 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     else if (title.split("\n").length > 2 || title.length > 80) {
       errors[`${path}.title`] = "Use at most 2 lines and 80 characters.";
     }
-    if (id === "partners") text(errors, `${path}.description`, content.description, 220);
+    if (id === "partners") {
+      text(errors, `${path}.description`, content.description, 220);
+      text(errors, `${path}.actionLabel`, content.actionLabel, 32);
+      link(errors, `${path}.actionHref`, content.actionHref);
+    }
     return;
   }
   if (id === "neighbourAlerts") {
