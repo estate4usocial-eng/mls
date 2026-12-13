@@ -269,6 +269,8 @@ export interface BackendPropertyDetail extends Omit<BackendPropertySummary, "med
   association_fee_includes: string | null;
   /** Board / originating system — used as Data source when present. */
   origin_system_name?: string | null;
+  /** Board's ApproximateAge as sent: TRREB bands ("New", "6-15", "100+"). Older backends omit it. */
+  approximate_age?: string | null;
   list_aor?: string | null;
   heating: string | null;
   cooling: string | null;

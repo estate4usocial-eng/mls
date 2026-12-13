@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapAvmDetails } from "./valuation";
 import {
+  approximateAgeLabel,
   bathsLabelFrom,
+  listingDataSource,
+  yearBuiltFromAgeBand,
   bedsLabelFrom,
   deriveCondoLevel,
   deriveDaysOnMarket,
@@ -875,5 +878,32 @@ describe("bed and bath labels", () => {
     expect(card.bedsLabel).toBe("3+2");
     expect(card.bathsLabel).toBe("3+1");
     expect(card.sqftLabel).toBe("1200-1399 sq ft");
+  });
+});
+
+describe("approximate age and year built", () => {
+  const now = new Date("2026-12-13T12:00:00Z");
+
+  it("shows the board's age band as it comes", () => {
+    expect(approximateAgeLabel("6-15")).toBe("6-15 years");
+    expect(approximateAgeLabel("100+")).toBe("100+ years");
+    expect(approximateAgeLabel("New")).toBe("New");
+    expect(approximateAgeLabel("1")).toBe("1 year");
+    expect(approximateAgeLabel("")).toBeNull();
+  });
+
+  it("turns the band into an approximate year range, never one exact year", () => {
+    expect(yearBuiltFromAgeBand("6-15", now)).toBe("2011-2020 (approx.)");
+    expect(yearBuiltFromAgeBand("100+", now)).toBe("Before 1926 (approx.)");
+    expect(yearBuiltFromAgeBand("New", now)).toBe("New construction");
+    expect(yearBuiltFromAgeBand(null, now)).toBeNull();
+  });
+});
+
+describe("listingDataSource", () => {
+  it("names the feed the listing came from", () => {
+    expect(listingDataSource("30572504", "mls", "Toronto Regional Real Estate Board")).toBe("CREA DDF");
+    expect(listingDataSource("W14235618", "mls", "Toronto Regional Real Estate Board")).toBe("TRREB (PropTx)");
+    expect(listingDataSource("some-project", "precon", null)).toBeNull();
   });
 });

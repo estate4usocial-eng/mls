@@ -944,6 +944,66 @@ function yesNoFromFlag(value: boolean | null | undefined): string | null {
   return value ? "Yes" : "No";
 }
 
+/** TRREB ApproximateAge band, read: "6-15" → [6, 15], "100+" → [100, null], "New" → [0, 0]. */
+function ageBand(raw: string | null | undefined): [number, number | null] | null {
+  const text = raw?.trim().toLowerCase() ?? "";
+  if (!text) return null;
+  if (/^new\b/.test(text)) return [0, 0];
+  const range = text.match(/^(\d+)\s*[-–]\s*(\d+)/);
+  if (range) return [Number(range[1]), Number(range[2])];
+  const plus = text.match(/^(\d+)\s*\+/);
+  if (plus) return [Number(plus[1]), null];
+  const single = text.match(/^(\d+)$/);
+  if (single) return [Number(single[1]), Number(single[1])];
+  return null;
+}
+
+/** Approx. age as the board states it: "6-15 years", "100+ years", "New". */
+export function approximateAgeLabel(raw: string | null | undefined): string | null {
+  const text = raw?.trim() ?? "";
+  if (!text) return null;
+  const band = ageBand(text);
+  if (!band) return text;
+  const [low, high] = band;
+  if (low === 0 && high === 0) return "New";
+  if (high === null) return `${low}+ years`;
+  if (low === high) return `${low} year${low === 1 ? "" : "s"}`;
+  return `${low}-${high} years`;
+}
+
+/**
+ * Year built read from an age band when the feed has no YearBuilt: "6-15" in
+ * 2026 → "2011-2020 (approx.)". Shown as a range, never as one exact year.
+ */
+export function yearBuiltFromAgeBand(raw: string | null | undefined, now = new Date()): string | null {
+  const band = ageBand(raw);
+  if (!band) return null;
+  const year = now.getFullYear();
+  const [low, high] = band;
+  if (low === 0 && high === 0) return "New construction";
+  if (high === null) return `Before ${year - low} (approx.)`;
+  if (low === high) return `${year - low} (approx.)`;
+  return `${year - high}-${year - low} (approx.)`;
+}
+
+/**
+ * Data source by the feed the listing came from. DDF (CREA) listing keys are
+ * all digits; AMPRE (TRREB / PropTx) keys are the board MLS number, which
+ * starts with a letter. Anything else keeps the board name from the feed.
+ */
+export function listingDataSource(
+  listingKey: string,
+  inventoryKind: string,
+  boardFallback: string | null,
+): string | null {
+  if (inventoryKind === "mls") {
+    const key = listingKey.trim();
+    if (/^\d+$/.test(key)) return "CREA DDF";
+    if (/^[A-Za-z]/.test(key)) return "TRREB (PropTx)";
+  }
+  return boardFallback;
+}
+
 /** "4-year-new" / "built in 2022" in remarks when YearBuilt is blank. */
 export function deriveYearBuiltFromRemarks(
   remarks: string | null | undefined,
@@ -1071,6 +1131,9 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     raw.year_built ??
     summary.yearBuilt ??
     deriveYearBuiltFromRemarks(raw.public_remarks ?? summary.description);
+  // TRREB sends an age band ("6-15") instead of YearBuilt for most homes.
+  const approximateAge = approximateAgeLabel(raw.approximate_age);
+  const yearBuiltLabel = yearBuilt ?? yearBuiltFromAgeBand(raw.approximate_age);
   const propertyAge =
     yearBuilt != null && yearBuilt > 1800
       ? Math.max(0, new Date().getFullYear() - yearBuilt)
@@ -1144,8 +1207,11 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     propertyAge === null
       ? null
       : `${propertyAge} year${propertyAge === 1 ? "" : "s"}`;
-  const dataSource =
-    titleCase(raw.origin_system_name) || titleCase(raw.list_aor);
+  const dataSource = listingDataSource(
+    summary.id,
+    summary.inventoryKind,
+    titleCase(raw.origin_system_name) || titleCase(raw.list_aor),
+  );
   const aboveGradeSqftResolved =
     (sqftAboveFromAlias && sqftAboveFromAlias > 0 ? sqftAboveFromAlias : null) ??
     (sqftAboveGrade && sqftAboveGrade > 0 ? sqftAboveGrade : null);
@@ -1190,7 +1256,8 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Area", titleCase(raw.city_region) || null),
         fact("Address", summary.address),
         fact("Postal code", summary.postalCode),
-        fact("Approx. age", ageLabel),
+        // The board's band when it sent one; otherwise worked out from the year built.
+        fact("Approx. age", approximateAge ?? ageLabel),
       ],
       [
         fact("Status", statusLabel(summary.status)),
@@ -1244,7 +1311,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         ),
         fact("Family room", yesNoFromFlag(familyRoom)),
         fact("Number of washrooms", summary.bathsLabel ?? summary.baths),
-        fact("Year built", yearBuilt),
+        fact("Year built", yearBuiltLabel),
         fact(
           "POTL monthly fee",
           potlMonthlyFees === null ? null : formatPrice(potlMonthlyFees),
