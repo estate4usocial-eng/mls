@@ -5,7 +5,7 @@ import { getNews } from "@/lib/api/homeForms";
 
 export const metadata: Metadata = {
   title: "Daily real estate & financial news",
-  description: "Latest GTA housing, mortgage rate, and investment headlines from HomeAtlas and live market feeds.",
+  description: "GTA housing, mortgage rate, and investment headlines curated by the HomeAtlas team.",
   alternates: { canonical: "/news" },
 };
 
@@ -21,8 +21,7 @@ export default async function NewsPage() {
           <Eyebrow>Stay informed</Eyebrow>
           <h1 className="mt-3 text-h1 text-ink">Daily Real Estate &amp; Financial News</h1>
           <p className="mt-2 max-w-2xl text-small text-ink-muted">
-            Latest updates on GTA housing, mortgage rates, and investment trends. Headlines refresh automatically,
-            with featured stories from the HomeAtlas team.
+            Latest updates on GTA housing, mortgage rates, and investment trends — curated by the HomeAtlas team.
           </p>
         </div>
       </header>

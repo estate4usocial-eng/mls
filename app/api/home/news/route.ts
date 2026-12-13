@@ -4,10 +4,7 @@ import { getNews } from "@/lib/api/homeForms";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * Merged Daily News feed for the homepage strip and /news.
- * Runs on the server so live RSS can refresh without browser CORS limits.
- */
+/** Studio-curated Daily News for the homepage strip and /news. */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const raw = Number.parseInt(searchParams.get("limit") || "4", 10);

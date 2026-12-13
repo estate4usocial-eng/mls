@@ -103,11 +103,7 @@ function summaryLine(resource: string, row: Record<string, unknown>) {
     return bits.map(String).join(" · ") || "Partner";
   }
   if (resource === "news") {
-    const bits = [
-      isLiveRow(row) ? "Live feed" : "Featured",
-      row.source,
-      row.is_hidden ? "Hidden" : null,
-    ].filter(Boolean);
+    const bits = [row.source, row.is_hidden ? "Hidden" : null].filter(Boolean);
     return bits.map(String).join(" · ") || "Headline";
   }
   const bits = [row.label, row.amount_text, row.is_active === false ? "Hidden" : null].filter(Boolean);
@@ -611,7 +607,7 @@ export function EditorialManager({
           >
             {allowCreate
               ? resource === "news"
-                ? "Live GTA headlines appear here automatically. You can also add a featured headline."
+                ? "Add a headline to show it on the homepage and /news."
                 : "Add one and it appears on the homepage once it is shown."
               : "Nothing to show right now."}
           </ListEmpty>

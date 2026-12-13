@@ -7,7 +7,7 @@ export function NewsIndex({ articles }: { articles: HomeNewsArticle[] }) {
       <div className="rounded-surface border border-line bg-surface px-6 py-14 text-center">
         <h2 className="text-h3 text-ink">No headlines right now</h2>
         <p className="mx-auto mt-2 max-w-md text-small text-ink-muted">
-          Fresh GTA market stories will appear here as soon as the feed updates. Check back shortly.
+          New stories will appear here when the HomeAtlas team publishes them.
         </p>
       </div>
     );

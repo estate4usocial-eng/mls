@@ -1,20 +1,17 @@
 "use client";
 
-import { SafeImage } from "@/components/ui/SafeImage";
 import Link from "next/link";
-import { Badge } from "@/components/ui/Badge";
 import { Section } from "@/components/ui/Section";
 import { NewsCard } from "@/components/news/NewsCard";
 import { GTA_NEWS_MORE_HREF } from "@/lib/api/gtaNews";
 import type { HomeNewsArticle } from "@/lib/api/homeForms";
-import { newsArticles } from "@/lib/home/contentSections";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
 import { NewsletterForm } from "./NewsletterForm";
 
 /**
- * Daily news — client fetch of the merged curated + live RSS feed.
+ * Daily news — Studio-curated headlines only (no live third-party feed).
  */
 export function DailyNews({ content }: { content?: Record<string, unknown> }) {
   const { data: news = null } = useMlsQuery<HomeNewsArticle[] | null>(
@@ -28,7 +25,7 @@ export function DailyNews({ content }: { content?: Record<string, unknown> }) {
     },
     null,
   );
-  const live = news && news.length > 0 ? news : null;
+  const articles = news && news.length > 0 ? news : null;
 
   return (
     <Section
@@ -44,7 +41,25 @@ export function DailyNews({ content }: { content?: Record<string, unknown> }) {
         href: textOf(content, "actionHref", GTA_NEWS_MORE_HREF),
       }}
     >
-      {live ? <LiveNews articles={live} /> : <SampleNews />}
+      {articles ? (
+        <ul className={articles.length >= 4 ? GRID : "mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"}>
+          {articles.map((article) => (
+            <li key={article.id}>
+              <NewsCard article={article} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mb-10 rounded-surface border border-line bg-surface px-6 py-10 text-center">
+          <p className="text-small text-ink-muted">
+            No headlines yet.{" "}
+            <Link href={GTA_NEWS_MORE_HREF} className="font-medium text-navy hover:underline">
+              Check All News
+            </Link>{" "}
+            soon.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col items-start justify-between gap-5 rounded-surface bg-surface-alt p-6 sm:flex-row sm:items-center sm:p-8">
         <div>
@@ -62,50 +77,3 @@ export function DailyNews({ content }: { content?: Record<string, unknown> }) {
 }
 
 const GRID = "mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4";
-
-function LiveNews({ articles }: { articles: HomeNewsArticle[] }) {
-  return (
-    <ul className={articles.length >= 4 ? GRID : "mb-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"}>
-      {articles.map((article) => (
-        <li key={article.id}>
-          <NewsCard article={article} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Reference sample headlines — only when the live feed has nothing. */
-function SampleNews() {
-  return (
-    <ul className={GRID}>
-      {newsArticles.map((article) => (
-        <li key={article.title}>
-          <Link href="/news" className="group flex h-full flex-col overflow-hidden rounded-control border border-line transition-shadow hover:shadow-card-hover">
-            <div className="relative flex h-35 items-center justify-center overflow-hidden bg-surface-alt">
-              <SafeImage
-                src={article.img}
-                alt=""
-                fill
-                sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              {article.tag && (
-                <Badge tone="navy" className="absolute left-3 top-3">
-                  {article.tag}
-                </Badge>
-              )}
-            </div>
-            <div className="flex flex-1 flex-col p-4">
-              <h3 className="line-clamp-3 text-small font-semibold text-ink">{article.title}</h3>
-              <div className="mt-auto flex items-center justify-between pt-3">
-                <span className="text-caption text-ink-subtle">{article.time}</span>
-                <span className="text-caption font-medium text-gold group-hover:underline">Read →</span>
-              </div>
-            </div>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}

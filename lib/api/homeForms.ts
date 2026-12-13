@@ -17,7 +17,7 @@ const BASE = "/api/home";
 /* -------------------------------------------------------------------------- */
 
 export interface HomeNewsArticle {
-  /** `c-{id}` for Studio-curated rows; `r-{hash}` for live RSS headlines. */
+  /** `c-{id}` for Studio-curated rows. */
   id: string;
   title: string;
   url: string;
@@ -26,7 +26,7 @@ export interface HomeNewsArticle {
   tag: string;
   source: string;
   published_at: string | null;
-  origin?: "curated" | "rss";
+  origin?: "curated";
 }
 
 export interface NearbyAlert {
@@ -121,68 +121,38 @@ function articleKey(article: Pick<HomeNewsArticle, "url" | "title">): string {
   return `${article.url.split("&")[0].toLowerCase()}|${article.title.toLowerCase()}`;
 }
 
-function curatedBlockKeys(raw: RawNewsArticle): string[] {
-  const title = typeof raw.title === "string" ? raw.title.trim().toLowerCase() : "";
-  const url = typeof raw.url === "string" ? raw.url.split("&")[0].toLowerCase() : "";
-  return [title, url].filter(Boolean);
-}
-
 /**
- * Merged Daily News feed: Studio-curated headlines first, then live GTA /
- * Ontario RSS. Deduped by URL and title. Empty only when both sources fail.
- * Studio-blocked / hidden curated rows suppress matching live RSS stories.
+ * Studio-curated Daily News only (manual headlines from Studio → News).
+ * Hidden / blocked rows are omitted. Deduped by URL and title.
  */
 export async function getNews(limit = 4): Promise<HomeNewsArticle[] | null> {
   const capped = Math.max(1, Math.min(limit, 48));
-  const { getGtaRealEstateNews } = await import("@/lib/api/gtaNews");
-
-  const [curatedRaw, live] = await Promise.all([
-    safeFetch(
-      apiFetch<{ results?: RawNewsArticle[] }>(`${BASE}/news/`, {
-        // Over-fetch so image-less / blocked Studio rows can suppress live RSS.
-        params: { limit: Math.min(Math.max(capped * 3, 24), 48) },
-        revalidate: 300,
-        tags: ["home-news"],
-      }).then((data) => (Array.isArray(data?.results) ? data.results : [])),
-      [] as RawNewsArticle[],
-      "home news",
-    ),
-    getGtaRealEstateNews(Math.min(Math.max(capped * 3, 24), 48)).catch(() => [] as HomeNewsArticle[]),
-  ]);
-
-  const blocked = new Set(curatedRaw.flatMap(curatedBlockKeys));
-  // Studio-featured rows always qualify (photo optional). Live RSS still needs a photo.
-  const curated = curatedRaw
-    .map(normalizeCurated)
-    .filter((article): article is HomeNewsArticle => Boolean(article));
+  const curatedRaw = await safeFetch(
+    apiFetch<{ results?: RawNewsArticle[] }>(`${BASE}/news/`, {
+      params: { limit: Math.min(Math.max(capped * 2, 24), 48) },
+      revalidate: 300,
+      tags: ["home-news"],
+    }).then((data) => (Array.isArray(data?.results) ? data.results : [])),
+    [] as RawNewsArticle[],
+    "home news",
+  );
 
   const seen = new Set<string>();
   const merged: HomeNewsArticle[] = [];
-  for (const article of curated) {
+  for (const raw of curatedRaw) {
+    const article = normalizeCurated(raw);
+    if (!article) continue;
     const key = articleKey(article);
     if (seen.has(key)) continue;
     seen.add(key);
     merged.push(article);
     if (merged.length >= capped) break;
   }
-  if (merged.length < capped) {
-    for (const article of live) {
-      if (!article.image_url) continue;
-      const title = article.title.toLowerCase();
-      const url = article.url.split("&")[0].toLowerCase();
-      if (blocked.has(title) || blocked.has(url)) continue;
-      const key = articleKey(article);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(article);
-      if (merged.length >= capped) break;
-    }
-  }
 
   return merged.length > 0 ? merged : null;
 }
 
-/** One article from the merged feed, or null when it is gone. */
+/** One curated article, or null when it is gone / hidden. */
 export async function getNewsArticle(id: string): Promise<HomeNewsArticle | null> {
   const needle = id.trim();
   if (!needle) return null;
