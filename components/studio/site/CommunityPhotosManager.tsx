@@ -51,8 +51,8 @@ function isHttpUrl(value: string): boolean {
 }
 
 /**
- * One row per community on the Communities page (`SITE_COMMUNITIES`), then
- * any saved photo for a city no longer in that list.
+ * One row per community on the Communities page (`SITE_COMMUNITIES`) and no
+ * others: a photo saved for any other city is not offered here.
  */
 function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
   const byKey = new Map<string, Record<string, unknown>>();
@@ -71,7 +71,7 @@ function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
     known.add(key);
     cities.push(city.trim());
   }
-  const rows: PhotoRow[] = cities.map((city) => {
+  return cities.map((city) => {
     const cityKey = city.toLowerCase();
     const existing = byKey.get(cityKey);
     const sample = SAMPLE_BY_KEY.get(cityKey) || "";
@@ -86,21 +86,6 @@ function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
       dirty: false,
     };
   });
-
-  for (const [cityKey, existing] of byKey) {
-    if (known.has(cityKey)) continue;
-    rows.push({
-      cityKey,
-      cityLabel: String(existing.city_label || cityKey),
-      imageUrl: String(existing.image_url || ""),
-      fallbackUrl: "",
-      credit: String(existing.credit || ""),
-      exists: true,
-      dirty: false,
-    });
-  }
-
-  return rows;
 }
 
 function errorMessage(caught: unknown, fallback: string): string {

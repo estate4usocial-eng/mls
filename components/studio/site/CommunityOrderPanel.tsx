@@ -6,7 +6,7 @@ import { useState } from "react";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { Banner, Card, CardHeader, NumberBadge, StatusBadge } from "@/components/studio/ui";
-import { getAllCityStats } from "@/lib/api/market";
+import { getSiteCommunityStats } from "@/lib/api/market";
 import { CITY_ORDER_MAX, orderCommunities, readCityOrder, TRENDING_COMMUNITIES_MIN } from "@/lib/home/communityOrder";
 import { formatNumber } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils/cn";
  * Studio control for the homepage Trending communities rail: pick which
  * cities lead and in what order. Saved as `content.cityOrder`; the slots left
  * over still fill with the most active cities, so an empty list keeps the
- * rail fully automatic. The choices are every city with active listings in
- * the catalogue, not a fixed list.
+ * rail fully automatic. The choices are the 86 communities on the
+ * Communities page (`SITE_COMMUNITIES`), the same list the rail draws from.
  */
 export function CommunityOrderPanel({
   content,
@@ -30,10 +30,10 @@ export function CommunityOrderPanel({
   const order = readCityOrder(content);
   const [adding, setAdding] = useState("");
   const [search, setSearch] = useState("");
-  // Same live figures the homepage rail uses: every city with active listings.
+  // Same live figures the homepage rail uses: the 86 site communities.
   const stats = useQuery({
-    queryKey: ["studio", "all-city-stats"],
-    queryFn: () => getAllCityStats(),
+    queryKey: ["studio", "site-community-stats"],
+    queryFn: () => getSiteCommunityStats(),
     staleTime: 5 * 60_000,
   });
   const rows = stats.data ?? [];
@@ -66,7 +66,7 @@ export function CommunityOrderPanel({
       <CardHeader
         title="Community order"
         headingLevel={3}
-        description={`Choose from ${rows.length ? formatNumber(rows.length) : "all"} cities with active listings. Cities you add here come first on the homepage, in this order. The row shows at least ${TRENDING_COMMUNITIES_MIN} tiles (now ${shown}); any slots left fill automatically with the busiest cities.`}
+        description={`Choose from the ${rows.length ? formatNumber(rows.length) : "86"} communities on the Communities page. Communities you add here come first on the homepage, in this order. The row shows at least ${TRENDING_COMMUNITIES_MIN} tiles (now ${shown}); any slots left fill automatically with the busiest communities.`}
       />
 
       {error ? (
@@ -78,20 +78,23 @@ export function CommunityOrderPanel({
       <div className="mt-5">
         {order.length === 0 ? (
           <p className="rounded-[10px] border border-dashed border-studio-input bg-studio-soft px-4 py-5 text-center text-small text-studio-muted">
-            Automatic: the {TRENDING_COMMUNITIES_MIN} most active cities, busiest first. Add a city below to put it first.
+            Automatic: the {TRENDING_COMMUNITIES_MIN} most active communities, busiest first. Add one below to put it first.
           </p>
         ) : (
           <ol className="divide-y divide-studio-line-soft overflow-hidden rounded-[10px] border border-studio-line">
             {order.map((city, index) => {
               const count = countOf.get(city.toLowerCase());
-              const missing = stats.isSuccess && count === undefined;
+              const outside = stats.isSuccess && count === undefined;
+              const missing = outside || count === 0;
               return (
                 <li key={city} className="flex items-center gap-3 bg-white px-3 py-2.5">
                   <NumberBadge value={index + 1} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-small font-semibold text-studio-ink">{city}</span>
                     <span className={cn("block text-caption", missing ? "text-studio-warning" : "text-studio-muted")}>
-                      {missing
+                      {outside
+                        ? "Not one of the 86 communities. Skipped on the homepage; remove it."
+                        : missing
                         ? "No active listings right now. Skipped on the homepage until it has some."
                         : count !== undefined
                           ? `${formatNumber(count)} active listings`

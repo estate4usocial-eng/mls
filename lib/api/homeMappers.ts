@@ -679,6 +679,24 @@ export function connectionIconFor(category: string): ConnectionIcon {
 /* ------------------------------------------------------ community images */
 
 /** city_key (already lower-cased by the backend) → image URL. */
+/** Curated community photos with their credits, both keyed by lower-cased city. */
+export type CommunityPhotos = { images: Record<string, string>; credits: Record<string, string> };
+
+export function mapCommunityPhotos(payload: unknown): CommunityPhotos {
+  const images: Record<string, string> = {};
+  const credits: Record<string, string> = {};
+  for (const raw of results(payload)) {
+    const r = record(raw);
+    const key = str(r.city_key)?.toLowerCase();
+    const url = safeUrl(r.image_url);
+    if (!key || !url) continue;
+    images[key] = url;
+    const credit = str(r.credit)?.trim();
+    if (credit) credits[key] = credit;
+  }
+  return { images, credits };
+}
+
 export function mapCommunityImages(payload: unknown): Record<string, string> {
   const map: Record<string, string> = {};
   for (const raw of results(payload)) {

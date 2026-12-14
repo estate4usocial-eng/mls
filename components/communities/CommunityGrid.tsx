@@ -10,7 +10,7 @@ import {
   type SoldState,
 } from "@/components/communities/CommunityCard";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { getCommunityImages } from "@/lib/api/home";
+import { getCommunityPhotos } from "@/lib/api/home";
 import { getBulkSoldSummary, getSiteCommunityStats } from "@/lib/api/market";
 import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 import type { CityCatalogStat } from "@/lib/types/domain";
@@ -52,11 +52,11 @@ export function CommunityGrid() {
   const active = useQuery({
     queryKey: ["communities", "active-stats", "site"],
     queryFn: async () => {
-      const [rows, curatedImages] = await Promise.all([
+      const [rows, photos] = await Promise.all([
         getSiteCommunityStats(),
-        getCommunityImages().catch(() => null),
+        getCommunityPhotos().catch(() => null),
       ]);
-      return { rows, curatedImages };
+      return { rows, curatedImages: photos?.images ?? null, credits: photos?.credits ?? {} };
     },
     staleTime: 5 * 60_000,
     retry: 2,
@@ -118,6 +118,7 @@ export function CommunityGrid() {
       soldByCity.set(row.city.toLowerCase(), row);
   }
   const curatedImages = active.data?.curatedImages ?? null;
+  const credits = active.data?.credits ?? {};
 
   const soldPending = soldQueries.some(
     (q) => q.isPending || (q.isFetching && q.isPlaceholderData),
@@ -231,6 +232,7 @@ export function CommunityGrid() {
                   image={communityImage(city, curatedImages)}
                   stats={stats}
                   soldState={soldState}
+                  credit={credits[key]}
                 />
               </li>
             );

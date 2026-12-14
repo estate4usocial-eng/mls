@@ -10,6 +10,8 @@
 import { apiFetch, safeFetch, type RequestOptions } from "./client";
 import {
   mapCommunityImages,
+  mapCommunityPhotos,
+  type CommunityPhotos,
   mapDeals,
   mapIncentives,
   mapInvestorPicks,
@@ -178,4 +180,9 @@ export function getPartners(): Promise<Partner[] | null> {
 
 export function getCommunityImages(): Promise<Record<string, string> | null> {
   return get("community-images/", CONTENT_REVALIDATE, mapCommunityImages, undefined, CONTENT_TAGS);
+}
+
+/** The same curated photos plus their credits, for tiles that show the credit. */
+export function getCommunityPhotos(): Promise<CommunityPhotos | null> {
+  return get("community-images/", CONTENT_REVALIDATE, mapCommunityPhotos, undefined, CONTENT_TAGS);
 }

@@ -27,6 +27,15 @@ export function communityImage(
   return curated?.[key] ?? SAMPLE_IMAGE_BY_CITY.get(key);
 }
 
+/** Small photo credit in the top-right corner of a community tile. */
+export function PhotoCredit({ credit }: { credit: string }) {
+  return (
+    <span className="absolute right-2 top-2 z-10 max-w-[85%] truncate rounded-sm bg-ink/55 px-1.5 py-0.5 text-[10px] leading-tight text-white/90">
+      Photo: {credit}
+    </span>
+  );
+}
+
 /**
  * Where the 90-day sold summary stands. It loads after the active stats (a
  * slower AMPRE query), so the card shows a shimmer instead of a misleading dash.
@@ -45,9 +54,12 @@ export function CommunityCard({
   image,
   stats,
   soldState = "ready",
+  credit,
 }: {
   city: string;
   image: string | undefined;
+  /** Photographer and licence, shown on the photo when the licence asks for it. */
+  credit?: string;
   stats: CityCatalogStat | null;
   soldState?: SoldState;
 }) {
@@ -77,6 +89,7 @@ export function CommunityCard({
           aria-hidden="true"
           className="absolute inset-0 bg-linear-to-t from-ink/65 via-ink/10 to-transparent"
         />
+        {credit && image ? <PhotoCredit credit={credit} /> : null}
         <h2 className="absolute bottom-4 left-5 right-5 truncate text-h2 font-semibold text-white">
           {city}
         </h2>

@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { communityImage } from "@/components/communities/CommunityCard";
+import { communityImage, PhotoCredit } from "@/components/communities/CommunityCard";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { ScrollRail } from "@/components/ui/ScrollRail";
 import { Section } from "@/components/ui/Section";
 import { Skeleton } from "@/components/ui/States";
-import { getCommunityImages } from "@/lib/api/home";
-import { getAllCityStats } from "@/lib/api/market";
+import { getCommunityPhotos } from "@/lib/api/home";
+import { getSiteCommunityStats } from "@/lib/api/market";
 import type { CityCatalogStat } from "@/lib/types/domain";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { orderCommunities, readCityOrder } from "@/lib/home/communityOrder";
@@ -27,18 +27,20 @@ const RAIL =
 type CommunitiesPayload = {
   rows: CityCatalogStat[];
   communityImages: Record<string, string>;
+  credits: Record<string, string>;
 };
 
 export function TrendingCommunities({ content }: { content?: Record<string, unknown> }) {
-  const empty: CommunitiesPayload = { rows: [], communityImages: {} };
+  const empty: CommunitiesPayload = { rows: [], communityImages: {}, credits: {} };
   const { data, isPending } = useMlsQuery<CommunitiesPayload>(
-    ["home", "communities", "all"],
+    ["home", "communities", "site"],
     async () => {
-      const [rows, communityImages] = await Promise.all([
-        getAllCityStats().catch(() => [] as CityCatalogStat[]),
-        getCommunityImages().catch(() => null),
+      const [rows, photos] = await Promise.all([
+        // The 86 communities on the Communities page, never the whole catalogue.
+        getSiteCommunityStats().catch(() => [] as CityCatalogStat[]),
+        getCommunityPhotos().catch(() => null),
       ]);
-      return { rows, communityImages: communityImages ?? {} };
+      return { rows, communityImages: photos?.images ?? {}, credits: photos?.credits ?? {} };
     },
     empty,
   );
@@ -54,6 +56,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
   if (trending.length === 0) return null;
 
   const communityImages = data?.communityImages ?? {};
+  const credits = data?.credits ?? {};
 
   return (
     <Section
@@ -68,6 +71,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
       <ScrollRail label="Trending communities" listClassName="gap-5 pb-2">
         {trending.map((row) => {
           const image = communityImage(row.city, communityImages);
+          const credit = credits[row.city.toLowerCase()];
           return (
             <li key={row.city} className="shrink-0 snap-start">
               <Link
@@ -85,6 +89,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
                   aria-hidden="true"
                   className="absolute inset-0 bg-ink/45 transition-colors group-hover:bg-ink/35"
                 />
+                {credit && image ? <PhotoCredit credit={credit} /> : null}
                 <span className="relative text-h2 text-white">{row.city}</span>
                 <span className="relative mt-1 text-caption text-white/75">
                   {formatNumber(row.activeCount)}{" "}
