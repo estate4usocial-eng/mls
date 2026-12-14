@@ -387,6 +387,14 @@ class MapAggregationAndFilterTests(TestCase):
         rows = {row["city"]: row for row in body["results"]}
         self.assertEqual(rows["Barrie"]["active_count"], 2)
         self.assertEqual(rows["Barrie"]["mean_list_price"], 700000.0)
+        # The rental is on its own For rent line, priced by monthly rent.
+        self.assertEqual(rows["Barrie"]["rent_count"], 1)
+        self.assertEqual(rows["Barrie"]["avg_rent"], 2500.0)
+        rent_page = self.client.get(
+            "/api/mls/properties/filter/",
+            {"city": "Barrie", "transaction_type": "rent", "status_group": "active", "limit": 1},
+        )
+        self.assertEqual(rent_page.json()["count"], rows["Barrie"]["rent_count"])
         self.assertNotIn("Sudbury", rows)
         self.assertEqual(rows["Bolton"]["active_count"], 2)
         self.assertEqual(rows["Caledon"]["active_count"], 3)

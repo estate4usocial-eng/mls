@@ -463,8 +463,7 @@ def _community_search(name: str, **params: Any):
 
     query = QueryDict(mutable=True)
     query.update({"city": name, **{key: str(value) for key, value in params.items()}})
-    qs, _ = search_queryset(query, allow_delisted=False)
-    return qs
+    return search_queryset(query, allow_delisted=False)
 
 
 def _positive_floats(values) -> list[float]:
@@ -488,6 +487,8 @@ def _site_community_stats() -> list[dict[str, Any]]:
     - Active: the "For sale" tab of ``/listings?city=<name>``, the card's
       "View Listings" link. Homes only, sale only (no rentals), and the
       average and median are of those asking prices.
+    - Rent: the "For rent" tab of the same search; the average and median
+      are of the monthly rents the listings page shows.
     - Sold: the "Sold" tab of the same search limited to the last
       ``SITE_COMMUNITIES_SOLD_DAYS`` days, the card's "Sold Data" link.
 
@@ -498,9 +499,11 @@ def _site_community_stats() -> list[dict[str, Any]]:
 
     results = []
     for name in SITE_COMMUNITIES:
-        active = _community_search(name, transaction_type="sale", status_group="active")
-        prices = _positive_floats(active.values_list("list_price", flat=True).iterator(chunk_size=5000))
-        sold = _community_search(
+        active, price_field = _community_search(name, transaction_type="sale", status_group="active")
+        prices = _positive_floats(active.values_list(price_field, flat=True).iterator(chunk_size=5000))
+        rentals, rent_field = _community_search(name, transaction_type="rent", status_group="active")
+        rents = _positive_floats(rentals.values_list(rent_field, flat=True).iterator(chunk_size=5000))
+        sold, _ = _community_search(
             name,
             transaction_type="sold",
             status_group="sold",
@@ -513,6 +516,9 @@ def _site_community_stats() -> list[dict[str, Any]]:
             "active_count": active.count(),
             "median_list_price": _median(prices),
             "mean_list_price": round(sum(prices) / len(prices), 2) if prices else None,
+            "rent_count": rentals.count(),
+            "median_rent": _median(rents),
+            "avg_rent": round(sum(rents) / len(rents), 2) if rents else None,
             "sold_count_90d": sold_count,
             "median_sold_price_90d": _median(sold_prices),
             "avg_sold_price_90d": round(sum(sold_prices) / len(sold_prices), 2) if sold_prices else None,
