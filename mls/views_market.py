@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -389,7 +388,7 @@ ALL_CITIES_CACHE_KEY = "catalog-stats-bulk:v6:all"
 ALL_CITIES_MAX = 500
 
 
-def _active_stats_all_cities(uncapped: bool = False) -> list[dict[str, Any]]:
+def _active_stats_all_cities() -> list[dict[str, Any]]:
     """Active-catalog figures for every Ontario city with priced active listings.
 
     One pass over the active catalogue, grouped by base city name
@@ -443,76 +442,80 @@ def _active_stats_all_cities(uncapped: bool = False) -> list[dict[str, Any]]:
         for key, values in prices.items()
     ]
     results.sort(key=lambda row: (-row["active_count"], row["city"].lower()))
-    return results if uncapped else results[:ALL_CITIES_MAX]
+    return results[:ALL_CITIES_MAX]
 
 
-SITE_COMMUNITIES_CACHE_KEY = "catalog-stats-bulk:v1:communities"
+SITE_COMMUNITIES_CACHE_KEY = "catalog-stats-bulk:v2:communities"
+# The card's sold row and its "Sold Data" link both use this window.
+SITE_COMMUNITIES_SOLD_DAYS = 90
 
 
-def _city_key(name: str) -> str:
-    """Compare city names ignoring case, spaces and punctuation."""
-    return re.sub(r"[^a-z]", "", name.lower())
+def _community_search(name: str, **params: Any):
+    """The listings page's own queryset for one community.
+
+    Built with the same ``search_queryset`` the listings page, its tab counts
+    and the map use, from the same parameters a card's links send, so the
+    number on the card is the number the visitor sees after clicking it.
+    """
+    from django.http import QueryDict
+
+    from mls.services.listing_search import search_queryset
+
+    query = QueryDict(mutable=True)
+    query.update({"city": name, **{key: str(value) for key, value in params.items()}})
+    qs, _ = search_queryset(query, allow_delisted=False)
+    return qs
 
 
-def _price_stats(rows) -> dict[str, Any]:
-    prices: list[float] = []
-    ppsf: list[float] = []
-    for lp, la in rows:
+def _positive_floats(values) -> list[float]:
+    out: list[float] = []
+    for value in values:
         try:
-            price = float(lp)
+            number = float(value)
         except (TypeError, ValueError):
             continue
-        if price <= 0:
-            continue
-        prices.append(price)
-        try:
-            area = float(la) if la else 0.0
-        except (TypeError, ValueError):
-            area = 0.0
-        if area > 0:
-            ppsf.append(price / area)
-    return {
-        "active_count": len(prices),
-        "median_list_price": _median(prices),
-        "mean_list_price": round(sum(prices) / len(prices), 2) if prices else None,
-        "median_price_per_sqft": _median(ppsf),
-    }
+        if number > 0:
+            out.append(number)
+    return out
 
 
 def _site_community_stats() -> list[dict[str, Any]]:
-    """Active figures for exactly the communities the website lists, in order.
+    """Figures for exactly the communities the website lists, in order.
 
-    Each name comes from mls/site_communities.py; one with no active
-    listings is still returned, with a count of 0, so the list never changes
-    shape with the market. Towns filed under another city (Bolton) are
-    counted with the same matcher the listings search uses.
+    Each name comes from mls/site_communities.py; one with no listings is
+    still returned, with zeros, so the list never changes shape.
+
+    - Active: the "For sale" tab of ``/listings?city=<name>``, the card's
+      "View Listings" link. Homes only, sale only (no rentals), and the
+      average and median are of those asking prices.
+    - Sold: the "Sold" tab of the same search limited to the last
+      ``SITE_COMMUNITIES_SOLD_DAYS`` days, the card's "Sold Data" link.
+
+    Towns filed under another city (Bolton) use the listings search's own
+    matcher, so they agree too.
     """
-    from mls.services.query_helpers import TOWNS_WITHIN_CITIES
     from mls.site_communities import SITE_COMMUNITIES
 
-    by_key = {_city_key(row["city"]): row for row in _active_stats_all_cities(uncapped=True)}
     results = []
     for name in SITE_COMMUNITIES:
-        if name.lower() in TOWNS_WITHIN_CITIES:
-            rows = (
-                Property.objects.filter(city_match_q(name), standard_status__iexact="Active", list_price__gt=0)
-                .filter(Q(state_or_province__iexact="ON") | Q(state_or_province__istartswith="Ontario"))
-                .values_list("list_price", "living_area")
-            )
-            stats = _price_stats(rows.iterator(chunk_size=5000))
-        else:
-            row = by_key.get(_city_key(name))
-            stats = (
-                {key: row[key] for key in ("active_count", "median_list_price", "mean_list_price", "median_price_per_sqft")}
-                if row
-                else _price_stats([])
-            )
+        active = _community_search(name, transaction_type="sale", status_group="active")
+        prices = _positive_floats(active.values_list("list_price", flat=True).iterator(chunk_size=5000))
+        sold = _community_search(
+            name,
+            transaction_type="sold",
+            status_group="sold",
+            sold_within_days=SITE_COMMUNITIES_SOLD_DAYS,
+        )
+        sold_count = sold.count()
+        sold_prices = _positive_floats(sold.values_list("close_price", flat=True).iterator(chunk_size=5000))
         results.append({
             "city": name,
-            **stats,
-            "sold_count_90d": None,
-            "median_sold_price_90d": None,
-            "avg_sold_price_90d": None,
+            "active_count": active.count(),
+            "median_list_price": _median(prices),
+            "mean_list_price": round(sum(prices) / len(prices), 2) if prices else None,
+            "sold_count_90d": sold_count,
+            "median_sold_price_90d": _median(sold_prices),
+            "avg_sold_price_90d": round(sum(sold_prices) / len(sold_prices), 2) if sold_prices else None,
         })
     return results
 
@@ -1247,7 +1250,9 @@ class CatalogStatsBulkAPIView(APIView):
     Greater Toronto Area headline figure, or ``scope=all`` for every city
     with active listings (active figures only, no sold data), or
     ``scope=communities`` for the communities the website lists (the fixed set
-    in mls/site_communities.py, in order, zero counts included). Active-catalog aggregates come
+    in mls/site_communities.py, in order, zero counts included; active and
+    90-day sold figures from the listings search itself, sold only for
+    viewers allowed to see sold data). Active-catalog aggregates come
     from the local ``Property`` table; the ``sold_count_90d`` /
     ``median_sold_price_90d`` columns (GAP-06) come from AMPRE in a single
     bulk query and are attached per-city. ``include=sold`` (default true)
@@ -1296,12 +1301,22 @@ class CatalogStatsBulkAPIView(APIView):
             include_sold = False
 
         if scope == "communities":
-            # The website's /communities list: the client's fixed set, in order.
-            payload = cache.get(SITE_COMMUNITIES_CACHE_KEY)
-            if payload is None:
-                payload = {"scope": "communities", "results": _site_community_stats()}
-                cache.set(SITE_COMMUNITIES_CACHE_KEY, payload, 60 * 15)
-            return Response(payload)
+            # The website's /communities list: the client's fixed set, in order,
+            # with active and 90-day sold figures from the listings search.
+            results = cache.get(SITE_COMMUNITIES_CACHE_KEY)
+            if results is None:
+                results = _site_community_stats()
+                cache.set(SITE_COMMUNITIES_CACHE_KEY, results, 60 * 15)
+            if not can_view_sold:
+                # Same rule as the Sold tab: sold figures need a signed-in viewer.
+                sold_keys = ("sold_count_90d", "median_sold_price_90d", "avg_sold_price_90d")
+                results = [{**row, **{key: None for key in sold_keys}} for row in results]
+            return Response({
+                "scope": "communities",
+                "sold_days": SITE_COMMUNITIES_SOLD_DAYS,
+                "sold_locked": not can_view_sold,
+                "results": results,
+            })
 
         if scope == "all":
             payload = cache.get(ALL_CITIES_CACHE_KEY)

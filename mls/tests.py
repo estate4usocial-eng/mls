@@ -361,31 +361,62 @@ class MapAggregationAndFilterTests(TestCase):
         self.assertNotIn("Sudbury", rows)
         self.assertIsNone(rows["Barrie"]["sold_count_90d"])
 
-    def test_bulk_stats_communities_returns_the_site_list_in_order(self):
+    def test_bulk_stats_communities_match_the_listings_page(self):
         from django.core.cache import cache
         from mls.site_communities import SITE_COMMUNITIES
 
         cache.clear()
-        Property.objects.create(listing_key="com-1", state_or_province="ON", city="Barrie", standard_status="Active", list_price=600000)
-        Property.objects.create(listing_key="com-2", state_or_province="ON", city="Sudbury", standard_status="Active", list_price=400000)
-        Property.objects.create(listing_key="com-3", state_or_province="ON", city="Caledon", city_region="Bolton West", standard_status="Active", list_price=1000000)
-        Property.objects.create(listing_key="com-4", state_or_province="ON", city="Caledon", city_region="Bolton East", standard_status="Active", list_price=1200000)
-        Property.objects.create(listing_key="com-5", state_or_province="ON", city="Caledon", city_region="Caledon East", standard_status="Active", list_price=900000)
-        Property.objects.create(listing_key="com-6", state_or_province="ON", city="Bolton", city_region="Bolton", standard_status="Active", list_price=1)
+        today = timezone.localdate()
+        make = Property.objects.create
+        make(listing_key="com-1", state_or_province="ON", city="Barrie", standard_status="Active", list_price=600000, txn_type="sale")
+        make(listing_key="com-2", state_or_province="ON", city="Barrie", standard_status="Active", list_price=800000, txn_type="sale")
+        # A rental is on the For rent tab, not the card's For sale count.
+        make(listing_key="com-3", state_or_province="ON", city="Barrie", standard_status="Active", list_price=2500, lease_amount=2500, txn_type="rent")
+        make(listing_key="com-4", state_or_province="ON", city="Barrie", standard_status="Sold", list_price=700000, close_price=710000, close_date=today - timedelta(days=10), txn_type="sale")
+        # Sold before the 90-day window.
+        make(listing_key="com-5", state_or_province="ON", city="Barrie", standard_status="Sold", list_price=500000, close_price=490000, close_date=today - timedelta(days=200), txn_type="sale")
+        make(listing_key="com-6", state_or_province="ON", city="Sudbury", standard_status="Active", list_price=400000, txn_type="sale")
+        make(listing_key="com-7", state_or_province="ON", city="Caledon", city_region="Bolton West", standard_status="Active", list_price=1000000, txn_type="sale")
+        make(listing_key="com-8", state_or_province="ON", city="Caledon", city_region="Bolton East", standard_status="Active", list_price=1200000, txn_type="sale")
+        make(listing_key="com-9", state_or_province="ON", city="Caledon", city_region="Caledon East", standard_status="Active", list_price=900000, txn_type="sale")
+
         response = self.client.get("/api/mls/catalog-stats/bulk/", {"scope": "communities"})
         self.assertEqual(response.status_code, 200)
-        results = response.json()["results"]
-        self.assertEqual([row["city"] for row in results], list(SITE_COMMUNITIES))
-        rows = {row["city"]: row for row in results}
-        self.assertEqual(rows["Barrie"]["active_count"], 1)
-        # Cities outside the client's list are left out.
+        body = response.json()
+        self.assertEqual([row["city"] for row in body["results"]], list(SITE_COMMUNITIES))
+        rows = {row["city"]: row for row in body["results"]}
+        self.assertEqual(rows["Barrie"]["active_count"], 2)
+        self.assertEqual(rows["Barrie"]["mean_list_price"], 700000.0)
         self.assertNotIn("Sudbury", rows)
-        # Bolton is Caledon's Bolton communities only.
         self.assertEqual(rows["Bolton"]["active_count"], 2)
-        self.assertEqual(rows["Bolton"]["median_list_price"], 1100000.0)
         self.assertEqual(rows["Caledon"]["active_count"], 3)
-        # Names with no listings still appear.
         self.assertEqual(rows["Ajax"]["active_count"], 0)
+        # Signed out: sold figures are locked, like the Sold tab.
+        self.assertTrue(body["sold_locked"])
+        self.assertIsNone(rows["Barrie"]["sold_count_90d"])
+
+        # The card's numbers equal the listings page's for its links.
+        listing = self.client.get(
+            "/api/mls/properties/filter/",
+            {"city": "Barrie", "transaction_type": "sale", "status_group": "active", "limit": 1},
+        )
+        self.assertEqual(listing.json()["count"], rows["Barrie"]["active_count"])
+
+        user = get_user_model().objects.create_user(email="sold-viewer@example.com", password="pw-123456789", is_active=True)
+        token = str(RefreshToken.for_user(user).access_token)
+        body = self.client.get(
+            "/api/mls/catalog-stats/bulk/", {"scope": "communities"}, HTTP_AUTHORIZATION=f"Bearer {token}"
+        ).json()
+        self.assertFalse(body["sold_locked"])
+        barrie = next(row for row in body["results"] if row["city"] == "Barrie")
+        self.assertEqual(barrie["sold_count_90d"], 1)
+        self.assertEqual(barrie["avg_sold_price_90d"], 710000.0)
+        sold_page = self.client.get(
+            "/api/mls/properties/filter/",
+            {"city": "Barrie", "transaction_type": "sold", "status_group": "sold", "sold_within_days": 90, "limit": 1},
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        self.assertEqual(sold_page.json()["count"], barrie["sold_count_90d"])
 
     def test_market_communities_lists_every_active_community(self):
         Property.objects.create(listing_key="hood-1", city="Toronto C02", city_region="Annex", standard_status="Active", list_price=1)

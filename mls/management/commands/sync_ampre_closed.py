@@ -30,7 +30,27 @@ from mls.services.listing_classify import classify_property
 from mls.services.listing_refresh import SELECT_FIELDS_EXTENDED
 from mls.services.listing_sync_status import clear_cache as clear_listing_sync_status_cache
 from mls.services.sync_filters import EXCLUDE_AG_INDUSTRY_CLAUSE
+from mls.services.query_helpers import TOWNS_WITHIN_CITIES
+from mls.site_communities import SITE_COMMUNITIES
 from mls.views_market import GTA_CITIES
+
+
+def sync_cities() -> list[str]:
+    """The GTA cities plus every community the website lists.
+
+    The Communities page links each card to that city's Sold tab, which reads
+    this table, so every listed community needs its sold history here.
+    Towns filed under another city (Bolton, in Caledon) come with that city.
+    """
+    seen: set[str] = set()
+    cities: list[str] = []
+    for city in (*GTA_CITIES, *SITE_COMMUNITIES):
+        key = city.lower()
+        if key in seen or key in TOWNS_WITHIN_CITIES:
+            continue
+        seen.add(key)
+        cities.append(city)
+    return cities
 
 
 # Same verified field list as the on-demand overlay, plus coordinates, so
@@ -270,7 +290,7 @@ class Command(BaseCommand):
         fetched = 0
         media_filled = 0
 
-        for city in GTA_CITIES:
+        for city in sync_cities():
             city_filter = city_clause([city])
 
             queries = [
