@@ -185,7 +185,12 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     summary: "Heading and caption (3 cards). View All opens /high-return. Pins are set under High return homes.",
     canHide: true,
   },
-  marketDeals: { label: "Market deals", summary: "Heading only. Four keyword deal cards (Below-Market Deals, Detached Under $1M, Power of Sale, Just Sold).", canHide: true },
+  marketDeals: {
+    label: "Market deals",
+    summary:
+      "Heading only. Below-Market Deals, Detached Under $1M and Power of Sale open the matching search under Keywords (below-market-deals, detached-under-1m, power-of-sale) and show its live count; edit the keywords there. Disabling a search hides its card. Just Sold opens sold listings.",
+    canHide: true,
+  },
   soldBelow: {
     label: "Sold below purchase",
     summary:

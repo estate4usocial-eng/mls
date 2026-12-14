@@ -157,6 +157,20 @@ export function CuratedResults({
 }
 
 /**
+ * How many homes a curated page lists, counted the way `CuratedResults`
+ * counts them (pins, filter results, or pins plus filter results), so a link
+ * to the page can show the number the page will show.
+ */
+export async function curatedTotal(page: CuratedPage): Promise<number> {
+  const mode = curatedResultMode(page);
+  const listingKeys = mode === "filter" ? [] : (page.listingKeys ?? []);
+  const pinned = listingKeys.length ? visiblePins(await loadPinnedListings(listingKeys), page).length : 0;
+  if (mode === "pins") return pinned;
+  const result = await searchProperties({ ...page.query, limit: 1, offset: 0 }, { revalidate: 600 });
+  return pinned + result.total;
+}
+
+/**
  * Pinned homes that are still on the market. A pinned for-sale home that
  * sells (or a rental that leases) drops off by itself, except on pages that
  * are about sold homes.

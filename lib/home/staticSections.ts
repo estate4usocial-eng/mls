@@ -16,9 +16,15 @@ export interface MarketDeal {
   icon: DealIcon;
   badge: string;
   badgeTone: DealBadgeTone;
-  count: string;
-  /** Curated `/homes/...` page or a listings search. */
-  href: string;
+  /**
+   * Studio keyword search (Studio → Keywords) the card opens. Its link, live
+   * listing count and visibility all follow that search, so when an admin
+   * edits the keywords or filters the card and its page change with them.
+   */
+  slug?: string;
+  /** Cards not tied to a keyword search: fixed link and label. */
+  href?: string;
+  count?: string;
 }
 
 export const marketDeals: MarketDeal[] = [
@@ -28,8 +34,7 @@ export const marketDeals: MarketDeal[] = [
     icon: "distress",
     badge: "Urgent",
     badgeTone: "gold",
-    count: "24 listings",
-    href: "/homes/below-market-deals",
+    slug: "below-market-deals",
   },
   {
     title: "Detached Under $1M in GTA",
@@ -37,8 +42,7 @@ export const marketDeals: MarketDeal[] = [
     icon: "detached",
     badge: "Value",
     badgeTone: "navy",
-    count: "31 listings",
-    href: "/homes/detached-under-1m",
+    slug: "detached-under-1m",
   },
   {
     title: "Power of Sale",
@@ -46,8 +50,7 @@ export const marketDeals: MarketDeal[] = [
     icon: "powerOfSale",
     badge: "Legal",
     badgeTone: "dark",
-    count: "12 listings",
-    href: "/homes/power-of-sale",
+    slug: "power-of-sale",
   },
   {
     title: "Just Sold",

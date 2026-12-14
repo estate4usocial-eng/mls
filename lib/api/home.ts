@@ -7,6 +7,7 @@
  * Timeouts are short: these are optional rails and ISR re-renders them anyway.
  */
 
+import { mergeCuratedPages, type CuratedPage } from "@/lib/seo/curatedPages";
 import { apiFetch, safeFetch, type RequestOptions } from "./client";
 import {
   mapCommunityImages,
@@ -176,6 +177,22 @@ export function getIncentives(): Promise<Incentive[] | null> {
 
 export function getPartners(): Promise<Partner[] | null> {
   return get("partners/", CONTENT_REVALIDATE, mapPartners, undefined, CONTENT_TAGS);
+}
+
+/**
+ * The published keyword searches (Studio → Keywords), as the `/homes/...`
+ * pages read them: disabled ones dropped, code defaults if nothing is
+ * published. For client components; server code uses `getCuratedPages`.
+ */
+export function getPublishedCuratedPages(): Promise<CuratedPage[] | null> {
+  return get(
+    "content/curated/",
+    CONTENT_REVALIDATE,
+    (payload) =>
+      mergeCuratedPages(payload && typeof payload === "object" ? (payload as { document?: unknown }).document : null),
+    undefined,
+    CONTENT_TAGS,
+  );
 }
 
 export function getCommunityImages(): Promise<Record<string, string> | null> {
