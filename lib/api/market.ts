@@ -803,7 +803,7 @@ export async function getListingSyncStatus(
 /* Recently sold (scope #7)                                                   */
 /* -------------------------------------------------------------------------- */
 
-export const RECENT_SALES_DAYS = [7, 30, 90] as const;
+export const RECENT_SALES_DAYS = [7, 14, 30, 60, 90] as const;
 export type RecentSalesDays = (typeof RECENT_SALES_DAYS)[number];
 
 /**
@@ -934,7 +934,19 @@ export interface RecentSalesPage {
   pageSize: number;
   /** The backend hit its row cap, so `count` is a floor, not the total. */
   truncated: boolean;
+  /** Headline figures for the whole list (all pages); null on older backends. */
+  summary: RecentSalesSummary | null;
   results: RecentSale[];
+}
+
+export interface RecentSalesSummary {
+  count: number;
+  medianClosePrice: number | null;
+  /** Mean of sold-vs-asking percentages; positive means over asking. */
+  avgOverUnderAskingPct: number | null;
+  /** Share of sales (0–100) that closed over asking. */
+  overAskingShare: number | null;
+  medianDaysOnMarket: number | null;
 }
 
 /**
@@ -958,6 +970,7 @@ export async function getRecentSales(
     page: number;
     page_size: number;
     truncated?: boolean;
+    summary?: Record<string, unknown> | null;
     results?: Array<Record<string, unknown>>;
   }>(`${MLS}/market/recent-sales/`, {
     token,
@@ -1001,6 +1014,18 @@ export async function getRecentSales(
     page: data.page,
     pageSize: data.page_size,
     truncated: data.truncated === true,
+    // The backend's summary covers its own filters; drop it if the client
+    // had to filter further (older backend), rather than show other numbers.
+    summary:
+      data.summary && filtered.length === results.length
+        ? {
+            count: num(data.summary.count) ?? data.count,
+            medianClosePrice: num(data.summary.median_close_price),
+            avgOverUnderAskingPct: num(data.summary.avg_over_under_asking_pct),
+            overAskingShare: num(data.summary.over_asking_share),
+            medianDaysOnMarket: num(data.summary.median_days_on_market),
+          }
+        : null,
     results: filtered,
   };
 }

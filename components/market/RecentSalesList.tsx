@@ -5,7 +5,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
-import type { RecentSale } from "@/lib/api/market";
+import { RECENT_SALES_DAYS, type RecentSale, type RecentSalesSummary } from "@/lib/api/market";
 import { useRecentSales } from "@/lib/queries/market";
 import { recentSalePath } from "@/lib/seo/urls";
 import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
@@ -41,11 +41,24 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
   }
 
   const data = query.data;
+  const longest = RECENT_SALES_DAYS[RECENT_SALES_DAYS.length - 1];
   if (data.count === 0) {
     return (
       <EmptyState
         title={`No recorded sales in ${city}`}
-        description={`No closed sales were found for ${city} in the last ${days} days.`}
+        description={
+          days < longest
+            ? `No closed sales were found for ${city} in the last ${days} days. A longer period may have some.`
+            : `No closed sales were found for ${city} in the last ${days} days.`
+        }
+        action={
+          days < longest
+            ? {
+                label: `Show the last ${longest} days`,
+                href: `/recently-sold?${new URLSearchParams({ city, days: String(longest) })}`,
+              }
+            : undefined
+        }
       />
     );
   }
@@ -53,13 +66,22 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
   const totalPages = Math.max(1, Math.ceil(data.count / data.pageSize));
   const buildHref = (next: number) =>
     `/recently-sold?${new URLSearchParams({ city, days: String(days), ...(next > 1 ? { page: String(next) } : {}) })}`;
+  const first = (page - 1) * data.pageSize + 1;
+  const last = Math.min(data.count, first + data.results.length - 1);
 
   return (
     <div className={query.isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
-      <p className="text-small text-ink-muted">
-        {data.truncated ? "More than " : ""}
-        {formatNumber(data.count)} homes sold in {city} in the last {days} days, newest first.
-      </p>
+      <SummaryTiles summary={data.summary} count={data.count} truncated={data.truncated} />
+
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-h3 text-ink">
+          Sales in {city}, last {days} days
+        </h2>
+        <p className="text-small text-ink-muted">
+          {formatNumber(first)}–{formatNumber(last)} of {data.truncated ? "more than " : ""}
+          {formatNumber(data.count)}, newest first
+        </p>
+      </div>
 
       {/* Table from md up; stacked cards below, where 7 columns cannot fit. */}
       <div className="mt-4 hidden overflow-hidden rounded-surface border border-line md:block">
@@ -86,6 +108,7 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
                   ) : (
                     shortAddress(sale)
                   )}
+                  {sale.city ? <span className="block text-caption text-ink-subtle">{sale.city}</span> : null}
                 </td>
                 <td className="px-4 py-3 text-ink-muted">{sale.propertyType ?? EMPTY}</td>
                 <td className="px-4 py-3 text-ink-muted">{bedsBaths(sale)}</td>
@@ -138,7 +161,7 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
         </div>
       )}
       <p className="mt-6 text-caption text-ink-subtle">
-        Source: TRREB MLS® closed sales. Sold prices are shown to signed-in users only.
+        Source: TRREB MLS® closed sales, residential only. Sold prices are shown to signed-in users only.
       </p>
     </div>
   );
@@ -166,13 +189,77 @@ function AskingDelta({ sale }: { sale: RecentSale }) {
   );
 }
 
-function RecentSalesSkeleton() {
+/** Headline figures for the whole period (every page, not just this one). */
+function SummaryTiles({
+  summary,
+  count,
+  truncated,
+}: {
+  summary: RecentSalesSummary | null;
+  count: number;
+  truncated: boolean;
+}) {
+  const delta = summary?.avgOverUnderAskingPct ?? null;
+  const dom = summary?.medianDaysOnMarket ?? null;
   return (
-    <div className="space-y-3" role="status" aria-label="Loading recent sales">
-      <Skeleton className="h-4 w-64" />
-      {Array.from({ length: 8 }, (_, i) => (
-        <Skeleton key={i} className="h-12 w-full" />
-      ))}
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Tile label="Homes sold" value={`${truncated ? "> " : ""}${formatNumber(count)}`} />
+      <Tile label="Median sold price" value={formatPrice(summary?.medianClosePrice ?? null)} />
+      <Tile
+        label="Sold vs. asking"
+        value={delta === null ? EMPTY : `${delta > 0 ? "+" : ""}${delta}%`}
+        tone={delta === null || delta === 0 ? undefined : delta > 0 ? "positive" : "negative"}
+        note={summary?.overAskingShare != null ? `${summary.overAskingShare}% sold over asking` : undefined}
+      />
+      <Tile
+        label="Median days on market"
+        value={dom === null ? EMPTY : `${Math.round(dom)} ${Math.round(dom) === 1 ? "day" : "days"}`}
+      />
+    </dl>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: "positive" | "negative";
+}) {
+  return (
+    <div className="flex flex-col rounded-surface border border-line bg-surface px-4 py-4 sm:px-5">
+      <dt className="order-2 mt-1 text-caption text-ink-muted">{label}</dt>
+      <dd
+        className={
+          "order-1 text-h3 font-semibold " +
+          (tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : "text-ink")
+        }
+      >
+        {value}
+      </dd>
+      {note ? <dd className="order-3 mt-0.5 text-caption text-ink-subtle">{note}</dd> : null}
+    </div>
+  );
+}
+
+export function RecentSalesSkeleton() {
+  return (
+    <div role="status" aria-label="Loading recent sales">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-21 w-full rounded-surface" />
+        ))}
+      </div>
+      <Skeleton className="mt-8 h-6 w-64" />
+      <div className="mt-4 space-y-2">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="h-12 w-full" />
+        ))}
+      </div>
     </div>
   );
 }
