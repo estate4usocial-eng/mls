@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { PropertyGridSkeleton } from "@/components/ui/States";
 import { Switch } from "@/components/ui/Switch";
+import { SettingsBody, SettingsFooter, SettingsSection } from "@/components/account/SettingsSection";
+import { cn } from "@/lib/utils/cn";
 import type { WatchedPanelProps } from "@/components/watched/types";
 import { useUpdateAlertPrefs } from "@/lib/queries/watched";
 import type { AlertPreferences } from "@/lib/api/watched";
@@ -75,65 +77,73 @@ export function AlertsPanel({ overview }: Pick<WatchedPanelProps, "overview">) {
   const emailOff = !prefs.emailEnabled;
 
   return (
-    <div className="rounded-surface border border-line bg-surface p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-h3 text-ink">Email notifications</h2>
-          <p id="alert-emailEnabled" className="mt-1 text-caption text-ink-muted">
-            One daily email with everything you choose below.
-          </p>
-        </div>
+    <SettingsSection
+      id="email-notifications"
+      title="Email notifications"
+      description={<span id="alert-emailEnabled">One daily email with the updates you choose below.</span>}
+      aside={
         <Switch
           checked={prefs.emailEnabled}
           onCheckedChange={(value) => toggle("emailEnabled", value)}
           aria-labelledby="alert-emailEnabled"
           disabled={update.isPending}
         />
-      </div>
+      }
+    >
+      <SettingsBody className="space-y-6 pt-4">
+        {error && (
+          <p role="alert" className="text-caption text-negative">
+            {error}
+          </p>
+        )}
 
-      {error && (
-        <p role="alert" className="mt-3 text-caption text-negative">
-          {error}
-        </p>
-      )}
+        <fieldset
+          disabled={emailOff}
+          className={cn("space-y-6 transition-opacity", emailOff && "opacity-50")}
+        >
+          <AlertGroup title="New listings" rows={NEW_LISTING_ROWS} prefs={prefs} onToggle={toggle} pending={update.isPending || emailOff} />
+          <AlertGroup title="Homes I've saved" rows={SAVED_HOME_ROWS} prefs={prefs} onToggle={toggle} pending={update.isPending || emailOff} />
+        </fieldset>
 
-      <fieldset disabled={emailOff} className={emailOff ? "opacity-50" : undefined}>
-        <AlertGroup title="New listings" rows={NEW_LISTING_ROWS} prefs={prefs} onToggle={toggle} pending={update.isPending || emailOff} />
-        <AlertGroup title="Homes I've saved" rows={SAVED_HOME_ROWS} prefs={prefs} onToggle={toggle} pending={update.isPending || emailOff} />
-      </fieldset>
-
-      {pushKey && (
-        <div className="mt-5">
-          <h3 className="text-caption font-semibold uppercase tracking-wide text-ink-muted">Browser</h3>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <span id="alert-pushWatchedProperty" className="text-small text-ink">
-              Push notifications
-              <span className="block text-caption text-ink-muted">
-                Alerts on this device when homes you watch change.
+        {pushKey && (
+          <div>
+            <GroupTitle>This browser</GroupTitle>
+            <div className="mt-2 flex items-center justify-between gap-4 rounded-control border border-line px-4 py-3">
+              <span id="alert-pushWatchedProperty" className="text-small text-ink">
+                Push notifications
+                <span className="block text-caption text-ink-muted">
+                  Alerts on this device when homes you watch change.
+                </span>
               </span>
-            </span>
-            <Switch
-              checked={prefs.pushWatchedProperty}
-              onCheckedChange={(value) => void togglePush(value)}
-              aria-labelledby="alert-pushWatchedProperty"
-              disabled={update.isPending}
-            />
+              <Switch
+                checked={prefs.pushWatchedProperty}
+                onCheckedChange={(value) => void togglePush(value)}
+                aria-labelledby="alert-pushWatchedProperty"
+                disabled={update.isPending}
+              />
+            </div>
+            {pushError && (
+              <p role="alert" className="mt-2 text-caption text-negative">
+                {pushError}
+              </p>
+            )}
           </div>
-          {pushError && (
-            <p role="alert" className="text-caption text-negative">
-              {pushError}
-            </p>
-          )}
-        </div>
-      )}
+        )}
+      </SettingsBody>
 
-      <p className="mt-5 rounded-control bg-surface-alt px-3 py-2 text-caption text-ink-muted">
-        {emailOff
-          ? "Email notifications are off. Turn them on to choose what's included."
-          : "Emails go to your account email address. Saved-search alerts are set on each saved search."}
-      </p>
-    </div>
+      <SettingsFooter
+        status={
+          emailOff
+            ? "Email notifications are off. Turn them on to choose what's included."
+            : "Sent to your account email. Saved-search alerts are set on each saved search."
+        }
+      />
+    </SettingsSection>
   );
+}
+
+function GroupTitle({ children }: { children: string }) {
+  return <h3 className="text-caption font-medium text-ink-muted">{children}</h3>;
 }
 
 function AlertGroup({
@@ -150,11 +160,11 @@ function AlertGroup({
   pending: boolean;
 }) {
   return (
-    <div className="mt-5">
-      <h3 className="text-caption font-semibold uppercase tracking-wide text-ink-muted">{title}</h3>
-      <ul className="mt-1 divide-y divide-line-soft">
+    <div>
+      <GroupTitle>{title}</GroupTitle>
+      <ul className="mt-2 divide-y divide-line rounded-control border border-line">
         {rows.map((row) => (
-          <li key={row.key} className="flex items-center justify-between gap-4 py-3">
+          <li key={row.key} className="flex items-center justify-between gap-4 px-4 py-3">
             <span id={`alert-${row.key}`} className="text-small text-ink">
               {row.label}
               {row.hint && <span className="block text-caption text-ink-muted">{row.hint}</span>}

@@ -7,6 +7,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
+import { SettingsFooter, SettingsSection } from "@/components/account/SettingsSection";
 import { deleteAccountRequest } from "@/lib/queries/auth";
 import { HttpError } from "@/lib/queries/fetcher";
 import { toast } from "@/lib/ui/toast";
@@ -27,7 +28,7 @@ function formatDay(iso: string | null | undefined): string | null {
  * then restores it, which is how "deactivate" is offered without a second
  * button. The user types their email to confirm rather than a password, so
  * Google / Facebook accounts without one can delete themselves too.
- * Team accounts (Studio) are removed by an admin, so they don't see this.
+ * Team accounts (Studio) are removed by an admin: they see why, not the button.
  */
 export function DeleteAccountSection() {
   const { user, signOut } = useAuth();
@@ -57,7 +58,9 @@ export function DeleteAccountSection() {
     },
   });
 
-  if (!user || user.canUseStudio || user.isStaff) return null;
+  if (!user) return null;
+  // Team accounts are removed by an admin; the backend refuses them too.
+  const teamAccount = user.canUseStudio || user.isStaff;
 
   const matches = confirm.trim().toLowerCase() === user.email.toLowerCase();
 
@@ -79,23 +82,40 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <section className="rounded-surface border border-negative/30 bg-surface p-5 sm:p-6">
-      <h2 className="text-h3 text-ink">Delete account</h2>
-      <p className="mt-1 max-w-2xl text-caption text-ink-muted">
-        Your saved homes, saved searches and alerts will be permanently erased after {GRACE_DAYS}{" "}
-        days, and the emails stop right away. Sign in again before then and your account comes
-        back as it was. Only want fewer emails? Turn alerts off above instead.
-      </p>
-      <Button type="button" variant="danger" className="mt-5" onClick={() => setOpen(true)}>
-        Delete my account
-      </Button>
+    <SettingsSection
+      id="delete-account"
+      tone="danger"
+      title="Delete account"
+      description={`Your saved homes, saved searches and alerts are erased ${GRACE_DAYS} days after you delete your account. Sign in before then to cancel.`}
+    >
+      <div aria-hidden="true" className="h-5 sm:h-6" />
+      <SettingsFooter
+        tone="danger"
+        status={
+          teamAccount
+            ? "This is a team account. An admin can remove it from the Studio."
+            : "Want fewer emails instead? Turn off notifications above."
+        }
+      >
+        {!teamAccount && (
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            className="px-4 text-small"
+            onClick={() => setOpen(true)}
+          >
+            Delete account
+          </Button>
+        )}
+      </SettingsFooter>
 
       <Modal
         open={open}
         onClose={close}
         size="sm"
         title="Delete your account?"
-        description={`You'll be signed out everywhere. After ${GRACE_DAYS} days your account and everything saved in it are erased for good.`}
+        description={`You'll be signed out on every device. Your account is erased for good after ${GRACE_DAYS} days unless you sign in again.`}
       >
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Field
@@ -132,6 +152,6 @@ export function DeleteAccountSection() {
           </div>
         </form>
       </Modal>
-    </section>
+    </SettingsSection>
   );
 }

@@ -2,11 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { AlertsPanel } from "@/components/watched/AlertsPanel";
 import { ChangePasswordSection } from "@/components/account/ChangePasswordSection";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
+import {
+  FormStatus,
+  SettingsBody,
+  SettingsFooter,
+  SettingsSection,
+} from "@/components/account/SettingsSection";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -141,136 +146,160 @@ export function AccountSettings() {
     email.trim().toLowerCase() !== user.email.toLowerCase() ||
     phone.trim() !== (user.phone ?? "");
 
+  const phoneUnchanged = phone.trim() === (user.phone ?? "");
+
   return (
-    <div className="space-y-10">
-      <section className="rounded-surface border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-h3 text-ink">Profile</h2>
-        <p className="mt-1 text-caption text-ink-muted">
-          Your name and contact details on HomeAtlas.
-        </p>
+    <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12">
+      <SectionNav />
 
-        <form onSubmit={handleProfileSubmit} className="mt-5 max-w-lg space-y-4" noValidate>
-          <Field label="Full name" htmlFor="account-name" required error={fieldErrors.name}>
-            <Input
-              id="account-name"
-              name="name"
-              autoComplete="name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={fieldErrors.name ? true : undefined}
-            />
-          </Field>
+      <div className="min-w-0 max-w-3xl space-y-6">
+        <SettingsSection
+          id="profile"
+          title="Profile"
+          description="Your name and the contact details our team uses to reach you."
+        >
+          <form onSubmit={handleProfileSubmit} noValidate>
+            <SettingsBody className="space-y-5">
+              {user.pendingEmail && (
+                <div className="flex flex-col gap-2 rounded-control border border-gold/40 bg-gold-soft/60 px-4 py-3 text-small text-ink sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    Confirm <strong className="font-semibold">{user.pendingEmail}</strong> from the
+                    link we emailed to it. Until then, {user.email} stays in use.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void resendEmailChange()}
+                    disabled={saveProfile.isPending}
+                    className="shrink-0 text-small font-medium text-navy underline underline-offset-2 hover:text-navy-soft disabled:text-ink-subtle"
+                  >
+                    Resend link
+                  </button>
+                </div>
+              )}
 
-          <Field
-            label="Email"
-            htmlFor="account-email"
-            required
-            hint="A new email is confirmed by a link we send to it. Until then, your current email stays in use."
-            error={fieldErrors.email}
-          >
-            <Input
-              id="account-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={fieldErrors.email ? true : undefined}
-            />
-          </Field>
+              <Field label="Full name" htmlFor="account-name" required error={fieldErrors.name}>
+                <Input
+                  id="account-name"
+                  name="name"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  aria-invalid={fieldErrors.name ? true : undefined}
+                />
+              </Field>
 
-          {user.pendingEmail && (
-            <div className="rounded-control border border-line bg-surface-alt px-3.5 py-2.5 text-caption text-ink">
-              Waiting for you to confirm <strong>{user.pendingEmail}</strong>. Open the link we
-              emailed to it to switch your account over.{" "}
-              <button
-                type="button"
-                onClick={() => void resendEmailChange()}
-                disabled={saveProfile.isPending}
-                className="font-medium text-navy underline underline-offset-2 hover:text-gold disabled:text-ink-subtle"
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field
+                  label="Email"
+                  htmlFor="account-email"
+                  required
+                  hint="A new address is confirmed by email first."
+                  error={fieldErrors.email}
+                >
+                  <Input
+                    id="account-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    aria-invalid={fieldErrors.email ? true : undefined}
+                  />
+                </Field>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Field label="Phone" htmlFor="account-phone" required error={fieldErrors.phone}>
+                    <PhoneInput
+                      id="account-phone"
+                      value={phone}
+                      onValueChange={setPhone}
+                      aria-invalid={fieldErrors.phone ? true : undefined}
+                    />
+                  </Field>
+                  {!fieldErrors.phone && (
+                    <p className="text-caption text-ink-muted">
+                      {user.phoneVerified && phoneUnchanged ? (
+                        <span className="text-positive">Verified</span>
+                      ) : !phoneUnchanged ? (
+                        "A new number is confirmed by a text message."
+                      ) : (
+                        <>
+                          Not verified.{" "}
+                          {user.phone && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void verifyPhone(user.phone ?? undefined).then((verified) => {
+                                  if (verified) setFormNotice("Your phone number is verified.");
+                                })
+                              }
+                              className="font-medium text-navy underline underline-offset-2 hover:text-navy-soft"
+                            >
+                              Verify now
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </SettingsBody>
+
+            <SettingsFooter status={<FormStatus error={formError} notice={formNotice} />}>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                className="px-4 text-small"
+                loading={saveProfile.isPending}
+                disabled={!dirty || saveProfile.isPending}
               >
-                Resend link
-              </button>
-            </div>
+                Save changes
+              </Button>
+            </SettingsFooter>
+          </form>
+        </SettingsSection>
+
+        <ChangePasswordSection />
+
+        <div id="notifications" className="scroll-mt-28">
+          {overviewQuery.isPending && !overviewQuery.data ? (
+            <PropertyGridSkeleton count={1} />
+          ) : (
+            <AlertsPanel overview={overviewQuery.data ?? null} />
           )}
-
-          <Field
-            label="Phone"
-            htmlFor="account-phone"
-            required
-            hint={
-              user.phoneVerified
-                ? "Verified. A new number is confirmed by a code we text to it."
-                : "Not verified yet."
-            }
-            error={fieldErrors.phone}
-          >
-            <PhoneInput
-              id="account-phone"
-              value={phone}
-              onValueChange={setPhone}
-              aria-invalid={fieldErrors.phone ? true : undefined}
-            />
-          </Field>
-
-          {!user.phoneVerified && user.phone && phone.trim() === user.phone && (
-            <button
-              type="button"
-              onClick={() =>
-                void verifyPhone(user.phone ?? undefined).then((verified) => {
-                  if (verified) setFormNotice("Your phone number is verified.");
-                })
-              }
-              className="text-caption font-medium text-navy underline underline-offset-2 hover:text-gold"
-            >
-              Verify this number
-            </button>
-          )}
-
-          {formError && (
-            <p role="alert" className="text-caption text-negative">
-              {formError}
-            </p>
-          )}
-          {formNotice && (
-            <p role="status" className="text-caption text-positive">
-              {formNotice}
-            </p>
-          )}
-
-          <Button
-            type="submit"
-            variant="primary"
-            loading={saveProfile.isPending}
-            disabled={!dirty || saveProfile.isPending}
-          >
-            Save profile
-          </Button>
-        </form>
-      </section>
-
-      <ChangePasswordSection />
-
-      <section>
-        <div className="mb-4">
-          <h2 className="text-h3 text-ink">Notification preferences</h2>
-          <p className="mt-1 text-caption text-ink-muted">
-            Same choices as when you created your account. You can also manage them under{" "}
-            <Link href="/watched?tab=alerts" className="font-medium text-navy underline underline-offset-2">
-              Saved homes → Alerts
-            </Link>
-            .
-          </p>
         </div>
 
-        {overviewQuery.isPending && !overviewQuery.data ? (
-          <PropertyGridSkeleton count={1} />
-        ) : (
-          <AlertsPanel overview={overviewQuery.data ?? null} />
-        )}
-      </section>
-
-      <DeleteAccountSection />
+        <DeleteAccountSection />
+      </div>
     </div>
+  );
+}
+
+const SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "password", label: "Password" },
+  { id: "notifications", label: "Notifications" },
+  { id: "delete-account", label: "Delete account" },
+] as const;
+
+/** In-page links; a sticky column on desktop, hidden on small screens. */
+function SectionNav() {
+  return (
+    <nav aria-label="Account sections" className="hidden lg:block">
+      <ul className="sticky top-28 space-y-0.5 border-l border-line">
+        {SECTIONS.map((section) => (
+          <li key={section.id}>
+            <a
+              href={`#${section.id}`}
+              className="-ml-px block border-l border-transparent py-1.5 pl-4 text-small text-ink-muted transition-colors hover:border-ink-subtle hover:text-ink"
+            >
+              {section.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

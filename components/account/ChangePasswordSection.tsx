@@ -5,6 +5,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, PasswordInput } from "@/components/ui/Field";
+import {
+  FormStatus,
+  SettingsBody,
+  SettingsFooter,
+  SettingsSection,
+} from "@/components/account/SettingsSection";
 import { changePasswordRequest } from "@/lib/queries/auth";
 import { HttpError } from "@/lib/queries/fetcher";
 import {
@@ -83,95 +89,101 @@ export function ChangePasswordSection() {
     setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
 
   return (
-    <section className="rounded-surface border border-line bg-surface p-5 sm:p-6">
-      <h2 className="text-h3 text-ink">{hasPassword ? "Change password" : "Set a password"}</h2>
-      <p className="mt-1 text-caption text-ink-muted">
-        {hasPassword
-          ? "Enter your current password, then choose a new one."
-          : "You signed up with Google or Facebook. Set a password to also sign in with your email."}
-      </p>
+    <SettingsSection
+      id="password"
+      title={hasPassword ? "Password" : "Set a password"}
+      description={
+        hasPassword
+          ? "Change the password you use to sign in with your email."
+          : "You signed up with Google or Facebook. Add a password to also sign in with your email."
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <SettingsBody className="space-y-5">
+          {hasPassword && (
+            <Field
+              label="Current password"
+              htmlFor="account-current-password"
+              required
+              error={errors.currentPassword}
+              className="sm:max-w-[calc(50%-0.625rem)]"
+            >
+              <PasswordInput
+                id="account-current-password"
+                name="current-password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => {
+                  setCurrentPassword(event.target.value);
+                  clear("currentPassword");
+                }}
+                aria-invalid={errors.currentPassword ? true : undefined}
+              />
+            </Field>
+          )}
 
-      <form onSubmit={handleSubmit} className="mt-5 max-w-lg space-y-4" noValidate>
-        {hasPassword && (
-          <Field
-            label="Current password"
-            htmlFor="account-current-password"
-            required
-            error={errors.currentPassword}
-          >
-            <PasswordInput
-              id="account-current-password"
-              name="current-password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => {
-                setCurrentPassword(event.target.value);
-                clear("currentPassword");
-              }}
-              aria-invalid={errors.currentPassword ? true : undefined}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="New password"
+              htmlFor="account-new-password"
+              required
+              error={errors.newPassword}
+            >
+              <PasswordInput
+                id="account-new-password"
+                name="new-password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => {
+                  setNewPassword(event.target.value);
+                  clear("newPassword");
+                }}
+                aria-invalid={errors.newPassword ? true : undefined}
+              />
+            </Field>
+
+            <Field
+              label="Confirm new password"
+              htmlFor="account-confirm-password"
+              required
+              error={errors.confirmPassword}
+            >
+              <PasswordInput
+                id="account-confirm-password"
+                name="confirm-password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  clear("confirmPassword");
+                }}
+                aria-invalid={errors.confirmPassword ? true : undefined}
+              />
+            </Field>
+          </div>
+        </SettingsBody>
+
+        <SettingsFooter
+          status={
+            <FormStatus
+              error={formError}
+              notice={notice}
+              fallback={`Use at least ${PASSWORD_MIN_LENGTH} characters.`}
             />
-          </Field>
-        )}
-
-        <Field
-          label="New password"
-          htmlFor="account-new-password"
-          required
-          hint={errors.newPassword ? undefined : `At least ${PASSWORD_MIN_LENGTH} characters.`}
-          error={errors.newPassword}
+          }
         >
-          <PasswordInput
-            id="account-new-password"
-            name="new-password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(event) => {
-              setNewPassword(event.target.value);
-              clear("newPassword");
-            }}
-            aria-invalid={errors.newPassword ? true : undefined}
-          />
-        </Field>
-
-        <Field
-          label="Confirm new password"
-          htmlFor="account-confirm-password"
-          required
-          error={errors.confirmPassword}
-        >
-          <PasswordInput
-            id="account-confirm-password"
-            name="confirm-password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              clear("confirmPassword");
-            }}
-            aria-invalid={errors.confirmPassword ? true : undefined}
-          />
-        </Field>
-
-        {formError && (
-          <p role="alert" className="text-caption text-negative">
-            {formError}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-caption text-positive">
-            {notice}
-          </p>
-        )}
-
-        <Button
-          type="submit"
-          variant="primary"
-          loading={change.isPending}
-          disabled={change.isPending || !newPassword}
-        >
-          {hasPassword ? "Change password" : "Set password"}
-        </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            className="px-4 text-small"
+            loading={change.isPending}
+            disabled={change.isPending || !newPassword}
+          >
+            {hasPassword ? "Update password" : "Set password"}
+          </Button>
+        </SettingsFooter>
       </form>
-    </section>
+    </SettingsSection>
   );
 }

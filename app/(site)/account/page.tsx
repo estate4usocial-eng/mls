@@ -9,11 +9,13 @@ export const metadata: Metadata = {
 
 export default function AccountPage() {
   return (
-    <div className="container-page py-10">
-      <h1 className="text-h1 text-ink">Account settings</h1>
-      <p className="mt-1 text-small text-ink-muted">
-        Profile details and how you hear about homes you watch.
-      </p>
+    <div className="container-page py-10 sm:py-12">
+      <header className="border-b border-line pb-6">
+        <h1 className="text-h1 text-ink">Account settings</h1>
+        <p className="mt-1.5 text-small text-ink-muted">
+          Your profile, sign-in and the emails we send you.
+        </p>
+      </header>
       <div className="mt-8">
         <AccountSettings />
       </div>
