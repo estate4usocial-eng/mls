@@ -46,8 +46,8 @@ export async function POST(request: Request) {
       : { code: body.code, redirect_uri: body.redirect_uri };
 
   try {
-    const user = await completeSocialSignIn(provider, payload);
-    return NextResponse.json({ user });
+    const { user, accountRestored } = await completeSocialSignIn(provider, payload);
+    return NextResponse.json({ user, accountRestored });
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json({ error: error.message }, { status: error.status || 500 });

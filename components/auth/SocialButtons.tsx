@@ -9,6 +9,7 @@ import { socialSignInRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
 import { OrDivider } from "@/components/ui/SectionCard";
 import { cn } from "@/lib/utils/cn";
+import { toast } from "@/lib/ui/toast";
 
 /**
  * "Continue with Google / Facebook" (HomeAtlasUI AuthModal SocialButtons,
@@ -128,6 +129,9 @@ export function SocialButtons({
       }
       // Closes the dialog and releases any queued continuation.
       setSignedInUser(data.user);
+      if (data.accountRestored) {
+        toast.success("Welcome back.", "Your account has been restored and will not be deleted.");
+      }
     } catch (error) {
       if (!(error instanceof HttpError) || error.status === NETWORK_ERROR_STATUS) {
         onError("Network error. Please try again.");

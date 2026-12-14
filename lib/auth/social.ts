@@ -21,23 +21,25 @@ export type SocialProvider = "google" | "facebook";
 export async function completeSocialSignIn(
   provider: SocialProvider,
   payload: Record<string, string | undefined>,
-): Promise<AuthUser | null> {
+): Promise<{ user: AuthUser | null; accountRestored: boolean }> {
   const tokens = await apiFetch<BackendTokenPair>(`/api/auth/${provider}/`, {
     method: "POST",
     body: payload,
   });
 
   await setSessionCookies(tokens);
+  // Signing in to an account closed in the last 30 days restores it.
+  const accountRestored = Boolean(tokens.account_restored);
 
-  if (tokens.user) return mapUser(tokens.user);
+  if (tokens.user) return { user: mapUser(tokens.user), accountRestored };
 
   // The social views include the profile today; fall back in case that changes.
   try {
     const profile = await apiFetch<BackendUserProfile>("/api/auth/profile/", {
       token: tokens.access,
     });
-    return mapUser(profile);
+    return { user: mapUser(profile), accountRestored };
   } catch {
-    return null;
+    return { user: null, accountRestored };
   }
 }

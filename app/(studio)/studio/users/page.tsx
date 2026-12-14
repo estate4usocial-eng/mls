@@ -156,6 +156,7 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
                           </div>
                           {user.isStaff ? <StatusBadge tone="ink">Staff</StatusBadge> : null}
                           {!user.emailVerified ? <StatusBadge tone="warning">Unverified</StatusBadge> : null}
+                          {user.deletionScheduledAt ? <StatusBadge tone="danger">Deleting</StatusBadge> : null}
                         </div>
                       </td>
                       <td className="px-3 py-3">

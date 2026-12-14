@@ -92,6 +92,9 @@ export default async function StudioUserPage({
                 </StatusBadge>
               ) : null}
               {account.crmLinked ? <StatusBadge tone="info">In CRM</StatusBadge> : null}
+              {account.deletionScheduledAt ? (
+                <StatusBadge tone="danger">Account deleted · erased in 30 days unless they sign in</StatusBadge>
+              ) : null}
             </div>
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-small text-studio-muted">
               <span>{account.email}</span>

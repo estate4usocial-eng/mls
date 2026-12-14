@@ -17,6 +17,8 @@ export interface StudioUserAccount {
   dateJoined: string | null;
   lastLogin: string | null;
   crmLinked: boolean;
+  /** Set when the user deleted their account; it is erased 30 days later. */
+  deletionScheduledAt: string | null;
 }
 
 export interface StudioUserRow extends StudioUserAccount {
@@ -159,6 +161,7 @@ function mapAccount(r: Raw): StudioUserAccount {
     dateJoined: strOrNull(r.date_joined),
     lastLogin: strOrNull(r.last_login),
     crmLinked: r.crm_linked === true,
+    deletionScheduledAt: strOrNull(r.deletion_scheduled_at),
   };
 }
 

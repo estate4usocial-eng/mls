@@ -449,6 +449,8 @@ export interface BackendTokenPair {
   access: string;
   refresh: string;
   user?: BackendUserProfile;
+  /** True when this sign-in cancelled a pending account deletion. */
+  account_restored?: boolean;
 }
 
 export interface BackendMapAggregateCell {

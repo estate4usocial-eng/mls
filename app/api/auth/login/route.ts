@@ -48,7 +48,8 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ user });
+    // Signing in to an account closed in the last 30 days restores it.
+    return NextResponse.json({ user, accountRestored: Boolean(tokens.account_restored) });
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json(

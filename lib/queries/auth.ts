@@ -29,7 +29,7 @@ export const authMeQuery = queryOptions({
 });
 
 export function loginRequest(input: { email: string; password: string }) {
-  return fetchJson<{ user?: AuthUser | null }>("/api/auth/login", {
+  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean }>("/api/auth/login", {
     method: "POST",
     body: input,
     fallback: "Sign in failed.",
@@ -82,6 +82,15 @@ export function changePasswordRequest(input: { currentPassword?: string; newPass
   });
 }
 
+/** Close the account; it is erased after 30 days unless the user signs in again. */
+export function deleteAccountRequest(confirm: string) {
+  return fetchJson<{ detail?: string; purgeAfter?: string | null }>("/api/auth/account/delete", {
+    method: "POST",
+    body: { confirm },
+    fallback: "Could not delete your account.",
+  });
+}
+
 export function logoutRequest() {
   return fetchJson<unknown>("/api/auth/logout", { method: "POST" });
 }
@@ -115,7 +124,7 @@ export function socialSignInRequest(body: {
   id_token?: string;
   redirect_uri?: string;
 }) {
-  return fetchJson<{ user?: AuthUser | null }>("/api/auth/social", {
+  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean }>("/api/auth/social", {
     method: "POST",
     body,
     fallback: "Sign-in failed. Please try again.",

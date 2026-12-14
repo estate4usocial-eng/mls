@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { AlertsPanel } from "@/components/watched/AlertsPanel";
 import { ChangePasswordSection } from "@/components/account/ChangePasswordSection";
+import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -268,6 +269,8 @@ export function AccountSettings() {
           <AlertsPanel overview={overviewQuery.data ?? null} />
         )}
       </section>
+
+      <DeleteAccountSection />
     </div>
   );
 }

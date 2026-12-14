@@ -26,6 +26,7 @@ import {
 } from "@/lib/queries/auth";
 import { HttpError } from "@/lib/queries/fetcher";
 import { qk } from "@/lib/queries/keys";
+import { toast } from "@/lib/ui/toast";
 
 export type AuthMode = "login" | "signup";
 
@@ -292,6 +293,9 @@ export function AuthProvider({
         const data = await loginAsync({ email, password });
         setUser(data?.user ?? null);
         setAuthDialog((prev) => ({ ...prev, open: false }));
+        if (data?.accountRestored) {
+          toast.success("Welcome back.", "Your account has been restored and will not be deleted.");
+        }
         return { ok: true };
       } catch (error) {
         if (error instanceof HttpError) {
