@@ -283,9 +283,9 @@ export default async function PropertyPage({
           listPrice={property.price}
           isLease={property.isLease}
           mls={property.mls}
+          address={property.address}
+          location={location}
         />
-        <h1 className="mt-1 text-[15px] font-medium text-ink">{property.address}</h1>
-        <p className="text-[13px] text-ink-muted">{location || EMPTY}</p>
         {openHouse ? (
           <OpenHouseBanner
             start={openHouse.start}

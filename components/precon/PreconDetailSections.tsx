@@ -23,6 +23,8 @@ import { formatPrice } from "@/lib/utils/format";
 
 const TH = "px-4 py-3 text-left text-caption font-semibold text-ink";
 const TD = "px-4 py-3 text-small text-ink-soft";
+/** Deposit table plan column: header and amounts share it so they line up. */
+const PLAN_CELL = "px-4 py-3 text-right align-middle break-words sm:px-6";
 
 /**
  * "779990" → "$779,990". Text already typed with currency, words, or notes
@@ -75,14 +77,22 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
     >
       {structured ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[24rem] border-collapse">
+          {/* Fixed layout: plan columns share the width equally, and headers
+              and amounts use the same padding so each column lines up. */}
+          <table className="w-full min-w-[24rem] table-fixed border-collapse">
+            <colgroup>
+              <col className="w-[34%]" />
+              {plans.map((plan, index) => (
+                <col key={`${plan.title}-${index}`} />
+              ))}
+            </colgroup>
             <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-5 py-3 text-left text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
                   When
                 </th>
                 {plans.map((plan, index) => (
-                  <th key={`${plan.title}-${index}`} scope="col" className="px-4 py-3 text-right text-small font-semibold text-ink sm:px-6">
+                  <th key={`${plan.title}-${index}`} scope="col" className={cn(PLAN_CELL, "text-small font-semibold text-ink")}>
                     {plan.title}
                   </th>
                 ))}
@@ -97,7 +107,7 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
                   {plans.map((plan, p) => {
                     const value = cell(plan, milestone);
                     return (
-                      <td key={p} className={cn(TD, "text-right tabular-nums", value ? "font-semibold text-ink" : "text-ink-subtle")}>
+                      <td key={p} className={cn(PLAN_CELL, "text-small tabular-nums", value ? "font-semibold text-ink" : "text-ink-subtle")}>
                         {value ?? "—"}
                       </td>
                     );

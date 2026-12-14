@@ -6,8 +6,10 @@ import type { PropertyStatus } from "@/lib/types/domain";
 import { EMPTY, formatLeasePrice, formatPrice } from "@/lib/utils/format";
 
 /**
- * Detail-page sold / list price headline. Never renders close_price when locked.
- * Sign-in CTA lives in SoldDetailGate below the teaser.
+ * Detail-page header row, laid out like the pre-construction page: the
+ * address (the page's h1), area and MLS® number on the left, the price on
+ * the right. Never renders close_price when locked; the sign-in CTA lives in
+ * SoldDetailGate below the teaser.
  */
 export function SoldPropertyLeadPrice({
   status,
@@ -16,6 +18,8 @@ export function SoldPropertyLeadPrice({
   listPrice,
   isLease,
   mls,
+  address,
+  location,
 }: {
   status: PropertyStatus;
   soldLocked?: boolean;
@@ -23,6 +27,8 @@ export function SoldPropertyLeadPrice({
   listPrice: number | null;
   isLease: boolean;
   mls: string;
+  address: string;
+  location: string;
 }) {
   const { locked, closePrice: revealedClose } = useSoldLock({
     soldLocked,
@@ -50,61 +56,48 @@ export function SoldPropertyLeadPrice({
     soldClose !== null && listPrice
       ? ((soldClose - listPrice) / listPrice) * 100
       : null;
+  const priceCaption =
+    status === "sold"
+      ? locked
+        ? "Status"
+        : isLease
+          ? "Leased for"
+          : "Sold for"
+      : isLease
+        ? "Monthly rent"
+        : "Asking price";
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">
-          {headlinePrice}
-          {overAsk !== null && (
+        <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">{address}</h1>
+        <p className="mt-1 text-[14px] text-ink-muted">{location || EMPTY}</p>
+        <p className="mt-1.5 text-[13px] text-ink-muted">
+          MLS® <span className="font-medium text-ink">{mls}</span>
+          <span aria-hidden="true"> · </span>
+          <span className={status === "active" ? "font-medium text-navy" : undefined}>
+            {status === "sold" && locked ? "Sold" : statusLabel(status)}
+          </span>
+        </p>
+      </div>
+      <div className="sm:text-right">
+        <p className="text-[12px] text-ink-muted">{priceCaption}</p>
+        <p className="text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2rem]">{headlinePrice}</p>
+        {overAsk !== null && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-2 sm:justify-end">
+            <span className="text-[14px] text-ink-muted line-through">{priceLabel}</span>
             <span
-              className={`ml-3 inline-flex rounded-full px-3 py-1 align-middle text-[13px] font-semibold ${
+              className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                 overAsk >= 0 ? "bg-red-100 text-red-600" : "bg-green-100 text-green-700"
               }`}
             >
               {overAsk >= 0 ? "+" : ""}
               {overAsk.toFixed(1)}% {overAsk >= 0 ? "over asking" : "below asking"}
             </span>
-          )}
-        </p>
-        {locked && status === "sold" && (
-          <p className="mt-2 text-[13px] text-ink-muted">
-            Sign in to unlock sold price and history
           </p>
         )}
-      </div>
-      <div className="text-left sm:text-right">
-        <p className="text-[12px] text-ink-muted">
-          {status === "sold"
-            ? locked
-              ? "Status"
-              : "Asking price"
-            : status === "active"
-              ? "MLS®"
-              : "Status"}
-        </p>
-        <p
-          className={
-            status === "sold" && !locked
-              ? "text-[18px] font-medium text-ink-muted line-through"
-              : status === "active"
-                ? "text-[18px] font-semibold text-navy"
-                : "text-[18px] font-semibold text-ink-muted"
-          }
-        >
-          {status === "sold"
-            ? locked
-              ? "Sold"
-              : priceLabel
-            : status === "active"
-              ? mls
-              : statusLabel(status)}
-        </p>
-        {status === "active" && (
-          <p className="text-[12px] text-ink-muted">Listed</p>
-        )}
-        {status !== "active" && status !== "sold" && (
-          <p className="text-[12px] text-ink-muted">MLS® {mls}</p>
+        {locked && status === "sold" && (
+          <p className="mt-1 text-[13px] text-ink-muted">Sign in to unlock sold price and history</p>
         )}
       </div>
     </div>
