@@ -208,7 +208,8 @@ class RecentSalesTests(SimpleTestCase):
             return [{**self.RAW, "GarageSpaces": None, "FrontageLengthNumeric": None, "LotSizeDimensions": None}]
 
         with mock.patch.object(views_market, "fetch_property_page", side_effect=fake_fetch):
-            rows = views_market.get_recent_sales("Brampton", 30)
+            # A city outside the synced list, so the list comes from AMPRE.
+            rows = views_market.get_recent_sales("Sudbury", 30)
         self.assertEqual(len(calls), 2)
         self.assertIn("GarageSpaces", calls[0])
         self.assertNotIn("GarageSpaces", calls[1])

@@ -201,11 +201,26 @@ def keyword_terms(value: str) -> list[str]:
     return [term for term in _split_csv(value or "") if len(term) >= MIN_KEYWORD_LENGTH]
 
 
-# Towns that are not a city in the listing data, only communities of one:
-# lower-case name -> (parent city, community name prefix). Used by the
-# /communities list (mls/site_communities.py) and every city filter.
+# Towns TRREB files as communities (CityRegion) of a larger city, while CREA
+# DDF may use the town as the city: TRREB sells "Stoney Creek" homes as city
+# "Hamilton", community "Stoney Creek" (or "Stoney Creek Mountain"), and
+# Beamsville as "Lincoln", "982 - Beamsville". Sold data comes only from
+# TRREB, so without this a town's active listings matched but its sales did
+# not. lower-case name -> (parent city, text its community name contains).
+# Used by every city filter, the /communities list (mls/site_communities.py)
+# and the sold sync (which fetches the parent city).
 TOWNS_WITHIN_CITIES: dict[str, tuple[str, str]] = {
     "bolton": ("Caledon", "Bolton"),
+    "stoney creek": ("Hamilton", "Stoney Creek"),
+    "binbrook": ("Hamilton", "Binbrook"),
+    "mount hope": ("Hamilton", "Mount Hope"),
+    "ancaster": ("Hamilton", "Ancaster"),
+    "dundas": ("Hamilton", "Dundas"),
+    "flamborough": ("Hamilton", "Flamborough"),
+    "waterdown": ("Hamilton", "Waterdown"),
+    "beamsville": ("Lincoln", "Beamsville"),
+    "caledonia": ("Haldimand", "Caledonia"),
+    "paris": ("Brant", "Paris"),
 }
 
 
@@ -219,13 +234,14 @@ def city_match_q(city: str) -> Q:
     city = (city or "").strip()
     town = TOWNS_WITHIN_CITIES.get(city.lower())
     if town:
-        # A town MLS files only as communities of another city: "Bolton" is
-        # Caledon's Bolton East / West / North (CityRegion, or DDF's
+        # The town under its own name (DDF's "Stoney Creek") or as a community
+        # of its parent city (TRREB's Hamilton / "Stoney Creek Mountain", DDF's
         # "Caledon (Bolton West)").
-        parent, prefix = town
-        return (_base_city_q(parent) | Q(city__istartswith=f"{parent} (")) & (
-            Q(city_region__istartswith=prefix) | Q(city__icontains=f"({prefix}")
+        parent, community = town
+        in_parent = (_base_city_q(parent) | Q(city__istartswith=f"{parent} (")) & (
+            Q(city_region__icontains=community) | Q(city__icontains=f"({community}")
         )
+        return in_parent | _base_city_q(city) | Q(city__istartswith=f"{city} (")
     # TRREB also codes cities by district or part of town: "Toronto C01",
     # "Toronto W05", "London East". Those belong to the city too; without them
     # "Toronto" counted barely half its listings. The prefix test can use the

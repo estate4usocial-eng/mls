@@ -426,6 +426,56 @@ class MapAggregationAndFilterTests(TestCase):
         )
         self.assertEqual(sold_page.json()["count"], barrie["sold_count_90d"])
 
+    def test_towns_filed_under_a_parent_city_match_both_spellings(self):
+        from mls.services.query_helpers import city_match_q
+
+        make = Property.objects.create
+        make(listing_key="town-1", city="Stoney Creek", standard_status="Active")
+        make(listing_key="town-2", city="Hamilton", city_region="Stoney Creek Mountain", standard_status="Sold")
+        make(listing_key="town-3", city="Hamilton", city_region="Ancaster", standard_status="Sold")
+        make(listing_key="town-4", city="Lincoln", city_region="982 - Beamsville", standard_status="Sold")
+        make(listing_key="town-5", city="Kingston", standard_status="Sold")
+        make(listing_key="town-6", city="King", city_region="King City", standard_status="Sold")
+        keys = lambda name: set(Property.objects.filter(city_match_q(name)).values_list("listing_key", flat=True))
+        self.assertEqual(keys("Stoney Creek"), {"town-1", "town-2"})
+        self.assertEqual(keys("Beamsville"), {"town-4"})
+        # Hamilton still includes its communities; King is not Kingston.
+        self.assertEqual(keys("Hamilton"), {"town-2", "town-3"})
+        self.assertEqual(keys("King"), {"town-6"})
+
+    def test_recent_sales_for_a_site_community_use_the_sold_search(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        today = timezone.localdate()
+        make = Property.objects.create
+        make(listing_key="rs-1", city="Hamilton", city_region="Stoney Creek", standard_status="Sold", txn_type="sale",
+             list_price=800000, close_price=840000, close_date=today - timedelta(days=5), property_sub_type="Detached",
+             original_entry_timestamp=timezone.now() - timedelta(days=25))
+        make(listing_key="rs-2", city="Stoney Creek", standard_status="Sold", txn_type="sale",
+             list_price=700000, close_price=680000, close_date=today - timedelta(days=40))
+        make(listing_key="rs-3", city="Hamilton", city_region="Dundas", standard_status="Sold", txn_type="sale",
+             list_price=700000, close_price=700000, close_date=today - timedelta(days=3))
+        user = get_user_model().objects.create_user(email="recent@example.com", password="pw-123456789", is_active=True)
+        auth = {"HTTP_AUTHORIZATION": f"Bearer {RefreshToken.for_user(user).access_token}"}
+
+        body = self.client.get("/api/mls/market/recent-sales/", {"city": "Stoney Creek", "days": 14}, **auth).json()
+        self.assertEqual([row["listing_key"] for row in body["results"]], ["rs-1"])
+        self.assertEqual(body["results"][0]["over_under_asking_pct"], 5.0)
+        self.assertEqual(body["summary"]["count"], 1)
+        self.assertEqual(body["summary"]["median_close_price"], 840000.0)
+        self.assertIn(14, body["day_options"])
+
+        body = self.client.get("/api/mls/market/recent-sales/", {"city": "Stoney Creek", "days": 60}, **auth).json()
+        self.assertEqual([row["listing_key"] for row in body["results"]], ["rs-1", "rs-2"])
+        # Same count as the Sold tab for that window.
+        sold_tab = self.client.get(
+            "/api/mls/properties/filter/",
+            {"city": "Stoney Creek", "transaction_type": "sold", "status_group": "sold", "sold_within_days": 60, "limit": 1},
+            **auth,
+        ).json()
+        self.assertEqual(sold_tab["count"], body["count"])
+
     def test_market_communities_lists_every_active_community(self):
         Property.objects.create(listing_key="hood-1", city="Toronto C02", city_region="Annex", standard_status="Active", list_price=1)
         Property.objects.create(listing_key="hood-2", city="Toronto C02", city_region="Annex", standard_status="Active", list_price=1)

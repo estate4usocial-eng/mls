@@ -1549,7 +1549,7 @@ def warm_sold_trends(windows: Iterable[int] = SOLD_TRENDS_WARM_WINDOWS) -> dict[
 # Recently sold (scope #7): closed sales list, AMPRE-backed                    #
 # --------------------------------------------------------------------------- #
 
-RECENT_SALES_DAY_OPTIONS = (7, 30, 90)
+RECENT_SALES_DAY_OPTIONS = (7, 14, 30, 60, 90)
 RECENT_SALES_PAGE_SIZE = 24
 RECENT_SALES_MAX_ROWS = 8000
 RECENT_SALES_CACHE_SECONDS = 60 * 60
@@ -1674,8 +1674,99 @@ def _fetch_recent_sales_raw(filter_expression: str) -> list[dict[str, Any]]:
         )
 
 
+RECENT_SALES_LOCAL_CACHE_SECONDS = 60 * 15
+
+
+def _uses_local_sales(city: str) -> bool:
+    """Cities whose sold history the sold sync keeps in ``Property``.
+
+    The GTA cities and the website's communities: for them the list comes
+    from the listings search, so it agrees with the Communities cards and the
+    Sold tab, and towns TRREB files under another city (Stoney Creek in
+    Hamilton) are found. Any other city still asks AMPRE directly.
+    """
+    from mls.site_communities import SITE_COMMUNITIES
+
+    key = city.strip().lower()
+    return any(key == name.lower() for name in (*GTA_CITIES, *SITE_COMMUNITIES))
+
+
+def _local_recent_sales(city: str, days: int) -> list[dict[str, Any]]:
+    """``get_recent_sales`` rows from the local catalogue (Sold tab search)."""
+    from mls.services.valuation.lot_dims import parse_lot_frontage_from_dimensions
+
+    cache_key = f"recent-sales:local:v1:{hashlib.md5(city.lower().encode()).hexdigest()}:{days}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    qs, _ = _community_search(city, transaction_type="sold", status_group="sold", sold_within_days=days)
+    values = (
+        qs.filter(close_price__gt=0, close_date__isnull=False)
+        .order_by("-close_date", "listing_key")
+        .values(
+            "listing_key", "unparsed_address", "city", "property_sub_type",
+            "bedrooms_total", "bathrooms_total_integer", "garages", "parking_total",
+            "frontage_length_numeric", "lot_size_dimensions", "close_price", "close_date",
+            "list_price", "original_list_price", "original_entry_timestamp",
+        )[:RECENT_SALES_MAX_ROWS]
+    )
+    rows = []
+    for row in values.iterator(chunk_size=2000):
+        close_price = float(row["close_price"])
+        list_price = row["list_price"] or row["original_list_price"]
+        list_price = float(list_price) if list_price else None
+        over_under = None
+        if list_price:
+            ratio = close_price / list_price
+            if RATIO_SANITY_MIN <= ratio <= RATIO_SANITY_MAX:
+                over_under = round((ratio - 1) * 100, 1)
+        entry = row["original_entry_timestamp"]
+        dom = (row["close_date"] - timezone.localtime(entry).date()).days if entry else None
+        garage = row["garages"] if row["garages"] is not None else row["parking_total"]
+        frontage = _to_float(row["frontage_length_numeric"])
+        if not frontage or frontage <= 0:
+            frontage = _to_float(parse_lot_frontage_from_dimensions(row["lot_size_dimensions"]))
+        rows.append({
+            "listing_key": row["listing_key"],
+            "address": row["unparsed_address"] or "",
+            "city": row["city"] or "",
+            "property_sub_type": row["property_sub_type"] or "",
+            "bedrooms": row["bedrooms_total"],
+            "bathrooms": row["bathrooms_total_integer"],
+            "garage_spaces": max(0, int(garage)) if garage is not None else None,
+            "lot_frontage": frontage if frontage and frontage > 0 else None,
+            "close_price": close_price,
+            "list_price": list_price,
+            "close_date": row["close_date"].isoformat(),
+            "days_on_market": dom if dom is not None and dom >= 0 else None,
+            "over_under_asking_pct": over_under,
+        })
+    cache.set(cache_key, rows, RECENT_SALES_LOCAL_CACHE_SECONDS)
+    return rows
+
+
+def recent_sales_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Headline figures for a recent-sales list (after its filters)."""
+    prices = [float(row["close_price"]) for row in rows if row.get("close_price")]
+    deltas = [float(row["over_under_asking_pct"]) for row in rows if row.get("over_under_asking_pct") is not None]
+    doms = [float(row["days_on_market"]) for row in rows if row.get("days_on_market") is not None]
+    return {
+        "count": len(rows),
+        "median_close_price": _median(prices),
+        "avg_over_under_asking_pct": round(sum(deltas) / len(deltas), 1) if deltas else None,
+        "over_asking_share": round(100 * sum(1 for d in deltas if d > 0) / len(deltas)) if deltas else None,
+        "median_days_on_market": _median(doms),
+    }
+
+
 def get_recent_sales(city: str, days: int) -> list[dict[str, Any]]:
-    """Closed residential sales in ``city`` over ``days``, newest first. Cached 1h."""
+    """Closed residential sales in ``city`` over ``days``, newest first.
+
+    Local catalogue for the cities the sold sync covers (cached 15 min),
+    AMPRE for any other city (cached 1h).
+    """
+    if _uses_local_sales(city):
+        return _local_recent_sales(city, days)
     # v2 includes garage_spaces / lot_frontage for sell-page filters.
     cache_key = f"recent-sales:v2:{hashlib.md5(city.lower().encode()).hexdigest()}:{days}"
     cached = cache.get(cache_key)
@@ -1854,6 +1945,8 @@ class RecentSalesAPIView(APIView):
                 "garages_min": garages_min,
                 "garages_max": garages_max,
                 "lot_width_min": lot_width_min,
+                "day_options": list(RECENT_SALES_DAY_OPTIONS),
+                "summary": recent_sales_summary(rows),
                 "results": rows[start:start + RECENT_SALES_PAGE_SIZE],
             }
         )

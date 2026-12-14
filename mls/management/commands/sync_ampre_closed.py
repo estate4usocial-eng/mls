@@ -40,13 +40,16 @@ def sync_cities() -> list[str]:
 
     The Communities page links each card to that city's Sold tab, which reads
     this table, so every listed community needs its sold history here.
-    Towns filed under another city (Bolton, in Caledon) come with that city.
+    TRREB files some towns under a larger city (Bolton in Caledon, Beamsville
+    in Lincoln), so those fetch the parent city instead.
     """
     seen: set[str] = set()
     cities: list[str] = []
-    for city in (*GTA_CITIES, *SITE_COMMUNITIES):
+    for name in (*GTA_CITIES, *SITE_COMMUNITIES):
+        town = TOWNS_WITHIN_CITIES.get(name.lower())
+        city = town[0] if town else name
         key = city.lower()
-        if key in seen or key in TOWNS_WITHIN_CITIES:
+        if key in seen:
             continue
         seen.add(key)
         cities.append(city)
