@@ -14,6 +14,7 @@ from .views_ai import AIAssistAPIView, AISearchParseAPIView
 from .views_activity import PreconActivityAPIView, StudioActivityAPIView
 from .views_user_activity import (
     StudioUserDirectoryAPIView,
+    StudioUserExportAPIView,
     StudioUserProfileAPIView,
     StudioUserTimelineAPIView,
 )
@@ -128,6 +129,7 @@ urlpatterns = [
     path('activity/precon/', PreconActivityAPIView.as_view(), name='precon-activity'),
     path('studio/activity/', StudioActivityAPIView.as_view(), name='studio-activity'),
     path('studio/users/', StudioUserDirectoryAPIView.as_view(), name='studio-users'),
+    path('studio/users/export/', StudioUserExportAPIView.as_view(), name='studio-users-export'),
     path('studio/users/<int:pk>/', StudioUserProfileAPIView.as_view(), name='studio-user-profile'),
     path('studio/users/<int:pk>/timeline/', StudioUserTimelineAPIView.as_view(), name='studio-user-timeline'),
     path('studio/featured/', StudioFeaturedAPIView.as_view(), name='studio-featured'),

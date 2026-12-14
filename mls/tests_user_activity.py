@@ -146,3 +146,48 @@ class UserAgentTests(TestCase):
         self.assertEqual(describe_user_agent(IPHONE), {"browser": "Safari", "os": "iPhone", "device": "Mobile"})
         self.assertEqual(describe_user_agent(WIN_CHROME), {"browser": "Chrome", "os": "Windows", "device": "Desktop"})
         self.assertEqual(describe_user_agent("")["device"], "Unknown")
+
+
+class UserExportTests(TestCase):
+    """CSV export of the directory, on the same data as UserTrackingTests."""
+
+    setUpTestData = UserTrackingTests.__dict__["setUpTestData"]
+    setUp = UserTrackingTests.setUp
+
+    @staticmethod
+    def _rows(res):
+        import csv
+        import io
+
+        text = b"".join(res.streaming_content).decode("utf-8")
+        assert text.startswith("\ufeff"), "export must start with a BOM for Excel"
+        return list(csv.reader(io.StringIO(text[1:])))
+
+    def test_non_staff_cannot_export(self):
+        client = APIClient()
+        client.force_authenticate(self.buyer)
+        self.assertEqual(client.get("/api/mls/studio/users/export/").status_code, 403)
+
+    def test_exports_every_user_with_activity_columns(self):
+        res = self.client.get("/api/mls/studio/users/export/", {"sort": "views"})
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("attachment;", res["Content-Disposition"])
+        self.assertTrue(res["Content-Type"].startswith("text/csv"))
+        rows = self._rows(res)
+        header, body = rows[0], rows[1:]
+        self.assertEqual(header[0], "User ID")
+        self.assertEqual(len(body), User.objects.count())
+        buyer = dict(zip(header, body[0]))
+        self.assertEqual(buyer["Email"], "buyer@example.com")
+        self.assertEqual(buyer["Listing views (30 days)"], "30")
+        self.assertEqual(buyer["Inquiries"], "1")
+
+    def test_export_respects_search(self):
+        rows = self._rows(self.client.get("/api/mls/studio/users/export/", {"q": "idle"}))
+        self.assertEqual([r[4] for r in rows[1:]], ["idle@example.com"])
+
+    def test_formula_cells_are_neutralised(self):
+        User.objects.create_user(email="evil@example.com", password="x", first_name="=HYPERLINK(1)")
+        rows = self._rows(self.client.get("/api/mls/studio/users/export/", {"q": "evil"}))
+        header = rows[0]
+        self.assertEqual(dict(zip(header, rows[1]))["First name"], "'=HYPERLINK(1)")

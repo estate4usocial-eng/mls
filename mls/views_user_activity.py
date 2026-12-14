@@ -12,12 +12,15 @@ favourites, saved searches, alerts, inquiries, submissions).
 
 from __future__ import annotations
 
+import csv
+import logging
 import re
 from collections import Counter
 from datetime import datetime, timedelta
 from statistics import median
 
 from django.contrib.auth import get_user_model
+from django.http import StreamingHttpResponse
 from django.db.models import Count, IntegerField, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
@@ -47,6 +50,7 @@ except Exception:  # pragma: no cover - homepage app is part of this project
     NewsletterSubscriber = None
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 TIMELINE_KINDS = {
     "listing_view", "favorite", "saved_search", "search", "ai_search", "ai_assist",
@@ -148,6 +152,98 @@ def _count_all(model):
 # --------------------------------------------------------------------------
 
 
+def _directory_queryset(params, now):
+    """Users matching the Studio directory's ``q`` / ``segment`` / ``sort``.
+
+    Shared by the paged list and the CSV export, so an export always holds
+    exactly the rows the list shows. Returns ``(queryset, active7, active30)``.
+    """
+    since30 = now - timedelta(days=30)
+    since7 = now - timedelta(days=7)
+
+    qs = User.objects.all()
+    query = (params.get("q") or "").strip()[:120]
+    if query:
+        filters = (
+            Q(email__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(phone__icontains=query)
+        )
+        if query.isdigit():
+            filters |= Q(pk=int(query))
+        qs = qs.filter(filters)
+
+    qs = qs.annotate(
+        last_view_at=_latest(ListingViewEvent),
+        last_search_at=_latest(SearchEvent),
+        last_precon_at=_latest(PreconActivityEvent),
+        last_assist_at=_latest(AIAssistLog),
+        last_favorite_at=_latest(UserFavorite),
+        last_inquiry_at=_latest(PropertyInquiry),
+        views_30d=_count_since(ListingViewEvent, since30),
+        searches_30d=_count_since(SearchEvent, since30),
+        favorites_total=_count_all(UserFavorite),
+        saved_searches_total=_count_all(SavedSearch),
+        inquiries_total=_count_all(PropertyInquiry),
+    )
+
+    # Users who did anything in a window, for segments and the summary.
+    def active_ids(since):
+        ids = set()
+        for model in (ListingViewEvent, SearchEvent, PreconActivityEvent, AIAssistLog, UserFavorite, PropertyInquiry):
+            ids.update(
+                model.objects.filter(created_at__gte=since, user__isnull=False)
+                .values_list("user_id", flat=True)
+                .distinct()
+            )
+        return ids
+
+    active7 = active_ids(since7)
+    active30 = active_ids(since30)
+
+    segment = params.get("segment") or ""
+    if segment == "active7":
+        qs = qs.filter(pk__in=active7)
+    elif segment == "new7":
+        qs = qs.filter(date_joined__gte=since7)
+    elif segment == "leads":
+        qs = qs.filter(inquiries_total__gt=0)
+    elif segment == "dormant":
+        qs = qs.exclude(pk__in=active30)
+
+    sort = params.get("sort") or "recent"
+    if sort == "joined":
+        qs = qs.order_by("-date_joined", "-pk")
+    elif sort == "views":
+        qs = qs.order_by("-views_30d", "-date_joined")
+    elif sort == "login":
+        qs = qs.order_by(models_nulls_last("last_login"), "-date_joined")
+    else:  # "recent": most recently viewed a listing, then newest accounts
+        qs = qs.order_by(models_nulls_last("last_view_at"), "-date_joined")
+    return qs, active7, active30
+
+
+def _activity_row(user) -> dict:
+    """The directory's per-user engagement columns (needs the annotations above)."""
+    seen = [
+        value
+        for value in (
+            user.last_view_at, user.last_search_at, user.last_precon_at,
+            user.last_assist_at, user.last_favorite_at, user.last_inquiry_at,
+        )
+        if value
+    ]
+    return {
+        "last_active_at": _iso(max(seen)) if seen else None,
+        "views_30d": user.views_30d,
+        "searches_30d": user.searches_30d,
+        "favorites_total": user.favorites_total,
+        "saved_searches_total": user.saved_searches_total,
+        "inquiries_total": user.inquiries_total,
+    }
+
+
 class StudioUserDirectoryAPIView(APIView):
     """GET /api/mls/studio/users/?q=&sort=active|recent|joined|views&segment=&page=
 
@@ -159,95 +255,13 @@ class StudioUserDirectoryAPIView(APIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
-        params = request.query_params
         now = timezone.now()
-        since30 = now - timedelta(days=30)
         since7 = now - timedelta(days=7)
-
-        qs = User.objects.all()
-        query = (params.get("q") or "").strip()[:120]
-        if query:
-            filters = (
-                Q(email__icontains=query)
-                | Q(first_name__icontains=query)
-                | Q(last_name__icontains=query)
-                | Q(phone__icontains=query)
-            )
-            if query.isdigit():
-                filters |= Q(pk=int(query))
-            qs = qs.filter(filters)
-
-        qs = qs.annotate(
-            last_view_at=_latest(ListingViewEvent),
-            last_search_at=_latest(SearchEvent),
-            last_precon_at=_latest(PreconActivityEvent),
-            last_assist_at=_latest(AIAssistLog),
-            last_favorite_at=_latest(UserFavorite),
-            last_inquiry_at=_latest(PropertyInquiry),
-            views_30d=_count_since(ListingViewEvent, since30),
-            searches_30d=_count_since(SearchEvent, since30),
-            favorites_total=_count_all(UserFavorite),
-            saved_searches_total=_count_all(SavedSearch),
-            inquiries_total=_count_all(PropertyInquiry),
-        )
-
-        # Users who did anything in a window, for segments and the summary.
-        def active_ids(since):
-            ids = set()
-            for model in (ListingViewEvent, SearchEvent, PreconActivityEvent, AIAssistLog, UserFavorite, PropertyInquiry):
-                ids.update(
-                    model.objects.filter(created_at__gte=since, user__isnull=False)
-                    .values_list("user_id", flat=True)
-                    .distinct()
-                )
-            return ids
-
-        active7 = active_ids(since7)
-        active30 = active_ids(since30)
-
-        segment = params.get("segment") or ""
-        if segment == "active7":
-            qs = qs.filter(pk__in=active7)
-        elif segment == "new7":
-            qs = qs.filter(date_joined__gte=since7)
-        elif segment == "leads":
-            qs = qs.filter(inquiries_total__gt=0)
-        elif segment == "dormant":
-            qs = qs.exclude(pk__in=active30)
-
-        sort = params.get("sort") or "recent"
-        if sort == "joined":
-            qs = qs.order_by("-date_joined", "-pk")
-        elif sort == "views":
-            qs = qs.order_by("-views_30d", "-date_joined")
-        elif sort == "login":
-            qs = qs.order_by(models_nulls_last("last_login"), "-date_joined")
-        else:  # "recent": most recently viewed a listing, then newest accounts
-            qs = qs.order_by(models_nulls_last("last_view_at"), "-date_joined")
+        qs, active7, active30 = _directory_queryset(request.query_params, now)
 
         paginator = UserDirectoryPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
-        rows = []
-        for user in page:
-            seen = [
-                value
-                for value in (
-                    user.last_view_at, user.last_search_at, user.last_precon_at,
-                    user.last_assist_at, user.last_favorite_at, user.last_inquiry_at,
-                )
-                if value
-            ]
-            rows.append(
-                {
-                    **_account(user),
-                    "last_active_at": _iso(max(seen)) if seen else None,
-                    "views_30d": user.views_30d,
-                    "searches_30d": user.searches_30d,
-                    "favorites_total": user.favorites_total,
-                    "saved_searches_total": user.saved_searches_total,
-                    "inquiries_total": user.inquiries_total,
-                }
-            )
+        rows = [{**_account(user), **_activity_row(user)} for user in page]
         response = paginator.get_paginated_response(rows)
         response.data["summary"] = {
             "total": User.objects.count(),
@@ -256,6 +270,92 @@ class StudioUserDirectoryAPIView(APIView):
             "active_30d": len(active30),
             "with_leads": PropertyInquiry.objects.filter(user__isnull=False).values("user").distinct().count(),
         }
+        return response
+
+
+# Column title -> value for one exported user. Order here is column order.
+EXPORT_COLUMNS = (
+    ("User ID", lambda u, a: u.pk),
+    ("Name", lambda u, a: u.full_name),
+    ("First name", lambda u, a: u.first_name),
+    ("Last name", lambda u, a: u.last_name),
+    ("Email", lambda u, a: u.email),
+    ("Phone", lambda u, a: u.phone or ""),
+    ("Phone verified", lambda u, a: _yes(u.phone_verified)),
+    ("Email verified", lambda u, a: _yes(u.is_active or u.deletion_scheduled_at)),
+    ("Sign-in methods", lambda u, a: ", ".join(p.capitalize() for p in _providers(u))),
+    ("Staff", lambda u, a: _yes(u.is_staff)),
+    ("In CRM", lambda u, a: _yes(u.ghl_contact_id)),
+    ("Joined", lambda u, a: _local(u.date_joined)),
+    ("Last sign-in", lambda u, a: _local(u.last_login)),
+    ("Last active", lambda u, a: _local(parse_datetime(a["last_active_at"])) if a["last_active_at"] else ""),
+    ("Listing views (30 days)", lambda u, a: a["views_30d"]),
+    ("Searches (30 days)", lambda u, a: a["searches_30d"]),
+    ("Saved homes", lambda u, a: a["favorites_total"]),
+    ("Saved searches", lambda u, a: a["saved_searches_total"]),
+    ("Inquiries", lambda u, a: a["inquiries_total"]),
+    ("Account deleted on", lambda u, a: _local(u.deletion_scheduled_at)),
+)
+
+
+def _yes(value) -> str:
+    return "Yes" if value else "No"
+
+
+def _local(value) -> str:
+    """Toronto time, the way the team reads it, e.g. 2026-12-15 09:30."""
+    return timezone.localtime(value).strftime("%Y-%m-%d %H:%M") if value else ""
+
+
+def _csv_safe(value):
+    """Stop a spreadsheet from running a cell as a formula (CSV injection).
+
+    Names, emails and phones are typed by users; one starting with =, +, - or
+    @ would otherwise be evaluated when the file is opened in Excel or Sheets.
+    """
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+class _Echo:
+    """csv.writer target that hands each row back instead of buffering it."""
+
+    def write(self, value):
+        return value
+
+
+class StudioUserExportAPIView(APIView):
+    """GET /api/mls/studio/users/export/?q=&segment=&sort=
+
+    The user directory as a CSV download, with the same filters as the list
+    and every page, not just the one on screen. Staff only; each export is
+    logged with who ran it, since the file holds contact details.
+    """
+
+    permission_classes = [IsStaffUser]
+
+    def get(self, request):
+        now = timezone.now()
+        qs, _active7, _active30 = _directory_queryset(request.query_params, now)
+        logger.info(
+            "Studio user export by user id=%s (q=%r segment=%r)",
+            request.user.pk, request.query_params.get("q", ""), request.query_params.get("segment", ""),
+        )
+
+        writer = csv.writer(_Echo())
+
+        def rows():
+            # BOM first so Excel opens accented names as UTF-8.
+            yield "\ufeff" + writer.writerow([title for title, _ in EXPORT_COLUMNS])
+            for user in qs.iterator(chunk_size=500):
+                activity = _activity_row(user)
+                yield writer.writerow([_csv_safe(get(user, activity)) for _, get in EXPORT_COLUMNS])
+
+        filename = f"homeatlas-users-{timezone.localtime(now):%Y-%m-%d}.csv"
+        response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Cache-Control"] = "private, no-store"
         return response
 
 
