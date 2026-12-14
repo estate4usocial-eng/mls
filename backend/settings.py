@@ -263,6 +263,19 @@ if os.environ.get("AMPRE_CLOSED_BEAT_ENABLED", "0") == "1":
         },
     }
 
+# Self-service account deletion (accounts/deletion.py): erase accounts whose
+# 30-day grace period has passed. On by default, unlike the jobs above: it only
+# touches users who asked to be deleted, and leaving them is the risk. Without
+# beat, run `manage.py purge_deleted_accounts` daily from cron.
+if os.environ.get("ACCOUNT_PURGE_BEAT_ENABLED", "1") == "1":
+    CELERY_BEAT_SCHEDULE = {
+        **globals().get("CELERY_BEAT_SCHEDULE", {}),
+        "purge-deleted-accounts": {
+            "task": "accounts.tasks.purge_deleted_accounts",
+            "schedule": crontab(hour=3, minute=30),
+        },
+    }
+
 CACHE_URL = os.environ.get("CACHE_URL", os.environ.get("REDIS_URL", "")).strip()
 if CACHE_URL:
     CACHES = {

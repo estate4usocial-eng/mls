@@ -39,7 +39,9 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
     ChangePasswordSerializer,
+    DeleteAccountSerializer,
 )
+from .deletion import can_self_delete, restore_if_pending, schedule_deletion
 from .services import create_ghl_contact, update_ghl_contact
 from .tasks import _send_now as _send_verification_email
 from .tasks import _send_password_reset_now
@@ -160,10 +162,23 @@ class LoginView(APIView):
             password=serializer.validated_data['password'],
         )
         if not user:
+            # A closed account inside its grace period: the right password
+            # signs in and cancels the deletion.
+            pending = User.objects.filter(
+                email=serializer.validated_data['email'].lower(),
+                deletion_scheduled_at__isnull=False,
+            ).first()
+            if pending and pending.check_password(serializer.validated_data['password']):
+                restore_if_pending(pending)
+                return _issue_token_and_respond(
+                    pending,
+                    extra={'detail': 'Welcome back. Your account has been restored.', 'account_restored': True},
+                )
             # Distinguish "wrong password" from "not verified" for UX.
             unverified = User.objects.filter(
                 email=serializer.validated_data['email'].lower(),
                 is_active=False,
+                deletion_scheduled_at__isnull=True,
             ).first()
             if unverified:
                 return Response(
@@ -221,7 +236,8 @@ class VerifyEmailView(APIView):
 
         user = token_obj.user
         user.is_active = True
-        user.save(update_fields=['is_active'])
+        user.deletion_scheduled_at = None
+        user.save(update_fields=['is_active', 'deletion_scheduled_at'])
         token_obj.delete()
 
         logger.info("Email verified for user %s (id=%s)", user.email, user.pk)
@@ -252,7 +268,8 @@ class VerifyEmailView(APIView):
         user.email = new_email
         # Opening the link proves the mailbox, as at sign-up.
         user.is_active = True
-        user.save(update_fields=['email', 'is_active'])
+        user.deletion_scheduled_at = None
+        user.save(update_fields=['email', 'is_active', 'deletion_scheduled_at'])
         change.delete()
         # Fresh instance: the one loaded with the request still caches it.
         user = User.objects.get(pk=user.pk)
@@ -297,7 +314,8 @@ class ResendVerificationView(APIView):
             )
 
         try:
-            user = User.objects.get(email=email, is_active=False)
+            # A closed account is not "unverified": it is restored by signing in.
+            user = User.objects.get(email=email, is_active=False, deletion_scheduled_at__isnull=True)
         except User.DoesNotExist:
             # No unverified user — return 200 silently.
             return Response(
@@ -440,10 +458,12 @@ class GoogleAuthView(APIView):
             user.avatar_url = avatar_url
             user.save(update_fields=['avatar_url'])
 
+        restored = restore_if_pending(user)
         tokens = get_tokens_for_user(user)
         return Response({
             'user': UserProfileSerializer(user).data,
             'is_new_user': is_new,
+            'account_restored': restored,
             **tokens,
         })
 
@@ -601,11 +621,13 @@ class FacebookAuthView(APIView):
                     user.ghl_contact_id = contact_id
                     user.save(update_fields=["ghl_contact_id"])
 
+        restored = restore_if_pending(user)
         tokens = get_tokens_for_user(user)
         return Response(
             {
                 "user": UserProfileSerializer(user).data,
                 "is_new_user": is_new,
+                "account_restored": restored,
                 **tokens,
             }
         )
@@ -869,8 +891,10 @@ class PasswordResetConfirmView(APIView):
         user.set_password(serializer.validated_data["password"])
         # Resetting the password proves control of the mailbox, so an account
         # still held inactive by email verification becomes usable here.
+        # It also cancels a pending deletion: the user is coming back.
         user.is_active = True
-        user.save(update_fields=["password", "is_active"])
+        user.deletion_scheduled_at = None
+        user.save(update_fields=["password", "is_active", "deletion_scheduled_at"])
 
         token_obj.used_at = timezone.now()
         token_obj.save(update_fields=["used_at"])
@@ -921,3 +945,47 @@ class ChangePasswordView(APIView):
         PasswordResetToken.objects.filter(user=user, used_at__isnull=True).delete()
         logger.info("Password changed for user id=%s", user.pk)
         return Response({"detail": "Your password has been changed."})
+
+
+# ---------------------------------------------------------------------------
+# Delete account (signed in)
+# ---------------------------------------------------------------------------
+
+@extend_schema(
+    tags=["Authentication"],
+    summary="Delete the signed-in account",
+    request=DeleteAccountSerializer,
+    responses={
+        200: OpenApiResponse(description="Account closed; it is erased after the grace period unless the user signs in again."),
+        400: OpenApiResponse(description="The confirmation does not match the account email."),
+        401: OpenApiResponse(description="Authentication is required."),
+        403: OpenApiResponse(description="Team accounts are removed by an admin."),
+    },
+)
+class DeleteAccountView(APIView):
+    """
+    POST /api/auth/account/delete/   Body: {"confirm": "<the account email>"}
+
+    Typing the email confirms it, rather than a password, so Google and
+    Facebook accounts (which may have none) can delete themselves too. The
+    account is closed at once and erased 30 days later; see accounts/deletion.py.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if not can_self_delete(user):
+            return Response(
+                {'detail': 'Team accounts cannot be deleted here. Ask an admin to remove yours.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = DeleteAccountSerializer(data=request.data, context={"user": user})
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        erase_on = schedule_deletion(user)
+        return Response({
+            'detail': 'Your account has been closed. Sign in before it is erased to restore it.',
+            'deletion_scheduled_at': user.deletion_scheduled_at,
+            'purge_after': erase_on,
+        })

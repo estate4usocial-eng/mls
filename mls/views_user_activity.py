@@ -101,8 +101,10 @@ def _account(user) -> dict:
         "name": user.full_name or user.email,
         "phone": user.phone or None,
         "phone_verified": bool(getattr(user, "phone_verified", False)),
-        # is_active stays False until the email address is verified.
-        "email_verified": bool(user.is_active),
+        # is_active stays False until the email address is verified, and is
+        # also False while a deleted account waits out its grace period.
+        "email_verified": bool(user.is_active or user.deletion_scheduled_at),
+        "deletion_scheduled_at": _iso(user.deletion_scheduled_at),
         "is_staff": bool(user.is_staff),
         "avatar_url": getattr(user, "avatar_url", None) or None,
         "providers": _providers(user),

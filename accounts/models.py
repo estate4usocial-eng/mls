@@ -24,6 +24,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         help_text="May create, edit and publish blog posts in the Studio.",
     )
     date_joined = models.DateTimeField(auto_now_add=True)
+    # Set when the user deletes their account. The account is switched off at
+    # once (is_active=False) and erased by purge_deleted_accounts once the
+    # grace period in accounts/deletion.py has passed; signing in before then
+    # clears it and restores the account. Separate from is_active, which on
+    # its own also means "email not verified yet".
+    deletion_scheduled_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name']

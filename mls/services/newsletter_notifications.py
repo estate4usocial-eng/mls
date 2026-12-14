@@ -412,6 +412,8 @@ def send_daily_listing_newsletters(
 
     prefs_qs = (
         UserAlertPreference.objects.filter(email_enabled=True)
+        # A closed account gets nothing more, even inside its grace period.
+        .filter(user__deletion_scheduled_at__isnull=True)
         .filter(
             Q(email_recommend=True)
             | Q(email_watched_property=True)

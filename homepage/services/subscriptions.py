@@ -161,7 +161,9 @@ def send_nearby_alerts(now=None) -> dict[str, int]:
 
     now = now or timezone.now()
     sent = skipped = failed = 0
-    for alert in NearbyAlert.objects.filter(is_active=True).iterator():
+    # Skip alerts of closed accounts (anonymous alerts have no user and still run).
+    alerts = NearbyAlert.objects.filter(is_active=True, user__deletion_scheduled_at__isnull=True)
+    for alert in alerts.iterator():
         since = alert.last_notified_at or (now - FIRST_RUN_LOOKBACK)
         listings = listings_near(
             float(alert.latitude), float(alert.longitude), float(alert.radius_km),

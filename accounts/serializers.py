@@ -30,7 +30,13 @@ class RegisterSerializer(serializers.Serializer):
     push_watched_property = serializers.BooleanField(required=False, default=True)
 
     def validate_email(self, value):
-        if User.objects.filter(email=value.lower()).exists():
+        existing = User.objects.filter(email=value.lower()).first()
+        if existing is not None:
+            if existing.deletion_scheduled_at is not None:
+                raise serializers.ValidationError(
+                    'This email belongs to an account that is being deleted. '
+                    'Sign in to restore it instead.'
+                )
             raise serializers.ValidationError('A user with this email already exists.')
         return value.lower()
 
@@ -211,3 +217,15 @@ class ChangePasswordSerializer(serializers.Serializer):
             messages = getattr(exc, "messages", None) or [str(exc)]
             raise serializers.ValidationError({"new_password": list(messages)})
         return attrs
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    """The user types their account email to confirm deleting it."""
+
+    confirm = serializers.CharField()
+
+    def validate_confirm(self, value):
+        user = self.context["user"]
+        if value.strip().lower() != (user.email or "").lower():
+            raise serializers.ValidationError("Type your account email exactly to confirm.")
+        return value

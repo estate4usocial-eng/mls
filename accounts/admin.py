@@ -46,7 +46,7 @@ class UserAdmin(DjangoUserAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
 
-    list_display = ("email", "first_name", "last_name", "is_active", "is_staff", "is_superuser", "can_author", "date_joined")
+    list_display = ("email", "first_name", "last_name", "is_active", "is_staff", "is_superuser", "can_author", "date_joined", "deletion_scheduled_at")
     list_filter = ("is_active", "is_staff", "is_superuser", "can_author", "phone_verified")
     search_fields = ("email", "first_name", "last_name", "phone")
     ordering = ("-date_joined",)
@@ -57,7 +57,7 @@ class UserAdmin(DjangoUserAdmin):
         ("Personal info", {"fields": ("first_name", "last_name", "phone", "avatar_url")}),
         ("Identity providers", {"fields": ("google_id", "facebook_id", "ghl_contact_id", "phone_verified")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "can_author", "groups", "user_permissions")}),
-        ("Important dates", {"fields": ("last_login", "date_joined")}),
+        ("Important dates", {"fields": ("last_login", "date_joined", "deletion_scheduled_at")}),
     )
     add_fieldsets = (
         (None, {

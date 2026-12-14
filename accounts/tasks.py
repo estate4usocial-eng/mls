@@ -148,3 +148,18 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
     except Exception as exc:
         logger.error("send_password_reset failed for user %s: %s", user_id, exc)
         return {"sent": False, "reason": str(exc)}
+
+
+try:
+    from celery import shared_task
+except ImportError:  # pragma: no cover - celery is in requirements
+    shared_task = None
+
+if shared_task is not None:
+
+    @shared_task
+    def purge_deleted_accounts() -> dict:
+        """Daily: erase accounts whose 30-day deletion grace period has passed."""
+        from .deletion import purge_due_accounts
+
+        return purge_due_accounts()
