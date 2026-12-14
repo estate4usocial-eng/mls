@@ -24,7 +24,7 @@ export default function CommunitiesPage() {
           <Eyebrow>Where to live</Eyebrow>
           <h1 className="mt-3 text-h1 text-ink">Communities</h1>
           <p className="mt-2 max-w-2xl text-small text-ink-muted">
-            86 communities across the GTA and beyond: inventory, asking prices and the last 90 days of sales.
+            86 communities across the GTA and beyond: homes for sale and for rent, asking prices and the last 90 days of sales.
           </p>
         </div>
       </header>
