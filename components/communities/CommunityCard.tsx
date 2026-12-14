@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { Lock } from "lucide-react";
 import { LinkButton } from "@/components/ui/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { Skeleton } from "@/components/ui/States";
 import { communities as sampleCommunities } from "@/lib/home/sampleData";
+import { COMMUNITY_SOLD_DAYS } from "@/lib/api/market";
 import type { CityCatalogStat } from "@/lib/types/domain";
-import { EMPTY, formatNumber, formatPriceCompact } from "@/lib/utils/format";
+import { EMPTY, formatNumber, formatPrice, formatPriceCompact } from "@/lib/utils/format";
 import { buildListingHref } from "@/lib/utils/searchParams";
 
 const SAMPLE_IMAGE_BY_CITY = new Map(
@@ -37,8 +39,8 @@ export function PhotoCredit({ credit }: { credit: string }) {
 }
 
 /**
- * Where the 90-day sold summary stands. It loads after the active stats (a
- * slower AMPRE query), so the card shows a shimmer instead of a misleading dash.
+ * Where the 90-day sold summary stands: loading (shimmer), ready, locked for
+ * anonymous visitors, or failed.
  */
 export type SoldState = "loading" | "ready" | "locked" | "failed";
 
@@ -72,7 +74,11 @@ export function CommunityCard({
   const soldPrice = stats?.avgSoldPrice90d ?? stats?.medianSoldPrice90d ?? null;
   const soldPriceLabel = stats?.avgSoldPrice90d != null ? "Avg. sold price" : "Median sold price";
   const listingsHref = buildListingHref({ city });
-  const soldHref = buildListingHref({ city, transaction: "sold" });
+  const rentHref = buildListingHref({ city, transaction: "rent" });
+  const rentCount = stats?.rentCount ?? null;
+  const avgRent = stats?.avgRent ?? null;
+  // Same 90-day window as the card's sold figures, so the page agrees.
+  const soldHref = buildListingHref({ city, transaction: "sold", soldWithinDays: COMMUNITY_SOLD_DAYS });
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover">
@@ -99,12 +105,27 @@ export function CommunityCard({
         <dl className="grid grid-cols-2 gap-3">
           <StatTile
             value={stats ? formatNumber(stats.activeCount) : EMPTY}
-            label="Active Listings"
+            label="For Sale"
           />
           <StatTile value={price ? formatPriceCompact(price) : EMPTY} label={priceLabel} />
         </dl>
 
         <dl className="mt-5 min-h-13 space-y-2 border-t border-line pt-4 text-small" aria-busy={soldState === "loading"}>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-ink-muted">For rent</dt>
+            <dd className="font-medium text-ink">
+              {rentCount !== null ? (
+                <Link href={rentHref} className="text-navy underline-offset-2 hover:underline">
+                  {formatNumber(rentCount)} {rentCount === 1 ? "home" : "homes"}
+                  {avgRent ? (
+                    <span className="font-normal text-ink-muted"> · {formatPrice(avgRent)}/mo avg</span>
+                  ) : null}
+                </Link>
+              ) : (
+                EMPTY
+              )}
+            </dd>
+          </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-ink-muted">Sold last 90 days</dt>
             <dd className="font-medium text-ink">

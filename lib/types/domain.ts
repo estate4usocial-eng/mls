@@ -546,6 +546,10 @@ export interface CityCatalogStat {
   soldCount90d: number | null;
   avgSoldPrice90d: number | null;
   medianSoldPrice90d: number | null;
+  /** Active rentals (the "For rent" tab); only the Communities report sends it. */
+  rentCount?: number | null;
+  /** Average monthly rent of those rentals. */
+  avgRent?: number | null;
 }
 
 /** `stats/platform/` — the only sourced figures we may quote (API_GAPS G13). */

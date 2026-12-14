@@ -458,32 +458,67 @@ export async function getAllCityStats(options: RequestOptions = {}): Promise<Cit
     .filter((row) => row.city && row.activeCount > 0);
 }
 
+/** Days the communities' sold figures cover; the cards' Sold Data links use it too. */
+export const COMMUNITY_SOLD_DAYS = 90;
+
+export interface SiteCommunityReport {
+  rows: CityCatalogStat[];
+  /** Sold figures need a signed-in viewer, like the Sold tab. */
+  soldLocked: boolean;
+}
+
 /**
- * Active stats for the client's 86 communities (`SITE_COMMUNITIES`), in the
- * client's order. Names with no active listings come back with a zero count;
- * the Communities page sorts them itself.
+ * Figures for the client's 86 communities (`SITE_COMMUNITIES`), in the
+ * client's order, zero counts included. The backend counts them with the
+ * listings search itself: active = the city's "For sale" tab, sold = its
+ * "Sold" tab over the last `COMMUNITY_SOLD_DAYS` days, so each card matches
+ * the page its links open. Called from the browser so the viewer's sign-in
+ * decides whether sold figures come back.
  */
-export async function getSiteCommunityStats(options: RequestOptions = {}): Promise<CityCatalogStat[]> {
+export async function getSiteCommunityReport(
+  options: RequestOptions = {},
+): Promise<SiteCommunityReport> {
   const data = await apiFetch<{
+    sold_locked?: boolean;
     results?: Array<{
       city?: string;
       active_count?: number;
       median_list_price?: number | null;
       mean_list_price?: number | null;
+      rent_count?: number | null;
+      avg_rent?: number | null;
+      sold_count_90d?: number | null;
+      avg_sold_price_90d?: number | null;
+      median_sold_price_90d?: number | null;
     }>;
-  }>(`${MLS}/catalog-stats/bulk/`, { revalidate: 900, ...options, params: { scope: "communities" } });
+  }>(`${MLS}/catalog-stats/bulk/`, {
+    ...options,
+    params: { scope: "communities" },
+  });
 
-  return (data.results ?? [])
-    .map((row) => ({
-      city: row.city ?? "",
-      activeCount: row.active_count ?? 0,
-      medianListPrice: num(row.median_list_price),
-      meanListPrice: num(row.mean_list_price),
-      soldCount90d: null,
-      avgSoldPrice90d: null,
-      medianSoldPrice90d: null,
-    }))
-    .filter((row) => row.city);
+  return {
+    soldLocked: Boolean(data.sold_locked),
+    rows: (data.results ?? [])
+      .map((row) => ({
+        city: row.city ?? "",
+        activeCount: row.active_count ?? 0,
+        medianListPrice: num(row.median_list_price),
+        meanListPrice: num(row.mean_list_price),
+        rentCount: num(row.rent_count),
+        avgRent: num(row.avg_rent),
+        soldCount90d: num(row.sold_count_90d),
+        avgSoldPrice90d: num(row.avg_sold_price_90d),
+        medianSoldPrice90d: num(row.median_sold_price_90d),
+      }))
+      .filter((row) => row.city),
+  };
+}
+
+/** Just the rows of `getSiteCommunityReport`, for lists that show active figures only. */
+export async function getSiteCommunityStats(
+  options: RequestOptions = {},
+): Promise<CityCatalogStat[]> {
+  return (await getSiteCommunityReport(options)).rows;
 }
 
 /**

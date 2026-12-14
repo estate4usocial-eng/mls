@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search, X } from "lucide-react";
 import {
   CommunityCard,
@@ -11,9 +11,8 @@ import {
 } from "@/components/communities/CommunityCard";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { getCommunityPhotos } from "@/lib/api/home";
-import { getBulkSoldSummary, getSiteCommunityStats } from "@/lib/api/market";
+import { getSiteCommunityReport } from "@/lib/api/market";
 import { SITE_COMMUNITIES } from "@/lib/constants/communities";
-import type { CityCatalogStat } from "@/lib/types/domain";
 import { formatNumber } from "@/lib/utils/format";
 
 const SORTS = [
@@ -24,24 +23,21 @@ const SORTS = [
 type Sort = (typeof SORTS)[number]["value"];
 
 const byName = (a: string, b: string) => a.localeCompare(b, "en-CA");
-/** Cards per "Show more"; also the most cities the sold summary takes at once. */
+/** Cards per "Show more". */
 const PAGE = 20;
 /** After this long without an answer, say so instead of shimmering forever. */
 const SLOW_AFTER_MS = 6_000;
 
 /**
  * The client's 86 communities (`SITE_COMMUNITIES`), busiest first by default,
- * or fewest first, or A–Z. Loads in two steps so a slow AMPRE sold query never
- * holds the grid back:
+ * or fewest first, or A–Z.
  *
- * 1. Active stats + curated photos (local DB, fast): skeleton until they land,
- *    then real cards. If it fails, the same 86 show with dashes and a Retry
- *    bar appears.
- * 2. The 90-day sold summary (AMPRE, slow), only for the cards on screen, 20
- *    cities per request: each card's sold row shimmers until it answers, then
- *    shows the figures, "Sign in to view" for anonymous visitors, or
- *    "Unavailable" if AMPRE failed. Keyed on the signed-in user, so signing in
- *    fetches it again.
+ * One request brings every figure on the cards: active count and asking
+ * prices from the city's "For sale" tab, and the 90-day sold count and price
+ * from its "Sold" tab, counted by the listings search itself, so a card always
+ * agrees with the page its buttons open. Sold figures show "Sign in to view"
+ * for anonymous visitors; the query is keyed on the user, so signing in loads
+ * them. If the request fails, the same 86 show with dashes and a Retry bar.
  */
 export function CommunityGrid() {
   const { user } = useAuth();
@@ -50,13 +46,18 @@ export function CommunityGrid() {
   const [sort, setSort] = useState<Sort>("most");
 
   const active = useQuery({
-    queryKey: ["communities", "active-stats", "site"],
+    queryKey: ["communities", "site-stats", user?.id ?? "anon"],
     queryFn: async () => {
-      const [rows, photos] = await Promise.all([
-        getSiteCommunityStats(),
+      const [report, photos] = await Promise.all([
+        getSiteCommunityReport(),
         getCommunityPhotos().catch(() => null),
       ]);
-      return { rows, curatedImages: photos?.images ?? null, credits: photos?.credits ?? {} };
+      return {
+        rows: report.rows,
+        soldLocked: report.soldLocked,
+        curatedImages: photos?.images ?? null,
+        credits: photos?.credits ?? {},
+      };
     },
     staleTime: 5 * 60_000,
     retry: 2,
@@ -83,20 +84,6 @@ export function CommunityGrid() {
     : allCities;
   const shown = matching.slice(0, limit);
 
-  const chunks: string[][] = [];
-  for (let index = 0; index < shown.length; index += PAGE)
-    chunks.push(shown.slice(index, index + PAGE));
-  const soldQueries = useQueries({
-    queries: chunks.map((cities) => ({
-      queryKey: ["communities", "sold-summary", user?.id ?? "anon", cities],
-      queryFn: () => getBulkSoldSummary(cities),
-      staleTime: 5 * 60_000,
-      retry: 1,
-      placeholderData: keepPreviousData,
-      enabled: !active.isPending,
-    })),
-  });
-
   const slow = useSlowFlag(active.isPending);
 
   if (active.isPending) {
@@ -112,25 +99,14 @@ export function CommunityGrid() {
     );
   }
 
-  const soldByCity = new Map<string, CityCatalogStat>();
-  for (const query of soldQueries) {
-    for (const row of query.data?.rows ?? [])
-      soldByCity.set(row.city.toLowerCase(), row);
-  }
   const curatedImages = active.data?.curatedImages ?? null;
   const credits = active.data?.credits ?? {};
 
-  const soldPending = soldQueries.some(
-    (q) => q.isPending || (q.isFetching && q.isPlaceholderData),
-  );
-  const soldFailed = soldQueries.some((q) => q.isError || q.data?.failed);
-  const soldState: SoldState = soldPending
-    ? "loading"
-    : soldFailed
-      ? "failed"
-      : soldQueries.some((q) => q.data?.locked)
-        ? "locked"
-        : "ready";
+  const soldState: SoldState = active.isError
+    ? "failed"
+    : active.data?.soldLocked
+      ? "locked"
+      : "ready";
 
   return (
     <div>
@@ -139,16 +115,6 @@ export function CommunityGrid() {
           message="We couldn't load community stats right now."
           busy={active.isFetching}
           onRetry={() => void active.refetch()}
-        />
-      ) : soldState === "failed" ? (
-        <RetryBar
-          message="Recent sales data is temporarily unavailable."
-          busy={soldQueries.some((q) => q.isFetching)}
-          onRetry={() =>
-            soldQueries.forEach((q) =>
-              q.isError || q.data?.failed ? void q.refetch() : undefined,
-            )
-          }
         />
       ) : null}
 
@@ -215,16 +181,7 @@ export function CommunityGrid() {
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((city) => {
             const key = city.toLowerCase();
-            const base = activeByCity.get(key) ?? null;
-            const soldRow = soldByCity.get(key);
-            const stats: CityCatalogStat | null = base
-              ? {
-                  ...base,
-                  soldCount90d: soldRow?.soldCount90d ?? null,
-                  avgSoldPrice90d: soldRow?.avgSoldPrice90d ?? null,
-                  medianSoldPrice90d: soldRow?.medianSoldPrice90d ?? null,
-                }
-              : (soldRow ?? null);
+            const stats = activeByCity.get(key) ?? null;
             return (
               <li key={city}>
                 <CommunityCard
