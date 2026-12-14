@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, Download, MessageSquare, UserPlus, Users } from "lucide-react";
-import { StudioAnchorButton } from "@/components/studio/StudioButton";
+import { Activity, MessageSquare, UserPlus, Users } from "lucide-react";
+import { ExportUsersButton } from "@/components/studio/users/ExportUsersButton";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
 import { Banner } from "@/components/studio/ui/Banner";
 import { StatusBadge } from "@/components/studio/ui/Badge";
@@ -73,15 +73,7 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
         description="Everyone with an account: when they were last on the site, what they looked at, and the leads they sent."
         actions={
           data && data.count > 0 ? (
-            <StudioAnchorButton
-              href={exportHref}
-              download
-              variant="secondary"
-              title={q || segment ? "Download the users matching these filters as a CSV file" : "Download all users as a CSV file"}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
-            </StudioAnchorButton>
+            <ExportUsersButton href={exportHref} filtered={Boolean(q || segment)} />
           ) : undefined
         }
       />

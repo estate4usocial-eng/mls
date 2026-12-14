@@ -14,7 +14,6 @@ import {
   DepositSchedule,
   HomeTypesTable,
   IncentiveHighlight,
-  type SiteContact,
 } from "@/components/precon/PreconDetailSections";
 import { PreconDocumentCards } from "@/components/precon/PreconDocumentCards";
 import { SimilarPrecon } from "@/components/precon/SimilarPrecon";
@@ -41,7 +40,6 @@ import {
   preconDescription,
   preconJsonLd,
 } from "@/lib/precon/seo";
-import { getChromeDocument } from "@/lib/site/load";
 import { formatDate, formatPrice, formatSqft } from "@/lib/utils/format";
 
 /**
@@ -86,22 +84,13 @@ export async function preconMetadata(id: string): Promise<Metadata> {
   };
 }
 
-/** Brokerage phone / email for the call-to-action buttons; the page works without them. */
-async function loadContact(): Promise<SiteContact | null> {
-  try {
-    return (await getChromeDocument())?.contact ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Laid out like a for-sale / for-rent listing (gallery, price header, sticky
  * tabs, contact card beside them) with the pre-con form's fields. A tab or
  * section the form left empty is hidden, never filled with placeholders.
  */
 export async function PreconDetail({ segment }: { segment: string }) {
-  const [project, contact] = await Promise.all([load(segment), loadContact()]);
+  const project = await load(segment);
   if (!project) notFound();
 
   // `/property/precon-{id}-{slug}` is canonical; the bare id (old links) or a
@@ -356,7 +345,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
         <Suspense fallback={null}>
           <SimilarPrecon projectId={project.id} />
         </Suspense>
-        <ClosingCta contact={contact} />
+        <ClosingCta />
       </div>
     </article>
   );

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { WhatsAppGlyph } from "@/components/home/sections/sectionIcons";
+import { WhatsappLink } from "@/components/providers/WhatsappProvider";
 import { SectionCard } from "@/components/ui/SectionCard";
 import {
   compareDepositScheduleLabels,
@@ -206,15 +208,10 @@ export function AmenityCards({ amenities, highlights, nearby }: { amenities: str
 /* Calls to action                                                             */
 /* -------------------------------------------------------------------------- */
 
-export interface SiteContact {
-  email?: string;
-  phones?: Array<{ label: string; display: string }>;
-}
+const CLOSING_WHATSAPP_MESSAGE = "Hi, I'd like to hear about upcoming pre-construction projects.";
 
-const telHref = (display: string) => `tel:${display.replace(/[^\d+]/g, "")}`;
-
-export function ClosingCta({ contact }: { contact: SiteContact | null }) {
-  const phone = contact?.phones?.[0];
+/** Same WhatsApp button as the rest of the site; the number comes from Studio. */
+export function ClosingCta() {
   return (
     <section aria-labelledby="closing-cta-heading" className="mt-12 rounded-surface border border-line bg-surface-alt px-5 py-8 text-center sm:px-8">
       <h2 id="closing-cta-heading" className="text-h2 text-ink">
@@ -225,11 +222,14 @@ export function ClosingCta({ contact }: { contact: SiteContact | null }) {
         <CtaLink href="/listings?transaction_type=precon" variant="navy">
           Browse pre-construction
         </CtaLink>
-        {phone ? (
-          <CtaLink href={telHref(phone.display)} variant="plain">
-            Call us now · {phone.display}
-          </CtaLink>
-        ) : null}
+        <WhatsappLink
+          message={CLOSING_WHATSAPP_MESSAGE}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-navy bg-surface px-4 text-small font-semibold text-navy transition-colors hover:bg-navy hover:text-white"
+        >
+          <WhatsAppGlyph />
+          Ask on WhatsApp
+          <span className="sr-only">(opens WhatsApp)</span>
+        </WhatsappLink>
       </div>
     </section>
   );

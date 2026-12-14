@@ -81,22 +81,3 @@ export function StudioLinkButton({
     </Link>
   );
 }
-
-/**
- * A plain <a> styled as a button, for downloads and other non-page targets.
- * Next's Link would prefetch the URL, which for an export means running it.
- */
-export function StudioAnchorButton({
-  variant = "primary",
-  size = "sm",
-  className,
-  children,
-  block,
-  ...props
-}: Omit<Common, "loading"> & Omit<ComponentPropsWithoutRef<"a">, "className" | "children">) {
-  return (
-    <a className={cn(BASE, VARIANTS[variant], SIZES[size], block && "w-full", className)} {...props}>
-      {children}
-    </a>
-  );
-}
