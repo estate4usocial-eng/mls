@@ -8,6 +8,7 @@ import {
   comparablesQuery,
   engagementQuery,
   schoolsQuery,
+  zonedSchoolsQuery,
   similarQuery,
   snapshotsQuery,
 } from "@/lib/queries/propertyDetail";
@@ -34,6 +35,7 @@ export function PrefetchPropertyTabs({ property }: { property: PropertyDetail })
       if (hasLocation) {
         void client.prefetchQuery(climateQuery(property.latitude ?? 0, property.longitude ?? 0));
         void client.prefetchQuery(schoolsQuery(property.latitude ?? 0, property.longitude ?? 0));
+        void client.prefetchQuery(zonedSchoolsQuery(property.latitude ?? 0, property.longitude ?? 0));
       }
     };
     // Let the page's own first requests go out first.

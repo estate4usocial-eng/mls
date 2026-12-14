@@ -43,6 +43,7 @@ function hitToSchool(hit: SchoolSearchHit): OfficialSchool {
     latitude: hit.latitude,
     longitude: hit.longitude,
     imageUrl: null,
+    hasBoundary: hit.hasBoundary,
   };
 }
 

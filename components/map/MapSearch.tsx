@@ -1163,7 +1163,9 @@ export function PlaceSearch({
                   >
                     <span className="block text-caption font-medium text-ink">{school.name}</span>
                     <span className="block text-[11px] text-ink-muted">
-                      Board catchment when published · otherwise {DEFAULT_SCHOOL_RADIUS_KM} km radius
+                      {[school.city, school.hasBoundary ? "Catchment area" : `${DEFAULT_SCHOOL_RADIUS_KM} km radius`]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </button>
                 </li>

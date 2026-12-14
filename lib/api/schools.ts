@@ -3,8 +3,8 @@
  *
  * Percentages are the published share of students who met the EQAO provincial
  * standard, averaged across the subjects the file reports for that level.
- * The file has school locations, not attendance boundaries — living near a
- * school does not guarantee admission; boards assign by catchment.
+ * The file has school locations only. Board catchment polygons, where boards
+ * publish them, come from `schoolBoundaries.ts`.
  */
 
 import { ApiError, apiFetch, type RequestOptions } from "@/lib/api/client";
@@ -55,6 +55,8 @@ export interface OfficialSchool {
   longitude: number | null;
   /** Always null — Ministry file has no school photos; UI stays text-first. */
   imageUrl: string | null;
+  /** The board publishes this school's attendance area (catchment polygon). */
+  hasBoundary: boolean;
 }
 
 /** A school a buyer can search homes near — Ministry record when matched. */
@@ -73,6 +75,7 @@ export interface SchoolSearchHit {
   eqaoLabel: string;
   /** Ministry match carries EQAO; place-only is geocode without a file match. */
   source: "ministry" | "place";
+  hasBoundary: boolean;
 }
 
 interface RawSchool {
@@ -88,6 +91,7 @@ interface RawSchool {
   eqao_label?: string;
   latitude?: number | null;
   longitude?: number | null;
+  has_boundary?: boolean;
 }
 
 function mapSchool(school: RawSchool): OfficialSchool | null {
@@ -109,6 +113,7 @@ function mapSchool(school: RawSchool): OfficialSchool | null {
     latitude,
     longitude,
     imageUrl: null,
+    hasBoundary: school.has_boundary === true,
   };
 }
 
@@ -320,6 +325,7 @@ export async function searchSchools(
         eqaoPercent: null,
         eqaoLabel: "",
         source: "place" as const,
+        hasBoundary: false,
       } satisfies SchoolSearchHit;
     }),
   );
@@ -384,6 +390,7 @@ function officialToHit(school: OfficialSchool): SchoolSearchHit {
     eqaoPercent: school.eqaoPercent,
     eqaoLabel: school.eqaoLabel,
     source: "ministry",
+    hasBoundary: school.hasBoundary,
   };
 }
 
@@ -407,6 +414,26 @@ export function homesNearSchoolHref(
   return qs ? `${base}?${qs}` : base;
 }
 
+/**
+ * "Homes for this school": the board catchment when published (resolved by the
+ * /schools/<id>/homes redirect), otherwise a km circle around the pin.
+ */
+export function schoolHomesHref(
+  school: Pick<OfficialSchool, "id" | "name" | "latitude" | "longitude" | "hasBoundary">,
+  km = DEFAULT_SCHOOL_RADIUS_KM,
+): string | null {
+  if (school.hasBoundary && /^\d{3,10}$/.test(school.id)) {
+    const params = new URLSearchParams({ name: school.name.slice(0, 120), km: String(km) });
+    if (school.latitude !== null && school.longitude !== null) {
+      params.set("lat", String(school.latitude));
+      params.set("lng", String(school.longitude));
+    }
+    return `/schools/${encodeURIComponent(school.id)}/homes?${params}`;
+  }
+  if (school.latitude === null || school.longitude === null) return null;
+  return homesNearSchoolHref(school.latitude, school.longitude, { km, name: school.name });
+}
+
 export type SchoolAreaResult = {
   ring: Array<{ lat: number; lng: number }>;
   mode: "boundary" | "radius";
@@ -414,7 +441,7 @@ export type SchoolAreaResult = {
   km?: number;
 };
 
-/** Browser helper: board catchment when available, otherwise a proximity circle. */
+/** Browser helper: board catchment when published, otherwise a proximity circle. */
 export async function resolveSchoolSearchArea(
   school: Pick<SchoolSearchHit, "name" | "latitude" | "longitude" | "board" | "id">,
   km = DEFAULT_SCHOOL_RADIUS_KM,

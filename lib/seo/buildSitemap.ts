@@ -28,6 +28,7 @@ const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: "da
   { path: "/site-map", priority: 0.3, changeFrequency: "weekly" },
   { path: "/about", priority: 0.4, changeFrequency: "weekly" },
   { path: "/contact", priority: 0.4, changeFrequency: "weekly" },
+  { path: "/feedback", priority: 0.2, changeFrequency: "weekly" },
   { path: "/privacy", priority: 0.2, changeFrequency: "weekly" },
   { path: "/terms", priority: 0.2, changeFrequency: "weekly" },
   { path: "/cookies", priority: 0.2, changeFrequency: "weekly" },

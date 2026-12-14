@@ -177,6 +177,24 @@ export function subscribeNewsletter(
   });
 }
 
+/** Feedback page → POST /api/home/feedback/. Email is optional (reply only). */
+export function submitFeedback(
+  input: { message: string; email?: string; pageUrl?: string; website?: string },
+  { token, clientIp }: { token: string | null; clientIp: string | null },
+) {
+  return apiFetch<{ received: boolean }>(`${BASE}/feedback/`, {
+    method: "POST",
+    token,
+    body: {
+      message: input.message,
+      email: input.email || "",
+      page_url: input.pageUrl || "",
+      website: input.website || "",
+    },
+    headers: clientIp ? { "X-Forwarded-For": clientIp } : undefined,
+  });
+}
+
 export async function listNearbyAlerts(token: string): Promise<NearbyAlert[]> {
   const data = await apiFetch<{ results?: NearbyAlert[] }>(`${BASE}/nearby-alerts/`, {
     token,

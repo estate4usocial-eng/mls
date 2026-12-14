@@ -41,6 +41,13 @@ export interface BlogPostDetail extends BlogPost {
   seoDescription: string | null;
   /** Editor-set canonical override (absolute URL), when the post is syndicated. */
   seoCanonicalUrl: string | null;
+  /** FAQ entries written in the console (Studio → FAQ tab). */
+  faqItems: BlogFaqItem[];
+}
+
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
 }
 
 export interface BlogCategory {
@@ -68,6 +75,7 @@ interface RawPost {
   video_url?: string | null;
   seo_title?: string | null;
   seo_description?: string | null;
+  faq_items?: unknown;
 }
 
 function mapPost(raw: RawPost): BlogPost {
@@ -104,6 +112,20 @@ function mapPost(raw: RawPost): BlogPost {
     noindex: raw.seo_noindex === true,
     tags: tags.map((t) => String(t).trim()).filter(Boolean),
   };
+}
+
+/** Keep only entries with both a question and an answer — half-written rows stay hidden. */
+export function mapFaqItems(raw: unknown): BlogFaqItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: BlogFaqItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const question = typeof row.question === "string" ? row.question.trim() : "";
+    const answer = typeof row.answer === "string" ? row.answer.trim() : "";
+    if (question && answer) out.push({ question, answer });
+  }
+  return out;
 }
 
 /** Both the bare array and a paged envelope, whichever the backend sends. */
@@ -177,6 +199,7 @@ export async function getBlogPost(
       seoTitle: raw.seo_title?.trim() || null,
       seoDescription: raw.seo_description?.trim() || null,
       seoCanonicalUrl: raw.seo_canonical_url?.trim() || null,
+      faqItems: mapFaqItems(raw.faq_items),
     };
   } catch {
     return null;

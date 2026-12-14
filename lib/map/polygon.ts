@@ -16,7 +16,7 @@ export const MAX_POLYGON_POINTS = 20;
  * School catchment / radius rings may use more points so the shape stays
  * recognizable after URL round-trip (still capped for query-string size).
  */
-export const MAX_SCHOOL_POLYGON_POINTS = 48;
+export const MAX_SCHOOL_POLYGON_POINTS = 96;
 
 /** 5 decimals ≈ 1.1 m — finer than a finger tap, short enough for a URL. */
 const PRECISION = 5;

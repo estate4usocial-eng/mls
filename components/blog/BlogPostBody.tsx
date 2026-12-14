@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import {
   getAllBlogPosts,
   getBlogPost,
+  type BlogFaqItem,
   type BlogPost,
   type BlogPostDetail,
 } from "@/lib/api/blog";
@@ -107,6 +108,19 @@ export function BlogPostBody({ slug }: { slug: string }) {
             { name: "Blog", path: "/blog" },
             { name: post.title, path: blogPath(post.slug) },
           ]),
+          ...(post.faqItems.length > 0
+            ? [
+                {
+                  "@context": "https://schema.org",
+                  "@type": "FAQPage",
+                  mainEntity: post.faqItems.map((item) => ({
+                    "@type": "Question",
+                    name: item.question,
+                    acceptedAnswer: { "@type": "Answer", text: item.answer },
+                  })),
+                },
+              ]
+            : []),
         ]}
       />
       <header className="border-b border-line bg-surface-alt py-8 sm:py-12">
@@ -152,6 +166,8 @@ export function BlogPostBody({ slug }: { slug: string }) {
 
         <ArticleBody html={post.content} />
 
+        {post.faqItems.length > 0 && <BlogFaq items={post.faqItems} />}
+
         {post.tags.length > 0 && (
           <ul className="mt-10 flex flex-wrap gap-2" aria-label="Tags">
             {post.tags.map((tag) => (
@@ -189,6 +205,33 @@ export function BlogPostBody({ slug }: { slug: string }) {
         </aside>
       )}
     </article>
+  );
+}
+
+/** Console-written FAQ, shown after the article (and as FAQPage structured data). */
+function BlogFaq({ items }: { items: BlogFaqItem[] }) {
+  return (
+    <section className="mt-12" aria-labelledby="blog-faq-heading">
+      <h2 id="blog-faq-heading" className="text-h2 text-ink">
+        Frequently asked questions
+      </h2>
+      <div className="mt-5 divide-y divide-line rounded-surface border border-line">
+        {items.map((item, index) => (
+          <details key={`${index}-${item.question}`} className="group px-5 py-4" open={index === 0}>
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-body font-semibold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+              <span>{item.question}</span>
+              <span
+                aria-hidden
+                className="mt-0.5 shrink-0 text-ink-muted transition-transform group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p className="mt-3 whitespace-pre-line text-body text-ink-muted">{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 

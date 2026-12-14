@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import { DEFAULT_SCHOOL_RADIUS_KM, homesNearSchoolHref, type OfficialSchool } from "@/lib/api/schools";
+import { DEFAULT_SCHOOL_RADIUS_KM, schoolHomesHref, type OfficialSchool } from "@/lib/api/schools";
 import { cn } from "@/lib/utils/cn";
 
 /** What the EQAO percentage means, shown wherever the score is. */
@@ -31,10 +31,7 @@ export function SchoolCard({
   /** Homepage: no board line, smaller score. */
   compact?: boolean;
 }) {
-  const homesHref =
-    school.latitude !== null && school.longitude !== null
-      ? homesNearSchoolHref(school.latitude, school.longitude, { km: radiusKm, name: school.name })
-      : null;
+  const homesHref = schoolHomesHref(school, radiusKm);
   const tags = [school.level, school.kind].filter(Boolean);
   const hasScore = school.eqaoPercent !== null;
   const tone = scoreTone(school.eqaoPercent);
@@ -89,11 +86,14 @@ export function SchoolCard({
       {!compact && school.board ? <p className="mt-2 line-clamp-1 text-caption text-ink-muted">{school.board}</p> : null}
 
       <div className="mt-auto pt-5">
-        {homesHref ? (
-          <Link
-            href={homesHref}
-            className="flex h-10 items-center justify-between rounded-control border border-navy/20 bg-surface px-4 text-small font-semibold text-navy transition-colors hover:border-navy hover:bg-navy hover:text-white"
-          >
+        {homesHref && school.hasBoundary ? (
+          // Route handler redirect (catchment lookup) — full navigation, not <Link>.
+          <a href={homesHref} className={HOMES_LINK_CLASS}>
+            Homes in catchment
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </a>
+        ) : homesHref ? (
+          <Link href={homesHref} className={HOMES_LINK_CLASS}>
             Homes within {radiusKm} km
             <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
@@ -104,3 +104,6 @@ export function SchoolCard({
     </article>
   );
 }
+
+const HOMES_LINK_CLASS =
+  "flex h-10 items-center justify-between rounded-control border border-navy/20 bg-surface px-4 text-small font-semibold text-navy transition-colors hover:border-navy hover:bg-navy hover:text-white";

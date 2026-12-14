@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { UnavailableNote } from "@/components/ui/States";
-import {
-  homesNearSchoolHref,
-  type OfficialSchool,
-} from "@/lib/api/schools";
+import type { ZonedSchool, ZonedSchools } from "@/lib/api/schoolBoundaries";
+import { schoolHomesHref, type OfficialSchool } from "@/lib/api/schools";
 import {
   AMENITY_LABELS,
   type AmenitiesByCategory,
@@ -16,15 +14,25 @@ import {
 import { EMPTY } from "@/lib/utils/format";
 
 /**
- * Schools near a listing, from the Ontario Ministry of Education open file.
- * The percentage is the average of published EQAO subject results. It is not
- * a ranking, and the file does not include the board's attendance boundary.
+ * Schools for a listing.
+ *
+ * "Assigned schools" come from the attendance areas the boards publish: the
+ * home's point falls inside each school's catchment. "Nearby" is the Ministry
+ * of Education file by distance; its percentage is the average of published
+ * EQAO subject results, not a ranking.
  */
-export function SchoolsSection({ schools }: { schools: OfficialSchool[] }) {
+export function SchoolsSection({
+  schools,
+  zoned = null,
+}: {
+  schools: OfficialSchool[];
+  zoned?: ZonedSchools | null;
+}) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? schools : schools.slice(0, 5);
+  const assigned = zoned?.covered ? zoned.schools : [];
 
-  if (schools.length === 0) {
+  if (schools.length === 0 && assigned.length === 0) {
     return (
       <section>
         <h2 className="text-[20px] font-semibold text-ink">Schools near this home</h2>
@@ -37,21 +45,21 @@ export function SchoolsSection({ schools }: { schools: OfficialSchool[] }) {
 
   return (
     <section>
+      {assigned.length > 0 ? (
+        <AssignedSchools schools={assigned} nearby={schools} note={zoned?.note ?? ""} />
+      ) : null}
       <h2 className="mb-2 text-[20px] font-semibold text-ink">Schools near this home</h2>
       <p className="mb-5 text-[13px] text-ink-muted">
         From the Ministry of Education school file for 2024–25. The percentage is the average of
-        published EQAO results — the share of students who met the provincial standard. Attendance
-        boundaries are set by the school board and are not in this file.
+        published EQAO results — the share of students who met the provincial standard.
+        {assigned.length === 0
+          ? " This school board does not publish a catchment map we can use, so these are the nearest schools, not necessarily the assigned ones."
+          : ""}
       </p>
       <ul className="space-y-4">
         {visible.map((school) => {
           const meta = [school.level, school.kind, school.board].filter(Boolean).join(" · ");
-          const homesHref =
-            school.latitude !== null && school.longitude !== null
-              ? homesNearSchoolHref(school.latitude, school.longitude, {
-                  name: school.name,
-                })
-              : null;
+          const homesHref = schoolHomesHref(school);
           return (
             <li key={school.id} className="rounded-xl border border-line p-4 sm:p-5">
               <div className="flex items-start justify-between gap-4">
@@ -77,7 +85,11 @@ export function SchoolsSection({ schools }: { schools: OfficialSchool[] }) {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                {homesHref ? (
+                {homesHref && school.hasBoundary ? (
+                  <a href={homesHref} className="text-[12px] font-medium text-navy hover:underline">
+                    Homes in this catchment →
+                  </a>
+                ) : homesHref ? (
                   <Link href={homesHref} className="text-[12px] font-medium text-navy hover:underline">
                     Homes within 2 km →
                   </Link>
@@ -102,6 +114,66 @@ export function SchoolsSection({ schools }: { schools: OfficialSchool[] }) {
         </button>
       )}
     </section>
+  );
+}
+
+/** Catchment hits for the home, with EQAO pulled from the nearby list when it matches. */
+function AssignedSchools({
+  schools,
+  nearby,
+  note,
+}: {
+  schools: ZonedSchool[];
+  nearby: OfficialSchool[];
+  note: string;
+}) {
+  const byId = new Map(nearby.map((school) => [school.id, school]));
+  return (
+    <div className="mb-8">
+      <h2 className="mb-2 text-[20px] font-semibold text-ink">Assigned schools</h2>
+      <p className="mb-4 text-[13px] text-ink-muted">
+        This address is inside these schools&rsquo; attendance areas, from the boundary maps the
+        school boards publish. {note}
+      </p>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {schools.map((school) => {
+          const ministry = school.schoolId ? byId.get(school.schoolId) : undefined;
+          const tags = [school.level, school.program, school.grades ? `Grades ${school.grades}` : ""]
+            .filter(Boolean)
+            .join(" · ");
+          const href = school.schoolId
+            ? `/schools/${encodeURIComponent(school.schoolId)}/homes?${new URLSearchParams({
+                name: school.name.slice(0, 120),
+              })}`
+            : null;
+          return (
+            <li
+              key={`${school.schoolId ?? school.name}-${school.program}-${school.level}`}
+              className="rounded-xl border border-navy/20 bg-surface-alt p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-ink">{school.name}</p>
+                  <p className="mt-0.5 text-[12px] text-ink-muted">{tags || "School"}</p>
+                  <p className="mt-0.5 text-[12px] text-ink-muted">{school.board}</p>
+                </div>
+                {ministry?.eqaoPercent != null ? (
+                  <div className="shrink-0 text-right">
+                    <span className="text-[18px] font-bold text-ink">{ministry.eqaoPercent}%</span>
+                    <p className="text-[11px] text-ink-muted">EQAO avg.</p>
+                  </div>
+                ) : null}
+              </div>
+              {href ? (
+                <a href={href} className="mt-3 inline-block text-[12px] font-medium text-navy hover:underline">
+                  See catchment &amp; homes →
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

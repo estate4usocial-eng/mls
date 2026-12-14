@@ -55,6 +55,7 @@ const COLUMNS: Array<{
     links: [
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
+      { label: "Feedback", href: "/feedback" },
       { label: "Partners", href: "/partners" },
       { label: "Buyer incentives", href: "/incentives" },
       { label: "Privacy", href: "/privacy" },

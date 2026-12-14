@@ -11,6 +11,7 @@ import {
   getSimilarProperties,
   searchProperties,
 } from "@/lib/api/properties";
+import { getZonedSchools } from "@/lib/api/schoolBoundaries";
 import { getSchoolsNear } from "@/lib/api/schools";
 import type { PropertyDetail, PropertySummary } from "@/lib/types/domain";
 
@@ -50,6 +51,14 @@ export const schoolsQuery = (latitude: number, longitude: number) =>
   queryOptions({
     queryKey: ["property", "schools", latitude, longitude],
     queryFn: () => getSchoolsNear(latitude, longitude, { radiusKm: 8 }),
+    staleTime: 60 * 60_000,
+  });
+
+/** Schools whose board-published catchment contains this home. */
+export const zonedSchoolsQuery = (latitude: number, longitude: number) =>
+  queryOptions({
+    queryKey: ["property", "zoned-schools", latitude, longitude],
+    queryFn: () => getZonedSchools(latitude, longitude),
     staleTime: 60 * 60_000,
   });
 
