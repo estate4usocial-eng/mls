@@ -355,10 +355,11 @@ def _default_chrome() -> dict:
                 {"network": "youtube", "href": "https://www.youtube.com/channel/UC7g87rmbTk4N8v5n4QAGfWw"},
             ],
             "columns": [
-                {"heading": "Explore", "links": [_link("Buy a home", "/listings?transaction_type=sale"), _link("Rentals", "/listings?transaction_type=rent"), _link("Preconstruction", "/listings?transaction_type=precon"), _link("Assignments", "/listings?transaction_type=assignment"), _link("Map search", "/map-search"), _link("Recently sold", "/recently-sold"), _link("Communities", "/communities")]},
-                {"heading": "Sell", "links": [_link("Home evaluation", "/home-evaluation"), _link("Sell with us", "/sell"), _link("Market trends", "/market-trends")]},
+                # Keep in step with the frontend's lib/site/defaults.json.
+                {"heading": "Explore", "links": [_link("Buy a home", "/listings?transaction_type=sale"), _link("Rentals", "/listings?transaction_type=rent"), _link("Preconstruction", "/listings?transaction_type=precon"), _link("Assignments", "/listings?transaction_type=assignment"), _link("Map search", "/map-search"), _link("Recently sold", "/recently-sold"), _link("Communities", "/communities"), _link("Buyer incentives", "/incentives")]},
+                {"heading": "Sell", "links": [_link("Home evaluation", "/home-evaluation"), _link("Sell with us", "/sell"), _link("List an assignment", "/sell/list"), _link("Market trends", "/market-trends")]},
                 {"heading": "Popular searches", "links": [_link("Power of sale", "/homes/power-of-sale"), _link("Detached under $1M", "/homes/detached-under-1m"), _link("Condos under $500K", "/homes/condos-under-500k"), _link("Luxury homes", "/homes/luxury-homes"), _link("Open houses", "/homes/open-houses"), _link("Condos for rent", "/homes/condos-for-rent")]},
-                {"heading": "Company", "links": [_link("Saved homes", "/watched"), _link("Compare homes", "/compare"), _link("Blog", "/blog"), _link("Sitemap", "/site-map")]},
+                {"heading": "Company", "links": [_link("About", "/about"), _link("Contact", "/contact"), _link("Feedback", "/feedback"), _link("Partners", "/partners"), _link("Blog", "/blog"), _link("Privacy", "/privacy"), _link("Terms", "/terms"), _link("Sitemap", "/site-map")]},
             ],
         },
         "contact": _default_contact(),
@@ -367,6 +368,9 @@ def _default_chrome() -> dict:
 
 
 TESTIMONIALS_MAX = 12
+# Links per footer column; the frontend validator uses the same limit. Room for
+# the pages the frontend always adds (About, Contact, Feedback, Privacy, Terms).
+FOOTER_COLUMN_MAX_LINKS = 10
 
 
 def _default_testimonials() -> dict:
@@ -968,10 +972,10 @@ def _chrome(document: dict, errors: dict) -> dict:
     cleaned_columns = []
     for i, column in enumerate(columns[:4]):
         row = _obj(column)
-        column_links = _items(row.get("links"), f"footer.columns.{i}.links", errors, 1, 8)
+        column_links = _items(row.get("links"), f"footer.columns.{i}.links", errors, 1, FOOTER_COLUMN_MAX_LINKS)
         cleaned_columns.append({
             "heading": _text(row.get("heading"), f"footer.columns.{i}.heading", errors, 24),
-            "links": [_pair(link, f"footer.columns.{i}.links.{j}", errors) for j, link in enumerate(column_links[:8])],
+            "links": [_pair(link, f"footer.columns.{i}.links.{j}", errors) for j, link in enumerate(column_links[:FOOTER_COLUMN_MAX_LINKS])],
         })
     return {
         "announcement": {
