@@ -361,6 +361,32 @@ class MapAggregationAndFilterTests(TestCase):
         self.assertNotIn("Sudbury", rows)
         self.assertIsNone(rows["Barrie"]["sold_count_90d"])
 
+    def test_bulk_stats_communities_returns_the_site_list_in_order(self):
+        from django.core.cache import cache
+        from mls.site_communities import SITE_COMMUNITIES
+
+        cache.clear()
+        Property.objects.create(listing_key="com-1", state_or_province="ON", city="Barrie", standard_status="Active", list_price=600000)
+        Property.objects.create(listing_key="com-2", state_or_province="ON", city="Sudbury", standard_status="Active", list_price=400000)
+        Property.objects.create(listing_key="com-3", state_or_province="ON", city="Caledon", city_region="Bolton West", standard_status="Active", list_price=1000000)
+        Property.objects.create(listing_key="com-4", state_or_province="ON", city="Caledon", city_region="Bolton East", standard_status="Active", list_price=1200000)
+        Property.objects.create(listing_key="com-5", state_or_province="ON", city="Caledon", city_region="Caledon East", standard_status="Active", list_price=900000)
+        Property.objects.create(listing_key="com-6", state_or_province="ON", city="Bolton", city_region="Bolton", standard_status="Active", list_price=1)
+        response = self.client.get("/api/mls/catalog-stats/bulk/", {"scope": "communities"})
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertEqual([row["city"] for row in results], list(SITE_COMMUNITIES))
+        rows = {row["city"]: row for row in results}
+        self.assertEqual(rows["Barrie"]["active_count"], 1)
+        # Cities outside the client's list are left out.
+        self.assertNotIn("Sudbury", rows)
+        # Bolton is Caledon's Bolton communities only.
+        self.assertEqual(rows["Bolton"]["active_count"], 2)
+        self.assertEqual(rows["Bolton"]["median_list_price"], 1100000.0)
+        self.assertEqual(rows["Caledon"]["active_count"], 3)
+        # Names with no listings still appear.
+        self.assertEqual(rows["Ajax"]["active_count"], 0)
+
     def test_market_communities_lists_every_active_community(self):
         Property.objects.create(listing_key="hood-1", city="Toronto C02", city_region="Annex", standard_status="Active", list_price=1)
         Property.objects.create(listing_key="hood-2", city="Toronto C02", city_region="Annex", standard_status="Active", list_price=1)

@@ -201,6 +201,14 @@ def keyword_terms(value: str) -> list[str]:
     return [term for term in _split_csv(value or "") if len(term) >= MIN_KEYWORD_LENGTH]
 
 
+# Towns that are not a city in the listing data, only communities of one:
+# lower-case name -> (parent city, community name prefix). Used by the
+# /communities list (mls/site_communities.py) and every city filter.
+TOWNS_WITHIN_CITIES: dict[str, tuple[str, str]] = {
+    "bolton": ("Caledon", "Bolton"),
+}
+
+
 def city_match_q(city: str) -> Q:
     """A city and its neighbourhood-qualified variants.
 
@@ -209,6 +217,15 @@ def city_match_q(city: str) -> Q:
     parenthesised prefix keeps "Richmond Hill" from matching "Richmond".
     """
     city = (city or "").strip()
+    town = TOWNS_WITHIN_CITIES.get(city.lower())
+    if town:
+        # A town MLS files only as communities of another city: "Bolton" is
+        # Caledon's Bolton East / West / North (CityRegion, or DDF's
+        # "Caledon (Bolton West)").
+        parent, prefix = town
+        return (_base_city_q(parent) | Q(city__istartswith=f"{parent} (")) & (
+            Q(city_region__istartswith=prefix) | Q(city__icontains=f"({prefix}")
+        )
     # TRREB also codes cities by district or part of town: "Toronto C01",
     # "Toronto W05", "London East". Those belong to the city too; without them
     # "Toronto" counted barely half its listings. The prefix test can use the
