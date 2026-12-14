@@ -5,107 +5,11 @@ import { SocialIcon } from "@/components/layout/SocialIcon";
 import { Eyebrow } from "@/components/ui/Badge";
 import { resolveCompanyContact, resolveSocials } from "@/lib/content/company";
 import { resolveSocialIcon, socialLabel } from "@/lib/content/socialIcons";
-import { curatedPath, getCuratedPage } from "@/lib/seo/curatedPages";
+import { fillChromeDefaults, withRequiredFooterLinks } from "@/lib/site/fillDefaults";
 import type { ChromeDocument } from "@/lib/site/types";
 
-/** A few curated searches (scope #24) for the footer; the full set is on /site-map. */
-const POPULAR_SLUGS = [
-  "power-of-sale",
-  "detached-under-1m",
-  "condos-under-500k",
-  "luxury-homes",
-  "open-houses",
-  "condos-for-rent",
-];
-
-const COLUMNS: Array<{
-  heading: string;
-  links: Array<{ label: string; href: string }>;
-}> = [
-  {
-    heading: "Explore",
-    links: [
-      { label: "Buy a home", href: "/listings?transaction_type=sale" },
-      { label: "Rentals", href: "/listings?transaction_type=rent" },
-      { label: "Preconstruction", href: "/listings?transaction_type=precon" },
-      { label: "Assignments", href: "/listings?transaction_type=assignment" },
-      { label: "Map search", href: "/map-search" },
-      { label: "Recently sold", href: "/recently-sold" },
-      { label: "Communities", href: "/communities" },
-    ],
-  },
-  {
-    heading: "Sell",
-    links: [
-      { label: "Home evaluation", href: "/home-evaluation" },
-      { label: "Sell with us", href: "/sell" },
-      { label: "List an assignment", href: "/sell/list" },
-      { label: "Market trends", href: "/market-trends" },
-    ],
-  },
-  {
-    heading: "Popular searches",
-    links: POPULAR_SLUGS.flatMap((slug) => {
-      const page = getCuratedPage(slug);
-      return page ? [{ label: page.label, href: curatedPath(page) }] : [];
-    }),
-  },
-  {
-    heading: "Company",
-    links: [
-      { label: "About", href: "/about" },
-      { label: "Contact", href: "/contact" },
-      { label: "Feedback", href: "/feedback" },
-      { label: "Partners", href: "/partners" },
-      { label: "Buyer incentives", href: "/incentives" },
-      { label: "Privacy", href: "/privacy" },
-      { label: "Terms", href: "/terms" },
-      { label: "Saved homes", href: "/watched" },
-      { label: "Compare homes", href: "/compare" },
-      { label: "Blog", href: "/blog" },
-      { label: "Sitemap", href: "/site-map" },
-    ],
-  },
-];
-
-/**
- * Always in the footer, even when Studio saved its own columns: legal pages,
- * contact, and the feedback form.
- */
-const COMPANY_PAGES = [
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
-  { label: "Feedback", href: "/feedback" },
-  { label: "Privacy", href: "/privacy" },
-  { label: "Terms", href: "/terms" },
-];
-
-function withCompanyPages(
-  columns: Array<{
-    heading: string;
-    links: Array<{ label: string; href: string }>;
-  }>,
-) {
-  const known = new Set(
-    columns.flatMap((column) =>
-      column.links.map((link) => link.href.split("?")[0]),
-    ),
-  );
-  const missing = COMPANY_PAGES.filter((link) => !known.has(link.href));
-  if (missing.length === 0) return columns;
-  const next = columns.map((column) => ({
-    ...column,
-    links: [...column.links],
-  }));
-  const company = next.find(
-    (column) => column.heading.toLowerCase() === "company",
-  );
-  if (company) {
-    company.links = [...missing, ...company.links];
-    return next;
-  }
-  return [...next, { heading: "Company", links: missing }];
-}
+/** What the footer shows when nothing is published: the shipped Studio defaults. */
+const DEFAULT_FOOTER = fillChromeDefaults(null).footer;
 
 export function Footer({
   footer,
@@ -115,8 +19,10 @@ export function Footer({
   contact?: ChromeDocument["contact"];
 }) {
   const agent = resolveCompanyContact(contact);
-  const columns = withCompanyPages(
-    footer?.columns?.length ? footer.columns : COLUMNS,
+  // Same columns the Studio footer editor shows: the published ones (or the
+  // shipped defaults), plus the pages every footer links to.
+  const columns = withRequiredFooterLinks(
+    footer?.columns?.length ? footer.columns : DEFAULT_FOOTER.columns,
   );
   const socials = resolveSocials(footer?.socials).map((item) => ({
     label: socialLabel(item),
@@ -128,12 +34,12 @@ export function Footer({
       <div className="border-b border-white/10 py-10 sm:py-14 lg:py-16">
         <div className="container-page flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center sm:gap-6">
           <div className="min-w-0 flex-1">
-            <Eyebrow>{footer?.bannerEyebrow || "Still looking?"}</Eyebrow>
+            <Eyebrow>{footer?.bannerEyebrow || DEFAULT_FOOTER.bannerEyebrow}</Eyebrow>
             <h2 className="mt-2 text-h1 text-white">
-              {footer?.bannerHeading || "Let our team find your perfect home."}
+              {footer?.bannerHeading || DEFAULT_FOOTER.bannerHeading}
             </h2>
           </div>
-          <FooterBannerCta label={footer?.bannerLabel || "Send us Enquiry"} />
+          <FooterBannerCta label={footer?.bannerLabel || DEFAULT_FOOTER.bannerLabel} />
         </div>
       </div>
 
@@ -146,8 +52,7 @@ export function Footer({
           <div className="col-span-2 lg:col-span-1">
             <Logo tone="dark" />
             <p className="mt-3 max-w-[280px] text-small leading-relaxed text-white/50 sm:mt-4">
-              {footer?.blurb ||
-                "HomeAtlas is a real estate intelligence platform providing GTA home valuations and market data."}
+              {footer?.blurb || DEFAULT_FOOTER.blurb}
             </p>
             {/* Agent and brokerage of record, edited under Studio → Socials and contact. */}
             <address className="mt-5 max-w-[320px] border-l-2 border-gold/60 pl-3.5 text-small not-italic leading-relaxed text-white/60 sm:mt-6">

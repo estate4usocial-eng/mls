@@ -145,7 +145,7 @@ const FOOTER_GROUPS: Array<{ id: string; label: string; lede: string; keys: stri
   {
     id: "footer-links",
     label: "Link columns",
-    lede: "Up to four columns. Each column can hold up to eight links.",
+    lede: "Up to four columns of up to ten links. About, Contact, Feedback, Privacy and Terms are always in the footer: if one is missing, it is added to the Company column.",
     keys: ["columns"],
   },
 ];

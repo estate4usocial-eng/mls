@@ -30,6 +30,7 @@ import {
 } from "@/lib/site/types";
 import { parsePostalList } from "@/lib/utils/postal";
 import { isSocialIconKey } from "@/lib/content/socialIcons";
+import { FOOTER_COLUMN_MAX_LINKS } from "@/lib/site/fillDefaults";
 
 export type FieldErrors = Record<string, string>;
 
@@ -467,7 +468,7 @@ export function validateChrome(document: unknown): FieldErrors {
   columns.forEach((column, index) => {
     const row = isRecord(column) ? column : {};
     text(errors, `footer.columns.${index}.heading`, row.heading, 24);
-    const columnLinks = count(errors, `footer.columns.${index}.links`, row.links, 1, 8);
+    const columnLinks = count(errors, `footer.columns.${index}.links`, row.links, 1, FOOTER_COLUMN_MAX_LINKS);
     columnLinks.forEach((item, linkIndex) => pair(errors, `footer.columns.${index}.links.${linkIndex}`, item, 40));
   });
   const contact = isRecord(document.contact) ? document.contact : {};

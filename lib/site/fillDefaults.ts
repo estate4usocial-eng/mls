@@ -138,10 +138,60 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
   };
 }
 
+type FooterColumn = ChromeDocument["footer"]["columns"][number];
+
+/**
+ * Pages every footer links to, whatever columns Studio saved: the legal pages,
+ * contact, and the feedback form. Missing ones are added to the Company column
+ * (or a new one), in this order. The Studio editor and the live footer both
+ * run this, so what the editor shows is exactly what the site renders.
+ */
+export const REQUIRED_FOOTER_LINKS = [
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+  { label: "Feedback", href: "/feedback" },
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
+] as const;
+
+/** Most links a footer column may hold (the backend enforces the same limit). */
+export const FOOTER_COLUMN_MAX_LINKS = 10;
+
+export function withRequiredFooterLinks(columns: FooterColumn[]): FooterColumn[] {
+  const path = (href: string) => href.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  const present = new Set(columns.flatMap((column) => (column.links ?? []).map((link) => path(link.href ?? ""))));
+  const missing = REQUIRED_FOOTER_LINKS.filter((link) => !present.has(link.href));
+  if (missing.length === 0) return columns;
+
+  const next = columns.map((column) => ({ ...column, links: [...(column.links ?? [])] }));
+  let company = next.find((column) => column.heading.trim().toLowerCase() === "company");
+  if (!company) {
+    company = { heading: "Company", links: [] };
+    if (next.length < 4) next.push(company);
+    else next[next.length - 1] = company = { ...next[next.length - 1], links: [...next[next.length - 1].links] };
+  }
+  for (const link of missing) {
+    // After the required link that comes before it, so About, Contact,
+    // Feedback, Privacy, Terms keep their order around the team's own links.
+    const order = REQUIRED_FOOTER_LINKS.findIndex((item) => item.href === link.href);
+    const before = REQUIRED_FOOTER_LINKS.slice(0, order).map((item) => item.href);
+    let insertAt = 0;
+    company.links.forEach((existing, index) => {
+      if (before.includes(path(existing.href) as (typeof before)[number])) insertAt = index + 1;
+    });
+    company.links.splice(insertAt, 0, { label: link.label, href: link.href });
+  }
+  return next;
+}
+
 export function fillChromeDefaults(draft: unknown): ChromeDocument {
   const filled = withCurrentHrefs(fillMissing(draft, defaults.chrome) as ChromeDocument);
   const links = Array.isArray(filled.nav?.links) ? filled.nav.links : [];
-  const footer = withCurrentCopy(filled.footer as unknown as Record<string, unknown>) as ChromeDocument["footer"];
+  const copied = withCurrentCopy(filled.footer as unknown as Record<string, unknown>) as ChromeDocument["footer"];
+  const footer = {
+    ...copied,
+    columns: withRequiredFooterLinks(Array.isArray(copied.columns) ? copied.columns : []),
+  };
   return {
     ...filled,
     footer,

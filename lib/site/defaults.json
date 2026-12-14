@@ -25,48 +25,144 @@
             "Detached house in Vaughan with a basement apartment"
           ],
           "intents": [
-            { "value": "buy", "label": "For Sale" },
-            { "value": "rent", "label": "Rent" },
-            { "value": "sold", "label": "Sold" },
-            { "value": "precon", "label": "Preconstruction" },
-            { "value": "assignment", "label": "Assignments" }
+            {
+              "value": "buy",
+              "label": "For Sale"
+            },
+            {
+              "value": "rent",
+              "label": "Rent"
+            },
+            {
+              "value": "sold",
+              "label": "Sold"
+            },
+            {
+              "value": "precon",
+              "label": "Preconstruction"
+            },
+            {
+              "value": "assignment",
+              "label": "Assignments"
+            }
           ],
           "propertyTypes": [
-            { "value": "Detached", "label": "Detached" },
-            { "value": "Semi-Detached", "label": "Semi-Detached" },
-            { "value": "Townhome", "label": "Townhome" },
-            { "value": "Condo", "label": "Condo" }
+            {
+              "value": "Detached",
+              "label": "Detached"
+            },
+            {
+              "value": "Semi-Detached",
+              "label": "Semi-Detached"
+            },
+            {
+              "value": "Townhome",
+              "label": "Townhome"
+            },
+            {
+              "value": "Condo",
+              "label": "Condo"
+            }
           ],
           "salePrices": [
-            { "value": "", "label": "Price" },
-            { "value": "0-500000", "label": "Under $500K" },
-            { "value": "500000-800000", "label": "$500K – $800K" },
-            { "value": "800000-1200000", "label": "$800K – $1.2M" },
-            { "value": "1200000-2000000", "label": "$1.2M – $2M" },
-            { "value": "2000000-", "label": "$2M+" }
+            {
+              "value": "",
+              "label": "Price"
+            },
+            {
+              "value": "0-500000",
+              "label": "Under $500K"
+            },
+            {
+              "value": "500000-800000",
+              "label": "$500K – $800K"
+            },
+            {
+              "value": "800000-1200000",
+              "label": "$800K – $1.2M"
+            },
+            {
+              "value": "1200000-2000000",
+              "label": "$1.2M – $2M"
+            },
+            {
+              "value": "2000000-",
+              "label": "$2M+"
+            }
           ],
           "rentPrices": [
-            { "value": "", "label": "Price" },
-            { "value": "0-2000", "label": "Under $2,000/mo" },
-            { "value": "2000-3000", "label": "$2,000 – $3,000/mo" },
-            { "value": "3000-4000", "label": "$3,000 – $4,000/mo" },
-            { "value": "4000-", "label": "$4,000+/mo" }
+            {
+              "value": "",
+              "label": "Price"
+            },
+            {
+              "value": "0-2000",
+              "label": "Under $2,000/mo"
+            },
+            {
+              "value": "2000-3000",
+              "label": "$2,000 – $3,000/mo"
+            },
+            {
+              "value": "3000-4000",
+              "label": "$3,000 – $4,000/mo"
+            },
+            {
+              "value": "4000-",
+              "label": "$4,000+/mo"
+            }
           ],
           "bedOptions": [
-            { "value": "", "label": "Bedrooms" },
-            { "value": "1", "label": "1+ beds" },
-            { "value": "2", "label": "2+ beds" },
-            { "value": "3", "label": "3+ beds" },
-            { "value": "4", "label": "4+ beds" },
-            { "value": "5", "label": "5+ beds" }
+            {
+              "value": "",
+              "label": "Bedrooms"
+            },
+            {
+              "value": "1",
+              "label": "1+ beds"
+            },
+            {
+              "value": "2",
+              "label": "2+ beds"
+            },
+            {
+              "value": "3",
+              "label": "3+ beds"
+            },
+            {
+              "value": "4",
+              "label": "4+ beds"
+            },
+            {
+              "value": "5",
+              "label": "5+ beds"
+            }
           ],
           "bathOptions": [
-            { "value": "", "label": "Bathrooms" },
-            { "value": "1", "label": "1+ baths" },
-            { "value": "2", "label": "2+ baths" },
-            { "value": "3", "label": "3+ baths" },
-            { "value": "4", "label": "4+ baths" },
-            { "value": "5", "label": "5+ baths" }
+            {
+              "value": "",
+              "label": "Bathrooms"
+            },
+            {
+              "value": "1",
+              "label": "1+ baths"
+            },
+            {
+              "value": "2",
+              "label": "2+ baths"
+            },
+            {
+              "value": "3",
+              "label": "3+ baths"
+            },
+            {
+              "value": "4",
+              "label": "4+ baths"
+            },
+            {
+              "value": "5",
+              "label": "5+ baths"
+            }
           ]
         }
       },
@@ -645,6 +741,10 @@
             {
               "label": "Communities",
               "href": "/communities"
+            },
+            {
+              "label": "Buyer incentives",
+              "href": "/incentives"
             }
           ]
         },
@@ -658,6 +758,10 @@
             {
               "label": "Sell with us",
               "href": "/sell"
+            },
+            {
+              "label": "List an assignment",
+              "href": "/sell/list"
             },
             {
               "label": "Market trends",
@@ -706,24 +810,24 @@
               "href": "/contact"
             },
             {
+              "label": "Feedback",
+              "href": "/feedback"
+            },
+            {
+              "label": "Partners",
+              "href": "/partners"
+            },
+            {
+              "label": "Blog",
+              "href": "/blog"
+            },
+            {
               "label": "Privacy",
               "href": "/privacy"
             },
             {
               "label": "Terms",
               "href": "/terms"
-            },
-            {
-              "label": "Saved homes",
-              "href": "/watched"
-            },
-            {
-              "label": "Compare homes",
-              "href": "/compare"
-            },
-            {
-              "label": "Blog",
-              "href": "/blog"
             },
             {
               "label": "Sitemap",
@@ -742,15 +846,30 @@
       "brokerageLogoUrl": "/images/company/remax-excellence-logo.png",
       "brokerageLogoAlt": "RE/MAX Excellence Real Estate Brokerage",
       "phones": [
-        { "label": "Direct", "display": "+1 (416) 821-4200" },
-        { "label": "Sales", "display": "+1 (647) 515-2000" }
+        {
+          "label": "Direct",
+          "display": "+1 (416) 821-4200"
+        },
+        {
+          "label": "Sales",
+          "display": "+1 (647) 515-2000"
+        }
       ],
       "address": "115 Matheson Blvd W, Unit 102, Mississauga L5R 1C6",
       "mapUrl": "https://maps.app.goo.gl/UCdgZUYWUuVkrRAe9",
       "hours": [
-        { "days": "Monday – Friday", "hours": "9:00 AM – 7:00 PM" },
-        { "days": "Saturday", "hours": "10:00 AM – 5:00 PM" },
-        { "days": "Sunday", "hours": "By appointment" }
+        {
+          "days": "Monday – Friday",
+          "hours": "9:00 AM – 7:00 PM"
+        },
+        {
+          "days": "Saturday",
+          "hours": "10:00 AM – 5:00 PM"
+        },
+        {
+          "days": "Sunday",
+          "hours": "By appointment"
+        }
       ]
     },
     "testimonials": {
