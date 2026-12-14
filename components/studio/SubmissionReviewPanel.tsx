@@ -11,8 +11,10 @@ import { Card, CardHeader } from "@/components/studio/ui/Card";
 import { CheckCard } from "@/components/studio/ui/FieldGrid";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
+import { formatDate, formatRelativeTime } from "@/lib/utils/format";
 import {
   DECISION_LABELS,
+  hasPendingWithdrawal,
   NOTE_REQUIRED,
   type ReviewDecision,
   type ReviewSubmission,
@@ -21,6 +23,7 @@ import {
 import {
   searchStudioPrecon,
   useDecideSubmission,
+  useDismissWithdrawal,
   useFeatureSubmission,
   useLinkSubmissionPrecon,
 } from "@/lib/queries/studioAdmin";
@@ -30,8 +33,9 @@ const DECISION_VARIANT: Record<ReviewDecision, StudioButtonVariant> = {
   under_review: "ghost",
   needs_changes: "secondary",
   rejected: "danger-outline",
+  withdrawn: "danger",
 };
-// Most useful first.
+// Most useful first. `withdrawn` has its own card (WithdrawalRequest), not a button here.
 const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "rejected"];
 
 /** Decision buttons, the note to the submitter, and the pre-con project link. */
@@ -50,6 +54,16 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     if (NOTE_REQUIRED.has(decision) && !note.trim()) {
       setNoteError("Tell the submitter what to change or why it was declined.");
       return;
+    }
+
+    if (decision === "withdrawn") {
+      const accepted = await feedback.confirm({
+        title: "Deactivate this listing?",
+        message: `“${submission.title || "This listing"}” will be marked withdrawn and leave the public site. ${notify ? "The owner will be emailed." : "The owner will not be emailed."}`,
+        destructive: true,
+        confirmLabel: "Deactivate",
+      });
+      if (!accepted) return;
     }
 
     if (decision === "rejected") {
@@ -81,6 +95,14 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
 
   return (
     <div className="space-y-4">
+      {hasPendingWithdrawal(submission) && submission.allowedDecisions.includes("withdrawn") && (
+        <WithdrawalRequest
+          submission={submission}
+          onDeactivate={() => void apply("withdrawn")}
+          deactivating={decide.isPending && decide.variables?.status === "withdrawn"}
+          busy={decide.isPending}
+        />
+      )}
       <Card className="space-y-4">
         <CardHeader
           title="Decision"
@@ -144,6 +166,78 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
       {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
       <SubmissionDeleteControl submission={submission} />
     </div>
+  );
+}
+
+/**
+ * The owner asked to take the listing down. Nothing changes until staff act:
+ * deactivate it (status → withdrawn, owner emailed) or dismiss the request
+ * after talking to them. The owner was told this happens within 24 hours.
+ */
+function WithdrawalRequest({
+  submission,
+  onDeactivate,
+  deactivating,
+  busy,
+}: {
+  submission: ReviewSubmission;
+  onDeactivate: () => void;
+  deactivating: boolean;
+  busy: boolean;
+}) {
+  const feedback = useStudioFeedback();
+  const dismiss = useDismissWithdrawal(submission.id);
+  const requestedAt = submission.withdrawalRequestedAt;
+  // Read the clock once per mount; a lazy initializer keeps render pure.
+  const [now] = useState(() => Date.now());
+  const overdue = requestedAt ? now - new Date(requestedAt).getTime() > 24 * 60 * 60 * 1000 : false;
+
+  async function onDismiss() {
+    const accepted = await feedback.confirm({
+      title: "Dismiss this withdrawal request?",
+      message: "The listing stays as it is and the request leaves the queue. Contact the owner first: they were told we would deactivate it within 24 hours.",
+      confirmLabel: "Dismiss request",
+    });
+    if (!accepted) return;
+    dismiss.mutate(undefined, {
+      onSuccess: () => feedback.toast("Withdrawal request dismissed."),
+      onError: (error) =>
+        feedback.toast(error instanceof Error ? error.message : "Could not dismiss the request.", { error: true }),
+    });
+  }
+
+  return (
+    <Card className="space-y-3 border-studio-warning/40">
+      <CardHeader
+        headingLevel={3}
+        title="Withdrawal requested"
+        description="The owner asked us to take this listing down. They were told we'd deactivate it within 24 hours or contact them."
+        actions={<StatusBadge tone={overdue ? "danger" : "warning"}>{overdue ? "Over 24h" : "Pending"}</StatusBadge>}
+      />
+      {requestedAt && (
+        <p className="text-small text-studio-muted" title={formatDate(requestedAt)}>
+          Requested {formatRelativeTime(requestedAt)}
+          {submission.contactEmail ? ` by ${submission.contactEmail}` : ""}
+        </p>
+      )}
+      <div className="rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2.5 text-small">
+        <p className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-studio-muted">Reason</p>
+        <p className="mt-1 whitespace-pre-line text-studio-ink">
+          {submission.withdrawalReason || <span className="text-studio-subtle">No reason given</span>}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 border-t border-studio-line-soft pt-3">
+        <StudioButton variant="danger" size="md" block onClick={onDeactivate} loading={deactivating} disabled={busy || dismiss.isPending}>
+          {DECISION_LABELS.withdrawn}
+        </StudioButton>
+        <StudioButton variant="ghost" size="md" block onClick={() => void onDismiss()} loading={dismiss.isPending} disabled={busy}>
+          Dismiss request
+        </StudioButton>
+      </div>
+      <p className="text-caption text-studio-muted">
+        Deactivating uses the note and email setting in Decision below.
+      </p>
+    </Card>
   );
 }
 

@@ -347,6 +347,7 @@ export async function bulkUploadPrecon(token: string, form: FormData): Promise<B
 
 export const REVIEW_QUEUES = [
   { key: "open", label: "To review" },
+  { key: "withdrawals", label: "Withdrawal requests" },
   { key: "needs_changes", label: "Needs changes" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
@@ -354,13 +355,15 @@ export const REVIEW_QUEUES = [
 ] as const;
 export type ReviewQueue = (typeof REVIEW_QUEUES)[number]["key"];
 
-export type ReviewDecision = "under_review" | "needs_changes" | "approved" | "rejected";
+/** `withdrawn` is only offered while the owner has asked to take the listing down. */
+export type ReviewDecision = "under_review" | "needs_changes" | "approved" | "rejected" | "withdrawn";
 
 export const DECISION_LABELS: Record<ReviewDecision, string> = {
   under_review: "Start review",
   needs_changes: "Request changes",
   approved: "Approve and publish",
   rejected: "Reject",
+  withdrawn: "Deactivate listing",
 };
 
 /** Decisions that must explain themselves to the submitter (backend enforces). */
@@ -390,6 +393,14 @@ export interface ReviewSubmissionSummary {
   isFeatured: boolean;
   /** 1 shows first; null sorts pinned rows by newest. */
   featuredOrder: number | null;
+  /** When the owner asked us to take the listing down; null when no request is open. */
+  withdrawalRequestedAt: string | null;
+  withdrawalReason: string;
+}
+
+/** The owner asked to withdraw and staff haven't deactivated or dismissed it yet. */
+export function hasPendingWithdrawal(item: Pick<ReviewSubmissionSummary, "withdrawalRequestedAt" | "status">) {
+  return Boolean(item.withdrawalRequestedAt) && item.status !== "withdrawn";
 }
 
 export interface ReviewMedia {
@@ -469,6 +480,8 @@ export function mapReviewSummary(raw: RawSubmission): ReviewSubmissionSummary {
     photoCount: typeof raw.photo_count === "number" ? raw.photo_count : 0,
     isFeatured: raw.is_featured === true,
     featuredOrder: typeof raw.featured_order === "number" ? raw.featured_order : null,
+    withdrawalRequestedAt: orNull(raw.withdrawal_requested_at),
+    withdrawalReason: text(raw.withdrawal_reason),
   };
 }
 
@@ -579,6 +592,13 @@ export async function decideSubmission(
     body: input,
   });
   return { ...mapReviewSubmission(raw), emailed: Boolean(raw.emailed) };
+}
+
+/** Keep the listing as it is and close the owner's withdrawal request. */
+export async function dismissWithdrawal(token: string, id: number): Promise<ReviewSubmission> {
+  return mapReviewSubmission(
+    await apiFetch<RawSubmission>(`${STUDIO}/submissions/${id}/withdrawal/dismiss/`, { method: "POST", token }),
+  );
 }
 
 export async function featureSubmission(

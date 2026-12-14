@@ -99,6 +99,12 @@ export interface ListingSubmission extends ListingSubmissionInput {
   created_at: string;
   updated_at: string;
   media: SubmissionMedia[];
+  /**
+   * Set when the owner asked us to take a submitted or live listing down. The
+   * listing stays as it is until staff deactivate it (status → withdrawn) or
+   * dismiss the request (back to null). Missing on older API responses.
+   */
+  withdrawal_requested_at?: string | null;
 }
 
 /** Statuses in which the backend accepts PATCH and media uploads. */
@@ -119,6 +125,11 @@ export function isEditable(status: SubmissionStatus): boolean {
 
 export function canWithdraw(status: SubmissionStatus): boolean {
   return !FINAL_STATUSES.has(status);
+}
+
+/** The owner has asked to withdraw and our team hasn't acted on it yet. */
+export function hasPendingWithdrawal(submission: ListingSubmission): boolean {
+  return Boolean(submission.withdrawal_requested_at) && !FINAL_STATUSES.has(submission.status);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -164,8 +175,16 @@ export function submitSubmission(token: string, id: number, headers?: Record<str
   return apiFetch<ListingSubmission>(`${BASE}/${id}/submit/`, { method: "POST", token, headers });
 }
 
-export function withdrawSubmission(token: string, id: number) {
-  return apiFetch<ListingSubmission>(`${BASE}/${id}/withdraw/`, { method: "POST", token });
+/**
+ * A draft is withdrawn at once. Anything already submitted only records a
+ * withdrawal request: staff deactivate it (or get in touch) within 24 hours.
+ */
+export function withdrawSubmission(token: string, id: number, reason = "") {
+  return apiFetch<ListingSubmission>(`${BASE}/${id}/withdraw/`, {
+    method: "POST",
+    token,
+    body: reason ? { reason } : {},
+  });
 }
 
 /* -------------------------------------------------------------------------- */

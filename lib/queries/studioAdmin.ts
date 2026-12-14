@@ -94,6 +94,20 @@ export function useDecideSubmission(id: number) {
   });
 }
 
+export function useDismissWithdrawal(id: number) {
+  const router = useRouter();
+  return useMutation({
+    mutationFn: async () => {
+      const data = await fetchJson<{ submission: ReviewSubmission }>(
+        `/api/studio/submissions/${id}/withdrawal/dismiss`,
+        { method: "POST", fallback: "Could not dismiss the withdrawal request." },
+      );
+      return data.submission;
+    },
+    onSuccess: () => router.refresh(),
+  });
+}
+
 export function useUpdateSubmission(id: number) {
   const router = useRouter();
   return useMutation({

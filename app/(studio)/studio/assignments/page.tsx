@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, ClipboardCheck, ImageOff, Inbox, Link2Off, MessageSquareWarning, Search, Star, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, ImageOff, Inbox, Link2Off, LogOut, MessageSquareWarning, Search, Star, XCircle } from "lucide-react";
 import {
   compareDate,
   compareNumber,
@@ -17,6 +17,7 @@ import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { SearchForm, SegmentedLinks, StatusTabs } from "@/components/studio/ui/ListToolbar";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  hasPendingWithdrawal,
   listReviewQueue,
   REVIEW_QUEUES,
   type QueueCounts,
@@ -170,6 +171,19 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
         />
       </StatGrid>
 
+      {counts && counts.withdrawals > 0 && queue !== "withdrawals" ? (
+        <Banner tone="warning">
+          <span className="font-semibold">
+            {counts.withdrawals.toLocaleString("en-CA")} withdrawal{" "}
+            {counts.withdrawals === 1 ? "request" : "requests"} waiting.
+          </span>{" "}
+          Owners were told we&apos;d deactivate within 24 hours or contact them.{" "}
+          <Link href={goTo("withdrawals")} className="font-semibold underline">
+            Review requests
+          </Link>
+        </Banner>
+      ) : null}
+
       <section className="rounded-studio-card border border-studio-line bg-white shadow-studio">
         <div className="border-b border-studio-line px-2 sm:px-3">
           <StatusTabs
@@ -269,6 +283,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <SubmissionStatusBadge status={item.status} label={item.statusLabel} />
+                          <WithdrawalChip item={item} />
                           {item.isFeatured ? (
                             <span title="Pinned to the homepage" className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-studio-accent-dark">
                               <Star className="h-3 w-3 fill-current" aria-hidden />
@@ -326,6 +341,7 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <SubmissionStatusBadge status={item.status} label={item.statusLabel} />
+                      <WithdrawalChip item={item} />
                       {item.askingPrice ? (
                         <span className="text-caption font-semibold tabular-nums text-studio-ink">{formatPrice(item.askingPrice)}</span>
                       ) : null}
@@ -377,6 +393,20 @@ function Thumb({ src, className }: { src: string | null; className?: string }) {
   ) : (
     <span className={cn("grid shrink-0 place-items-center rounded-lg bg-studio-soft text-studio-subtle", className)} aria-hidden>
       <ImageOff className="h-4 w-4" />
+    </span>
+  );
+}
+
+/** The owner asked to take this listing down and no one has acted on it yet. */
+function WithdrawalChip({ item }: { item: ReviewSubmissionSummary }) {
+  if (!hasPendingWithdrawal(item) || !item.withdrawalRequestedAt) return null;
+  return (
+    <span
+      title={`Withdrawal requested ${formatDate(item.withdrawalRequestedAt)}`}
+      className="inline-flex items-center gap-1 rounded-md bg-studio-warning-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold text-studio-warning"
+    >
+      <LogOut className="h-3 w-3" aria-hidden />
+      Withdrawal requested {formatRelativeTime(item.withdrawalRequestedAt)}
     </span>
   );
 }

@@ -24,7 +24,7 @@ import { formatPrice } from "@/lib/utils/format";
 const TH = "px-4 py-3 text-left text-caption font-semibold text-ink";
 const TD = "px-4 py-3 text-small text-ink-soft";
 /** Deposit table plan column: header and amounts share it so they line up. */
-const PLAN_CELL = "px-4 py-3 text-right align-middle break-words sm:px-6";
+const PLAN_CELL = "min-w-[7.5rem] px-4 py-3 text-right align-middle sm:px-5";
 
 /**
  * "779990" → "$779,990". Text already typed with currency, words, or notes
@@ -77,22 +77,16 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
     >
       {structured ? (
         <div className="overflow-x-auto">
-          {/* Fixed layout: plan columns share the width equally, and headers
-              and amounts use the same padding so each column lines up. */}
-          <table className="w-full min-w-[24rem] table-fixed border-collapse">
-            <colgroup>
-              <col className="w-[34%]" />
-              {plans.map((plan, index) => (
-                <col key={`${plan.title}-${index}`} />
-              ))}
-            </colgroup>
+          {/* Headers and amounts share PLAN_CELL, so each plan column lines up.
+              Amounts never wrap; many plans scroll sideways instead of squeezing. */}
+          <table className="w-full min-w-[24rem] border-collapse">
             <thead className="border-b border-line">
               <tr>
-                <th scope="col" className="px-5 py-3 text-left text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
+                <th scope="col" className="px-5 py-3 text-left align-bottom text-caption font-semibold uppercase tracking-wide text-ink-muted sm:px-6">
                   When
                 </th>
                 {plans.map((plan, index) => (
-                  <th key={`${plan.title}-${index}`} scope="col" className={cn(PLAN_CELL, "text-small font-semibold text-ink")}>
+                  <th key={`${plan.title}-${index}`} scope="col" className={cn(PLAN_CELL, "align-bottom text-small font-semibold text-ink")}>
                     {plan.title}
                   </th>
                 ))}
@@ -101,13 +95,13 @@ export function DepositSchedule({ plans, total }: { plans: DepositPlan[]; total:
             <tbody className="divide-y divide-line">
               {milestones.map((milestone) => (
                 <tr key={milestone}>
-                  <th scope="row" className={cn(TH, "pl-5 font-medium text-ink-muted sm:pl-6")}>
+                  <th scope="row" className={cn(TH, "min-w-[9rem] pl-5 font-medium text-ink-muted sm:pl-6")}>
                     {milestone}
                   </th>
                   {plans.map((plan, p) => {
                     const value = cell(plan, milestone);
                     return (
-                      <td key={p} className={cn(PLAN_CELL, "text-small tabular-nums", value ? "font-semibold text-ink" : "text-ink-subtle")}>
+                      <td key={p} className={cn(PLAN_CELL, "whitespace-nowrap text-small tabular-nums", value ? "font-semibold text-ink" : "text-ink-subtle")}>
                         {value ?? "—"}
                       </td>
                     );

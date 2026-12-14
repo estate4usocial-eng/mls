@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import {
   canWithdraw,
+  hasPendingWithdrawal,
   isEditable,
   type ListingSubmission,
   type SubmissionStatus,
@@ -37,9 +38,12 @@ export function MyListingsPanel() {
   const query = useMySubmissions();
   const keys = useUserKeys();
   const [confirming, setConfirming] = useState<ListingSubmission | null>(null);
+  const [reason, setReason] = useState("");
+  // A draft is withdrawn at once; anything submitted becomes a request our team acts on.
+  const isDraft = confirming?.status === "draft";
 
   const withdraw = useMutation({
-    mutationFn: (id: number) => submissionsApi.withdraw(id),
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => submissionsApi.withdraw(id, reason),
     onSuccess: (updated) => {
       // Patch the row in place, then revalidate in the background.
       if (keys) {
@@ -101,6 +105,7 @@ export function MyListingsPanel() {
             submission={submission}
             onWithdraw={() => {
               withdraw.reset();
+              setReason("");
               setConfirming(submission);
             }}
           />
@@ -110,7 +115,7 @@ export function MyListingsPanel() {
       <Modal
         open={confirming !== null}
         onClose={() => setConfirming(null)}
-        title="Withdraw this listing?"
+        title={isDraft ? "Withdraw this draft?" : "Request withdrawal?"}
         description={
           confirming
             ? `${confirming.address_line_1}, ${confirming.city}`
@@ -123,21 +128,44 @@ export function MyListingsPanel() {
               Keep it
             </Button>
             <Button
-              variant="danger"
+              variant={isDraft ? "danger" : "primary"}
               loading={withdraw.isPending}
-              onClick={() => confirming && withdraw.mutate(confirming.id)}
+              onClick={() => confirming && withdraw.mutate({ id: confirming.id, reason: reason.trim() })}
             >
-              Withdraw
+              {isDraft ? "Withdraw draft" : "Send request"}
             </Button>
           </div>
         }
       >
-        <p className="text-small text-ink-muted">
-          {confirming?.status === "approved"
-            ? "It will be taken off the site."
-            : "It will be removed from our review queue."}{" "}
-          This can&rsquo;t be undone — you would need to submit it again as a new listing.
-        </p>
+        {isDraft ? (
+          <p className="text-small text-ink-muted">
+            This draft hasn&rsquo;t been submitted, so it is withdrawn straight away.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-small text-ink-muted">
+              We&rsquo;ll send your request to our team. Your listing isn&rsquo;t deleted:{" "}
+              {confirming?.status === "approved"
+                ? "it stays on the site until we deactivate it"
+                : "it stays with us until we deactivate it"}
+              , within 24 hours. If we have any concerns, we&rsquo;ll contact you first.
+            </p>
+            <div>
+              <label htmlFor="withdraw-reason" className="text-caption font-medium text-ink">
+                Reason <span className="font-normal text-ink-muted">(optional)</span>
+              </label>
+              <textarea
+                id="withdraw-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={2000}
+                rows={3}
+                placeholder="For example: sold privately, or no longer assigning"
+                className="mt-1 w-full rounded-control border border-line bg-surface px-3 py-2 text-small text-ink placeholder:text-ink-subtle focus:border-navy focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
         {withdraw.isError && (
           <p role="alert" className="mt-3 rounded-control bg-negative-soft px-3 py-2 text-small text-negative">
             {withdraw.error.message}
@@ -158,6 +186,7 @@ function SubmissionRow({
   const price = toNumber(submission.asking_price);
   const photo = submission.media.find((media) => media.media_type === "photo")?.file_url;
   const editable = isEditable(submission.status);
+  const requested = hasPendingWithdrawal(submission);
 
   return (
     <li className="flex flex-col gap-4 rounded-surface border border-line bg-surface p-4 sm:flex-row sm:items-start">
@@ -199,6 +228,15 @@ function SubmissionRow({
             {submission.review_note}
           </p>
         )}
+        {requested && (
+          <p role="status" className="mt-2 rounded-control bg-navy-soft px-3 py-2 text-caption text-ink">
+            <span className="font-semibold">
+              Withdrawal requested
+              {submission.withdrawal_requested_at ? ` ${formatDate(submission.withdrawal_requested_at)}` : ""}.
+            </span>{" "}
+            We&rsquo;ll deactivate this listing within 24 hours, or contact you if there are any concerns.
+          </p>
+        )}
       </div>
 
       <div className="flex shrink-0 gap-2 sm:flex-col sm:items-stretch">
@@ -207,9 +245,9 @@ function SubmissionRow({
             Continue editing
           </LinkButton>
         )}
-        {canWithdraw(submission.status) && (
+        {canWithdraw(submission.status) && !requested && (
           <Button variant="ghost" size="sm" onClick={onWithdraw}>
-            Withdraw
+            {submission.status === "draft" ? "Withdraw" : "Request withdrawal"}
           </Button>
         )}
       </div>

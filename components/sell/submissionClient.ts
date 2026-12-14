@@ -36,7 +36,8 @@ export const submissionsApi = {
   update: (id: number, body: Partial<ListingSubmissionInput>) =>
     request<ListingSubmission>(`/${id}`, { method: "PATCH", body }),
   submit: (id: number) => request<ListingSubmission>(`/${id}/submit`, { method: "POST" }),
-  withdraw: (id: number) => request<ListingSubmission>(`/${id}/withdraw`, { method: "POST" }),
+  withdraw: (id: number, reason = "") =>
+    request<ListingSubmission>(`/${id}/withdraw`, { method: "POST", body: { reason } }),
 };
 
 /**
