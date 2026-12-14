@@ -4,6 +4,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from mls.services import school_boundaries
 from mls.services.ontario_schools import SOURCE, schools_near, search_schools, top_secondary_schools
 from mls.services.visitor_place import parse_cities_param
 
@@ -90,3 +91,59 @@ class SchoolsSearchAPIView(APIView):
             **SOURCE,
             "schools": search_schools(q, limit=limit),
         })
+
+
+def _lat_lon(request):
+    try:
+        lat = float(request.query_params.get("lat", ""))
+        lon = float(request.query_params.get("lon", request.query_params.get("lng", "")))
+    except ValueError:
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+class SchoolBoundaryAPIView(APIView):
+    """GET /api/mls/schools/<id>/boundary/?program=
+
+    The board's published attendance area for a Ministry school, with a
+    simplified ``ring`` for the map / listing search. 404 when the board
+    publishes no polygon for that school.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, school_id: str):
+        boundary = school_boundaries.boundary_for_school(
+            school_id, program=request.query_params.get("program") or None
+        )
+        if boundary is None:
+            return Response({"error": "No published attendance boundary for this school."}, status=404)
+        response = Response({"note": school_boundaries.BOUNDARY_NOTE, "boundary": boundary})
+        response["Cache-Control"] = "public, max-age=86400"
+        return response
+
+
+class ZonedSchoolsAPIView(APIView):
+    """GET /api/mls/schools/zoned/?lat=&lon=
+
+    Schools whose published attendance area contains the point. ``covered`` is
+    false when no board layer covers the area at all (so the UI can say
+    "boundaries not published" rather than "no school").
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        point = _lat_lon(request)
+        if point is None:
+            return Response({"error": "lat and lon are required numbers."}, status=400)
+        schools = school_boundaries.zoned_schools(*point)
+        response = Response({
+            "note": school_boundaries.BOUNDARY_NOTE,
+            "covered": bool(schools),
+            "schools": schools,
+        })
+        response["Cache-Control"] = "public, max-age=86400"
+        return response

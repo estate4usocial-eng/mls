@@ -377,6 +377,54 @@ class UnsubscribeView(PublicView):
         return Response({"unsubscribed": True})
 
 
+class FeedbackCreateView(APIView):
+    """POST /api/home/feedback/ — the site's feedback form.
+
+    Open to guests (email optional) and throttled. Stored for the admin; the
+    team inbox gets a copy when REALTOR_INBOX_EMAIL is set. Feedback is not a
+    sales lead, so it never goes to the CRM.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "feedback"
+
+    def post(self, request):
+        from .models import Feedback
+        from .serializers import FeedbackSerializer
+
+        serializer = FeedbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data.get("website"):
+            # Bot filled the honeypot: answer as if saved, store nothing.
+            return Response({"received": True}, status=status.HTTP_201_CREATED)
+
+        user = request.user if request.user.is_authenticated else None
+        email = data.get("email") or (user.email if user else "")
+        feedback = Feedback.objects.create(
+            message=data["message"],
+            email=email,
+            user=user,
+            page_url=data.get("page_url") or "",
+            user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:300],
+            ip_address=_client_ip(request),
+        )
+        inbox = (getattr(settings, "REALTOR_INBOX_EMAIL", "") or "").strip()
+        if inbox:
+            _send_quietly(
+                subject="New website feedback",
+                body=(
+                    f"{feedback.message}\n\n"
+                    f"Reply to: {feedback.email or 'not given'}\n"
+                    f"Signed in: {user.email if user else 'no'}\n"
+                    f"Page: {feedback.page_url or 'unknown'}\n"
+                ),
+                to=inbox,
+            )
+        return Response({"received": True}, status=status.HTTP_201_CREATED)
+
+
 def _send_quietly(*, subject: str, body: str, to: str) -> None:
     """A failed welcome email must not fail the sign-up that triggered it."""
     try:

@@ -233,6 +233,36 @@ class NewsletterSubscriber(models.Model):
         return self.email
 
 
+class Feedback(models.Model):
+    """Suggestions, problems or encouragement from the site's feedback page."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        REVIEWED = "reviewed", "Reviewed"
+        RESOLVED = "resolved", "Resolved"
+
+    message = models.TextField(max_length=5000)
+    # Optional: only when the visitor wants a reply.
+    email = models.EmailField(blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="feedback",
+    )
+    page_url = models.CharField(max_length=500, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW, db_index=True)
+    admin_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "feedback"
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%Y-%m-%d} · {self.message[:60]}"
+
+
 class NearbyAlert(models.Model):
     """"Tell me when my neighbours sell": new listings within a radius.
 

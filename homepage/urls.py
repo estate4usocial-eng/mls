@@ -19,6 +19,7 @@ urlpatterns = [
     path("nearby-activity/", views.NearbyActivityView.as_view(), name="nearby-activity"),
     path("neighbour-activity/", views.NeighbourActivityView.as_view(), name="neighbour-activity"),
     # Subscriptions
+    path("feedback/", views.FeedbackCreateView.as_view(), name="feedback"),
     path("newsletter/subscribe/", views.NewsletterSubscribeView.as_view(), name="newsletter-subscribe"),
     path("nearby-alerts/", views.NearbyAlertListCreateView.as_view(), name="nearby-alerts"),
     path("nearby-alerts/<int:pk>/", views.NearbyAlertDetailView.as_view(), name="nearby-alert-detail"),

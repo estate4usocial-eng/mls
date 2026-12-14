@@ -108,3 +108,21 @@ class NearbyAlertSerializer(serializers.ModelSerializer):
 class TokenSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["newsletter", "nearby"])
     token = serializers.CharField(max_length=64)
+
+
+class FeedbackSerializer(serializers.Serializer):
+    message = serializers.CharField(max_length=5000, trim_whitespace=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    # Context only (where the visitor came from): never a reason to reject feedback.
+    page_url = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    # Honeypot: hidden in the form, so only bots fill it.
+    website = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_page_url(self, value):
+        value = (value or "").strip()
+        return value[:500] if value.startswith(("http://", "https://")) else ""
+
+    def validate_message(self, value):
+        if len(value.strip()) < 5:
+            raise serializers.ValidationError("Please tell us a little more.")
+        return value.strip()

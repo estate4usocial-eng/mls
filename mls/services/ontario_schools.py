@@ -14,6 +14,8 @@ import json
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 
+from mls.services.school_boundaries import school_ids_with_boundary
+
 _DATA = Path(__file__).resolve().parent.parent / "data" / "ontario_schools.json.gz"
 _SCHOOLS: list[dict] | None = None
 
@@ -28,8 +30,9 @@ SOURCE = {
     "licence": "Open Government Licence – Ontario",
     "url": "https://data.ontario.ca/dataset/school-information-and-student-demographics",
     "boundary_note": (
-        "Attendance boundaries are set by the school board and are not in this file. "
-        "The schools below are the nearest ones in the Ministry list."
+        "Attendance boundaries are set by the school board. Where a board publishes "
+        "its catchment map we show it; otherwise the schools below are the nearest "
+        "ones in the Ministry list."
     ),
 }
 
@@ -88,6 +91,7 @@ def _public_school(school: dict, distance_km: float | None = None) -> dict:
         "longitude": school.get("lon"),
         "eqao_percent": eqao_percent(school),
         "eqao_label": eqao_label(school),
+        "has_boundary": str(school.get("id") or "") in school_ids_with_boundary(),
     }
     if distance_km is not None:
         row["distance_km"] = round(distance_km, 1)

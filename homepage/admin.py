@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    Feedback,
     BuyerIncentive,
     CommunityImage,
     IntegrationSettings,
@@ -213,3 +214,26 @@ class IntegrationSettingsAdmin(admin.ModelAdmin):
     list_filter = ("updated_at",)
     readonly_fields = ("updated_at",)
     ordering = ("-updated_at",)
+
+
+@admin.register(Feedback)
+class FeedbackAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "short_message", "email", "user_display", "status")
+    list_editable = ("status",)
+    list_filter = ("status", "created_at")
+    search_fields = ("message", "email", "user__email", "admin_notes")
+    list_select_related = ("user",)
+    readonly_fields = ("message", "email", "user", "page_url", "user_agent", "ip_address", "created_at")
+    fields = readonly_fields + ("status", "admin_notes")
+    date_hierarchy = "created_at"
+
+    @admin.display(description="Message")
+    def short_message(self, obj):
+        return obj.message[:90] + ("…" if len(obj.message) > 90 else "")
+
+    @admin.display(description="User", ordering="user__email")
+    def user_display(self, obj):
+        return obj.user.email if obj.user_id else "—"
+
+    def has_add_permission(self, request):
+        return False
