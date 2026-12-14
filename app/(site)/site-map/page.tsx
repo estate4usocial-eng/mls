@@ -4,7 +4,7 @@ import { Eyebrow } from "@/components/ui/Badge";
 import { getAllBlogPosts } from "@/lib/api/blog";
 import { MARKET_CITIES } from "@/lib/api/market";
 import { getAllPreconForSitemap } from "@/lib/api/sitemap";
-import { COMMUNITY_CITIES } from "@/lib/constants/cities";
+import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 import { curatedGroups, curatedPath } from "@/lib/seo/curatedPages";
 import { getCuratedPages } from "@/lib/site/load";
 import { blogPath, preconPath } from "@/lib/seo/urls";
@@ -72,14 +72,14 @@ export default async function HtmlSitemapPage() {
         />
         <LinkGroup
           title="Homes for sale by city"
-          links={COMMUNITY_CITIES.map((city) => ({
+          links={SITE_COMMUNITIES.map((city) => ({
             label: `${city} homes for sale`,
             href: buildListingHref({ city, status: "Active" }),
           }))}
         />
         <LinkGroup
           title="Rentals by city"
-          links={COMMUNITY_CITIES.map((city) => ({
+          links={SITE_COMMUNITIES.map((city) => ({
             label: `${city} homes for rent`,
             href: buildListingHref({ city, transaction: "rent" }),
           }))}

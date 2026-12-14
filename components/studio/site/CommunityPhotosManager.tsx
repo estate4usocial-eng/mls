@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ImageOff, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { Banner, PageHeader, StatusBadge, type StudioTone } from "@/components/studio/ui";
@@ -11,8 +11,7 @@ import { Spinner } from "@/components/ui/Button";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Input } from "@/components/ui/Field";
 import { useUserKeys } from "@/components/providers/AuthProvider";
-import { getAllCityStats } from "@/lib/api/market";
-import { COMMUNITY_CITIES } from "@/lib/constants/cities";
+import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 import { communities as sampleCommunities } from "@/lib/home/sampleData";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import { useEditorialList, type EditorialBody } from "@/lib/queries/siteStudio";
@@ -52,11 +51,10 @@ function isHttpUrl(value: string): boolean {
 }
 
 /**
- * One row per community: the featured cities, then every city the catalogue
- * has active listings in (busiest first), then any saved photo for a city
- * no longer in either list.
+ * One row per community on the Communities page (`SITE_COMMUNITIES`), then
+ * any saved photo for a city no longer in that list.
  */
-function mergeRows(apiRows: Array<Record<string, unknown>>, catalogCities: readonly string[]): PhotoRow[] {
+function mergeRows(apiRows: Array<Record<string, unknown>>): PhotoRow[] {
   const byKey = new Map<string, Record<string, unknown>>();
   for (const row of apiRows) {
     const key = String(row.city_key ?? "")
@@ -67,7 +65,7 @@ function mergeRows(apiRows: Array<Record<string, unknown>>, catalogCities: reado
 
   const cities: string[] = [];
   const known = new Set<string>();
-  for (const city of [...COMMUNITY_CITIES, ...catalogCities]) {
+  for (const city of SITE_COMMUNITIES) {
     const key = city.trim().toLowerCase();
     if (!key || known.has(key)) continue;
     known.add(key);
@@ -126,16 +124,8 @@ export function CommunityPhotosManager({
   const queryClient = useQueryClient();
   const list = useEditorialList("community-images", initialRows);
   const serverRows = list.data?.results ?? initialRows;
-  // Every city with active listings, so a photo can be set for any of them.
-  const catalog = useQuery({
-    queryKey: ["studio", "all-city-stats"],
-    queryFn: () => getAllCityStats(),
-    staleTime: 5 * 60_000,
-  });
-  const catalogCities = useMemo(() => (catalog.data ?? []).map((row) => row.city), [catalog.data]);
-  const [items, setItems] = useState(() => mergeRows(initialRows, catalogCities));
+  const [items, setItems] = useState(() => mergeRows(initialRows));
   const [seenAt, setSeenAt] = useState(list.dataUpdatedAt);
-  const [seenCatalogAt, setSeenCatalogAt] = useState(catalog.dataUpdatedAt);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
@@ -144,12 +134,11 @@ export function CommunityPhotosManager({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
 
-  if (list.dataUpdatedAt !== seenAt || catalog.dataUpdatedAt !== seenCatalogAt) {
+  if (list.dataUpdatedAt !== seenAt) {
     setSeenAt(list.dataUpdatedAt);
-    setSeenCatalogAt(catalog.dataUpdatedAt);
     setItems((current) => {
       const dirty = new Map(current.filter((row) => row.dirty).map((row) => [row.cityKey, row]));
-      return mergeRows(serverRows, catalogCities).map((row) => dirty.get(row.cityKey) ?? row);
+      return mergeRows(serverRows).map((row) => dirty.get(row.cityKey) ?? row);
     });
   }
 
@@ -212,7 +201,7 @@ export function CommunityPhotosManager({
             }),
         })
       : await fetchList();
-    return mergeRows(data.results ?? [], catalogCities);
+    return mergeRows(data.results ?? []);
   }
 
   async function save(row: PhotoRow) {
@@ -633,7 +622,7 @@ export function CommunityPhotosManager({
             );
           }
           // Reload from server merge to drop dirty edits cleanly.
-          setItems(mergeRows(serverRows, catalogCities));
+          setItems(mergeRows(serverRows));
           setOpenKey(null);
           setDiscardClose(false);
           setError(null);

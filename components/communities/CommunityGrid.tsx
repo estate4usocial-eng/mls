@@ -11,26 +11,32 @@ import {
 } from "@/components/communities/CommunityCard";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { getCommunityImages } from "@/lib/api/home";
-import { getAllCityStats, getBulkSoldSummary } from "@/lib/api/market";
-import { COMMUNITY_CITIES } from "@/lib/constants/cities";
+import { getBulkSoldSummary, getSiteCommunityStats } from "@/lib/api/market";
+import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 import type { CityCatalogStat } from "@/lib/types/domain";
 import { formatNumber } from "@/lib/utils/format";
 
-/** Shown if the catalogue list cannot be loaded, so the page is never empty. */
-const FALLBACK_CITIES = [...COMMUNITY_CITIES];
+const SORTS = [
+  { value: "most", label: "Most listings" },
+  { value: "fewest", label: "Fewest listings" },
+  { value: "az", label: "Name (A–Z)" },
+] as const;
+type Sort = (typeof SORTS)[number]["value"];
+
+const byName = (a: string, b: string) => a.localeCompare(b, "en-CA");
 /** Cards per "Show more"; also the most cities the sold summary takes at once. */
 const PAGE = 20;
 /** After this long without an answer, say so instead of shimmering forever. */
 const SLOW_AFTER_MS = 6_000;
 
 /**
- * Every city we have active listings in, busiest first (the same catalogue
- * list Studio and the homepage use; no fixed city list). Loads in two steps so
- * a slow AMPRE sold query never holds the grid back:
+ * The client's 86 communities (`SITE_COMMUNITIES`), busiest first by default,
+ * or fewest first, or A–Z. Loads in two steps so a slow AMPRE sold query never
+ * holds the grid back:
  *
  * 1. Active stats + curated photos (local DB, fast): skeleton until they land,
- *    then real cards. If it fails, the featured cities show with dashes and a
- *    Retry bar appears.
+ *    then real cards. If it fails, the same 86 show with dashes and a Retry
+ *    bar appears.
  * 2. The 90-day sold summary (AMPRE, slow), only for the cards on screen, 20
  *    cities per request: each card's sold row shimmers until it answers, then
  *    shows the figures, "Sign in to view" for anonymous visitors, or
@@ -41,12 +47,13 @@ export function CommunityGrid() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [sort, setSort] = useState<Sort>("most");
 
   const active = useQuery({
-    queryKey: ["communities", "active-stats", "all"],
+    queryKey: ["communities", "active-stats", "site"],
     queryFn: async () => {
       const [rows, curatedImages] = await Promise.all([
-        getAllCityStats(),
+        getSiteCommunityStats(),
         getCommunityImages().catch(() => null),
       ]);
       return { rows, curatedImages };
@@ -56,13 +63,29 @@ export function CommunityGrid() {
   });
 
   const rows = useMemo(() => active.data?.rows ?? [], [active.data]);
-  const allCities = rows.length ? rows.map((row) => row.city) : FALLBACK_CITIES;
+  const activeByCity = useMemo(
+    () => new Map(rows.map((row) => [row.city.toLowerCase(), row])),
+    [rows],
+  );
+  const allCities = useMemo(() => {
+    const count = (city: string) =>
+      activeByCity.get(city.toLowerCase())?.activeCount ?? 0;
+    const cities: string[] = [...SITE_COMMUNITIES];
+    if (sort === "az") return cities.sort(byName);
+    const direction = sort === "most" ? -1 : 1;
+    return cities.sort(
+      (a, b) => direction * (count(a) - count(b)) || byName(a, b),
+    );
+  }, [activeByCity, sort]);
   const term = search.trim().toLowerCase();
-  const matching = term ? allCities.filter((city) => city.toLowerCase().includes(term)) : allCities;
+  const matching = term
+    ? allCities.filter((city) => city.toLowerCase().includes(term))
+    : allCities;
   const shown = matching.slice(0, limit);
 
   const chunks: string[][] = [];
-  for (let index = 0; index < shown.length; index += PAGE) chunks.push(shown.slice(index, index + PAGE));
+  for (let index = 0; index < shown.length; index += PAGE)
+    chunks.push(shown.slice(index, index + PAGE));
   const soldQueries = useQueries({
     queries: chunks.map((cities) => ({
       queryKey: ["communities", "sold-summary", user?.id ?? "anon", cities],
@@ -89,14 +112,16 @@ export function CommunityGrid() {
     );
   }
 
-  const activeByCity = new Map(rows.map((row) => [row.city.toLowerCase(), row]));
   const soldByCity = new Map<string, CityCatalogStat>();
   for (const query of soldQueries) {
-    for (const row of query.data?.rows ?? []) soldByCity.set(row.city.toLowerCase(), row);
+    for (const row of query.data?.rows ?? [])
+      soldByCity.set(row.city.toLowerCase(), row);
   }
   const curatedImages = active.data?.curatedImages ?? null;
 
-  const soldPending = soldQueries.some((q) => q.isPending || (q.isFetching && q.isPlaceholderData));
+  const soldPending = soldQueries.some(
+    (q) => q.isPending || (q.isFetching && q.isPlaceholderData),
+  );
   const soldFailed = soldQueries.some((q) => q.isError || q.data?.failed);
   const soldState: SoldState = soldPending
     ? "loading"
@@ -118,7 +143,11 @@ export function CommunityGrid() {
         <RetryBar
           message="Recent sales data is temporarily unavailable."
           busy={soldQueries.some((q) => q.isFetching)}
-          onRetry={() => soldQueries.forEach((q) => (q.isError || q.data?.failed ? void q.refetch() : undefined))}
+          onRetry={() =>
+            soldQueries.forEach((q) =>
+              q.isError || q.data?.failed ? void q.refetch() : undefined,
+            )
+          }
         />
       ) : null}
 
@@ -126,32 +155,54 @@ export function CommunityGrid() {
         <p className="text-small text-ink-muted" aria-live="polite">
           {term
             ? `${formatNumber(matching.length)} of ${formatNumber(allCities.length)} communities`
-            : `${formatNumber(allCities.length)} communities with active listings`}
+            : `${formatNumber(allCities.length)} communities`}
         </p>
-        <div role="search" className="relative flex items-center sm:w-72">
-          <Search className="pointer-events-none absolute left-3 size-4 text-ink-subtle" aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setLimit(PAGE);
-            }}
-            placeholder="Search communities"
-            aria-label="Search communities"
-            autoComplete="off"
-            className="h-11 w-full rounded-control border border-line bg-surface pl-9 pr-9 text-small text-ink outline-none placeholder:text-ink-subtle focus:border-navy [&::-webkit-search-cancel-button]:hidden"
-          />
-          {search ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-              className="absolute right-2 grid size-7 place-items-center rounded-full text-ink-muted hover:bg-surface-alt hover:text-ink"
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="flex items-center gap-2 text-small text-ink-muted">
+            <span className="shrink-0">Sort by</span>
+            <select
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as Sort);
+                setLimit(PAGE);
+              }}
+              className="h-11 w-full rounded-control border border-line bg-surface px-3 text-small text-ink outline-none focus:border-navy sm:w-auto"
             >
-              <X className="size-4" aria-hidden />
-            </button>
-          ) : null}
+              {SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div role="search" className="relative flex items-center sm:w-72">
+            <Search
+              className="pointer-events-none absolute left-3 size-4 text-ink-subtle"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setLimit(PAGE);
+              }}
+              placeholder="Search communities"
+              aria-label="Search communities"
+              autoComplete="off"
+              className="h-11 w-full rounded-control border border-line bg-surface pl-9 pr-9 text-small text-ink outline-none placeholder:text-ink-subtle focus:border-navy [&::-webkit-search-cancel-button]:hidden"
+            />
+            {search ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2 grid size-7 place-items-center rounded-full text-ink-muted hover:bg-surface-alt hover:text-ink"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -175,7 +226,12 @@ export function CommunityGrid() {
               : (soldRow ?? null);
             return (
               <li key={city}>
-                <CommunityCard city={city} image={communityImage(city, curatedImages)} stats={stats} soldState={soldState} />
+                <CommunityCard
+                  city={city}
+                  image={communityImage(city, curatedImages)}
+                  stats={stats}
+                  soldState={soldState}
+                />
               </li>
             );
           })}
@@ -189,7 +245,8 @@ export function CommunityGrid() {
             onClick={() => setLimit((current) => current + PAGE)}
             className="inline-flex h-11 items-center rounded-control border border-line bg-surface px-5 text-small font-semibold text-ink transition-colors hover:border-navy hover:text-navy"
           >
-            Show more communities ({formatNumber(matching.length - shown.length)} more)
+            Show more communities (
+            {formatNumber(matching.length - shown.length)} more)
           </button>
         </div>
       ) : null}
@@ -210,7 +267,15 @@ function useSlowFlag(waiting: boolean) {
   return waiting && slow;
 }
 
-function RetryBar({ message, busy, onRetry }: { message: string; busy: boolean; onRetry: () => void }) {
+function RetryBar({
+  message,
+  busy,
+  onRetry,
+}: {
+  message: string;
+  busy: boolean;
+  onRetry: () => void;
+}) {
   return (
     <div
       role="alert"
@@ -223,7 +288,10 @@ function RetryBar({ message, busy, onRetry }: { message: string; busy: boolean; 
         disabled={busy}
         className="inline-flex items-center gap-1.5 font-semibold text-navy hover:underline disabled:opacity-60"
       >
-        <RefreshCw className={busy ? "size-4 animate-spin" : "size-4"} aria-hidden />
+        <RefreshCw
+          className={busy ? "size-4 animate-spin" : "size-4"}
+          aria-hidden
+        />
         {busy ? "Retrying…" : "Retry"}
       </button>
     </div>

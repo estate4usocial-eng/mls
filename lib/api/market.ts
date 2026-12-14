@@ -459,6 +459,34 @@ export async function getAllCityStats(options: RequestOptions = {}): Promise<Cit
 }
 
 /**
+ * Active stats for the client's 86 communities (`SITE_COMMUNITIES`), in the
+ * client's order. Names with no active listings come back with a zero count;
+ * the Communities page sorts them itself.
+ */
+export async function getSiteCommunityStats(options: RequestOptions = {}): Promise<CityCatalogStat[]> {
+  const data = await apiFetch<{
+    results?: Array<{
+      city?: string;
+      active_count?: number;
+      median_list_price?: number | null;
+      mean_list_price?: number | null;
+    }>;
+  }>(`${MLS}/catalog-stats/bulk/`, { revalidate: 900, ...options, params: { scope: "communities" } });
+
+  return (data.results ?? [])
+    .map((row) => ({
+      city: row.city ?? "",
+      activeCount: row.active_count ?? 0,
+      medianListPrice: num(row.median_list_price),
+      meanListPrice: num(row.mean_list_price),
+      soldCount90d: null,
+      avgSoldPrice90d: null,
+      medianSoldPrice90d: null,
+    }))
+    .filter((row) => row.city);
+}
+
+/**
  * Every community (TRREB CityRegion) with active listings in a city, busiest
  * first. Public, from the catalogue, so the Market Trends picker lists
  * communities even for visitors who cannot see sold data.

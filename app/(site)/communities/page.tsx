@@ -9,7 +9,7 @@ import { Eyebrow } from "@/components/ui/Badge";
 export const metadata: Metadata = {
   title: "Communities",
   description:
-    "Explore every Ontario community we have listings in: active inventory, asking prices and recent sold activity.",
+    "Explore 86 Ontario communities: active inventory, asking prices and recent sold activity.",
   alternates: { canonical: "/communities" },
 };
 
@@ -24,7 +24,7 @@ export default function CommunitiesPage() {
           <Eyebrow>Where to live</Eyebrow>
           <h1 className="mt-3 text-h1 text-ink">Communities</h1>
           <p className="mt-2 max-w-2xl text-small text-ink-muted">
-            Every city we have active listings in, busiest first: inventory, asking prices and the last 90 days of sales.
+            86 communities across the GTA and beyond: inventory, asking prices and the last 90 days of sales.
           </p>
         </div>
       </header>
