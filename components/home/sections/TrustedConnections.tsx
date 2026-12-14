@@ -3,34 +3,22 @@
 import { PartnerCard } from "@/components/partners/PartnerCard";
 import { Section } from "@/components/ui/Section";
 import { getPartners } from "@/lib/api/home";
-import {
-  HOME_PARTNERS_LIMIT,
-  partnersWithMedia,
-  selectHomePartners,
-  type Partner,
-} from "@/lib/api/homeMappers";
-import { trustedConnections } from "@/lib/home/contentSections";
+import { HOME_PARTNERS_LIMIT, partnersWithMedia, selectHomePartners } from "@/lib/api/homeMappers";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
 
 /**
- * Homepage trusted partners — up to three cards pinned in Studio → Partners.
+ * Homepage trusted partners: only what is published in Studio → Partners.
+ * The cards pinned there (Order 1–3) show first; with none pinned, the first
+ * three in order. No placeholder partners: with no partners, or if they can't
+ * be loaded, the section is left out.
  * Remaining partners live on /partners. View all sits in the section header.
  */
 export function TrustedConnections({ content }: { content?: Record<string, unknown> }) {
   const { data: partners } = useMlsQuery(["home", "partners"], () => getPartners(), null);
 
-  const live = partners && partners.length > 0 ? selectHomePartners(partners) : null;
-  const fallback: Partner[] = trustedConnections.slice(0, HOME_PARTNERS_LIMIT).map((c, index) => ({
-    id: c.title,
-    name: c.title,
-    category: c.category,
-    description: c.desc,
-    logoUrl: null,
-    websiteUrl: null,
-    displayOrder: index + 1,
-  }));
-  const items = (live && live.length > 0 ? live : fallback).slice(0, HOME_PARTNERS_LIMIT);
+  const items = partners ? selectHomePartners(partners).slice(0, HOME_PARTNERS_LIMIT) : [];
+  if (items.length === 0) return null;
   const withMedia = partnersWithMedia(items);
   const total = partners?.length ?? 0;
   const viewAllHref = textOf(content, "actionHref", "/partners");

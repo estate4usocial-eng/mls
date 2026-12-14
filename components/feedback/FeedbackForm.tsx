@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { Check } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -73,16 +74,18 @@ export function FeedbackForm() {
 
   if (sent) {
     return (
-      <div className="rounded-surface border border-positive/30 bg-positive-soft p-8 text-center" role="status">
-        <CheckCircle2 className="mx-auto size-10 text-positive" aria-hidden />
-        <h2 className="mt-3 text-h3 text-ink">Thank you for your feedback</h2>
-        <p className="mt-1.5 text-small text-ink-muted">
-          Our team reads every message. If you left an email, we&rsquo;ll reply when we can.
+      <div className="rounded-surface border border-line bg-surface px-6 py-12 text-center sm:px-10" role="status">
+        <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-positive-soft">
+          <Check className="size-5 text-positive" aria-hidden />
+        </span>
+        <h2 className="mt-4 text-h3 text-ink">Thanks, we&rsquo;ve got it</h2>
+        <p className="mx-auto mt-1.5 max-w-sm text-small text-ink-muted">
+          Your feedback is with the team. If you left an email, we&rsquo;ll reply there.
         </p>
         <Button
           variant="secondary"
           size="sm"
-          className="mt-5"
+          className="mt-6 px-4 text-small"
           onClick={() => {
             setMessage("");
             setSent(false);
@@ -94,39 +97,56 @@ export function FeedbackForm() {
     );
   }
 
+  const nearLimit = message.length > MAX_LENGTH * 0.9;
+
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-6">
-      {failure ? (
-        <p role="alert" className="rounded-control bg-negative-soft px-3 py-2 text-caption text-negative">
-          {failure}
-        </p>
-      ) : null}
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="overflow-hidden rounded-surface border border-line bg-surface"
+    >
+      <div className="space-y-6 px-5 py-6 sm:px-7 sm:py-7">
+        {failure ? (
+          <p
+            role="alert"
+            className="rounded-control border border-negative/25 bg-negative-soft px-3.5 py-2.5 text-small text-negative"
+          >
+            {failure}
+          </p>
+        ) : null}
 
-      <Field
-        label="Your feedback"
-        htmlFor="feedback-message"
-        required
-        error={errors.message}
-        hint={`${message.length.toLocaleString("en-CA")} / ${MAX_LENGTH.toLocaleString("en-CA")}`}
-      >
-        <Textarea
-          id="feedback-message"
-          name="message"
-          rows={7}
-          maxLength={MAX_LENGTH}
-          value={message}
-          onChange={(event) => {
-            setMessage(event.target.value);
-            if (errors.message) setErrors((current) => ({ ...current, message: undefined }));
-          }}
-          placeholder="Please provide as much detail as possible"
-          aria-invalid={Boolean(errors.message)}
-        />
-      </Field>
+        <div className="space-y-1.5">
+          <Field label="Your feedback" htmlFor="feedback-message" required error={errors.message}>
+            <Textarea
+              id="feedback-message"
+              name="message"
+              rows={8}
+              maxLength={MAX_LENGTH}
+              value={message}
+              onChange={(event) => {
+                setMessage(event.target.value);
+                if (errors.message) setErrors((current) => ({ ...current, message: undefined }));
+              }}
+              placeholder="What happened, which page you were on, and what you expected."
+              aria-invalid={Boolean(errors.message)}
+              aria-describedby="feedback-message-count"
+            />
+          </Field>
+          <p
+            id="feedback-message-count"
+            className={`text-right text-caption tabular-nums ${nearLimit ? "text-negative" : "text-ink-subtle"}`}
+          >
+            {message.length.toLocaleString("en-CA")} / {MAX_LENGTH.toLocaleString("en-CA")}
+          </p>
+        </div>
 
-      <div>
-        <p className="mb-2 text-small font-medium text-ink">If you&rsquo;d like a reply, leave your email.</p>
-        <Field label="Email (optional)" htmlFor="feedback-email" error={errors.email}>
+        <Field
+          label="Email"
+          htmlFor="feedback-email"
+          hint="Optional. Only if you'd like a reply."
+          error={errors.email}
+          className="sm:max-w-sm"
+        >
           <Input
             id="feedback-email"
             name="email"
@@ -137,17 +157,31 @@ export function FeedbackForm() {
             aria-invalid={Boolean(errors.email)}
           />
         </Field>
+
+        {/* Honeypot: invisible to people, tempting to bots. */}
+        <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="feedback-website">Website</label>
+          <input id="feedback-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+        </div>
       </div>
 
-      {/* Honeypot: invisible to people, tempting to bots. */}
-      <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="feedback-website">Website</label>
-        <input id="feedback-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line bg-surface-alt px-5 py-4 sm:px-7">
+        <p className="text-caption text-ink-muted">
+          We use this only to improve the site.{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+            Privacy
+          </Link>
+        </p>
+        <Button
+          type="submit"
+          variant="primary"
+          className="ml-auto"
+          loading={sending}
+          disabled={!canSubmit}
+        >
+          Send feedback
+        </Button>
       </div>
-
-      <Button type="submit" variant="primary" size="lg" block loading={sending} disabled={!canSubmit}>
-        Submit feedback
-      </Button>
     </form>
   );
 }

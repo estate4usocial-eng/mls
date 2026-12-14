@@ -62,21 +62,7 @@ export const researchCards: ResearchCard[] = [
 
 export type ConnectionIcon = "legal" | "mortgage" | "inspection" | "planning" | "insurance" | "moving";
 
-export interface TrustedConnection {
-  category: string;
-  title: string;
-  desc: string;
-  icon: ConnectionIcon;
-}
-
-export const trustedConnections: TrustedConnection[] = [
-  { category: "LEGAL PARTNERS", title: "Attorneys", desc: "Expert real estate lawyers to ensure smooth title transfers and legal compliance.", icon: "legal" },
-  { category: "FINANCIAL EXPERTS", title: "Mortgage Brokers", desc: "Get the best rates and personalized financing solutions for your dream home.", icon: "mortgage" },
-  { category: "PROPERTY GUARD", title: "Home Inspectors", desc: "Detailed inspections to identify potential issues before you make an offer.", icon: "inspection" },
-  { category: "INVESTMENT ADVISORS", title: "Financial Planners", desc: "Maximize your real estate investment with expert portfolio and tax planning.", icon: "planning" },
-  { category: "INSURANCE PARTNERS", title: "Home Insurance", desc: "Comprehensive coverage specialists to protect your most valuable asset.", icon: "insurance" },
-  { category: "MOVING SERVICES", title: "Trusted Movers", desc: "Vetted, reliable moving companies to make your relocation seamless.", icon: "moving" },
-];
+/* Homepage cards come only from Studio; there is no placeholder list. */
 
 /* HOW IT WORKS (reference L1108-1111) */
 

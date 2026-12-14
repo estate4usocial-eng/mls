@@ -64,22 +64,7 @@ export const marketDeals: MarketDeal[] = [
 
 export type IncentiveIcon = "home" | "savings" | "green" | "construction" | "equity" | "retirement";
 
-export interface BuyerIncentive {
-  label: string;
-  title: string;
-  amount: string;
-  desc: string;
-  icon: IncentiveIcon;
-}
-
-export const buyerIncentives: BuyerIncentive[] = [
-  { label: "FIRST-TIME BUYER", title: "First-Time Buyer Rebate", amount: "Up to $6,475", desc: "Ontario and Toronto land transfer tax rebates for first-time buyers purchasing their primary residence.", icon: "home" },
-  { label: "TAX SAVINGS", title: "FHSA – Tax-Free Savings", amount: "Up to $40,000", desc: "The First Home Savings Account lets you save up to $8,000/year tax-free toward your first home.", icon: "savings" },
-  { label: "GREEN HOMES", title: "Green Home Incentives", amount: "Up to $5,000", desc: "Federal rebates for purchasing energy-efficient homes or upgrading to qualify for green certification.", icon: "green" },
-  { label: "NEW CONSTRUCTION", title: "GST/HST New Housing Rebate", amount: "Up to $24,000", desc: "Rebate for newly constructed or substantially renovated homes used as your primary residence.", icon: "construction" },
-  { label: "SHARED EQUITY", title: "Shared Equity Program", amount: "5–10% Equity", desc: "CMHC's First-Time Home Buyer Incentive provides shared equity mortgage to reduce monthly payments.", icon: "equity" },
-  { label: "RETIREMENT SAVINGS", title: "Home Buyers' Plan (RRSP)", amount: "Up to $35,000", desc: "Withdraw up to $35,000 from your RRSP tax-free to purchase or build your first qualifying home.", icon: "retirement" },
-];
+/* Homepage cards come only from Studio; there is no placeholder list. */
 
 /* MARKET INTELLIGENCE (reference L768-819) */
 

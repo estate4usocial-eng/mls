@@ -68,9 +68,14 @@ const COLUMNS: Array<{
   },
 ];
 
+/**
+ * Always in the footer, even when Studio saved its own columns: legal pages,
+ * contact, and the feedback form.
+ */
 const COMPANY_PAGES = [
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
+  { label: "Feedback", href: "/feedback" },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
 ];

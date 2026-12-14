@@ -7,32 +7,19 @@ import { HOME_INCENTIVES_LIMIT, selectHomeIncentives, type Incentive } from "@/l
 import { WhatsappLink } from "@/components/providers/WhatsappProvider";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
-import { buyerIncentives } from "@/lib/home/staticSections";
 import { WhatsAppGlyph } from "./sectionIcons";
 
 /**
- * Homepage buyer's incentives — up to three cards pinned in Studio.
+ * Homepage buyer's incentives: only what is published in Studio → Buyer
+ * incentives. The cards pinned there (Order 1–3) show first; with none pinned,
+ * the first three in order. No placeholder programs: with no incentives, or
+ * if they can't be loaded, the section is left out.
  * Remaining programs live on /incentives. View all sits in the section header.
  */
 
 const CTA_MESSAGE = "Hi, I'd like to know which buyer incentives I qualify for.";
 
-function sampleIncentives(): Incentive[] {
-  return buyerIncentives.slice(0, HOME_INCENTIVES_LIMIT).map((item, index) => ({
-    id: item.title,
-    title: item.title,
-    label: item.label,
-    icon: item.icon,
-    amountText: item.amount,
-    description: item.desc,
-    sourceUrl: null,
-    reviewedAt: null,
-    displayOrder: index + 1,
-  }));
-}
-
 export function BuyersIncentives({ content }: { content?: Record<string, unknown> }) {
-  const samples = sampleIncentives();
   const { data: live = null } = useMlsQuery<Incentive[] | null>(
     ["home", "incentives"],
     async () => {
@@ -42,9 +29,8 @@ export function BuyersIncentives({ content }: { content?: Record<string, unknown
     null,
   );
 
-  const items = (
-    live && live.length > 0 ? selectHomeIncentives(live) : samples
-  ).slice(0, HOME_INCENTIVES_LIMIT);
+  const items = live ? selectHomeIncentives(live).slice(0, HOME_INCENTIVES_LIMIT) : [];
+  if (items.length === 0) return null;
   const total = live?.length ?? 0;
   const viewAllHref = textOf(content, "actionHref", "/incentives");
   const viewAllLabel = textOf(content, "actionLabel", "View all");
