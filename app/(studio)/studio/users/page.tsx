@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, MessageSquare, UserPlus, Users } from "lucide-react";
+import { Activity, Download, MessageSquare, UserPlus, Users } from "lucide-react";
+import { StudioAnchorButton } from "@/components/studio/StudioButton";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
 import { Banner } from "@/components/studio/ui/Banner";
 import { StatusBadge } from "@/components/studio/ui/Badge";
@@ -59,6 +60,8 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
   const state = { q: q || undefined, sort: sort !== "recent" ? sort : undefined, segment: segment || undefined };
   const href = (next: Partial<Record<keyof typeof state | "page", string | number | undefined>>) =>
     hrefWith("/studio/users", { ...state, ...next });
+  // Same filters as the list; the export covers every page, not just this one.
+  const exportHref = hrefWith("/api/studio/users/export", state);
   const now = new Date();
   const fmt = (n: number) => n.toLocaleString("en-CA");
 
@@ -68,6 +71,19 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
         eyebrow="Workspace"
         title="Users"
         description="Everyone with an account: when they were last on the site, what they looked at, and the leads they sent."
+        actions={
+          data && data.count > 0 ? (
+            <StudioAnchorButton
+              href={exportHref}
+              download
+              variant="secondary"
+              title={q || segment ? "Download the users matching these filters as a CSV file" : "Download all users as a CSV file"}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </StudioAnchorButton>
+          ) : undefined
+        }
       />
 
       {data ? (
