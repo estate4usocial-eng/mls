@@ -7,7 +7,7 @@ import { textOf } from "@/lib/site/read";
 
 const DEFAULT_LINES = ["Real Estate,", "Made", "Remarkably", "Smarter."];
 const DEFAULT_DESCRIPTION =
-  "Search live MLS® listings, discover pre-construction projects, compare communities, and make informed decisions with real market data and trusted local expertise.";
+  "Search live MLS® listings, discover pre-construction projects, compare cities, and make informed decisions with real market data and trusted local expertise.";
 
 /** The hero layout, without the live freshness line, so the editor preview can render it. */
 export function HeroFrame({

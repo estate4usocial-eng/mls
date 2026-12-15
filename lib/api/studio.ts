@@ -8,6 +8,7 @@
  */
 
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
+import { mapCategory, type BlogCategory } from "@/lib/api/blog";
 
 const VLOG = "/api/vlog";
 
@@ -253,22 +254,45 @@ export async function deleteStudioPost(
 /* Categories                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export interface StudioCategory {
-  id: number;
-  name: string;
-  slug: string;
-}
+export type StudioCategory = BlogCategory;
 
 export async function createCategory(
   token: string,
   name: string,
   options: RequestOptions = {},
 ): Promise<StudioCategory> {
-  return apiFetch<StudioCategory>(`${VLOG}/categories/`, {
+  const row = await apiFetch<Parameters<typeof mapCategory>[0]>(`${VLOG}/categories/`, {
     ...options,
     method: "POST",
     token,
     body: { name },
+  });
+  return mapCategory(row);
+}
+
+/**
+ * Rename a category. The backend also fixes its slug from the new name and
+ * keeps the old slug, which the blog redirects; posts follow automatically.
+ */
+export async function updateCategory(
+  token: string,
+  slug: string,
+  changes: { name: string },
+  options: RequestOptions = {},
+): Promise<StudioCategory> {
+  const row = await apiFetch<Parameters<typeof mapCategory>[0]>(
+    `${VLOG}/categories/${encodeURIComponent(slug)}/`,
+    { ...options, method: "PATCH", token, body: changes },
+  );
+  return mapCategory(row);
+}
+
+/** Delete a category; its posts stay, with no category. */
+export async function deleteCategory(token: string, slug: string, options: RequestOptions = {}): Promise<void> {
+  await apiFetch<unknown>(`${VLOG}/categories/${encodeURIComponent(slug)}/`, {
+    ...options,
+    method: "DELETE",
+    token,
   });
 }
 

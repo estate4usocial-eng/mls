@@ -35,7 +35,7 @@ const NAV_LINKS: NavLinkItem[] = [
   { label: "Map Search", href: "/map-search" },
   { label: "Sell", href: "/sell" },
   { label: "Market Insights", href: "/market-trends" },
-  { label: "Communities", href: "/communities" },
+  { label: "Cities", href: "/communities" },
   { label: "Blog", href: "/blog" },
 ];
 

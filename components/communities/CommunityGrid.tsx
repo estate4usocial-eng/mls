@@ -112,7 +112,7 @@ export function CommunityGrid() {
     <div>
       {active.isError ? (
         <RetryBar
-          message="We couldn't load community stats right now."
+          message="We couldn't load city stats right now."
           busy={active.isFetching}
           onRetry={() => void active.refetch()}
         />
@@ -121,8 +121,8 @@ export function CommunityGrid() {
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-small text-ink-muted" aria-live="polite">
           {term
-            ? `${formatNumber(matching.length)} of ${formatNumber(allCities.length)} communities`
-            : `${formatNumber(allCities.length)} communities`}
+            ? `${formatNumber(matching.length)} of ${formatNumber(allCities.length)} cities`
+            : `${formatNumber(allCities.length)} cities`}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="flex items-center gap-2 text-small text-ink-muted">
@@ -154,8 +154,8 @@ export function CommunityGrid() {
                 setSearch(event.target.value);
                 setLimit(PAGE);
               }}
-              placeholder="Search communities"
-              aria-label="Search communities"
+              placeholder="Search cities"
+              aria-label="Search cities"
               autoComplete="off"
               className="h-11 w-full rounded-control border border-line bg-surface pl-9 pr-9 text-small text-ink outline-none placeholder:text-ink-subtle focus:border-navy [&::-webkit-search-cancel-button]:hidden"
             />
@@ -262,7 +262,7 @@ export function CommunitiesSkeleton() {
     <div
       className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       role="status"
-      aria-label="Loading communities"
+      aria-label="Loading cities"
     >
       {Array.from({ length: 8 }).map((_, index) => (
         <CommunityCardSkeleton key={index} />

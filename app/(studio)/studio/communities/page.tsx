@@ -5,7 +5,7 @@ import { Banner, PageHeader } from "@/components/studio/ui";
 import { apiFetch } from "@/lib/api/client";
 import { requireStudioAccess } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: "Community photos" };
+export const metadata: Metadata = { title: "City photos" };
 export const dynamic = "force-dynamic";
 
 export default async function CommunitiesPage() {
@@ -24,10 +24,10 @@ export default async function CommunitiesPage() {
       <div className="space-y-5">
         <PageHeader
           eyebrow="Editorial"
-          title="Community photos"
-          description="Photos for the community tiles on the homepage and /communities."
+          title="City photos"
+          description="Photos for the city tiles on the homepage and the Cities page."
         />
-        <Banner tone="critical" title="Could not load saved community photos">
+        <Banner tone="critical" title="Could not load saved city photos">
           Refresh to try again.
         </Banner>
       </div>

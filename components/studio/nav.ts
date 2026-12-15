@@ -22,6 +22,7 @@ import {
   TrendingDown,
   TrendingUp,
   UserSearch,
+  Tags,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -67,10 +68,11 @@ export const STUDIO_NAV: StudioNavGroup[] = [
     staff: false,
     links: [
       { href: "/studio/posts", label: "Blog posts", icon: PenLine, staff: false },
+      { href: "/studio/posts/categories", label: "Blog categories", icon: Tags, staff: false },
       { href: "/studio/news", label: "News", icon: Newspaper, staff: true },
       { href: "/studio/incentives", label: "Buyer incentives", icon: BadgePercent, staff: true },
       { href: "/studio/partners", label: "Partners", icon: Handshake, staff: true },
-      { href: "/studio/communities", label: "Community photos", icon: Images, staff: true },
+      { href: "/studio/communities", label: "City photos", icon: Images, staff: true },
     ],
   },
   {

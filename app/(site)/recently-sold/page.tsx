@@ -10,7 +10,7 @@ import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 export const metadata: Metadata = {
   title: "Recently sold homes",
   description:
-    "Homes that recently sold in 86 Ontario communities: sold price, asking price, days on market and sale date.",
+    "Homes that recently sold in 86 Ontario cities: sold price, asking price, days on market and sale date.",
   alternates: { canonical: "/recently-sold" },
 };
 

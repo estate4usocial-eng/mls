@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { BlogPostList, PostsSkeleton } from "@/components/blog/BlogPostList";
 import { PendingNavigationProvider } from "@/components/navigation/PendingNavigation";
 import { Eyebrow } from "@/components/ui/Badge";
+import { getBlogCategories } from "@/lib/api/blog";
 
 export const metadata: Metadata = {
   title: "Research & insights",
@@ -18,6 +20,17 @@ export default async function BlogIndexPage({ searchParams }: PageProps<"/blog">
   const rawCategory = Array.isArray(params.category)
     ? params.category[0]
     : params.category;
+  const category = rawCategory?.trim() || null;
+
+  // A category renamed in Studio (spelling fix) gets a new slug; links to the
+  // old one land on the corrected category.
+  if (category) {
+    const categories = await getBlogCategories();
+    if (!categories.some((row) => row.slug === category)) {
+      const renamed = categories.find((row) => row.previousSlugs.includes(category));
+      if (renamed) permanentRedirect(`/blog?category=${encodeURIComponent(renamed.slug)}`);
+    }
+  }
 
   return (
     <>
@@ -36,7 +49,7 @@ export default async function BlogIndexPage({ searchParams }: PageProps<"/blog">
       <PendingNavigationProvider>
         <div className="container-page py-10">
           <Suspense fallback={<PostsSkeleton />}>
-            <BlogPostList category={rawCategory?.trim() || null} />
+            <BlogPostList category={category} />
           </Suspense>
         </div>
       </PendingNavigationProvider>

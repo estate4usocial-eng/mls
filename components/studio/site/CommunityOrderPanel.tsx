@@ -64,9 +64,9 @@ export function CommunityOrderPanel({
   return (
     <Card>
       <CardHeader
-        title="Community order"
+        title="City order"
         headingLevel={3}
-        description={`Choose from the ${rows.length ? formatNumber(rows.length) : "86"} communities on the Communities page. Communities you add here come first on the homepage, in this order. The row shows at least ${TRENDING_COMMUNITIES_MIN} tiles (now ${shown}); any slots left fill automatically with the busiest communities.`}
+        description={`Choose from the ${rows.length ? formatNumber(rows.length) : "86"} cities on the Cities page. Cities you add here come first on the homepage, in this order. The row shows at least ${TRENDING_COMMUNITIES_MIN} tiles (now ${shown}); any slots left fill automatically with the busiest cities.`}
       />
 
       {error ? (
@@ -93,7 +93,7 @@ export function CommunityOrderPanel({
                     <span className="block truncate text-small font-semibold text-studio-ink">{city}</span>
                     <span className={cn("block text-caption", missing ? "text-studio-warning" : "text-studio-muted")}>
                       {outside
-                        ? "Not one of the 86 communities. Skipped on the homepage; remove it."
+                        ? "Not one of the 86 cities. Skipped on the homepage; remove it."
                         : missing
                         ? "No active listings right now. Skipped on the homepage until it has some."
                         : count !== undefined
@@ -126,8 +126,8 @@ export function CommunityOrderPanel({
             setSearch(event.target.value);
             setAdding("");
           }}
-          placeholder="Search communities…"
-          aria-label="Search communities to add"
+          placeholder="Search cities…"
+          aria-label="Search cities to add"
           autoComplete="off"
           className="h-10 w-full rounded-lg border border-studio-input bg-white pl-9 pr-3 text-small text-studio-ink outline-none placeholder:text-studio-subtle focus:border-studio-ink-soft"
         />
@@ -135,7 +135,7 @@ export function CommunityOrderPanel({
 
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <StudioSelect
-          aria-label="Community to add"
+          aria-label="City to add"
           className="flex-1"
           value={adding}
           disabled={full || stats.isPending}
@@ -143,13 +143,13 @@ export function CommunityOrderPanel({
         >
           <option value="">
             {stats.isPending
-              ? "Loading communities…"
+              ? "Loading cities…"
               : stats.isError
-                ? "Could not load communities"
+                ? "Could not load cities"
                 : full
-                  ? `${CITY_ORDER_MAX} communities chosen (the most allowed)`
+                  ? `${CITY_ORDER_MAX} cities chosen (the most allowed)`
                   : available.length === 0
-                    ? "No communities match"
+                    ? "No cities match"
                     : `Choose a community to add (${formatNumber(available.length)})`}
           </option>
           {available.map((row) => (

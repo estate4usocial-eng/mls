@@ -66,7 +66,7 @@ export function AreaCityFields({
 
   return (
     <>
-      <Field label="Area" htmlFor="sheet-area" hint={selectedArea ? `${selectedArea.cities.length} communities` : undefined}>
+      <Field label="Area" htmlFor="sheet-area" hint={selectedArea ? `${selectedArea.cities.length} cities` : undefined}>
         <Select
           id="sheet-area"
           value={selectedArea?.key ?? ""}

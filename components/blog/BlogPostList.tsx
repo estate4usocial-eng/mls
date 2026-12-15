@@ -22,7 +22,7 @@ type BlogListPayload = {
 /**
  * Blog index list + category chips. Fetches in the browser via `/api/vlog/…`.
  */
-export function BlogPostList({ category }: { category: string | null }) {
+export function BlogPostList({ category: requested }: { category: string | null }) {
   const { data, isPending } = useMlsQuery<BlogListPayload>(
     ["blog", "list"],
     async () => {
@@ -41,6 +41,10 @@ export function BlogPostList({ category }: { category: string | null }) {
 
   const posts = data?.posts ?? null;
   const categories = data?.categories ?? [];
+  // An old slug (the category was renamed) selects the renamed category.
+  const category = requested
+    ? (categories.find((row) => row.slug === requested || row.previousSlugs.includes(requested))?.slug ?? requested)
+    : null;
 
   if (posts === null) {
     return (

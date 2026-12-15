@@ -144,7 +144,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
     canHide: false,
   },
   quickActions: { label: "Quick actions", summary: "The Buy, Rent, Preconstruction, and Sell cards under the hero.", canHide: true },
-  trendingCommunities: { label: "Trending communities", summary: "Heading and which cities lead the row, from every city with active listings. Chosen cities come first in your order; at least 8 tiles show, the rest filled with the most active cities.", canHide: true },
+  trendingCommunities: { label: "Trending cities", summary: "Heading and which cities lead the row, from every city with active listings. Chosen cities come first in your order; at least 8 tiles show, the rest filled with the most active cities.", canHide: true },
   featuredListings: {
     label: "Featured listings",
     summary:

@@ -75,6 +75,7 @@ import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { mapFocusId } from "@/lib/map/mapLink";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
+import { cityFromPlaceLabel } from "@/lib/constants/cities";
 import { PLACE_SEARCH_MIN_CHARS, usePlaceSearch } from "@/lib/queries/geo";
 import { useSchoolSearch } from "@/lib/queries/schools";
 import {
@@ -531,7 +532,7 @@ export function MapSearch() {
 
   const applyPlace = useCallback(
     (result: GeocodeResult) => {
-      const city = cityFromText(result.label);
+      const city = cityFromPlaceLabel(result.label) ?? cityFromText(result.label);
       // "Mississauga, ON" is the city itself: its outline frames the view.
       // A street address keeps the map on the address, outline drawn around it.
       const isCity = Boolean(city) && result.label.split(",")[0].trim().toLowerCase() === city!.toLowerCase();

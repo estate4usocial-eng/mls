@@ -216,9 +216,9 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     rail();
     if (content.cityOrder !== undefined) {
       if (!Array.isArray(content.cityOrder)) {
-        errors[`${path}.cityOrder`] = "Choose the communities as a list.";
+        errors[`${path}.cityOrder`] = "Choose the cities as a list.";
       } else if (content.cityOrder.length > CITY_ORDER_MAX) {
-        errors[`${path}.cityOrder`] = `Choose at most ${CITY_ORDER_MAX} communities.`;
+        errors[`${path}.cityOrder`] = `Choose at most ${CITY_ORDER_MAX} cities.`;
       } else {
         content.cityOrder.forEach((city, index) => text(errors, `${path}.cityOrder.${index}`, city, 60));
       }

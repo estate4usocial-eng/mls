@@ -54,6 +54,31 @@ export interface BlogCategory {
   id: number;
   name: string;
   slug: string;
+  /** Slugs it had before a rename; /blog redirects them to `slug`. */
+  previousSlugs: string[];
+  /** Posts in it (drafts included); null when the server did not say. */
+  postCount: number | null;
+}
+
+/** Cache tag on the category list, revalidated when Studio edits one. */
+export const BLOG_CATEGORIES_TAG = "blog-categories";
+
+type RawCategory = {
+  id: number;
+  name: string;
+  slug: string;
+  previous_slugs?: string[] | null;
+  post_count?: number | null;
+};
+
+export function mapCategory(row: RawCategory): BlogCategory {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    previousSlugs: Array.isArray(row.previous_slugs) ? row.previous_slugs : [],
+    postCount: typeof row.post_count === "number" ? row.post_count : null,
+  };
 }
 
 interface RawPost {
@@ -173,11 +198,13 @@ export async function getBlogCategories(
   options: RequestOptions = {},
 ): Promise<BlogCategory[]> {
   try {
-    const data = await apiFetch<
-      { results?: Array<{ id: number; name: string; slug: string }> } | Array<{ id: number; name: string; slug: string }>
-    >("/api/vlog/categories/", { revalidate: 3600, ...options });
+    const data = await apiFetch<{ results?: RawCategory[] } | RawCategory[]>("/api/vlog/categories/", {
+      revalidate: 3600,
+      tags: [BLOG_CATEGORIES_TAG],
+      ...options,
+    });
     const rows = Array.isArray(data) ? data : (data.results ?? []);
-    return rows.filter((row) => row?.name);
+    return rows.filter((row) => row?.name).map(mapCategory);
   } catch {
     return [];
   }

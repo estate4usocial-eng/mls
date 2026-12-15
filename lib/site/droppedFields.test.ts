@@ -18,7 +18,7 @@ describe("droppedFields", () => {
     };
     const dropped = droppedFields(sent, saved);
     expect(dropped).toEqual([["sections", "1", "content", "cityOrder"]]);
-    expect(describeDropped(sent, dropped[0])).toBe("Trending communities: cityOrder");
+    expect(describeDropped(sent, dropped[0])).toBe("Trending cities: cityOrder");
   });
 
   it("ignores values the server changed but kept, and unset fields", () => {

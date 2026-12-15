@@ -17,7 +17,7 @@ import { formatNumber, formatPrice } from "@/lib/utils/format";
 const SECTION = {
   tone: "alt" as const,
   eyebrow: "Discover the GTA",
-  title: "Trending Communities",
+  title: "Trending Cities",
   action: { label: "View All", href: "/communities" },
 };
 
@@ -68,7 +68,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
         href: textOf(content, "actionHref", SECTION.action.href),
       }}
     >
-      <ScrollRail label="Trending communities" listClassName="gap-5 pb-2">
+      <ScrollRail label="Trending cities" listClassName="gap-5 pb-2">
         {trending.map((row) => {
           const image = communityImage(row.city, communityImages);
           const credit = credits[row.city.toLowerCase()];
@@ -124,7 +124,7 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
 export function TrendingCommunitiesSkeleton() {
   return (
     <Section {...SECTION}>
-      <div className={RAIL} role="status" aria-label="Loading trending communities">
+      <div className={RAIL} role="status" aria-label="Loading trending cities">
         {Array.from({ length: 8 }).map((_, index) => (
           <Skeleton key={index} className="h-72 w-48 shrink-0" />
         ))}

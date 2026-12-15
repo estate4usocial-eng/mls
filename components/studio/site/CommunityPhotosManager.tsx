@@ -173,7 +173,7 @@ export function CommunityPhotosManager({
     const fetchList = () =>
       fetchJson<EditorialBody>("/api/studio/editorial/community-images", {
         cache: "no-store",
-        fallback: "Could not load community photos.",
+        fallback: "Could not load city photos.",
       });
     const data = keys
       ? await queryClient.fetchQuery({
@@ -182,7 +182,7 @@ export function CommunityPhotosManager({
             fetchJson<EditorialBody>("/api/studio/editorial/community-images", {
               signal,
               cache: "no-store",
-              fallback: "Could not load community photos.",
+              fallback: "Could not load city photos.",
             }),
         })
       : await fetchList();
@@ -306,7 +306,7 @@ export function CommunityPhotosManager({
     <div className="space-y-5">
       <PageHeader
         eyebrow="Editorial"
-        title="Community photos"
+        title="City photos"
         description="Photos for the community tiles on the homepage and /communities. Edit a city without leaving the grid."
         meta={
           <StatusBadge tone={counts.saved ? "accent" : "neutral"}>
@@ -352,8 +352,8 @@ export function CommunityPhotosManager({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search communities…"
-              aria-label="Search communities"
+              placeholder="Search cities…"
+              aria-label="Search cities"
               autoComplete="off"
               className="h-10 w-full rounded-lg border border-studio-input bg-white pl-9 pr-9 text-small text-studio-ink outline-none placeholder:text-studio-subtle focus:border-studio-ink-soft [&::-webkit-search-cancel-button]:hidden"
             />
@@ -377,11 +377,11 @@ export function CommunityPhotosManager({
         <div className="rounded-studio-card border border-dashed border-studio-input bg-studio-soft px-4 py-12 text-center">
           <ImageOff className="mx-auto h-6 w-6 text-studio-subtle" aria-hidden />
           <p className="mt-2 text-small font-semibold text-studio-ink">
-            {items.length === 0 ? "No communities yet" : "No matches"}
+            {items.length === 0 ? "No cities yet" : "No matches"}
           </p>
           <p className="mt-0.5 text-caption text-studio-muted">
             {items.length === 0
-              ? "Communities appear here once cities are configured."
+              ? "Cities appear here once they are configured."
               : "Clear the filters or try another search."}
           </p>
           {filtered ? (
@@ -401,7 +401,7 @@ export function CommunityPhotosManager({
       ) : (
         <>
           <p className="text-caption text-studio-muted" aria-live="polite">
-            {visible.length.toLocaleString("en-CA")} {visible.length === 1 ? "community" : "communities"}
+            {visible.length.toLocaleString("en-CA")} {visible.length === 1 ? "city" : "cities"}
             {filtered ? ` of ${items.length.toLocaleString("en-CA")}` : null}
           </p>
           <ul className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -616,7 +616,7 @@ export function CommunityPhotosManager({
         confirmLabel="Discard"
         tone="danger"
       >
-        <p>Unsaved photo or credit edits for this community will be lost.</p>
+        <p>Unsaved photo or credit edits for this city will be lost.</p>
       </ConfirmDialog>
     </div>
   );
