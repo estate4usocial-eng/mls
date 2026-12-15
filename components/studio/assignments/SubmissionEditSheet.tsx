@@ -17,7 +17,7 @@ import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSch
 import { HttpError } from "@/lib/queries/fetcher";
 import { useUpdateSubmission } from "@/lib/queries/studioAdmin";
 
-type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "date" | "email" | "tel" | "select";
+type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "coordinate" | "date" | "email" | "tel" | "select";
 
 /**
  * Same layout as the public assignment form (components/sell/form.ts): a condo
@@ -52,6 +52,9 @@ const SECTIONS: SectionDef[] = [
       { key: "city", label: "City", kind: "text", required: true },
       { key: "province", label: "Province", kind: "text" },
       { key: "postal_code", label: "Postal code", kind: "text" },
+      // Map pin override; the hint is filled in per submission (pinHint).
+      { key: "latitude", label: "Latitude", kind: "coordinate", assignmentOnly: true },
+      { key: "longitude", label: "Longitude", kind: "coordinate", assignmentOnly: true },
       { key: "property_type", label: "Property type", kind: "select", required: true },
       {
         key: "ownership_title",
@@ -116,7 +119,40 @@ const SECTIONS: SectionDef[] = [
   },
 ];
 
-const NUMERIC: ReadonlySet<Kind> = new Set(["money", "int", "decimal"]);
+const NUMERIC: ReadonlySet<Kind> = new Set(["money", "int", "decimal", "coordinate"]);
+const COORDINATE_KEYS = ["latitude", "longitude"] as const;
+// The Ontario box the backend accepts (serializers_studio.PIN_*_RANGE).
+const PIN_RANGE = { latitude: [41.5, 57], longitude: [-95.5, -74] } as const;
+
+function pinHint(s: ReviewSubmission, key: string) {
+  if (key === "latitude") {
+    return s.coordinatesManual
+      ? "Pin set by hand. Clear both to place it from the address again."
+      : "Placed from the address. Enter both to move the pin.";
+  }
+  return "West is negative, e.g. -79.7624.";
+}
+
+/** Both or neither, inside Ontario. Errors keyed by field. */
+function pinErrors(values: Record<string, string>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const lat = values.latitude.trim();
+  const lng = values.longitude.trim();
+  if (!lat && !lng) return errors;
+  for (const key of COORDINATE_KEYS) {
+    const raw = values[key].trim();
+    const other = key === "latitude" ? "longitude" : "latitude";
+    if (!raw) {
+      errors[key] = `Enter the ${key} too, or clear the ${other}.`;
+      continue;
+    }
+    const value = Number(raw);
+    const [min, max] = PIN_RANGE[key];
+    if (!Number.isFinite(value)) errors[key] = "Enter a number, e.g. 43.6532.";
+    else if (value < min || value > max) errors[key] = `Enter an Ontario ${key}, between ${min} and ${max}.`;
+  }
+  return errors;
+}
 
 /** The submission's current values as form strings, keyed by backend field. */
 function initialValues(s: ReviewSubmission): Record<string, string> {
@@ -157,6 +193,8 @@ function initialValues(s: ReviewSubmission): Record<string, string> {
     contact_name: s.contactName,
     contact_email: s.contactEmail,
     contact_phone: s.contactPhone,
+    latitude: s.latitude === null ? "" : String(s.latitude),
+    longitude: s.longitude === null ? "" : String(s.longitude),
   };
 }
 
@@ -171,7 +209,9 @@ function toPayloadValue(kind: Kind, raw: string): string | number | string[] | n
   if (NUMERIC.has(kind)) {
     if (!value) return null;
     const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
+    if (!Number.isFinite(parsed)) return null;
+    // The backend keeps 6 decimal places (about 10 cm).
+    return kind === "coordinate" ? Math.round(parsed * 1e6) / 1e6 : parsed;
   }
   if (kind === "date") return value || null;
   return value;
@@ -219,7 +259,13 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
       ...section,
       fields: section.fields
         .filter(shows)
-        .map((field) => (field.key === "property_type" ? { ...field, options: propertyTypes } : field)),
+        .map((field) =>
+          field.key === "property_type"
+            ? { ...field, options: propertyTypes }
+            : field.kind === "coordinate"
+              ? { ...field, hint: pinHint(submission, field.key) }
+              : field,
+        ),
     }))
     .filter((section) => section.fields.length > 0);
   const allFields = sections.flatMap((section) => section.fields);
@@ -276,9 +322,11 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
       if (field.layout && !layoutTouched) continue;
       if (field.required && !values[field.key].trim()) nextErrors[field.key] = `${field.label} is required.`;
     }
-    if (Object.keys(nextErrors).length) {
-      setErrors(nextErrors);
-      setFormError("Fill in the required fields.");
+    const pinTouched = changed.some((field) => field.kind === "coordinate");
+    const pinProblems = pinTouched ? pinErrors(values) : {};
+    if (Object.keys(nextErrors).length || Object.keys(pinProblems).length) {
+      setErrors({ ...nextErrors, ...pinProblems });
+      setFormError(Object.keys(nextErrors).length ? "Fill in the required fields." : "Check the map pin.");
       return;
     }
     if (!changed.length) {
@@ -287,6 +335,10 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
     }
     const payload: Record<string, string | number | string[] | null> = { ...layoutClears };
     for (const field of changed) payload[field.key] = toPayloadValue(field.kind, values[field.key]);
+    // The pin is a pair: send both coordinates when either changes.
+    if (pinTouched) {
+      for (const key of COORDINATE_KEYS) payload[key] = toPayloadValue("coordinate", values[key]);
+    }
 
     try {
       await update.mutateAsync(payload as SubmissionEditInput);
@@ -417,6 +469,18 @@ function EditField({
           </option>
         ))}
       </Select>
+    );
+  } else if (field.kind === "coordinate") {
+    // Plain text: NumericInput drops the minus sign longitudes need.
+    control = (
+      <Input
+        id={id}
+        inputMode="decimal"
+        placeholder={field.key === "latitude" ? "e.g. 43.6532" : "e.g. -79.3832"}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/[^\d.-]/g, ""))}
+        aria-invalid={Boolean(error)}
+      />
     );
   } else if (NUMERIC.has(field.kind)) {
     control = (

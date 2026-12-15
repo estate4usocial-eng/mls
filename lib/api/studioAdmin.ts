@@ -450,6 +450,10 @@ export interface ReviewSubmission extends ReviewSubmissionSummary {
   reviewedByEmail: string | null;
   media: ReviewMedia[];
   allowedDecisions: ReviewDecision[];
+  /** Map pin. Geocoded from the address unless staff typed it (coordinatesManual). */
+  latitude: number | null;
+  longitude: number | null;
+  coordinatesManual: boolean;
 }
 
 type RawSubmission = Record<string, unknown> & { id: number };
@@ -541,6 +545,9 @@ export function mapReviewSubmission(raw: RawSubmission): ReviewSubmission {
         name: text(m.name),
       })),
     allowedDecisions: allowed.filter((d): d is ReviewDecision => typeof d === "string" && DECISIONS.has(d)),
+    latitude: toNumber(raw.latitude as string | number | null),
+    longitude: toNumber(raw.longitude as string | number | null),
+    coordinatesManual: raw.coordinates_manual === true,
   };
 }
 
@@ -667,6 +674,9 @@ export type SubmissionEditInput = Partial<{
   contact_name: string;
   contact_email: string;
   contact_phone: string;
+  /** Send both or neither: a pair sets a manual map pin, two nulls hand it back to the geocoder. */
+  latitude: number | null;
+  longitude: number | null;
 }>;
 
 export async function updateSubmission(token: string, id: number, input: SubmissionEditInput): Promise<ReviewSubmission> {
