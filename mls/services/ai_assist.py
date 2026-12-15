@@ -70,7 +70,7 @@ PAGES = [
     {"label": "Home evaluation", "href": "/home-evaluation", "about": "An estimate from nearby comparable sales."},
     {"label": "List a property", "href": "/sell", "about": "Start a listing or upload an assignment."},
     {"label": "Blog", "href": "/blog", "about": "Guides and market articles."},
-    {"label": "Communities", "href": "/communities", "about": "City-by-city listing snapshots."},
+    {"label": "Cities", "href": "/communities", "about": "City-by-city listing snapshots."},
     {"label": "Contact", "href": "/contact", "about": "Talk to a HomeAtlas agent."},
     {"label": "Saved homes", "href": "/watched", "about": "Favourites, notes and email alerts. Sign-in required."},
 ]

@@ -1,3 +1,4 @@
+from django.db.models import Count
 import uuid
 from io import BytesIO
 
@@ -107,7 +108,7 @@ class VlogCategoryListCreateView(generics.ListCreateAPIView):
     POST /api/vlog/categories/   create a category (Studio users).
     """
 
-    queryset = VlogCategory.objects.all().order_by("name")
+    queryset = VlogCategory.objects.annotate(post_count=Count("vlogpost")).order_by("name")
     serializer_class = VlogCategorySerializer
     permission_classes = [CanAuthorPostsOrReadOnly]
 

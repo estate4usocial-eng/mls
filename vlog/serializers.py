@@ -7,18 +7,91 @@ from urllib.request import Request, urlopen
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import VlogPost, VlogCategory
 from .sanitizers import sanitize_post_html
 
+def _unique_category_slug(name, *, exclude_id=None):
+    """A slug from ``name`` no other category uses (adds -2, -3 ... if taken)."""
+    base = slugify(name)[:110] or "category"
+    others = VlogCategory.objects.exclude(id=exclude_id) if exclude_id else VlogCategory.objects.all()
+    candidate, n = base, 2
+    while others.filter(slug=candidate).exists():
+        candidate, n = f"{base}-{n}", n + 1
+    return candidate
+
+
 class VlogCategorySerializer(serializers.ModelSerializer):
+    """A blog category. Renaming one (Studio) also renames its slug, so the
+    category's /blog?category= link reads correctly; the old slug is kept in
+    ``previous_slugs`` and redirected. Posts point at the category by id, so
+    every post shows the new name at once."""
+
+    post_count = serializers.SerializerMethodField()
+
     class Meta:
         model = VlogCategory
-        fields = ['id', 'name', 'slug']
+        fields = ['id', 'name', 'slug', 'previous_slugs', 'post_count']
+        read_only_fields = ['previous_slugs', 'post_count']
         extra_kwargs = {
             "slug": {"required": False, "allow_blank": True},
         }
+
+    def get_post_count(self, obj):
+        annotated = getattr(obj, "post_count", None)
+        return annotated if annotated is not None else obj.vlogpost_set.count()
+
+    def validate_name(self, value):
+        name = " ".join((value or "").split())
+        if not name:
+            raise serializers.ValidationError("A category name is required.")
+        clash = VlogCategory.objects.filter(name__iexact=name)
+        if self.instance is not None:
+            clash = clash.exclude(id=self.instance.id)
+        if clash.exists():
+            raise serializers.ValidationError("Another category already has this name.")
+        return name
+
+    def validate_slug(self, value):
+        slug = slugify(value or "")
+        if slug:
+            clash = VlogCategory.objects.filter(slug=slug)
+            if self.instance is not None:
+                clash = clash.exclude(id=self.instance.id)
+            if clash.exists():
+                raise serializers.ValidationError("Another category already uses this URL.")
+        return slug
+
+    def create(self, validated_data):
+        if not validated_data.get("slug"):
+            validated_data["slug"] = _unique_category_slug(validated_data["name"])
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        old_slug = instance.slug
+        name = validated_data.get("name", instance.name)
+        slug = validated_data.get("slug")
+        if not slug and name != instance.name:
+            slug = _unique_category_slug(name, exclude_id=instance.id)
+        if slug:
+            validated_data["slug"] = slug
+        else:
+            validated_data.pop("slug", None)
+        new_slug = validated_data.get("slug", old_slug)
+        if new_slug != old_slug:
+            previous = [s for s in (instance.previous_slugs or []) if s != new_slug]
+            if old_slug and old_slug not in previous:
+                previous.append(old_slug)
+            instance.previous_slugs = previous
+            # The old slug now belongs to this category alone.
+            for other in VlogCategory.objects.exclude(id=instance.id):
+                if new_slug not in (other.previous_slugs or []):
+                    continue
+                other.previous_slugs = [s for s in other.previous_slugs if s != new_slug]
+                other.save(update_fields=["previous_slugs"])
+        return super().update(instance, validated_data)
 
 
 class VlogPostWriteSerializer(serializers.ModelSerializer):

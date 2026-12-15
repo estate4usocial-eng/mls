@@ -155,7 +155,7 @@ def _default_sections() -> list[dict]:
                 ]
             },
         },
-        {"id": "trendingCommunities", "visible": True, "content": {"eyebrow": "Discover the GTA", "title": "Trending Communities", "actionLabel": "View All", "actionHref": "/communities"}},
+        {"id": "trendingCommunities", "visible": True, "content": {"eyebrow": "Discover the GTA", "title": "Trending Cities", "actionLabel": "View All", "actionHref": "/communities"}},
         {"id": "featuredListings", "visible": True, "content": {"eyebrow": "Curated for you", "title": "Featured MLS® Listings", "description": "Hand-picked homes from the HomeAtlas team.", "useAutomaticDescription": True, "actionLabel": "View All", "actionHref": "/featured-listings"}},
         {
             "id": "propertyTypes",
@@ -338,7 +338,7 @@ def _default_chrome() -> dict:
                 _link("Map Search", "/map-search"),
                 _link("Sell", "/sell"),
                 _link("Market Insights", "/market-trends"),
-                _link("Communities", "/communities"),
+                _link("Cities", "/communities"),
             ],
             "ctaLabel": "Home Evaluation",
             "ctaHref": "/home-evaluation",
@@ -356,7 +356,7 @@ def _default_chrome() -> dict:
             ],
             "columns": [
                 # Keep in step with the frontend's lib/site/defaults.json.
-                {"heading": "Explore", "links": [_link("Buy a home", "/listings?transaction_type=sale"), _link("Rentals", "/listings?transaction_type=rent"), _link("Preconstruction", "/listings?transaction_type=precon"), _link("Assignments", "/listings?transaction_type=assignment"), _link("Map search", "/map-search"), _link("Recently sold", "/recently-sold"), _link("Communities", "/communities"), _link("Buyer incentives", "/incentives")]},
+                {"heading": "Explore", "links": [_link("Buy a home", "/listings?transaction_type=sale"), _link("Rentals", "/listings?transaction_type=rent"), _link("Preconstruction", "/listings?transaction_type=precon"), _link("Assignments", "/listings?transaction_type=assignment"), _link("Map search", "/map-search"), _link("Recently sold", "/recently-sold"), _link("Cities", "/communities"), _link("Buyer incentives", "/incentives")]},
                 {"heading": "Sell", "links": [_link("Home evaluation", "/home-evaluation"), _link("Sell with us", "/sell"), _link("List an assignment", "/sell/list"), _link("Market trends", "/market-trends")]},
                 {"heading": "Popular searches", "links": [_link("Power of sale", "/homes/power-of-sale"), _link("Detached under $1M", "/homes/detached-under-1m"), _link("Condos under $500K", "/homes/condos-under-500k"), _link("Luxury homes", "/homes/luxury-homes"), _link("Open houses", "/homes/open-houses"), _link("Condos for rent", "/homes/condos-for-rent")]},
                 {"heading": "Company", "links": [_link("About", "/about"), _link("Contact", "/contact"), _link("Feedback", "/feedback"), _link("Partners", "/partners"), _link("Blog", "/blog"), _link("Privacy", "/privacy"), _link("Terms", "/terms"), _link("Sitemap", "/site-map")]},

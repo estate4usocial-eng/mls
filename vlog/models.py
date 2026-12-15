@@ -9,6 +9,9 @@ User = get_user_model()
 class VlogCategory(models.Model):
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
+    # Slugs this category had before a rename, so old /blog?category= links
+    # still find it (the blog redirects them to the current slug).
+    previous_slugs = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "Blog Category"
