@@ -288,6 +288,9 @@ def _rank_with_photos(
 
 
 def _investor_result_row(r: dict[str, Any], photos: dict[str, str], *, pinned: bool) -> dict[str, Any]:
+    # A pin the yield model can't score (no rent comps, a rental, no price)
+    # still shows, without metrics: staff chose it.
+    metrics = r.get("metrics") or _NO_METRICS
     return {
         "listing_key": r["listing_key"],
         "address": r["address"],
@@ -296,12 +299,26 @@ def _investor_result_row(r: dict[str, Any], photos: dict[str, str], *, pinned: b
         "bathrooms": r["bathrooms"],
         "list_price": to_float(r["price"]),
         "image_url": photos.get(r["listing_key"]),
-        "estimated_monthly_rent": r["metrics"].estimated_monthly_rent,
-        "gross_yield_pct": r["metrics"].gross_yield_pct,
-        "cap_rate_pct": r["metrics"].cap_rate_pct,
-        "comps_used": r["metrics"].comps_used,
+        "estimated_monthly_rent": metrics.estimated_monthly_rent,
+        "gross_yield_pct": metrics.gross_yield_pct,
+        "cap_rate_pct": metrics.cap_rate_pct,
+        "comps_used": metrics.comps_used,
         "source": "pinned" if pinned else "ranked",
     }
+
+
+class _NoMetrics:
+    estimated_monthly_rent = None
+    gross_yield_pct = None
+    cap_rate_pct = None
+    comps_used = None
+
+
+_NO_METRICS = _NoMetrics()
+
+# Bumped by clear_investor_cache() so a pin change reaches every cached
+# variant (each limit and city) at once.
+INVESTOR_PINS_VERSION_KEY = "home:investor:pins-version"
 
 
 def investor_picks(limit: int = 3, city: str | None = None) -> dict[str, Any]:
@@ -358,6 +375,7 @@ def investor_picks(limit: int = 3, city: str | None = None) -> dict[str, Any]:
             )[:limit]
         ]
         # Score pins for yield metrics but keep admin order (not yield rank).
+        # Every pin shows; one the model can't score just has no metrics.
         pinned_rows: list[dict[str, Any]] = []
         if pin_candidates:
             scored_pins = {
@@ -365,9 +383,8 @@ def investor_picks(limit: int = 3, city: str | None = None) -> dict[str, Any]:
                 for row in rank_candidates(pin_candidates, comps, limit=len(pin_candidates))
             }
             pinned_rows = [
-                scored_pins[c["listing_key"]]
+                scored_pins.get(c["listing_key"]) or {**c, "metrics": None}
                 for c in pin_candidates
-                if c["listing_key"] in scored_pins
             ]
         pinned_keys = {r["listing_key"] for r in pinned_rows}
 
@@ -427,7 +444,11 @@ def investor_picks(limit: int = 3, city: str | None = None) -> dict[str, Any]:
 
     # v2 busts the empty cache left by the old subtype / rental-comp filters.
     return _with_brokerage(
-        _cached(f"home:investor:v2:{limit}:{(city or '').lower()}", INVESTOR_TTL, build)
+        _cached(
+            f"home:investor:v3:{cache.get(INVESTOR_PINS_VERSION_KEY, 0)}:{limit}:{(city or '').lower()}",
+            INVESTOR_TTL,
+            build,
+        )
     )
 
 

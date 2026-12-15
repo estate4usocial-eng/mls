@@ -59,3 +59,47 @@ class StudioHighReturnTests(TestCase):
     def test_requires_staff(self):
         anon = APIClient()
         self.assertEqual(anon.get(URL).status_code, 401)
+
+
+class HighReturnPinReachesFeedTests(TestCase):
+    """A pin always leads the homepage rail, scored or not."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_unscoreable_pin_still_shows_first(self):
+        from unittest import mock
+
+        from homepage.services import feeds
+
+        # A pinned rental: no purchase price to earn a yield on.
+        Property.objects.create(
+            listing_key="RENT-1", city="Brampton (Central Park)", state_or_province="ON",
+            list_price=2499, total_actual_rent=2499, standard_status="Active",
+            unparsed_address="1 Rent Rd", is_high_return=True, high_return_order=1,
+        )
+        with mock.patch.object(feeds, "_photos", return_value={}):
+            body = feeds.investor_picks(limit=3)
+        self.assertEqual(body["pinned_count"], 1)
+        first = body["results"][0]
+        self.assertEqual(first["listing_key"], "RENT-1")
+        self.assertEqual(first["source"], "pinned")
+        self.assertIsNone(first["gross_yield_pct"])
+
+    def test_pin_change_refreshes_a_cached_feed(self):
+        from unittest import mock
+
+        from homepage.services import feeds
+        from mls.views_high_return_studio import clear_investor_cache
+
+        Property.objects.create(
+            listing_key="SALE-1", city="Toronto", state_or_province="ON", list_price=650000,
+            standard_status="Active", unparsed_address="2 Sale St",
+        )
+        with mock.patch.object(feeds, "_photos", return_value={}):
+            self.assertEqual(feeds.investor_picks(limit=3, city="Toronto")["pinned_count"], 0)
+            Property.objects.filter(listing_key="SALE-1").update(is_high_return=True, high_return_order=1)
+            clear_investor_cache()
+            self.assertEqual(feeds.investor_picks(limit=3, city="Toronto")["pinned_count"], 1)

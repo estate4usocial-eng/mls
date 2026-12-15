@@ -39,6 +39,10 @@ def clear_investor_cache() -> None:
     # Legacy pre-v2 keys (blank city).
     keys.extend(f"home:investor:{limit}:" for limit in range(1, 13))
     cache.delete_many(keys)
+    # Current keys carry a pins version: bumping it retires every limit/city variant.
+    from homepage.services.feeds import INVESTOR_PINS_VERSION_KEY
+
+    cache.set(INVESTOR_PINS_VERSION_KEY, int(cache.get(INVESTOR_PINS_VERSION_KEY, 0)) + 1, None)
 
 
 class StudioHighReturnAPIView(APIView):
@@ -53,6 +57,8 @@ class StudioHighReturnAPIView(APIView):
         )[:24]
         results = []
         if query:
+            # Active homes for sale only: a rental has no purchase price to
+            # earn a yield on, so it can't be a high-return pick.
             results = (
                 Property.objects.filter(
                     Q(unparsed_address__icontains=query)
@@ -60,6 +66,8 @@ class StudioHighReturnAPIView(APIView):
                     | Q(listing_id__icontains=query)
                     | Q(listing_key__icontains=query)
                 )
+                .filter(standard_status__iexact="active", lease_amount__isnull=True)
+                .filter(Q(total_actual_rent__isnull=True) | Q(total_actual_rent=0))
                 .order_by("-list_price")[:20]
             )
         return Response({
