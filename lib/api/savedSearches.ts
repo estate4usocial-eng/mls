@@ -1,4 +1,5 @@
 import { basementChips, parseBasements } from "@/lib/search/basement";
+import { areaByKey } from "@/lib/constants/areas";
 /**
  * Saved searches (mls-v2 `saved-searches/`, GAP-03).
  *
@@ -182,6 +183,9 @@ export function toSavedFilters(query: ListingQuery): SavedFilters {
   // Always persist transaction_type — including precon/assignment — so alerts
   // and rehydrate hit the same inventory. Never remap non-MLS to sale.
   out.transaction_type = query.transaction ?? "sale";
+  // `city` already holds the area's cities (alerts use those); the key
+  // reopens the search as the area instead of a long city list.
+  if (query.area && !query.city) out.area = query.area;
   // "newest" is the default ordering; storing it would make an otherwise
   // identical search compare unequal to one saved without it.
   if (out.orderby === SORT_TO_ORDERBY.newest) delete out.orderby;
@@ -258,7 +262,9 @@ export function fromBackendParams(
 
   return {
     search: filters.search || undefined,
-    city: filters.city || undefined,
+    // An area search stores its cities in `city` too: reopen it as the area.
+    city: areaByKey(filters.area) ? undefined : filters.city || undefined,
+    area: areaByKey(filters.area)?.key,
     neighbourhood: filters.neighbourhood || undefined,
     transaction,
     salesStage: filters.sales_stage || undefined,
@@ -411,6 +417,8 @@ export function describeCriteria(query: ListingQuery): string[] {
   const isNonMls =
     query.transaction === "precon" || query.transaction === "assignment";
   if (query.search) chips.push(`"${query.search}"`);
+  const area = areaByKey(query.area);
+  if (area) chips.push(area.label);
   if (query.city) chips.push(query.city);
   if (query.neighbourhood) chips.push(query.neighbourhood);
   if (query.transaction === "rent") chips.push("For rent");
@@ -507,6 +515,8 @@ export function defaultSearchName(query: ListingQuery): string {
           : "Homes";
   const place = query.city
     ? query.city
+    : areaByKey(query.area)
+      ? areaByKey(query.area)!.label
     : query.postalCodes?.length
       ? query.postalCodes.map(formatPostal).join(", ")
       : query.polygon?.length

@@ -15,7 +15,10 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { CircleMarker, MapContainer, Marker, Polygon, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AreaBoundary } from "@/components/map/AreaBoundary";
 import { DrawHint, MapControls } from "@/components/map/MapControls";
+import { citiesForSearch } from "@/lib/constants/areas";
+import { loadBoundary } from "@/lib/map/boundaries";
 import { MapPreviewCard } from "@/components/map/MapListingCard";
 import {
   MapResultsPanel,
@@ -275,6 +278,8 @@ export function MapSearch() {
   const forceSearchOnceRef = useRef(false);
   const [liveViewport, setLiveViewport] = useState<MapViewport | null>(null);
   const [searchViewport, setSearchViewport] = useState<MapViewport | null>(null);
+  // City of the last street address searched: its outline is drawn but the map stays on the address.
+  const [addressCity, setAddressCity] = useState<string | null>(null);
   const debouncedViewport = useDebouncedValue(searchViewport, 350);
   const resizing = useRef(false);
 
@@ -527,6 +532,10 @@ export function MapSearch() {
   const applyPlace = useCallback(
     (result: GeocodeResult) => {
       const city = cityFromText(result.label);
+      // "Mississauga, ON" is the city itself: its outline frames the view.
+      // A street address keeps the map on the address, outline drawn around it.
+      const isCity = Boolean(city) && result.label.split(",")[0].trim().toLowerCase() === city!.toLowerCase();
+      setAddressCity(isCity ? null : city ?? null);
       rememberPlace(city);
       if (city) cityFlown.current = city;
       forceSearchOnceRef.current = true;
@@ -555,13 +564,21 @@ export function MapSearch() {
     let cancelled = false;
     const controller = new AbortController();
     const q = `${city}, Ontario, Canada`;
-    void fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return [];
-        return (await response.json()) as GeocodeResult[];
+    // A city with an outline is framed by AreaBoundary; only fly to the
+    // others (towns without one, or places outside the 86 communities).
+    void loadBoundary(city)
+      .then((outline) => {
+        if (cancelled) return null;
+        if (outline) {
+          cityFlown.current = city;
+          return null;
+        }
+        return fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: controller.signal }).then(async (response) =>
+          response.ok ? ((await response.json()) as GeocodeResult[]) : [],
+        );
       })
       .then((places) => {
-        if (cancelled || !places[0]) return;
+        if (cancelled || !places?.[0]) return;
         cityFlown.current = city;
         flyToPlace([places[0].latitude, places[0].longitude], 12);
       })
@@ -572,6 +589,13 @@ export function MapSearch() {
       controller.abort();
     };
   }, [query.city, query.polygon, flyToPlace]);
+
+  // Outline of the searched city or area (not over a drawn or school area).
+  const outlineCities = useMemo(
+    () => citiesForSearch({ city: query.city, area: query.area }),
+    [query.city, query.area],
+  );
+  const frameOutline = !(addressCity && query.city && addressCity.toLowerCase() === query.city.toLowerCase());
 
   const mappable = useMemo(
     () =>
@@ -764,6 +788,9 @@ export function MapSearch() {
               setHoverPreviewId(null);
             }}
           />
+          {!polygon && outlineCities.length > 0 && (
+            <AreaBoundary cities={outlineCities} frame={frameOutline} />
+          )}
           {polygon && <DrawnArea points={polygon} />}
 
           {clustered

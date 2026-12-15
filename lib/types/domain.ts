@@ -330,6 +330,8 @@ export interface Paginated<T> {
 export interface ListingQuery {
   search?: string;
   city?: string;
+  /** Search area key (lib/constants/areas.ts): several communities at once. A `city` narrows it. */
+  area?: string;
   status?: string;
   /**
    * For sale (default), For rent, Sold, Preconstruction, or Assignments.

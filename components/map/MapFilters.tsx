@@ -25,6 +25,7 @@ function countSheetFilters(query: ListingQuery): number {
     query.priceMin,
     query.priceMax,
     query.city,
+    query.area,
     ...(query.postalCodes ?? []),
     query.bedsMin,
     query.bathsMin,

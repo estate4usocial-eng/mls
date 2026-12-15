@@ -17,6 +17,8 @@ import {
   Select,
 } from "@/components/ui/Field";
 import { AiSearchBox } from "@/components/search/AiSearchBox";
+import { AreaCityFields } from "@/components/search/filterPanel/AreaCityFields";
+import { areaByKey } from "@/lib/constants/areas";
 import { FilterGroups } from "@/components/search/FilterGroups";
 import { KeywordPicker } from "@/components/search/KeywordPicker";
 import { MultiChipField, splitCsv } from "@/components/search/MultiChipField";
@@ -726,25 +728,14 @@ function FilterFields({
   const renderField = (field: SheetFieldKey): ReactNode => {
     switch (field) {
       case "city":
-        return nonMls && facets?.cities.length ? (
-          <FacetSelect
-            id="sheet-city"
-            label="City"
-            value={draft.city}
-            buckets={facets.cities}
-            onChange={(city) => setDraft((d) => ({ ...d, city }))}
+        return (
+          <AreaCityFields
+            area={draft.area}
+            city={draft.city}
+            transaction={draft.transaction}
+            cityFacets={nonMls ? facets?.cities : null}
+            onChange={({ area, city }) => setDraft((d) => ({ ...d, area, city }))}
           />
-        ) : (
-          <Field label="City" htmlFor="sheet-city">
-            <Input
-              id="sheet-city"
-              placeholder="e.g. Toronto"
-              value={draft.city}
-              onChange={(event) =>
-                setDraft((d) => ({ ...d, city: event.target.value }))
-              }
-            />
-          </Field>
         );
 
       case "neighbourhood":
@@ -1358,7 +1349,7 @@ function FilterFields({
       .map((kind) => basementOptions.find((option) => option.value === kind)?.label ?? kind)
       .join(", ") || undefined;
   const summaryValues: FilterSummaryValues = {
-    city: draft.city,
+    city: draft.city || areaByKey(draft.area)?.label,
     neighbourhood: draft.neighbourhood,
     postal: draft.postal,
     sqftMin: draft.sqftMin,

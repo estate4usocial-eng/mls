@@ -1,3 +1,4 @@
+import { areaByKey } from "@/lib/constants/areas";
 import { parseBasements } from "@/lib/search/basement";
 import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
@@ -191,6 +192,7 @@ export function parseListingParams(params: RawParams): ListingQuery {
   return {
     search: pick(params, "search", "q") || undefined,
     city: pick(params, "city") || undefined,
+    area: areaByKey(pick(params, "area"))?.key,
     neighbourhood: pick(params, "neighbourhood") || undefined,
     status: (() => {
       const status = pick(params, "status_group", "status") || undefined;
@@ -282,6 +284,7 @@ export function buildListingQueryString(
   const params = new URLSearchParams();
   if (query.search) params.set("search", query.search);
   if (query.city) params.set("city", query.city);
+  if (query.area) params.set("area", query.area);
   if (query.neighbourhood) params.set("neighbourhood", query.neighbourhood);
   if (query.status && !isRedundantStatus(query.transaction, query.status)) {
     // Readers accept `status` and `status_group`. Transaction Type is the
@@ -389,6 +392,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
   return Boolean(
       query.search ||
       query.city ||
+      query.area ||
       query.neighbourhood ||
       query.type ||
       query.homeTypes?.length ||

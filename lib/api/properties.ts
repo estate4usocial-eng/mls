@@ -16,6 +16,7 @@
  */
 
 import { ApiError, apiFetch, type RequestOptions } from "@/lib/api/client";
+import { cityParamFor } from "@/lib/constants/areas";
 import { mapPropertyDetail, mapPropertySummary, mapPropertyTypeFacet, matchesUiType } from "@/lib/api/mappers";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -163,7 +164,7 @@ export function toBackendParams(
       offset,
       transaction_type: transaction,
       search: query.search,
-      city: visible.has("city") ? query.city : undefined,
+      city: visible.has("city") ? cityParamFor(query) : undefined,
       neighbourhood: visible.has("neighbourhood") ? query.neighbourhood : undefined,
       developer_name: visible.has("developer_name") ? query.developerName : undefined,
       sales_stage: visible.has("sales_stage") ? query.salesStage : undefined,
@@ -203,7 +204,7 @@ export function toBackendParams(
       offset,
       transaction_type: transaction,
       search: query.search,
-      city: visible.has("city") ? query.city : undefined,
+      city: visible.has("city") ? cityParamFor(query) : undefined,
       postal_code:
         visible.has("postal_code") && query.postalCodes?.length
           ? query.postalCodes.join(",")
@@ -253,7 +254,7 @@ export function toBackendParams(
     limit,
     offset,
     search: query.search,
-    city: query.city,
+    city: cityParamFor(query),
     status: group ? undefined : query.status,
     status_group: group ?? undefined,
     transaction_type: transaction,

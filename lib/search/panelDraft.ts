@@ -65,6 +65,7 @@ export function canonicalizeListingParams(
 /** Draft field → canonical URL key (MLS filter contract). Bar owns price/beds/baths. */
 export const PANEL_FIELDS = [
   { draft: "city", url: "city" },
+  { draft: "area", url: "area" },
   { draft: "neighbourhood", url: "neighbourhood" },
   { draft: "postal", url: "postal_code" },
   { draft: "sqftMin", url: "sqft_min" },
@@ -148,6 +149,7 @@ export type FilterKey = (typeof ALL_KEYS)[number];
 
 export const EMPTY_DETAILS: DetailDraft = {
   city: "",
+  area: "",
   neighbourhood: "",
   postal: "",
   sqftMin: "",
@@ -188,7 +190,7 @@ export const EMPTY_DETAILS: DetailDraft = {
 export const SHEET_FIELD_DRAFT_KEYS: Partial<
   Record<SheetFieldKey, Array<keyof DetailDraft>>
 > = {
-  city: ["city"],
+  city: ["city", "area"],
   neighbourhood: ["neighbourhood"],
   postal_code: ["postal"],
   sqft: ["sqftMin", "sqftMax"],
@@ -301,6 +303,7 @@ export function draftFromParams(params: URLSearchParams): Draft {
         : "";
   return {
     city: paramGet(params, "city"),
+    area: paramGet(params, "area"),
     neighbourhood: paramGet(params, "neighbourhood"),
     postal: postalDraft(paramGet(params, "postal_code", "postal")),
     sqftMin: paramGet(params, "sqft_min", "sqftMin", "building_area_min"),
@@ -376,7 +379,7 @@ export function draftFromParams(params: URLSearchParams): Draft {
 
 /** Sheet field → URL keys it owns (used to strip stale params). */
 export const SHEET_FIELD_URL_KEYS: Partial<Record<SheetFieldKey, string[]>> = {
-  city: ["city"],
+  city: ["city", "area"],
   neighbourhood: ["neighbourhood"],
   postal_code: ["postal_code"],
   sqft: ["sqft_min", "sqft_max"],
@@ -601,6 +604,7 @@ export function draftToParamChanges(
     })(),
     sort: draft.sort || null,
     city: nextCity,
+    area: draft.area.trim() || null,
     neighbourhood: draft.neighbourhood.trim() || null,
     postal_code: postalCodes.join(",") || null,
     sqft_min: sqftMin || null,

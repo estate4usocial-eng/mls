@@ -1,3 +1,4 @@
+import { areaByKey } from "@/lib/constants/areas";
 import { basementChips } from "@/lib/search/basement";
 /**
  * Removable filter chips for map search chrome.
@@ -18,6 +19,8 @@ export type MapChip = {
 export function mapSearchChips(query: ListingQuery): MapChip[] {
   const chips: MapChip[] = [];
   if (query.search) chips.push({ key: "search", label: `"${query.search}"` });
+  const area = areaByKey(query.area);
+  if (area) chips.push({ key: "area", label: area.label });
   if (query.city) chips.push({ key: "city", label: query.city });
   if (query.transaction === "rent") chips.push({ key: "transaction", label: "For rent" });
   for (const code of query.postalCodes ?? []) {
@@ -95,6 +98,9 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
       return { ...query, search: undefined };
     case "city":
       return { ...query, city: undefined };
+    case "area":
+      // The city belongs to the area; it goes with it.
+      return { ...query, area: undefined, city: undefined };
     case "transaction":
       return { ...query, transaction: "sale" };
     case "polygon":
