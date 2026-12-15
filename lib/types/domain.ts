@@ -113,7 +113,7 @@ export interface PropertySummary {
    * feed splits them, else the total. Show this; `beds` is for sorting/filters.
    */
   bedsLabel?: string | null;
-  /** Baths as "2+1" (full + partial) when the feed has half baths, else the total. */
+  /** Baths as one total ("4"), including half baths. Never "3+1". */
   bathsLabel?: string | null;
   /** Normalized display label, e.g. "Detached". Falls back to the raw RESO value. */
   type: string | null;

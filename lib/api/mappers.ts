@@ -219,12 +219,11 @@ export function bedsLabelFrom(
 }
 
 /**
- * Baths as "2+1": full baths plus partial (half) baths. The feed's total
- * already includes the partial ones.
+ * Baths as one total ("4"), never "3+1": the client keeps the x+y style for
+ * bedrooms and kitchens only. The feed's total already includes partial
+ * (half) baths.
  */
-export function bathsLabelFrom(total: number | null, partial: unknown): string | null {
-  const half = toNumber(partial);
-  if (total !== null && half !== null && half > 0 && total > half) return `${total - half}+${half}`;
+export function bathsLabelFrom(total: number | null): string | null {
   return total === null ? null : formatNumber(total);
 }
 
@@ -501,7 +500,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     : bedsLabelFrom(beds, raw.bedrooms_above_grade, raw.bedrooms_below_grade);
   const bathsLabel = isPrecon
     ? baths === null ? null : formatNumber(baths)
-    : bathsLabelFrom(baths, raw.bathrooms_partial);
+    : bathsLabelFrom(baths);
   const kindBadge = inventoryBadge(raw, inventoryKind);
   const listingKey =
     raw.listing_key?.trim() ||

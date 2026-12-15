@@ -853,11 +853,10 @@ describe("bed and bath labels", () => {
     expect(bedsLabelFrom(null, null, null)).toBeNull();
   });
 
-  it("shows baths as full+partial", () => {
-    expect(bathsLabelFrom(3, 1)).toBe("2+1");
-    expect(bathsLabelFrom(2, 0)).toBe("2");
-    expect(bathsLabelFrom(2, null)).toBe("2");
-    expect(bathsLabelFrom(null, 1)).toBeNull();
+  it("shows baths as one total, never full+partial", () => {
+    expect(bathsLabelFrom(4)).toBe("4");
+    expect(bathsLabelFrom(2)).toBe("2");
+    expect(bathsLabelFrom(null)).toBeNull();
   });
 
   it("puts the labels on MLS cards", () => {
@@ -876,7 +875,7 @@ describe("bed and bath labels", () => {
     } as unknown as Parameters<typeof mapPropertySummary>[0]);
     expect(card.beds).toBe(5);
     expect(card.bedsLabel).toBe("3+2");
-    expect(card.bathsLabel).toBe("3+1");
+    expect(card.bathsLabel).toBe("4");
     expect(card.sqftLabel).toBe("1200-1399 sq ft");
   });
 });

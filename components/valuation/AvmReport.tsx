@@ -56,8 +56,6 @@ const dash = (value: ReactNode | null | undefined) =>
 const yesNo = (value: boolean | null) => (value === null ? EMPTY : value ? "Y" : "N");
 const num = (value: number | null, digits = 0) =>
   value === null ? null : value.toLocaleString("en-CA", { maximumFractionDigits: digits });
-const pair = (a: ReactNode | null, b: ReactNode | null) =>
-  a === null && b === null ? EMPTY : `${a ?? "—"}/${b ?? "—"}`;
 const money = (value: number | null) => (value === null ? EMPTY : formatPrice(value));
 
 /** Status for a column: the feed's own status, else what the comp source implies. */
@@ -132,8 +130,9 @@ const ROWS: Row[] = [
   {
     label: "Number of Washrooms",
     value: (c) => {
+      // One total ("4"), not full/half: x+y is for bedrooms and kitchens only.
       if (c.details.bathroomsFull !== null || c.details.bathroomsHalf !== null) {
-        return pair(num(c.details.bathroomsFull), num(c.details.bathroomsHalf));
+        return String((c.details.bathroomsFull ?? 0) + (c.details.bathroomsHalf ?? 0));
       }
       return dash(c.kind === "comp" ? num(c.comp.baths) : null);
     },
