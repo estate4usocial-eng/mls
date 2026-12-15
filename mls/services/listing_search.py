@@ -25,7 +25,6 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.core.cache import cache
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -531,6 +530,8 @@ def search_queryset(params, *, allow_delisted: bool, skip=(), ignore_scoped: boo
 # --------------------------------------------------------------------------
 
 FACETS_CACHE_TTL = 300
+# How long a stale facets payload may still be served while it refreshes.
+FACETS_KEEP_SECONDS = 6 * 3600
 TAB_STATUS = {"sale": "active", "rent": "active", "sold": "sold"}
 
 
@@ -580,13 +581,24 @@ def _conditional_counts(qs, options: dict[str, Q]) -> list[dict]:
 
 
 def listing_facets(params, *, allow_delisted: bool, can_view_sold: bool) -> dict:
-    """Tab counts, result total and option counts for the listings page."""
-    p = as_params(params)
-    key = _cache_key(p, allow_delisted, can_view_sold)
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
+    """Tab counts, result total and option counts for the listings page.
 
+    Served stale-while-revalidate (services/swr_cache.py): a cold build is
+    tens of seconds, so after the first visitor nobody waits for one again.
+    """
+    from mls.services.swr_cache import swr_get
+
+    p = as_params(params)
+    key = "swr:" + _cache_key(p, allow_delisted, can_view_sold)
+    return swr_get(
+        key,
+        lambda: _build_listing_facets(p, allow_delisted=allow_delisted, can_view_sold=can_view_sold),
+        fresh=FACETS_CACHE_TTL,
+        keep=FACETS_KEEP_SECONDS,
+    )
+
+
+def _build_listing_facets(p, *, allow_delisted: bool, can_view_sold: bool) -> dict:
     selected = selected_home_types(p)
     txn = (p.get("transaction_type") or "sale").strip().lower()
 
@@ -596,9 +608,7 @@ def listing_facets(params, *, allow_delisted: bool, can_view_sold: bool) -> dict
         "sold": _count(tab_params(p, "sold"), allow_delisted) if can_view_sold else None,
     }
     if txn == "sold" and not can_view_sold:
-        payload = {"tabs": tabs, "total": 0, "home_type": [], "fields": {}, "visible_fields": [], "empty_hint": None}
-        cache.set(key, payload, FACETS_CACHE_TTL)
-        return payload
+        return {"tabs": tabs, "total": 0, "home_type": [], "fields": {}, "visible_fields": [], "empty_hint": None}
 
     total_qs, price_field = search_queryset(p, allow_delisted=allow_delisted)
     total = total_qs.count()
@@ -694,5 +704,4 @@ def listing_facets(params, *, allow_delisted: bool, can_view_sold: bool) -> dict
         "visible_fields": visible_fields,
         "empty_hint": empty_hint,
     }
-    cache.set(key, payload, FACETS_CACHE_TTL)
     return payload

@@ -443,11 +443,17 @@ def investor_picks(limit: int = 3, city: str | None = None) -> dict[str, Any]:
         }
 
     # v2 busts the empty cache left by the old subtype / rental-comp filters.
+    from mls.services.swr_cache import swr_get
+
+    # Stale-while-revalidate: a build ranks every rental comp (~30 s cold);
+    # visitors get the last copy while it refreshes. A pin change bumps the
+    # version, so the new pin shows on the next request.
     return _with_brokerage(
-        _cached(
-            f"home:investor:v3:{cache.get(INVESTOR_PINS_VERSION_KEY, 0)}:{limit}:{(city or '').lower()}",
-            INVESTOR_TTL,
+        swr_get(
+            f"home:investor:v4:{cache.get(INVESTOR_PINS_VERSION_KEY, 0)}:{limit}:{(city or '').lower()}",
             build,
+            fresh=INVESTOR_TTL,
+            keep=24 * 3600,
         )
     )
 

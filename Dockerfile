@@ -80,5 +80,7 @@ CMD exec gunicorn backend.wsgi:application \
         --workers ${WEB_CONCURRENCY:-1} \
         --threads ${WEB_THREADS:-8} \
         --timeout ${WEB_TIMEOUT:-120} \
+        --max-requests ${WEB_MAX_REQUESTS:-2000} \
+        --max-requests-jitter 200 \
         --access-logfile - \
         --error-logfile -
