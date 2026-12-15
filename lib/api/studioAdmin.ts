@@ -104,6 +104,8 @@ export const PRECON_FORM_META_KEYS = [
   "closing_min",
   "closing_max",
   "seo_description",
+  // Project-wide lot size as typed ("40 x 110 ft"); the lot_size column only holds a number.
+  "lot_size_text",
 ] as const;
 
 /** Every meta key the editor shows as a named field (location sits in its own panel). */

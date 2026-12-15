@@ -1016,7 +1016,18 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           <details className="rounded-[10px] border border-studio-line p-3" open={form.homeTypes.length === 0 && PROJECT_WIDE_FIELDS.some((f) => (form.meta[f.key] ?? "").trim())}>
             <summary className="cursor-pointer text-caption font-medium text-studio-ink">Project-wide details (used when there are no home types)</summary>
             <FieldGrid className="mt-3">
-              {numberInput("lot_size", "Lot size")}
+              <Field label="Lot size" htmlFor={fid("lot_size_text")} hint="As it should read, e.g. 40 x 110 ft">
+                <Input
+                  id={fid("lot_size_text")}
+                  value={form.meta.lot_size_text || form.numbers.lot_size}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setMeta("lot_size_text", value);
+                    // The numeric column keeps a plain number only; text like "40 x 110" lives in meta.
+                    setNumber("lot_size", parseNumber(value) === null ? "" : value);
+                  }}
+                />
+              </Field>
               {PROJECT_WIDE_FIELDS.map((field) => (
                 <FieldCell key={field.key}>{metaField(field)}</FieldCell>
               ))}

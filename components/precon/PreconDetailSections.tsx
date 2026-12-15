@@ -294,7 +294,7 @@ export function HomeTypesTable({ types, areaUnit }: { types: HomeCollection[]; a
     { label: "Basement", value: (t) => t.basement },
     { label: "Locker", value: (t) => t.locker },
     { label: "Signing amount", value: (t) => (t.signingAmount ? money(t.signingAmount) : null) },
-    { label: "Maintenance fee", value: (t) => t.maintenanceFee },
+    { label: "Maintenance fee", value: (t) => (t.maintenanceFee ? money(t.maintenanceFee) : null) },
     { label: "Notes", value: (t) => t.notes },
   ];
   // Only fields filled for at least one home type.

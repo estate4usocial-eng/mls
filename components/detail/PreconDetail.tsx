@@ -33,14 +33,14 @@ import {
   type PreconProjectDetail,
 } from "@/lib/api/preconstruction";
 import { preconMapHref } from "@/lib/map/mapLink";
-import { groupByHomeType } from "@/lib/precon/parse";
+import { groupByHomeType, type HomeCollection } from "@/lib/precon/parse";
 import {
   parsePreconSegment,
   preconCanonical,
   preconDescription,
   preconJsonLd,
 } from "@/lib/precon/seo";
-import { formatDate, formatPrice, formatSqft } from "@/lib/utils/format";
+import { formatDate, formatPrice } from "@/lib/utils/format";
 
 /**
  * Mirrors the property detail route's error handling: null only when the
@@ -103,7 +103,6 @@ export async function PreconDetail({ segment }: { segment: string }) {
   const unit = project.areaUnit;
   const types = project.homeCollections;
   const hasLocation = project.latitude !== null && project.longitude !== null;
-  const sizeLabel = project.areaRange ? `${project.areaRange} ${unit}` : project.area ? formatSqft(project.area) : null;
   const incentiveGroups = groupByHomeType(project.incentives, types, (type) => type.incentives);
   // Project-wide “All key features” + per-type lists; empty groups are dropped
   // so the Key features block is omitted when nothing was filled in.
@@ -123,7 +122,24 @@ export async function PreconDetail({ segment }: { segment: string }) {
   // The form's "Last updated" date, else the last save.
   const lastUpdated = project.lastUpdated ?? project.updatedAt;
   const allIncentives = [...project.incentives, ...types.flatMap((type) => type.incentives)];
-  const hasHomeTypes = types.length > 0 || project.depositPlans.length > 0;
+  const lotSizeText = project.lotSizeText ?? (project.lotSize ? project.lotSize.toLocaleString("en-CA") : null);
+  // Without home-type cards, Studio's project-wide details (section 03) fill
+  // the same table: one column per listed home type, all sharing the specs.
+  const tableTypes = types.length
+    ? types
+    : projectWideHomeTypes(project.propertyTypes, {
+        startingPrice: project.priceDisplay ?? (project.price ? String(project.price) : null),
+        bedrooms: project.bedroomRange,
+        bathrooms: project.bathroomRange,
+        area: project.areaRange ?? (project.area ? String(project.area) : null),
+        lotSize: lotSizeText,
+        garage: project.garageCount,
+        stories: project.stories,
+        basement: project.basement,
+        maintenanceFee: project.maintenanceFees,
+        signingAmount: project.signingAmount,
+      });
+  const hasHomeTypes = tableTypes.length > 0 || project.depositPlans.length > 0;
   const hasIncentives = incentiveGroups.some((group) => group.items.length > 0);
   const hasAmenities =
     project.amenities.length > 0 || project.communityHighlights.length > 0 || project.nearbyPlaces.length > 0;
@@ -159,22 +175,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
         { label: "Maintenance fees", value: project.maintenanceFees },
       ],
     },
-    {
-      title: "Homes",
-      // Exact form values only — never invent a project-wide summary when
-      // home types already carry the per-type figures.
-      facts: types.length
-        ? []
-        : [
-            { label: "Bedrooms", value: project.bedroomRange },
-            { label: "Bathrooms", value: project.bathroomRange },
-            { label: "Size", value: sizeLabel },
-            { label: "Lot size", value: project.lotSize ? project.lotSize.toLocaleString("en-CA") : null },
-            { label: "Garage", value: project.garageCount },
-            { label: "Storeys", value: project.stories },
-            { label: "Basement", value: project.basement },
-          ],
-    },
+    // Per-home specs (beds, size, lot, storeys…) live in the Home types tab's table.
   ];
 
   const tabs: PropertyTab[] = [
@@ -212,7 +213,7 @@ export async function PreconDetail({ segment }: { segment: string }) {
       available: hasHomeTypes,
       content: (
         <div className="space-y-6">
-          <HomeTypesTable types={types} areaUnit={unit} />
+          <HomeTypesTable types={tableTypes} areaUnit={unit} />
           <DepositSchedule plans={project.depositPlans} total={project.depositTotal} />
         </div>
       ),
@@ -381,4 +382,33 @@ function StatPill({ label, value }: { label: string; value: string | null }) {
       <dt className="text-[12px] text-ink-muted">{label}</dt>
     </div>
   );
+}
+
+type SharedSpecs = Pick<
+  HomeCollection,
+  "startingPrice" | "bedrooms" | "bathrooms" | "area" | "lotSize" | "garage" | "stories" | "basement" | "maintenanceFee" | "signingAmount"
+>;
+
+/**
+ * Home-type columns for a project entered without home-type cards: each name
+ * from "Home types" (or one "All homes" column) carries the project-wide
+ * specs. Empty when nothing was filled in, so the tab stays hidden.
+ */
+function projectWideHomeTypes(names: string[], specs: SharedSpecs): HomeCollection[] {
+  const hasSpecs = Object.values(specs).some((value) => value?.trim());
+  if (!hasSpecs && names.length === 0) return [];
+  return (names.length ? names : ["All homes"]).map((name) => ({
+    name,
+    homeType: null,
+    priceNotes: null,
+    closing: null,
+    ownership: null,
+    parking: null,
+    locker: null,
+    notes: null,
+    incentives: [],
+    keyFeatures: [],
+    floorPlan: null,
+    ...specs,
+  }));
 }

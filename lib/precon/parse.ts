@@ -391,6 +391,8 @@ export interface PreconMetaFields {
   areaRange: string | null;
   areaUnit: string;
   garageCount: string | null;
+  /** Project-wide lot size as typed in Studio ("40 x 110 ft"). */
+  lotSizeText: string | null;
   propertyTypes: string[];
   propertyStyle: string | null;
   city: string | null;
@@ -465,6 +467,7 @@ export function parsePreconMeta(
       rangeLow(text(meta.garage_count) ?? meta.garages_min, columns.garages),
       meta.garages_max,
     ),
+    lotSizeText: text(meta.lot_size_text),
     propertyTypes: splitList(meta.property_types, ","),
     propertyStyle: text(meta.property_style),
     city,
