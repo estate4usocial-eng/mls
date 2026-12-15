@@ -42,8 +42,15 @@ class DecisionEmailTests(SimpleTestCase):
         self.assertIn("/watched?tab=listings", body)
 
     def test_owner_actions_send_nothing(self):
-        for state in (Status.DRAFT, Status.SUBMITTED, Status.WITHDRAWN):
+        for state in (Status.DRAFT, Status.SUBMITTED):
             self.assertIsNone(notes.build_decision_email(submission(status=state)))
+
+    def test_staff_deactivation_tells_the_owner(self):
+        # Withdrawn is only reached through this email path when staff act on
+        # an owner's withdrawal request; owners withdrawing a draft get no email.
+        subject, body = notes.build_decision_email(submission(status=Status.WITHDRAWN))
+        self.assertIn("deactivated", subject)
+        self.assertIn("/watched?tab=listings", body)
 
     def test_send_never_raises(self):
         with mock.patch.object(notes, "send_mail", side_effect=RuntimeError("smtp down")):

@@ -872,17 +872,34 @@ class ListingSubmissionSubmitAPIView(APIView):
 
 
 class ListingSubmissionWithdrawAPIView(APIView):
+    """POST {reason?}: the owner asks to withdraw their listing.
+
+    A draft (never sent to us) is withdrawn at once. Anything we have seen is
+    not changed or deleted: the request is recorded and emailed to the team,
+    the listing stays as it is (live if approved), and staff deactivate it
+    from the Studio within 24 hours or contact the owner.
+    """
+
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Listing submissions"], summary="Withdraw a listing submission")
+    @extend_schema(tags=["Listing submissions"], summary="Request withdrawal of a listing submission")
     def post(self, request, pk):
         submission = ListingSubmission.objects.filter(pk=pk, submitted_by=request.user).first()
         if not submission:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         if submission.status in {ListingSubmission.Status.REJECTED, ListingSubmission.Status.WITHDRAWN}:
             return Response({"detail": "This submission cannot be withdrawn."}, status=status.HTTP_400_BAD_REQUEST)
-        submission.status = ListingSubmission.Status.WITHDRAWN
-        submission.save(update_fields=["status", "updated_at"])
+        if submission.status == ListingSubmission.Status.DRAFT:
+            submission.status = ListingSubmission.Status.WITHDRAWN
+            submission.save(update_fields=["status", "updated_at"])
+            return Response(ListingSubmissionSerializer(submission, context={"request": request}).data)
+        if submission.withdrawal_requested_at is None:
+            submission.withdrawal_requested_at = timezone.now()
+            submission.withdrawal_reason = str(request.data.get("reason") or "").strip()[:2000]
+            submission.save(update_fields=["withdrawal_requested_at", "withdrawal_reason", "updated_at"])
+            from mls.services.submission_notifications import notify_withdrawal_request
+
+            notify_withdrawal_request(submission, user=request.user)
         return Response(ListingSubmissionSerializer(submission, context={"request": request}).data)
 
 

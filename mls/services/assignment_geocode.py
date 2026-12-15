@@ -81,12 +81,18 @@ def ensure_assignment_coordinates(submission: ListingSubmission) -> bool:
 
 
 def refresh_assignment_coordinates(submission: ListingSubmission, changed_fields) -> bool:
-    """After an edit: drop a pin the address change made stale, then fill it."""
+    """After an edit: drop a pin the address change made stale, then fill it.
+
+    A pin staff typed in Studio (``coordinates_manual``) is left alone.
+    """
     if getattr(submission, "purpose", None) != ListingSubmission.Purpose.ASSIGNMENT:
         return False
     if not getattr(settings, "PRECON_AUTO_GEOCODE", True):
         return False
-    if any(field in ADDRESS_FIELDS for field in changed_fields or ()) and submission.latitude is not None:
+    if getattr(submission, "coordinates_manual", False):
+        return False
+    changed = set(changed_fields or ())
+    if changed & set(ADDRESS_FIELDS) and submission.latitude is not None:
         ListingSubmission.objects.filter(pk=submission.pk).update(latitude=None, longitude=None)
         submission.latitude = submission.longitude = None
     return ensure_assignment_coordinates(submission)

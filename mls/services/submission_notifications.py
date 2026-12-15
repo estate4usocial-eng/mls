@@ -13,7 +13,8 @@ logger = logging.getLogger(__name__)
 Status = ListingSubmission.Status
 
 # Subject line and opening sentence per decision. Statuses missing here
-# (draft, submitted, withdrawn) are the submitter's own actions: no email.
+# (draft, submitted) are the submitter's own actions: no email. Withdrawn is
+# staff acting on the owner's withdrawal request.
 DECISION_COPY = {
     Status.UNDER_REVIEW: (
         "We're reviewing your listing",
@@ -30,6 +31,10 @@ DECISION_COPY = {
     Status.REJECTED: (
         "An update on your listing",
         "Thank you for your submission. After review, we're unable to publish this listing.",
+    ),
+    Status.WITHDRAWN: (
+        "Your listing has been deactivated",
+        "As you requested, we've deactivated your listing. It is no longer shown on our site.",
     ),
 }
 
@@ -89,3 +94,67 @@ def send_submission_decision_email(submission: ListingSubmission) -> bool:
     except Exception:
         logger.exception("send_submission_decision_email failed for submission %s", submission.pk)
         return False
+
+
+def build_withdrawal_request_email(submission: ListingSubmission) -> tuple[str, str]:
+    """(subject, body) telling the team an owner asked to withdraw a listing."""
+    title = submission.project_name or submission.address_line_1
+    base = str(getattr(settings, "FRONTEND_URL", "") or "").rstrip("/")
+    lines = [
+        f"{submission.contact_name or 'An owner'} asked us to withdraw their listing.",
+        "",
+        f"Listing: {title}, {submission.city}",
+        f"Type: {submission.get_purpose_display()} · Status: {submission.get_status_display()}",
+        f"Submission ID: {submission.pk}",
+        f"Contact: {submission.contact_email} · {submission.contact_phone}",
+    ]
+    reason = (submission.withdrawal_reason or "").strip()
+    if reason:
+        lines += ["", "Their reason:", reason]
+    lines += [
+        "",
+        "Nothing has changed yet: the listing stays as it is until you act.",
+        "Deactivate it within 24 hours (Withdraw in the Studio), or contact the owner if there are concerns.",
+    ]
+    if base:
+        lines += ["", f"Open it in the Studio: {base}/studio/assignments/{submission.pk}"]
+    return f"Withdrawal request: {title}", "\n".join(lines)
+
+
+def notify_withdrawal_request(submission: ListingSubmission, *, user=None) -> bool:
+    """Best-effort: email the team inbox and note it in the CRM. Never raises."""
+    sent = False
+    to = (getattr(settings, "REALTOR_INBOX_EMAIL", "") or "").strip()
+    if to:
+        subject, body = build_withdrawal_request_email(submission)
+        try:
+            send_mail(
+                subject=subject,
+                message=body,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[to],
+                fail_silently=False,
+            )
+            sent = True
+        except Exception:
+            logger.exception("notify_withdrawal_request email failed for submission %s", submission.pk)
+    else:
+        logger.info("Withdrawal request email skipped: REALTOR_INBOX_EMAIL not set")
+    if submission.purpose == ListingSubmission.Purpose.ASSIGNMENT:
+        try:
+            from mls.services.lead_ghl import push_lead_to_ghl
+
+            parts = (submission.contact_name or "").split(" ", 1)
+            push_lead_to_ghl(
+                email=submission.contact_email,
+                first_name=parts[0] if parts else "",
+                last_name=parts[1] if len(parts) > 1 else "",
+                phone=submission.contact_phone,
+                source="assignment-withdrawal-request",
+                tags=["assignment-withdrawal-request"],
+                note=build_withdrawal_request_email(submission)[1],
+                user=user,
+            )
+        except Exception:
+            logger.exception("notify_withdrawal_request CRM note failed for submission %s", submission.pk)
+    return sent

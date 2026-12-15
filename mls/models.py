@@ -1673,6 +1673,9 @@ class ListingSubmission(models.Model):
     # Map pin, geocoded from the address (mls/services/assignment_geocode.py).
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # Staff typed the pin in Studio: address edits no longer re-geocode it.
+    # Clearing both coordinates hands the pin back to the geocoder.
+    coordinates_manual = models.BooleanField(default=False)
 
     contact_name = models.CharField(max_length=255)
     contact_email = models.EmailField()
@@ -1696,6 +1699,12 @@ class ListingSubmission(models.Model):
     # (by featured_order, then newest), the newest approved fill the rest.
     is_featured = models.BooleanField(default=False)
     featured_order = models.PositiveIntegerField(null=True, blank=True)
+    # Owner asked to take the listing down. Nothing changes until staff act:
+    # the listing stays as it is (live if approved) and shows in the Studio's
+    # "Withdrawal requests" queue; staff deactivate it (status withdrawn) or
+    # contact the owner (and dismiss the request if it is settled another way).
+    withdrawal_requested_at = models.DateTimeField(null=True, blank=True)
+    withdrawal_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

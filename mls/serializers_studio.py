@@ -155,6 +155,7 @@ class StudioSubmissionListSerializer(serializers.ModelSerializer):
             "asking_price", "assignment_fee", "contact_name", "contact_email",
             "submitted_at", "reviewed_at", "precon_property", "precon_title",
             "cover_url", "photo_count", "is_featured", "featured_order",
+            "withdrawal_requested_at", "withdrawal_reason",
         ]
 
     def _photos(self, obj):
@@ -192,6 +193,7 @@ class StudioSubmissionDetailSerializer(StudioSubmissionListSerializer):
             "submitted_user_agent", "created_at", "updated_at", "media",
             "submitted_by_email", "reviewed_by_email",
             "incentives", "amenities", "key_features", "latitude", "longitude",
+            "coordinates_manual",
         ]
 
     def get_media(self, obj):
@@ -219,8 +221,11 @@ STUDIO_SUBMISSION_EDITABLE_FIELDS = [
     "asking_price", "available_from", "description", "project_name", "builder_name",
     "agreement_date", "occupancy_date", "original_purchase_price", "deposit_paid",
     "assignment_fee", "signing_amount", "contact_name", "contact_email", "contact_phone",
-    "incentives", "amenities", "key_features",
+    "incentives", "amenities", "key_features", "latitude", "longitude",
 ]
+# Same Ontario box the geocoder accepts (services/assignment_geocode.py).
+PIN_LAT_RANGE = (41.5, 57.0)
+PIN_LNG_RANGE = (-95.5, -74.0)
 MONEY_FIELDS = (
     "asking_price", "maintenance_fees", "original_purchase_price", "deposit_paid", "assignment_fee",
     "signing_amount",
@@ -256,10 +261,34 @@ class StudioSubmissionUpdateSerializer(serializers.ModelSerializer):
             value = attrs.get(field)
             if value is not None and (value < 0 or value > 50):
                 errors[field] = "Enter a number from 0 to 50."
+        errors.update(self._manual_pin(attrs))
         errors.update(self._assignment_layout(attrs))
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+    def _manual_pin(self, attrs) -> dict:
+        """Latitude and longitude come as a pair: both set (a manual pin) or
+        both cleared (back to the address geocode). Sets coordinates_manual."""
+        if "latitude" not in attrs and "longitude" not in attrs:
+            return {}
+        lat, lng = attrs.get("latitude"), attrs.get("longitude")
+        if lat is None and lng is None:
+            attrs["latitude"] = attrs["longitude"] = None
+            attrs["coordinates_manual"] = False
+            return {}
+        errors = {}
+        if lat is None:
+            errors["latitude"] = "Enter the latitude too, or clear both."
+        elif not PIN_LAT_RANGE[0] <= lat <= PIN_LAT_RANGE[1]:
+            errors["latitude"] = "Enter an Ontario latitude, between 41.5 and 57."
+        if lng is None:
+            errors["longitude"] = "Enter the longitude too, or clear both."
+        elif not PIN_LNG_RANGE[0] <= lng <= PIN_LNG_RANGE[1]:
+            errors["longitude"] = "Enter an Ontario longitude, between -95.5 and -74 (west is negative)."
+        if not errors:
+            attrs["coordinates_manual"] = True
+        return errors
 
     def _assignment_layout(self, attrs) -> dict:
         """Same rules as the public form (assignment_required_fields): a condo
@@ -298,6 +327,8 @@ class SubmissionDecisionSerializer(serializers.Serializer):
             ListingSubmission.Status.NEEDS_CHANGES,
             ListingSubmission.Status.APPROVED,
             ListingSubmission.Status.REJECTED,
+            # Staff deactivating a listing whose owner asked to withdraw it.
+            ListingSubmission.Status.WITHDRAWN,
         ]
     )
     review_note = serializers.CharField(required=False, allow_blank=True, max_length=4000, default="")

@@ -788,10 +788,11 @@ class ListingSubmissionSerializer(serializers.ModelSerializer):
             "contact_phone", "ownership_confirmed", "publication_consent", "review_note",
             "incentives", "amenities", "key_features",
             "submitted_at", "reviewed_at", "created_at", "updated_at", "media",
+            "withdrawal_requested_at",
         ]
         read_only_fields = [
             "id", "status", "review_note", "submitted_at", "reviewed_at", "created_at",
-            "updated_at", "media",
+            "updated_at", "media", "withdrawal_requested_at",
         ]
 
     def validate_incentives(self, value):

@@ -307,6 +307,20 @@ ALLOWED_DECISIONS = {
     Status.REJECTED: {Status.UNDER_REVIEW},
 }
 NOTE_REQUIRED = {Status.NEEDS_CHANGES, Status.REJECTED}
+# Owners' withdrawal requests: listed by request, whatever the status.
+WITHDRAWAL_QUEUE = "withdrawals"
+
+
+def _pending_withdrawals(queryset):
+    return queryset.filter(withdrawal_requested_at__isnull=False).exclude(status=Status.WITHDRAWN)
+
+
+def _allowed_decisions(submission) -> list[str]:
+    """Review decisions, plus Withdraw while the owner's request is pending."""
+    allowed = set(ALLOWED_DECISIONS.get(submission.status, ()))
+    if getattr(submission, "withdrawal_requested_at", None) and submission.status != Status.WITHDRAWN:
+        allowed.add(Status.WITHDRAWN)
+    return sorted(allowed)
 
 
 def _submission_queryset():
@@ -316,13 +330,13 @@ def _submission_queryset():
 
 
 class StudioSubmissionListAPIView(APIView):
-    """Review queue. ``?queue=open|needs_changes|approved|rejected|all``, ``?purpose=``, ``?q=``."""
+    """Review queue. ``?queue=open|needs_changes|approved|rejected|all|withdrawals``, ``?purpose=``, ``?q=``."""
 
     permission_classes = [IsStaffUser]
 
     def get(self, request):
         params = request.query_params
-        queue = params.get("queue") if params.get("queue") in QUEUE_FILTERS else "open"
+        queue = params.get("queue") if params.get("queue") in {*QUEUE_FILTERS, WITHDRAWAL_QUEUE} else "open"
         base = ListingSubmission.objects.all()
         purpose = (params.get("purpose") or "").strip()
         if purpose in ListingSubmission.Purpose.values:
@@ -343,15 +357,22 @@ class StudioSubmissionListAPIView(APIView):
         counts = {
             key: base.filter(status__in=statuses).count() for key, statuses in QUEUE_FILTERS.items()
         }
-        qs = (
-            _submission_queryset()
-            .filter(pk__in=base.filter(status__in=QUEUE_FILTERS[queue]).values("pk"))
-            # Oldest first for open work (first in, first reviewed); newest first otherwise.
-            .order_by(
-                F("submitted_at").asc(nulls_last=True) if queue == "open" else F("submitted_at").desc(nulls_last=True),
-                "id",
+        counts[WITHDRAWAL_QUEUE] = _pending_withdrawals(base).count()
+        if queue == WITHDRAWAL_QUEUE:
+            # Oldest request first: each one is due within 24 hours.
+            qs = _submission_queryset().filter(pk__in=_pending_withdrawals(base).values("pk")).order_by(
+                "withdrawal_requested_at", "id"
             )
-        )
+        else:
+            qs = (
+                _submission_queryset()
+                .filter(pk__in=base.filter(status__in=QUEUE_FILTERS[queue]).values("pk"))
+                # Oldest first for open work (first in, first reviewed); newest first otherwise.
+                .order_by(
+                    F("submitted_at").asc(nulls_last=True) if queue == "open" else F("submitted_at").desc(nulls_last=True),
+                    "id",
+                )
+            )
         paginator = StudioPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         response = paginator.get_paginated_response(StudioSubmissionListSerializer(page, many=True).data)
@@ -366,7 +387,7 @@ class StudioSubmissionDetailAPIView(APIView):
     def get(self, request, pk):
         submission = get_object_or_404(_submission_queryset().exclude(status=Status.DRAFT), pk=pk)
         data = StudioSubmissionDetailSerializer(submission).data
-        data["allowed_decisions"] = sorted(ALLOWED_DECISIONS.get(submission.status, ()))
+        data["allowed_decisions"] = _allowed_decisions(submission)
         return Response(data)
 
     def patch(self, request, pk):
@@ -385,7 +406,7 @@ class StudioSubmissionDetailAPIView(APIView):
             refresh_assignment_coordinates(submission, changed)
         submission = _submission_queryset().get(pk=pk)
         data = StudioSubmissionDetailSerializer(submission).data
-        data["allowed_decisions"] = sorted(ALLOWED_DECISIONS.get(submission.status, ()))
+        data["allowed_decisions"] = _allowed_decisions(submission)
         return Response(data)
 
     def delete(self, request, pk):
@@ -413,7 +434,7 @@ class StudioSubmissionDecisionAPIView(APIView):
         data = serializer.validated_data
         decision = data["status"]
 
-        if decision not in ALLOWED_DECISIONS.get(submission.status, set()):
+        if decision not in _allowed_decisions(submission):
             return Response(
                 {"detail": f"A {Status(submission.status).label.lower()} submission can't be moved to that status."},
                 status=status.HTTP_409_CONFLICT,
@@ -442,9 +463,28 @@ class StudioSubmissionDecisionAPIView(APIView):
         emailed = send_submission_decision_email(submission) if data.get("notify", True) else False
         submission = _submission_queryset().get(pk=pk)
         payload = StudioSubmissionDetailSerializer(submission).data
-        payload["allowed_decisions"] = sorted(ALLOWED_DECISIONS.get(submission.status, ()))
+        payload["allowed_decisions"] = _allowed_decisions(submission)
         payload["emailed"] = emailed
         return Response(payload)
+
+
+class StudioSubmissionWithdrawalDismissAPIView(APIView):
+    """POST: clear an owner's withdrawal request without deactivating the listing.
+
+    For when staff contacted the owner and the listing should stay as it is.
+    """
+
+    permission_classes = [IsStaffUser]
+
+    def post(self, request, pk):
+        submission = get_object_or_404(_submission_queryset().exclude(status=Status.DRAFT), pk=pk)
+        if submission.withdrawal_requested_at is not None:
+            submission.withdrawal_requested_at = None
+            submission.withdrawal_reason = ""
+            submission.save(update_fields=["withdrawal_requested_at", "withdrawal_reason", "updated_at"])
+        data = StudioSubmissionDetailSerializer(submission).data
+        data["allowed_decisions"] = _allowed_decisions(submission)
+        return Response(data)
 
 
 class StudioSubmissionFeatureAPIView(APIView):
@@ -475,7 +515,7 @@ class StudioSubmissionFeatureAPIView(APIView):
         submission.save(update_fields=["is_featured", "featured_order", "updated_at"])
         submission = _submission_queryset().get(pk=pk)
         payload = StudioSubmissionDetailSerializer(submission).data
-        payload["allowed_decisions"] = sorted(ALLOWED_DECISIONS.get(submission.status, ()))
+        payload["allowed_decisions"] = _allowed_decisions(submission)
         return Response(payload)
 
 
@@ -497,5 +537,5 @@ class StudioSubmissionLinkAPIView(APIView):
         submission.save(update_fields=["precon_property", "updated_at"])
         submission = _submission_queryset().get(pk=pk)
         payload = StudioSubmissionDetailSerializer(submission).data
-        payload["allowed_decisions"] = sorted(ALLOWED_DECISIONS.get(submission.status, ()))
+        payload["allowed_decisions"] = _allowed_decisions(submission)
         return Response(payload)
