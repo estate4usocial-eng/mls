@@ -40,6 +40,7 @@ SELECT_FIELDS_CORE = [
     "UnparsedAddress",
     "City",
     "CityRegion",
+    "CountyOrParish",
     "StateOrProvince",
     "PostalCode",
     "PropertySubType",
@@ -428,6 +429,18 @@ def _rooms_total(row: dict) -> int | None:
     return (above + below) or None
 
 
+def _ampre_city(row: dict) -> str | None:
+    """City as the site names it. A city TRREB files by neighbourhood (see
+    CITIES_BY_COUNTY) becomes "Ottawa (Kanata)", so Ottawa's filters match it."""
+    from mls.services.query_helpers import CITIES_BY_COUNTY
+
+    city = _str_or_join(row.get("City"))
+    parent = CITIES_BY_COUNTY.get(str(row.get("CountyOrParish") or "").strip().lower())
+    if parent and city and not city.lower().startswith(parent.lower()):
+        return f"{parent} ({city})"
+    return city or parent
+
+
 def map_ampre_row(row: dict) -> dict:
     living = _dec(row.get("LivingArea"))
     living_min = _dec(row.get("LivingAreaMinimum"))
@@ -458,7 +471,7 @@ def map_ampre_row(row: dict) -> dict:
         "previous_list_price": _dec(row.get("PreviousListPrice")),
         "price_change_timestamp": _dt(row.get("PriceChangeTimestamp")),
         "unparsed_address": _str_or_join(row.get("UnparsedAddress")),
-        "city": _str_or_join(row.get("City")),
+        "city": _ampre_city(row),
         "city_region": _str_or_join(row.get("CityRegion")),
         "state_or_province": _str_or_join(row.get("StateOrProvince"), 100) or "Ontario",
         "postal_code": _str_or_join(row.get("PostalCode"), 20),

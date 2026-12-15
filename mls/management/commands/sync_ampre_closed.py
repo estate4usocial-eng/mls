@@ -30,7 +30,7 @@ from mls.services.listing_classify import classify_property
 from mls.services.listing_refresh import SELECT_FIELDS_EXTENDED
 from mls.services.listing_sync_status import clear_cache as clear_listing_sync_status_cache
 from mls.services.sync_filters import EXCLUDE_AG_INDUSTRY_CLAUSE
-from mls.services.query_helpers import TOWNS_WITHIN_CITIES
+from mls.services.query_helpers import CITIES_BY_COUNTY, TOWNS_WITHIN_CITIES
 from mls.site_communities import SITE_COMMUNITIES
 from mls.views_market import GTA_CITIES
 
@@ -295,6 +295,9 @@ class Command(BaseCommand):
 
         for city in sync_cities():
             city_filter = city_clause([city])
+            if city.lower() in CITIES_BY_COUNTY:
+                # Filed by neighbourhood ("Kanata"); the county names the city.
+                city_filter = f"CountyOrParish eq '{city}'"
 
             queries = [
                 (

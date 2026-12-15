@@ -223,6 +223,21 @@ TOWNS_WITHIN_CITIES: dict[str, tuple[str, str]] = {
     "paris": ("Brant", "Paris"),
 }
 
+# Towns TRREB files under their parent with only a generic community: its
+# Caledonia sales read city "Haldimand", community "Haldimand". The postal
+# area (FSA) is what tells them apart. lower-case town -> FSA prefixes.
+TOWN_POSTAL_PREFIXES: dict[str, tuple[str, ...]] = {
+    "caledonia": ("N3W",),
+}
+
+# Cities TRREB files by neighbourhood, naming the city only as the county:
+# Ottawa's sales read City "Kanata" / "Barrhaven", CountyOrParish "Ottawa".
+# lower-case county -> the city. The sold sync fetches them by county and
+# the AMPRE mapper stores them as "Ottawa (Kanata)", like "Brampton (Central Park)".
+CITIES_BY_COUNTY: dict[str, str] = {
+    "ottawa": "Ottawa",
+}
+
 
 def city_match_q(city: str) -> Q:
     """A city and its neighbourhood-qualified variants.
@@ -238,9 +253,10 @@ def city_match_q(city: str) -> Q:
         # of its parent city (TRREB's Hamilton / "Stoney Creek Mountain", DDF's
         # "Caledon (Bolton West)").
         parent, community = town
-        in_parent = (_base_city_q(parent) | Q(city__istartswith=f"{parent} (")) & (
-            Q(city_region__icontains=community) | Q(city__icontains=f"({community}")
-        )
+        named = Q(city_region__icontains=community) | Q(city__icontains=f"({community}")
+        for prefix in TOWN_POSTAL_PREFIXES.get(city.lower(), ()):
+            named |= Q(postal_code__istartswith=prefix)
+        in_parent = (_base_city_q(parent) | Q(city__istartswith=f"{parent} (")) & named
         return in_parent | _base_city_q(city) | Q(city__istartswith=f"{city} (")
     # TRREB also codes cities by district or part of town: "Toronto C01",
     # "Toronto W05", "London East". Those belong to the city too; without them
