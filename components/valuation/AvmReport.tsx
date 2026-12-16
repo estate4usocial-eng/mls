@@ -70,9 +70,10 @@ function statusOf(c: Column): string | null {
 
 /**
  * Comparison rows in the order the team set (the same 36 fields as Compare
- * homes): Municipality through Pool, then the AVM fields (garage, heating,
- * air, site and floor areas, sold price and date, distance, province, postal
- * code), then Property Taxes, Status and MLS®. Missing values render as a dash.
+ * homes, minus Last Sold Price): Municipality through Pool, then the AVM fields
+ * (garage, heating, air, site and floor areas, list price, sold price and date,
+ * distance, province, postal code), then Property Taxes, Status and MLS®.
+ * Missing values render as a dash.
  */
 const ROWS: Row[] = [
   {
@@ -91,15 +92,6 @@ const ROWS: Row[] = [
     value: (c) => dash(c.details.frontageFt ? `${num(c.details.frontageFt, 2)} ft` : null),
   },
   { label: "Lot Depth", value: (c) => dash(c.details.depthFt ? `${num(c.details.depthFt, 2)} ft` : null) },
-  {
-    label: "List Price",
-    value: (c) => money(c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null)),
-  },
-  {
-    label: "Last Sold Price",
-    value: (c) =>
-      money(c.details.lastSoldPrice ?? (c.kind === "comp" ? c.comp.closePrice ?? c.comp.price : null)),
-  },
   {
     label: "Days on Market",
     value: (c) => {
@@ -191,6 +183,11 @@ const ROWS: Row[] = [
     value: (c) => dash(num(c.details.basementFinishedSqft)),
   },
   { label: "Total Floor Area (sqft)", value: (c) => dash(num(c.details.floorAreaSqft)) },
+  // Asking price sits right above what it sold for, so the two read together.
+  {
+    label: "List Price",
+    value: (c) => money(c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null)),
+  },
   {
     label: "Sold Price",
     value: (c) =>
@@ -389,7 +386,14 @@ export function AvmReport({
           <>
             <ComparisonList columns={columns} />
             <div className="hidden overflow-x-auto rounded-control border border-line lg:block">
-              <table className="w-full min-w-[760px] text-left text-small">
+              {/* Fixed layout: the label column is set, every home column gets the same width. */}
+              <table className="w-full min-w-[760px] table-fixed text-left text-small">
+                <colgroup>
+                  <col className="w-40 sm:w-56" />
+                  {columns.map((_, index) => (
+                    <col key={index} />
+                  ))}
+                </colgroup>
                 <thead>
                   <tr className="bg-surface-alt">
                     <th
@@ -425,7 +429,7 @@ export function AvmReport({
                         <td
                           key={index}
                           className={cn(
-                            "px-3 py-2 align-top text-ink-soft",
+                            "break-words px-3 py-2 align-top text-ink-soft",
                             column.kind === "subject" && "bg-navy/5 font-medium text-ink",
                           )}
                         >
@@ -443,6 +447,20 @@ export function AvmReport({
                 : ""}
               Dashes mark details the listing does not include.
             </p>
+            <div className="mt-5 flex flex-col gap-3 rounded-control border border-line bg-surface-alt p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-body font-semibold text-ink">Want a Realtor to review these sales?</p>
+                <p className="mt-0.5 text-small text-ink-muted">
+                  Get a free consultation on your home&apos;s price, with no obligation.
+                </p>
+              </div>
+              <Link
+                href="/contact"
+                className="inline-flex h-11 shrink-0 items-center justify-center rounded-control bg-navy px-5 text-small font-semibold text-white transition-colors hover:bg-navy-deep"
+              >
+                Get free consultation
+              </Link>
+            </div>
           </>
         )}
       </ReportSection>
