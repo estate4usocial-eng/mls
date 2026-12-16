@@ -37,6 +37,17 @@ NS = {
 _TAGS = re.compile(r"<[^>]+>")
 _SPACES = re.compile(r"\s+")
 _IMG_SRC = re.compile(r"<img[^>]+src=[\"']([^\"']+)", re.IGNORECASE)
+# The article page's own share image (Open Graph / Twitter card), in either
+# attribute order. Used when the feed item carries no picture.
+_META_IMAGE = re.compile(
+    r"<meta[^>]+(?:property|name)=[\"'](?:og:image(?::secure_url)?|twitter:image(?::src)?)[\"'][^>]*content=[\"']([^\"']+)"
+    r"|<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*(?:property|name)=[\"'](?:og:image(?::secure_url)?|twitter:image(?::src)?)[\"']",
+    re.IGNORECASE,
+)
+# Article pages read for a share image: at most this many per feed per run,
+# and only the first bytes (the <head>), so one slow site can't stall ingestion.
+MAX_IMAGE_LOOKUPS_PER_FEED = 15
+PAGE_HEAD_BYTES = 300_000
 
 
 @dataclass(frozen=True)
@@ -129,6 +140,28 @@ def parse_feed(payload: bytes) -> list[FeedItem]:
     return items
 
 
+def page_image(url: str) -> str:
+    """The share image an article page declares (og:image / twitter:image), or ""."""
+    try:
+        with requests.get(
+            url, timeout=FETCH_TIMEOUT, headers={"User-Agent": USER_AGENT}, stream=True, allow_redirects=True
+        ) as response:
+            if not response.ok or "html" not in (response.headers.get("Content-Type") or "html"):
+                return ""
+            head = b""
+            for chunk in response.iter_content(16_384):
+                head += chunk
+                if len(head) >= PAGE_HEAD_BYTES or b"</head>" in head:
+                    break
+    except requests.RequestException:
+        return ""
+    match = _META_IMAGE.search(head.decode("utf-8", errors="ignore"))
+    if not match:
+        return ""
+    found = html.unescape(match.group(1) or match.group(2) or "")
+    return _http_url(found)[:1000]
+
+
 def ingest_source(source) -> int:
     """Fetch one ``NewsSource`` and upsert its items. Returns rows created."""
     from homepage.models import NewsArticle
@@ -144,6 +177,17 @@ def ingest_source(source) -> int:
         logger.warning("News feed %s failed: %s", source.feed_url, exc)
         return 0
 
+    # Pictures for new items the feed gave none (looked up before the
+    # transaction: these are network calls).
+    known = set(NewsArticle.objects.filter(url__in=[item.url for item in items]).values_list("url", flat=True))
+    images: dict[str, str] = {}
+    lookups = 0
+    for item in items:
+        if item.image_url or item.url in known or lookups >= MAX_IMAGE_LOOKUPS_PER_FEED:
+            continue
+        lookups += 1
+        images[item.url] = page_image(item.url)
+
     created = 0
     with transaction.atomic():
         for item in items:
@@ -153,7 +197,7 @@ def ingest_source(source) -> int:
                     "source": source,
                     "title": item.title,
                     "summary": item.summary,
-                    "image_url": item.image_url,
+                    "image_url": item.image_url or images.get(item.url, ""),
                     "tag": source.tag,
                     "published_at": item.published_at,
                 },

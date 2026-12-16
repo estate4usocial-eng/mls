@@ -177,6 +177,13 @@ if os.environ.get("DAILY_NEWSLETTER_BEAT_ENABLED", "0") == "1":
     }
 
 
+# Homepage news refreshes hourly whenever beat runs: the news section has no
+# manual entry, so it depends on this to stay current day to day.
+CELERY_BEAT_SCHEDULE = {
+    **globals().get("CELERY_BEAT_SCHEDULE", {}),
+    "homepage-ingest-news": {"task": "homepage.tasks.ingest_news", "schedule": crontab(minute=15)},
+}
+
 # Homepage feeds (homepage/tasks.py), Toronto time. Off unless enabled, like the newsletter
 # above; deployments without a worker run `manage.py refresh_homepage_feeds`
 # from cron instead.

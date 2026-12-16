@@ -359,7 +359,7 @@ def _default_chrome() -> dict:
                 {"heading": "Explore", "links": [_link("Buy a home", "/listings?transaction_type=sale"), _link("Rentals", "/listings?transaction_type=rent"), _link("Preconstruction", "/listings?transaction_type=precon"), _link("Assignments", "/listings?transaction_type=assignment"), _link("Map search", "/map-search"), _link("Recently sold", "/recently-sold"), _link("Cities", "/communities"), _link("Buyer incentives", "/incentives")]},
                 {"heading": "Sell", "links": [_link("Home evaluation", "/home-evaluation"), _link("Sell with us", "/sell"), _link("List an assignment", "/sell/list"), _link("Market trends", "/market-trends")]},
                 {"heading": "Popular searches", "links": [_link("Power of sale", "/homes/power-of-sale"), _link("Detached under $1M", "/homes/detached-under-1m"), _link("Condos under $500K", "/homes/condos-under-500k"), _link("Luxury homes", "/homes/luxury-homes"), _link("Open houses", "/homes/open-houses"), _link("Condos for rent", "/homes/condos-for-rent")]},
-                {"heading": "Company", "links": [_link("About", "/about"), _link("Contact", "/contact"), _link("Feedback", "/feedback"), _link("Partners", "/partners"), _link("Blog", "/blog"), _link("Privacy", "/privacy"), _link("Terms", "/terms"), _link("Sitemap", "/site-map")]},
+                {"heading": "Company", "links": [_link("Contact", "/contact"), _link("Feedback", "/feedback"), _link("Partners", "/partners"), _link("Blog", "/blog"), _link("Privacy", "/privacy"), _link("Terms", "/terms"), _link("Sitemap", "/site-map")]},
             ],
         },
         "contact": _default_contact(),

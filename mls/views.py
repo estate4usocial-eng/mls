@@ -976,7 +976,12 @@ class PublicListingSubmissionListAPIView(APIView):
 
         city = (request.query_params.get("city") or "").strip()
         if city:
-            queryset = queryset.filter(city__iexact=city)
+            # One city or several, comma-separated (the search panel's multi-city pick).
+            names = [name.strip() for name in city.split(",") if name.strip()]
+            match = Q()
+            for name in names:
+                match |= Q(city__iexact=name)
+            queryset = queryset.filter(match)
         price_min, price_max = _int_param(request, "price_min"), _int_param(request, "price_max")
         if price_min is not None:
             queryset = queryset.filter(asking_price__gte=price_min)

@@ -104,7 +104,13 @@ class CommunityImageListView(PublicView):
 class NewsListView(PublicView):
     def get(self, request):
         limit = _int_param(request, "limit", 3, 1, 20)
-        rows = NewsArticle.objects.filter(is_hidden=False).select_related("source")[:limit]
+        # Feed news only (no hand-entered items), with a picture, newest first:
+        # the section refreshes itself as the hourly ingest brings in new stories.
+        rows = (
+            NewsArticle.objects.filter(is_hidden=False, source__feed_url__startswith="http")
+            .exclude(image_url="")
+            .select_related("source")[:limit]
+        )
         return Response({"results": NewsArticleSerializer(rows, many=True).data})
 
 
