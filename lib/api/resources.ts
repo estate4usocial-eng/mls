@@ -9,9 +9,12 @@
 import { apiFetch, safeFetch } from "./client";
 
 export type ResourceKind = "file" | "link";
+/** Which homepage section a row belongs to: Resources & Guides or Research & Insights. */
+export type ResourceSection = "resources" | "research";
 
 export interface SiteResource {
   id: number;
+  section: ResourceSection;
   title: string;
   slug: string;
   tag: string;
@@ -43,6 +46,7 @@ function text(value: unknown): string {
 export function mapResource(raw: Record<string, unknown>): SiteResource {
   return {
     id: Number(raw.id) || 0,
+    section: raw.section === "research" ? "research" : "resources",
     title: text(raw.title),
     slug: text(raw.slug),
     tag: text(raw.tag),
@@ -68,17 +72,20 @@ function rowsOf(payload: unknown): Record<string, unknown>[] {
   return rows.filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
 }
 
-/** Published resources in Studio order; null when the API is unreachable. */
-export function getResources(limit?: number): Promise<SiteResource[] | null> {
+/** Published rows of one section in Studio order; null when the API is unreachable. */
+export function getResources(limit?: number, section: ResourceSection = "resources"): Promise<SiteResource[] | null> {
+  const params: Record<string, string | number> = {};
+  if (limit) params.limit = limit;
+  if (section !== "resources") params.section = section;
   return safeFetch(
     apiFetch<unknown>("/api/home/resources/", {
       revalidate: 300,
       tags: TAGS,
       timeoutMs: 4000,
-      params: limit ? { limit } : undefined,
+      params: Object.keys(params).length ? params : undefined,
     }).then((payload) => rowsOf(payload).map(mapResource)),
     null,
-    "home:resources",
+    `home:${section}`,
   );
 }
 

@@ -27,12 +27,36 @@ import {
   resourceHref,
   resourceMeta,
   type ResourceKind,
+  type ResourceSection,
   type SiteResource,
 } from "@/lib/api/resources";
 import { HttpError, fetchJson } from "@/lib/queries/fetcher";
 import { cn } from "@/lib/utils/cn";
 
-const HOMEPAGE_CARDS = 4;
+/** Per section: how many cards the homepage shows, and the words this screen uses. */
+const COPY: Record<
+  ResourceSection,
+  { homepage: number; noun: string; empty: string; dialog: string; defaultKind: ResourceKind; cover: string; coverHint: string }
+> = {
+  resources: {
+    homepage: 4,
+    noun: "resource",
+    empty: "No resources yet. Add a PDF guide or a link to get started.",
+    dialog: "Upload a guide for visitors to read and download, or link to a page.",
+    defaultKind: "file",
+    cover: "Cover image (optional)",
+    coverHint: "JPEG, PNG or WebP. Without one, the card shows a file icon.",
+  },
+  research: {
+    homepage: 3,
+    noun: "card",
+    empty: "No research cards yet. Add one with a preview photo and a link.",
+    dialog: "A preview photo, a title and where the card goes: a page, an outside link or a file.",
+    defaultKind: "link",
+    cover: "Preview photo",
+    coverHint: "JPEG, PNG or WebP, at least 800×450. Shown at the top of the card.",
+  },
+};
 
 const inputClass =
   "h-10 w-full rounded-lg border border-studio-input bg-white px-3 text-small text-studio-ink outline-none transition-colors placeholder:text-studio-subtle hover:border-studio-subtle focus:border-studio-accent-dark disabled:cursor-not-allowed disabled:bg-studio-soft";
@@ -60,7 +84,7 @@ type Draft = {
   displayOrder: string;
 };
 
-function draftFrom(resource: SiteResource | null, nextOrder: number): Draft {
+function draftFrom(resource: SiteResource | null, nextOrder: number, defaultKind: ResourceKind): Draft {
   return {
     id: resource?.id ?? null,
     title: resource?.title ?? "",
@@ -68,7 +92,7 @@ function draftFrom(resource: SiteResource | null, nextOrder: number): Draft {
     tag: resource?.tag ?? "",
     description: resource?.description ?? "",
     coverImageUrl: resource?.coverImageUrl ?? "",
-    kind: resource?.kind ?? "file",
+    kind: resource?.kind ?? defaultKind,
     fileUrl: resource?.fileUrl ?? "",
     fileName: resource?.fileName ?? "",
     fileSize: resource?.fileSize ?? null,
@@ -92,7 +116,15 @@ function errorText(caught: unknown, fallback: string) {
  * button) or a link to another page. The first four shown ones fill the
  * homepage row; /resources lists them all.
  */
-export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
+export function ResourcesManager({
+  initial,
+  section = "resources",
+}: {
+  initial: SiteResource[];
+  section?: ResourceSection;
+}) {
+  const copy = COPY[section];
+  const HOMEPAGE_CARDS = copy.homepage;
   const { toast } = useStudioFeedback();
   const { confirm, dialog: confirmDialog } = useStudioConfirm();
   const [rows, setRows] = useState(() => sortRows(initial));
@@ -127,7 +159,7 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
   }
 
   function openEditor(resource: SiteResource | null) {
-    setDraft(draftFrom(resource, nextOrder));
+    setDraft(draftFrom(resource, nextOrder, copy.defaultKind));
     setErrors({});
     setFormError(null);
   }
@@ -215,6 +247,7 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
     setSaving(true);
     setFormError(null);
     const body: Record<string, unknown> = {
+      section,
       title: draft.title.trim(),
       tag: draft.tag.trim(),
       description: draft.description.trim(),
@@ -235,7 +268,7 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
       );
       const resource = mapResource(saved);
       setRows((current) => sortRows([...current.filter((row) => row.id !== resource.id), resource]));
-      toast(draft.id ? "Resource saved." : "Resource added.");
+      toast(draft.id ? "Saved." : "Added.");
       setDraft(null);
     } catch (caught) {
       if (caught instanceof HttpError && Object.keys(caught.fieldErrors).length) {
@@ -272,9 +305,9 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
 
   async function remove(resource: SiteResource) {
     const ok = await confirm({
-      title: "Delete this resource?",
-      message: `“${resource.title}” leaves Resources & Guides and its page stops working. To keep it but take it off the site, use Hide instead.`,
-      confirmLabel: "Delete resource",
+      title: `Delete this ${copy.noun}?`,
+      message: `“${resource.title}” leaves ${section === "research" ? "Research & Insights" : "Resources & Guides"} for good. To keep it but take it off the site, use Hide instead.`,
+      confirmLabel: `Delete ${copy.noun}`,
       destructive: true,
     });
     if (!ok) return;
@@ -321,14 +354,14 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
           })}
         </div>
         <StudioButton type="button" onClick={() => openEditor(null)}>
-          <Plus className="h-4 w-4" aria-hidden /> New resource
+          <Plus className="h-4 w-4" aria-hidden /> New {copy.noun}
         </StudioButton>
       </div>
 
       <Card className="overflow-hidden p-0">
         {shown.length === 0 ? (
           <p className="px-5 py-10 text-center text-small text-studio-muted">
-            {rows.length === 0 ? "No resources yet. Add a PDF guide or a link to get started." : "Nothing here."}
+            {rows.length === 0 ? copy.empty : "Nothing here."}
           </p>
         ) : (
           <ul className="divide-y divide-studio-line-soft">
@@ -422,9 +455,9 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
         open={draft !== null}
         onClose={() => setDraft(null)}
         onPrimary={save}
-        title={draft?.id ? "Edit resource" : "New resource"}
-        description="Upload a guide for visitors to read and download, or link to a page."
-        primaryLabel={draft?.id ? "Save" : "Add resource"}
+        title={draft?.id ? `Edit ${copy.noun}` : `New ${copy.noun}`}
+        description={copy.dialog}
+        primaryLabel={draft?.id ? "Save" : `Add ${copy.noun}`}
         size="lg"
         busy={saving}
         primaryDisabled={uploading !== null}
@@ -568,7 +601,7 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
             </div>
 
             <div>
-              <p className="mb-1.5 text-caption font-semibold text-studio-ink">Cover image (optional)</p>
+              <p className="mb-1.5 text-caption font-semibold text-studio-ink">{copy.cover}</p>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
                 <div className="min-w-0 space-y-2">
                   <input
@@ -583,7 +616,7 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
                     multiple={false}
                     accept="image/jpeg,image/png,image/webp"
                     title={draft.coverImageUrl ? "Replace image" : "Drop an image here"}
-                    description="JPEG, PNG or WebP. Without one, the card shows a file icon."
+                    description={copy.coverHint}
                     buttonLabel="Choose image"
                     busy={uploading === "cover"}
                     onFiles={(files) => {
@@ -635,7 +668,9 @@ export function ResourcesManager({ initial }: { initial: SiteResource[] }) {
                   value={draft.displayOrder}
                   onChange={(event) => update("displayOrder", event.target.value.replace(/[^0-9]/g, ""))}
                 />
-                <p className="mt-1 text-caption text-studio-muted">Lowest first. The first four shown are on the homepage.</p>
+                <p className="mt-1 text-caption text-studio-muted">
+                  Lowest first. The first {HOMEPAGE_CARDS === 3 ? "three" : "four"} shown are on the homepage.
+                </p>
               </div>
             </div>
 

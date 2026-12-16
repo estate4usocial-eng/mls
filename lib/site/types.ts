@@ -226,7 +226,8 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   whyHomeAtlas: { label: "Why HomeAtlas", summary: "The advantage cards.", canHide: true },
   research: {
     label: "Research and insights",
-    summary: "Topic cards. The latest posts still come from the blog. View All opens /research.",
+    summary:
+      "Heading copy. The cards (photo + link) come from Studio → Research cards: the first three show here and /research lists them all. The cards below only show if none is published. The latest posts come from the blog.",
     canHide: true,
   },
   partners: {

@@ -80,9 +80,15 @@ export default async function ResourcePage({ params }: PageProps) {
       <header className="border-b border-line bg-surface-alt py-8 sm:py-12">
         <div className="container-page">
           <nav aria-label="Breadcrumb" className="text-caption text-ink-subtle">
-            <Link href="/resources" className="hover:text-navy hover:underline">
-              Resources &amp; guides
-            </Link>
+            {resource.section === "research" ? (
+              <Link href="/research" className="hover:text-navy hover:underline">
+                Research &amp; insights
+              </Link>
+            ) : (
+              <Link href="/resources" className="hover:text-navy hover:underline">
+                Resources &amp; guides
+              </Link>
+            )}
           </nav>
           {resource.tag ? <Eyebrow className="mt-4">{resource.tag}</Eyebrow> : null}
           <h1 className="mt-3 text-h1 text-ink">{resource.title}</h1>
