@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import integration_views, site_views, sponsored_views, studio_editorial, views
+from . import integration_views, resources, site_views, sponsored_views, studio_editorial, views
 
 app_name = "homepage"
 
@@ -10,6 +10,8 @@ urlpatterns = [
     path("partners/", views.PartnerListView.as_view(), name="partners"),
     path("community-images/", views.CommunityImageListView.as_view(), name="community-images"),
     path("news/", views.NewsListView.as_view(), name="news"),
+    path("resources/", resources.PublicResourceListView.as_view(), name="resources"),
+    path("resources/<slug:slug>/", resources.PublicResourceDetailView.as_view(), name="resource"),
     # Derived feeds
     path("investor-picks/", views.InvestorPicksView.as_view(), name="investor-picks"),
     path("deals/", views.MarketDealsView.as_view(), name="deals"),
@@ -49,6 +51,9 @@ urlpatterns = [
     path("studio/partners/<int:pk>/", studio_editorial.StudioPartnerDetailView.as_view(), name="studio-partner"),
     path("studio/community-images/", studio_editorial.StudioCommunityImageListView.as_view(), name="studio-community-images"),
     path("studio/community-images/<str:city_key>/", studio_editorial.StudioCommunityImageDetailView.as_view(), name="studio-community-image"),
+    path("studio/resources/", resources.StudioResourceListView.as_view(), name="studio-resources"),
+    path("studio/resources/upload/", resources.StudioResourceUploadView.as_view(), name="studio-resources-upload"),
+    path("studio/resources/<int:pk>/", resources.StudioResourceDetailView.as_view(), name="studio-resource"),
     path("studio/news/", studio_editorial.StudioNewsListView.as_view(), name="studio-news"),
     path("studio/news/<int:pk>/", studio_editorial.StudioNewsDetailView.as_view(), name="studio-news-item"),
 ]

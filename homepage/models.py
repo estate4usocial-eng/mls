@@ -8,6 +8,7 @@ import secrets
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 def _token() -> str:
@@ -138,6 +139,42 @@ class Partner(OrderedActiveModel):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.category})"
+
+
+class Resource(OrderedActiveModel):
+    """A guide or report under Resources & Guides: an uploaded file (PDF,
+    Word, Excel, PowerPoint or image) or a link to a page.
+
+    Every resource has its own readable address, /resources/<slug>. A file
+    opens there in a viewer with a download button; a link sends the
+    visitor straight on to ``link_url``.
+    """
+
+    KIND_FILE = "file"
+    KIND_LINK = "link"
+    KIND_CHOICES = [(KIND_FILE, "Uploaded file"), (KIND_LINK, "Link")]
+
+    title = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=180, unique=True)
+    tag = models.CharField(max_length=40, blank=True, help_text="Short label on the card, e.g. 'Buy' or 'Sell'.")
+    description = models.TextField(blank=True)
+    cover_image_url = models.URLField(max_length=1000, blank=True)
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES, default=KIND_FILE)
+    file_url = models.URLField(max_length=2000, blank=True)
+    file_name = models.CharField(max_length=255, blank=True)
+    file_size = models.PositiveBigIntegerField(null=True, blank=True)
+    link_url = models.CharField(
+        max_length=2000,
+        blank=True,
+        help_text="A full https:// link, or a page on this site such as /market-trends.",
+    )
+    published_on = models.DateField(default=timezone.localdate)
+
+    class Meta(OrderedActiveModel.Meta):
+        verbose_name = "resource"
+
+    def __str__(self) -> str:
+        return self.title
 
 
 class CommunityImage(models.Model):

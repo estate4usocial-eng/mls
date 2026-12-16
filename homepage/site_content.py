@@ -306,7 +306,7 @@ def _default_sections() -> list[dict]:
                 "eyebrow": "Learn more",
                 "title": "Resources & Guides",
                 "actionLabel": "View All",
-                "actionHref": "/blog",
+                "actionHref": "/resources",
                 "items": [
                     {"tag": "Buy", "title": "The GTA Buying Guide", "description": "Everything first-time buyers need to know about purchasing in the GTA.", "href": "/blog"},
                     {"tag": "Insights", "title": "Market Insights", "description": "Monthly analysis of pricing trends, DOM stats, and neighbourhood reports.", "href": "/market-trends"},

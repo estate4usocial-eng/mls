@@ -11,6 +11,7 @@ from .models import (
     NewsletterSubscriber,
     NewsSource,
     Partner,
+    Resource,
     ProfitableInvestment,
     SiteContent,
     SiteContentRevision,
@@ -237,3 +238,11 @@ class FeedbackAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(Resource)
+class ResourceAdmin(admin.ModelAdmin):
+    list_display = ("title", "kind", "tag", "is_active", "display_order", "published_on")
+    list_filter = ("kind", "is_active")
+    search_fields = ("title", "slug", "tag")
+    prepopulated_fields = {"slug": ("title",)}
