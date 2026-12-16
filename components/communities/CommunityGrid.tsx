@@ -175,7 +175,7 @@ export function CommunityGrid() {
 
       {shown.length === 0 ? (
         <p className="rounded-control border border-dashed border-line px-4 py-10 text-center text-small text-ink-muted">
-          No communities match &ldquo;{search.trim()}&rdquo;.
+          No cities match &ldquo;{search.trim()}&rdquo;.
         </p>
       ) : (
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -204,7 +204,7 @@ export function CommunityGrid() {
             onClick={() => setLimit((current) => current + PAGE)}
             className="inline-flex h-11 items-center rounded-control border border-line bg-surface px-5 text-small font-semibold text-ink transition-colors hover:border-navy hover:text-navy"
           >
-            Show more communities (
+            Show more cities (
             {formatNumber(matching.length - shown.length)} more)
           </button>
         </div>

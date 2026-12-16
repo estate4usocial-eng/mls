@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Create opens as a dialog on the News list. */
+/** News is no longer added by hand; old links land on the list. */
 export default function NewNewsRedirect() {
-  redirect("/studio/news?create=1");
+  redirect("/studio/news");
 }

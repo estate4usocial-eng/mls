@@ -30,6 +30,7 @@ import {
   hasActiveFilters,
 } from "@/lib/utils/searchParams";
 import { backendStatusGroup, statusGroup } from "@/lib/utils/status";
+import { citiesLabel, splitCities } from "@/lib/constants/areas";
 
 /**
  * Client listings grid. Fetches mls-backend `GET /api/mls/properties/filter/`
@@ -153,7 +154,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
 
   if (result.items.length === 0) {
     const rent = query.transaction === "rent";
-    const place = query.city || query.search;
+    const place = citiesLabel(splitCities(query.city)) || query.search;
     const activeEmpty = backendStatusGroup(query.status) === "active" && Boolean(place);
     const hasFilters = hasActiveFilters(query);
 

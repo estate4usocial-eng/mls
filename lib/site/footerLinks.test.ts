@@ -10,7 +10,14 @@ describe("footer links shared by Studio and the site", () => {
     const columns = withRequiredFooterLinks([
       { heading: "Company", links: [{ label: "About", href: "/about" }, { label: "Blog", href: "/blog" }, { label: "Terms", href: "/terms" }] },
     ]);
-    expect(hrefs(columns[0].links)).toEqual(["/about", "/contact", "/feedback", "/privacy", "/blog", "/terms"]);
+    expect(hrefs(columns[0].links)).toEqual(["/contact", "/feedback", "/privacy", "/blog", "/terms"]);
+  });
+
+  it("drops links to the removed About page", () => {
+    const columns = withRequiredFooterLinks([
+      { heading: "Company", links: [{ label: "About", href: "/about/" }, { label: "Contact", href: "/contact" }, { label: "Feedback", href: "/feedback" }, { label: "Privacy", href: "/privacy" }, { label: "Terms", href: "/terms" }] },
+    ]);
+    expect(hrefs(columns[0].links)).not.toContain("/about/");
   });
 
   it("leaves columns alone when every required page is there", () => {

@@ -1,5 +1,5 @@
 import { basementChips, parseBasements } from "@/lib/search/basement";
-import { areaByKey } from "@/lib/constants/areas";
+import { areaByKey, citiesLabel, splitCities } from "@/lib/constants/areas";
 /**
  * Saved searches (mls-v2 `saved-searches/`, GAP-03).
  *
@@ -419,7 +419,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   if (query.search) chips.push(`"${query.search}"`);
   const area = areaByKey(query.area);
   if (area) chips.push(area.label);
-  if (query.city) chips.push(query.city);
+  chips.push(...splitCities(query.city));
   if (query.neighbourhood) chips.push(query.neighbourhood);
   if (query.transaction === "rent") chips.push("For rent");
   if (query.transaction === "sold") chips.push("Sold");
@@ -514,7 +514,7 @@ export function defaultSearchName(query: ListingQuery): string {
           ? (TYPE_PLURALS[query.type] ?? query.type)
           : "Homes";
   const place = query.city
-    ? query.city
+    ? citiesLabel(splitCities(query.city))
     : areaByKey(query.area)
       ? areaByKey(query.area)!.label
     : query.postalCodes?.length

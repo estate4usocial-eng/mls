@@ -1,4 +1,4 @@
-import { areaByKey } from "@/lib/constants/areas";
+import { areaByKey, joinCities, splitCities } from "@/lib/constants/areas";
 import { basementChips } from "@/lib/search/basement";
 /**
  * Removable filter chips for map search chrome.
@@ -21,7 +21,8 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
   if (query.search) chips.push({ key: "search", label: `"${query.search}"` });
   const area = areaByKey(query.area);
   if (area) chips.push({ key: "area", label: area.label });
-  if (query.city) chips.push({ key: "city", label: query.city });
+  // One chip per chosen city, each removable on its own.
+  for (const name of splitCities(query.city)) chips.push({ key: `city:${name}`, label: name });
   if (query.transaction === "rent") chips.push({ key: "transaction", label: "For rent" });
   for (const code of query.postalCodes ?? []) {
     chips.push({ key: `postal:${code}`, label: formatPostal(code) });
@@ -87,6 +88,11 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
     const rest = (query.basement ?? []).filter((kind) => kind !== key.slice("basement:".length));
     return { ...query, basement: rest.length ? rest : undefined };
   }
+  if (key.startsWith("city:")) {
+    const name = key.slice("city:".length);
+    const rest = splitCities(query.city).filter((item) => item !== name);
+    return { ...query, city: rest.length ? joinCities(rest) : undefined };
+  }
   if (key.startsWith("postal:")) {
     const code = key.slice("postal:".length);
     const postalCodes = (query.postalCodes ?? []).filter((c) => c !== code);
@@ -99,8 +105,8 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
     case "city":
       return { ...query, city: undefined };
     case "area":
-      // The city belongs to the area; it goes with it.
-      return { ...query, area: undefined, city: undefined };
+      // Chosen cities are explicit picks: they stay when the region goes.
+      return { ...query, area: undefined };
     case "transaction":
       return { ...query, transaction: "sale" };
     case "polygon":

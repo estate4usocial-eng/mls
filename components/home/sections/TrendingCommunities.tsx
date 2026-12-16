@@ -94,10 +94,12 @@ export function TrendingCommunities({ content }: { content?: Record<string, unkn
                 <span className="relative mt-1 text-caption text-white/75">
                   {formatNumber(row.activeCount)}{" "}
                   {row.activeCount === 1 ? "listing" : "listings"}
-                  {row.medianListPrice
-                    ? ` · ${formatPrice(row.medianListPrice)} median`
-                    : ""}
                 </span>
+                {row.medianListPrice ? (
+                  <span className="relative text-caption text-white/75">
+                    {formatPrice(row.medianListPrice)} median
+                  </span>
+                ) : null}
                 <span
                   aria-hidden="true"
                   className="absolute bottom-5 right-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-ink opacity-0 transition-opacity group-hover:opacity-100"

@@ -1475,3 +1475,12 @@ export function mapUser(raw: BackendUserProfile): AuthUser {
     hasPassword: raw.has_password ?? true,
   };
 }
+
+/**
+ * The card without its generic "New" badge, for rails that mark today's
+ * listings "New today" themselves: one "new" marker per card, not two.
+ * Other badges (Price Drop, Exclusive …) are kept.
+ */
+export function withoutNewBadge<T extends { badge: { tone: string } | null }>(property: T): T {
+  return property.badge?.tone === "new" ? { ...property, badge: null } : property;
+}

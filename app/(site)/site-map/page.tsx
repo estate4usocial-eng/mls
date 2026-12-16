@@ -59,7 +59,6 @@ export default async function HtmlSitemapPage() {
         <LinkGroup
           title="Company"
           links={[
-            { label: "About HomeAtlas", href: "/about" },
             { label: "Contact", href: "/contact" },
             { label: "Privacy policy", href: "/privacy" },
             { label: "Terms and conditions", href: "/terms" },

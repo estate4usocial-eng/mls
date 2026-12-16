@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/Field";
 import { AiSearchBox } from "@/components/search/AiSearchBox";
 import { AreaCityFields } from "@/components/search/filterPanel/AreaCityFields";
-import { areaByKey } from "@/lib/constants/areas";
+import { areaByKey, citiesLabel, splitCities } from "@/lib/constants/areas";
 import { FilterGroups } from "@/components/search/FilterGroups";
 import { KeywordPicker } from "@/components/search/KeywordPicker";
 import { MultiChipField, splitCsv } from "@/components/search/MultiChipField";
@@ -1349,7 +1349,7 @@ function FilterFields({
       .map((kind) => basementOptions.find((option) => option.value === kind)?.label ?? kind)
       .join(", ") || undefined;
   const summaryValues: FilterSummaryValues = {
-    city: draft.city || areaByKey(draft.area)?.label,
+    city: citiesLabel(splitCities(draft.city)) || areaByKey(draft.area)?.label,
     neighbourhood: draft.neighbourhood,
     postal: draft.postal,
     sqftMin: draft.sqftMin,

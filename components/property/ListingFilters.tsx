@@ -58,6 +58,7 @@ import {
 import { formatNumber, formatPrice } from "@/lib/utils/format";
 import { formatPostal, looksLikePostal, parsePostalList } from "@/lib/utils/postal";
 import { matchKnownCity } from "@/lib/constants/cities";
+import { areaByKey, joinCities, splitCities } from "@/lib/constants/areas";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { rememberPlace } from "@/lib/personalize/places";
 import {
@@ -604,9 +605,19 @@ export function ListingFilters({
               }}
             />
           ))}
+          {/* One pill per chosen city, so each can be dropped on its own. */}
+          {splitCities(params.get("city")).map((name, _index, all) => (
+            <FilterPill
+              key={`city-${name}`}
+              label={name}
+              icon={<PinIcon />}
+              onRemove={() => update({ city: joinCities(all.filter((item) => item !== name)) || null })}
+            />
+          ))}
           {appliedKeys
             .filter((key) => {
               if (
+                key === "city" ||
                 key === "postal_code" ||
                 key === "home_type" ||
                 key === "type" ||
@@ -882,6 +893,8 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
       return unitsSummary(parseUnits([value])) ?? value;
     case "lot_acres":
       return lotAcresSummary(parseLotAcres([value])) ?? value;
+    case "area":
+      return areaByKey(value)?.label ?? value;
     default:
       return value;
   }

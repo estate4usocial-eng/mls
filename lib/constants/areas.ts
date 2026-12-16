@@ -111,15 +111,45 @@ export function areaOfCity(city: string | null | undefined): SearchArea | null {
 }
 
 /**
- * The cities a search covers: the chosen city, else the area's cities.
- * A city outside the chosen area wins (the user picked it last).
+ * The `city` filter holds one city or several, comma-separated
+ * ("Mississauga,Brampton"). Trimmed, blanks dropped, case-insensitive dupes
+ * removed, first spelling kept.
+ */
+export function splitCities(value: string | null | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of (value ?? "").split(",")) {
+    const name = part.trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out;
+}
+
+/** The `city` filter value for a list of cities ("" for none). */
+export function joinCities(cities: readonly string[]): string {
+  return splitCities(cities.join(",")).join(",");
+}
+
+/** "Mississauga", "Mississauga and Brampton", "Mississauga, Brampton +2". */
+export function citiesLabel(cities: readonly string[], max = 2): string {
+  if (cities.length <= 1) return cities[0] ?? "";
+  if (cities.length === 2) return `${cities[0]} and ${cities[1]}`;
+  return `${cities.slice(0, max).join(", ")} +${cities.length - max}`;
+}
+
+/**
+ * The cities a search covers: the chosen cities, else the region's cities.
+ * Chosen cities narrow the region (the panel only offers the region's own).
  */
 export function citiesForSearch(query: { city?: string; area?: string }): string[] {
-  if (query.city?.trim()) return [query.city.trim()];
+  const chosen = splitCities(query.city);
+  if (chosen.length) return chosen;
   return [...(areaByKey(query.area)?.cities ?? [])];
 }
 
-/** The `city` API param for a query: one city, or the area's cities comma-joined. */
+/** The `city` API param for a query: the chosen or region's cities, comma-joined. */
 export function cityParamFor(query: { city?: string; area?: string }): string | undefined {
   const cities = citiesForSearch(query);
   return cities.length ? cities.join(",") : undefined;

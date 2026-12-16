@@ -5,6 +5,7 @@ import { PropertyCard } from "@/components/property/PropertyCard";
 import { EmptyState, PropertyGridSkeleton } from "@/components/ui/States";
 import { HOME_RAIL_LIMIT, loadTodaysNewRail } from "@/lib/home/rails";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { withoutNewBadge } from "@/lib/api/mappers";
 import type { PropertySummary } from "@/lib/types/domain";
 import { textOf } from "@/lib/site/read";
 import { cn } from "@/lib/utils/cn";
@@ -79,10 +80,14 @@ export function TodaysNewListings({ content }: { content?: Record<string, unknow
           />
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {listings.slice(0, HOME_RAIL_LIMIT).map((property) => (
+            {listings.slice(0, HOME_RAIL_LIMIT).map((listing) => {
+              const today = isToday(listing);
+              // "New today" replaces the card's own "New" badge, never both.
+              const property = today ? withoutNewBadge(listing) : listing;
+              return (
               <li key={property.id} className="relative h-full">
                 <PropertyCard property={property} className="h-full" />
-                {isToday(property) && (
+                {today && (
                   <span
                     className={cn(
                       "pointer-events-none absolute left-3 z-10",
@@ -99,7 +104,8 @@ export function TodaysNewListings({ content }: { content?: Record<string, unknow
                   </span>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SITE_COMMUNITIES } from "@/lib/constants/communities";
-import { areaByKey, areaOfCity, boundarySlug, cityParamFor, SEARCH_AREAS } from "@/lib/constants/areas";
+import {
+  areaByKey,
+  areaOfCity,
+  boundarySlug,
+  citiesLabel,
+  cityParamFor,
+  joinCities,
+  SEARCH_AREAS,
+  splitCities,
+} from "@/lib/constants/areas";
 
 describe("search areas", () => {
   it("put every site community in exactly one area", () => {
@@ -13,6 +22,20 @@ describe("search areas", () => {
     expect(cityParamFor({ area: "halton" })).toBe("Oakville,Burlington,Milton,Halton Hills");
     expect(cityParamFor({ area: "halton", city: "Milton" })).toBe("Milton");
     expect(cityParamFor({ area: "nowhere" })).toBeUndefined();
+  });
+
+  it("search several chosen cities, narrowing the region", () => {
+    expect(cityParamFor({ city: "Mississauga, Brampton" })).toBe("Mississauga,Brampton");
+    expect(cityParamFor({ area: "peel", city: "Brampton,Caledon" })).toBe("Brampton,Caledon");
+  });
+
+  it("split and join city lists cleanly", () => {
+    expect(splitCities(" Ottawa, ,kingston,OTTAWA ")).toEqual(["Ottawa", "kingston"]);
+    expect(splitCities(undefined)).toEqual([]);
+    expect(joinCities(["Ajax", "Whitby", "ajax"])).toBe("Ajax,Whitby");
+    expect(citiesLabel(["Ajax"])).toBe("Ajax");
+    expect(citiesLabel(["Ajax", "Whitby"])).toBe("Ajax and Whitby");
+    expect(citiesLabel(["Ajax", "Whitby", "Oshawa", "Pickering"])).toBe("Ajax, Whitby +2");
   });
 
   it("look areas up by key and by city", () => {

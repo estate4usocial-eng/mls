@@ -70,7 +70,7 @@ export function SoldPropertyLeadPrice({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0 sm:flex-1">
-        <h1 className="text-[1.5rem] font-semibold leading-tight text-ink sm:text-[1.75rem]">{address}</h1>
+        <h1 className="text-[1.125rem] font-semibold leading-snug text-ink sm:text-[1.25rem]">{address}</h1>
         <p className="mt-1 text-[14px] text-ink-muted">{location || EMPTY}</p>
         <p className="mt-1.5 text-[13px] text-ink-muted">
           MLS® <span className="font-medium text-ink">{mls}</span>

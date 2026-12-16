@@ -147,7 +147,6 @@ type FooterColumn = ChromeDocument["footer"]["columns"][number];
  * run this, so what the editor shows is exactly what the site renders.
  */
 export const REQUIRED_FOOTER_LINKS = [
-  { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
   { label: "Feedback", href: "/feedback" },
   { label: "Privacy", href: "/privacy" },
@@ -157,8 +156,15 @@ export const REQUIRED_FOOTER_LINKS = [
 /** Most links a footer column may hold (the backend enforces the same limit). */
 export const FOOTER_COLUMN_MAX_LINKS = 10;
 
-export function withRequiredFooterLinks(columns: FooterColumn[]): FooterColumn[] {
+/** Pages taken off the site: links to them are dropped from saved footers. */
+const REMOVED_PAGES = new Set(["/about"]);
+
+export function withRequiredFooterLinks(saved: FooterColumn[]): FooterColumn[] {
   const path = (href: string) => href.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  const isRemoved = (link: { href?: string }) => REMOVED_PAGES.has(path(link.href ?? ""));
+  const columns = saved.some((column) => (column.links ?? []).some(isRemoved))
+    ? saved.map((column) => ({ ...column, links: (column.links ?? []).filter((link) => !isRemoved(link)) }))
+    : saved;
   const present = new Set(columns.flatMap((column) => (column.links ?? []).map((link) => path(link.href ?? ""))));
   const missing = REQUIRED_FOOTER_LINKS.filter((link) => !present.has(link.href));
   if (missing.length === 0) return columns;
@@ -171,7 +177,7 @@ export function withRequiredFooterLinks(columns: FooterColumn[]): FooterColumn[]
     else next[next.length - 1] = company = { ...next[next.length - 1], links: [...next[next.length - 1].links] };
   }
   for (const link of missing) {
-    // After the required link that comes before it, so About, Contact,
+    // After the required link that comes before it, so Contact,
     // Feedback, Privacy, Terms keep their order around the team's own links.
     const order = REQUIRED_FOOTER_LINKS.findIndex((item) => item.href === link.href);
     const before = REQUIRED_FOOTER_LINKS.slice(0, order).map((item) => item.href);

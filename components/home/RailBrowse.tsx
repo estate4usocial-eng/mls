@@ -30,6 +30,7 @@ import {
 import { readClientVisitor } from "@/lib/personalize/clientVisitor";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
+import { withoutNewBadge } from "@/lib/api/mappers";
 import type { PropertySummary } from "@/lib/types/domain";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -82,13 +83,15 @@ function PropertyGrid({
   const now = Date.now();
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {listings.map((property) => {
-        const listedAt = property.listedAt ? new Date(property.listedAt).getTime() : NaN;
+      {listings.map((listing) => {
+        const listedAt = listing.listedAt ? new Date(listing.listedAt).getTime() : NaN;
         const isToday =
           showNewToday &&
           !Number.isNaN(listedAt) &&
           now - listedAt >= 0 &&
           now - listedAt <= DAY_MS;
+        // "New today" replaces the card's own "New" badge, never both.
+        const property = isToday ? withoutNewBadge(listing) : listing;
         return (
           <li key={property.id} className="relative h-full">
             <PropertyCard property={property} className="h-full" />

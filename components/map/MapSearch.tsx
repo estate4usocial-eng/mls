@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AreaBoundary } from "@/components/map/AreaBoundary";
 import { DrawHint, MapControls } from "@/components/map/MapControls";
-import { citiesForSearch } from "@/lib/constants/areas";
+import { citiesForSearch, splitCities } from "@/lib/constants/areas";
 import { loadBoundary } from "@/lib/map/boundaries";
 import { MapPreviewCard } from "@/components/map/MapListingCard";
 import {
@@ -561,6 +561,11 @@ export function MapSearch() {
     }
     if (query.polygon?.length) return;
     if (cityFlown.current?.toLowerCase() === city.toLowerCase()) return;
+    // Several cities: their outlines (AreaBoundary) frame them together.
+    if (splitCities(city).length > 1) {
+      cityFlown.current = city;
+      return;
+    }
 
     let cancelled = false;
     const controller = new AbortController();

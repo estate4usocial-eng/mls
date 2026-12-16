@@ -49,6 +49,8 @@ const nextConfig: NextConfig = {
       { source: "/brokerage-listings", destination: "/sponsored-listings", permanent: true },
       // The team's own (non-MLS®) brokerage listings were retired.
       { source: "/estate-listing/:id", destination: "/sponsored-listings", permanent: true },
+      // The About page was removed; old links land on the homepage.
+      { source: "/about", destination: "/", permanent: true },
       // Blog posts moved under /studio/posts when /studio became the admin Overview.
       { source: "/studio/new", destination: "/studio/posts/new", permanent: false },
     ];
