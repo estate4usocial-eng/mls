@@ -1,4 +1,5 @@
-"""Resources & Guides: public reads and the Studio screen behind them.
+"""Resources & Guides and Research & Insights cards: public reads and the
+Studio screens behind them (``?section=research`` selects the research cards).
 
 A resource is an uploaded file (PDF, Word, Excel, PowerPoint or an image) or
 a link. Public pages read ``/api/home/resources/``; Studio manages them at
@@ -49,6 +50,12 @@ def _unique_slug(title: str, *, exclude_pk: int | None = None) -> str:
     return slug
 
 
+def _section(request) -> str:
+    """?section=research picks the Research & Insights cards; anything else is Resources & Guides."""
+    wanted = (request.query_params.get("section") or "").strip().lower()
+    return Resource.SECTION_RESEARCH if wanted == Resource.SECTION_RESEARCH else Resource.SECTION_RESOURCES
+
+
 def _valid_link(value: str) -> bool:
     text = value.strip()
     if text.startswith("/") and not text.startswith("//"):
@@ -62,7 +69,7 @@ class ResourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resource
         fields = [
-            "id", "title", "slug", "tag", "description", "cover_image_url", "kind",
+            "id", "section", "title", "slug", "tag", "description", "cover_image_url", "kind",
             "file_url", "file_name", "file_size", "link_url", "published_on",
             "is_active", "display_order",
         ]
@@ -97,7 +104,7 @@ class PublicResourceListView(APIView):
     authentication_classes: list = []
 
     def get(self, request):
-        rows = Resource.objects.filter(is_active=True)
+        rows = Resource.objects.filter(is_active=True, section=_section(request))
         try:
             limit = max(1, min(int(request.query_params.get("limit", 100)), 200))
         except (TypeError, ValueError):
@@ -118,7 +125,8 @@ class StudioResourceListView(APIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
-        return Response({"results": ResourceSerializer(Resource.objects.all(), many=True).data})
+        rows = Resource.objects.filter(section=_section(request))
+        return Response({"results": ResourceSerializer(rows, many=True).data})
 
     def post(self, request):
         serializer = ResourceSerializer(data=request.data)

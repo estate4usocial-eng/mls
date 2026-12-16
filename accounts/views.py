@@ -659,6 +659,34 @@ def _get_twilio_client():
     return TwilioClient(sid, token), service, ''
 
 
+def _twilio_error_response(error, action: str):
+    """A message a visitor can act on, instead of Twilio's own text.
+
+    Account problems (wrong auth token, missing Verify service) are ours to
+    fix, so they log as errors and the visitor sees "unavailable"; problems
+    with the number or the code tell the visitor what to change.
+    """
+    code = getattr(error, 'code', None)
+    http_status = getattr(error, 'status', None)
+    # 20404 on send means the Verify service is missing; on verify it means no pending code.
+    if http_status == 401 or code in (20003, 20008) or (code == 20404 and action == 'send'):
+        logger.error('Twilio %s failed: account credentials rejected (code %s): %s', action, code, error)
+        return Response(
+            {'detail': 'Phone verification is temporarily unavailable. Please try again later or contact us.'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    if code in (60200, 21211, 21614, 60205, 60410, 21408):
+        message = 'Enter a valid mobile number that can receive text messages.'
+    elif code in (60203, 60202, 20429):
+        message = 'Too many attempts. Please wait a few minutes and try again.'
+    elif action == 'verify':
+        message = 'That code is invalid or has expired. Request a new one.'
+    else:
+        message = 'We could not send a code to that number. Please check it and try again.'
+    logger.warning('Twilio %s failed (code %s): %s', action, code, error)
+    return Response({'detail': message}, status=status.HTTP_400_BAD_REQUEST)
+
+
 @extend_schema_view(post=extend_schema(tags=["Authentication"], summary="Send a phone verification code", request=inline_serializer(name="SendOtpRequest", fields={"phone": serializers.CharField()}), responses={200: OpenApiResponse(description="Verification code sent."), 400: OpenApiResponse(description="Invalid phone request."), 401: OpenApiResponse(description="Authentication is required."), 503: OpenApiResponse(description="SMS service is unavailable.")}))
 class SendOtpView(APIView):
     permission_classes = [IsAuthenticated]
@@ -683,8 +711,7 @@ class SendOtpView(APIView):
                 channel='sms',
             )
         except TwilioRestException as e:
-            logger.warning('Twilio send OTP failed for %s: %s', phone, e)
-            return Response({'detail': str(e.msg)}, status=status.HTTP_400_BAD_REQUEST)
+            return _twilio_error_response(e, 'send')
 
         return Response({'detail': 'Verification code sent.'})
 
@@ -710,8 +737,7 @@ class VerifyOtpView(APIView):
                 code=code,
             )
         except TwilioRestException as e:
-            logger.warning('Twilio verify OTP failed for %s: %s', phone, e)
-            return Response({'detail': str(e.msg)}, status=status.HTTP_400_BAD_REQUEST)
+            return _twilio_error_response(e, 'verify')
 
         if check.status != 'approved':
             return Response({'detail': 'Invalid or expired code.'}, status=status.HTTP_400_BAD_REQUEST)

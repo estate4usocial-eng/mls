@@ -154,6 +154,11 @@ class Resource(OrderedActiveModel):
     KIND_LINK = "link"
     KIND_CHOICES = [(KIND_FILE, "Uploaded file"), (KIND_LINK, "Link")]
 
+    SECTION_RESOURCES = "resources"
+    SECTION_RESEARCH = "research"
+    SECTION_CHOICES = [(SECTION_RESOURCES, "Resources & Guides"), (SECTION_RESEARCH, "Research & Insights")]
+
+    section = models.CharField(max_length=16, choices=SECTION_CHOICES, default=SECTION_RESOURCES, db_index=True)
     title = models.CharField(max_length=160)
     slug = models.SlugField(max_length=180, unique=True)
     tag = models.CharField(max_length=40, blank=True, help_text="Short label on the card, e.g. 'Buy' or 'Sell'.")

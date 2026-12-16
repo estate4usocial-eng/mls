@@ -451,6 +451,28 @@ class PhoneOtpViewTests(TestCase):
         # Message clearly indicates service misconfiguration
         self.assertIn("service", str(r.data.get("detail", "")).lower())
 
+    def _twilio_failure(self, code, http_status):
+        from twilio.base.exceptions import TwilioRestException
+
+        client = MagicMock()
+        client.verify.v2.services.return_value.verifications.create.side_effect = TwilioRestException(
+            http_status, "https://verify.twilio.com", msg="raw twilio text", code=code
+        )
+        return patch("accounts.views._get_twilio_client", return_value=(client, "VA123", ""))
+
+    def test_send_otp_hides_rejected_twilio_credentials(self):
+        with self._twilio_failure(20003, 401), self.assertLogs("accounts.views", level="ERROR"):
+            r = self.client.post("/api/auth/send-otp/", {"phone": "+14168214200"}, format="json")
+        self.assertEqual(r.status_code, 503)
+        self.assertNotIn("twilio", r.data["detail"].lower())
+        self.assertIn("temporarily unavailable", r.data["detail"])
+
+    def test_send_otp_explains_a_bad_number(self):
+        with self._twilio_failure(60200, 400):
+            r = self.client.post("/api/auth/send-otp/", {"phone": "+1123"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("valid mobile number", r.data["detail"])
+
     @override_settings(
         FACEBOOK_APP_ID="test_app_id",
         FACEBOOK_APP_SECRET="test_secret",
