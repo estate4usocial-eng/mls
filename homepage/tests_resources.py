@@ -71,3 +71,18 @@ class ResourceApiTests(TestCase):
         exe = SimpleUploadedFile("run.exe", b"MZ", content_type="application/octet-stream")
         bad = self.client.post("/api/home/studio/resources/upload/", {"file": exe}, format="multipart")
         self.assertEqual(bad.status_code, 400)
+
+
+class ResearchSectionTests(TestCase):
+    def test_section_param_separates_research_cards(self):
+        Resource.objects.create(section="research", title="Rates", slug="rates-r", kind="link", link_url="/market-trends")
+        Resource.objects.create(title="Guide", slug="guide-x", kind="link", link_url="/sell")
+        client = APIClient()
+        research = [row["slug"] for row in client.get("/api/home/resources/?section=research").json()["results"]]
+        guides = [row["slug"] for row in client.get("/api/home/resources/").json()["results"]]
+        self.assertIn("rates-r", research)
+        self.assertNotIn("guide-x", research)
+        self.assertIn("guide-x", guides)
+        self.assertNotIn("rates-r", guides)
+        # The migration moved the three homepage research cards in.
+        self.assertTrue(Resource.objects.filter(section="research", slug="price-trends").exists())
