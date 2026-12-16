@@ -3,7 +3,7 @@ import { guardStaff, isGuardFailure } from "@/app/api/studio/_guard";
 import { revalidateSite, siteError } from "@/app/api/studio/site/_shared";
 import { apiFetch } from "@/lib/api/client";
 
-const RESOURCES = new Set(["incentives", "partners", "community-images", "news"]);
+const RESOURCES = new Set(["incentives", "partners", "community-images", "news", "resources"]);
 
 type Params = { params: Promise<{ resource: string }> };
 

@@ -131,6 +131,8 @@ export function fillHomepageDefaults(draft: unknown): HomepageDocument {
       ) {
         content.actionHref = "/news";
       }
+      // Resources & Guides "View All" used to point at /blog; resources have their own page.
+      if (section.id === "resources" && content.actionHref === "/blog") content.actionHref = "/resources";
       // Older drafts point at /preconstruction, /assignments or ?status=Sold;
       // show (and save) the links the site actually uses.
       return { ...section, content: withCurrentCopy(withCurrentHrefs(content)) };

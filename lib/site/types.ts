@@ -224,15 +224,28 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   alertsCta: { label: "Smart alerts", summary: "Heading and the three alert labels. The form still saves real alerts.", canHide: true },
   thinkingOfSelling: { label: "Thinking of selling", summary: "The split call-to-action, buttons, and photo. Below it, four fixed seller-tool cards link to Home evaluation, Realtor analysis, List your property and the assignment enquiry.", canHide: true },
   whyHomeAtlas: { label: "Why HomeAtlas", summary: "The advantage cards.", canHide: true },
-  research: { label: "Research and insights", summary: "Topic cards. The latest posts still come from the blog.", canHide: true },
+  research: {
+    label: "Research and insights",
+    summary: "Topic cards. The latest posts still come from the blog. View All opens /research.",
+    canHide: true,
+  },
   partners: {
     label: "Trusted connections",
     summary: "Heading and View all link (3 homepage cards). Pin partners under Partners via Order; /partners lists all.",
     canHide: true,
   },
   howItWorks: { label: "How it works", summary: "Steps and the WhatsApp message.", canHide: true },
-  dailyNews: { label: "Daily news", summary: "Heading and the newsletter blurb. Headlines come from Studio → News (manual only).", canHide: true },
-  resources: { label: "Resources and guides", summary: "Guide cards and their links.", canHide: true },
+  dailyNews: {
+    label: "Daily news",
+    summary: "Heading and the newsletter blurb. Headlines come from news feeds every hour; hide any in Studio → News.",
+    canHide: true,
+  },
+  resources: {
+    label: "Resources and guides",
+    summary:
+      "Heading and View All link. The cards are the first four from Studio → Resources (files and links); the cards below only show if none is published.",
+    canHide: true,
+  },
   keywords: {
     label: "Keyword searches",
     summary:

@@ -583,7 +583,7 @@
           "eyebrow": "Learn more",
           "title": "Resources & Guides",
           "actionLabel": "View All",
-          "actionHref": "/blog",
+          "actionHref": "/resources",
           "items": [
             {
               "tag": "Buy",

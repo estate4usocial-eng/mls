@@ -22,6 +22,8 @@ const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: "da
   { path: "/schools", priority: 0.7, changeFrequency: "weekly" },
   { path: "/blog", priority: 0.6, changeFrequency: "weekly" },
   { path: "/news", priority: 0.6, changeFrequency: "daily" },
+  { path: "/research", priority: 0.6, changeFrequency: "weekly" },
+  { path: "/resources", priority: 0.6, changeFrequency: "weekly" },
   { path: "/sell", priority: 0.5, changeFrequency: "weekly" },
   { path: "/home-evaluation", priority: 0.5, changeFrequency: "weekly" },
   { path: "/recently-sold", priority: 0.6, changeFrequency: "daily" },

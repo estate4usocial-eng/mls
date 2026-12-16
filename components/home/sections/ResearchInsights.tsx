@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/utils/format";
 
 /**
  * "Research & Insights" — topic cards + live blog posts via `/api/vlog` proxy.
+ * View All opens /research (data tools, guides and every article in one place).
  */
 export function ResearchInsights({ content }: { content?: Record<string, unknown> }) {
   const { data: posts = [] } = useMlsQuery<BlogPost[]>(
@@ -26,6 +27,7 @@ export function ResearchInsights({ content }: { content?: Record<string, unknown
       eyebrow={textOf(content, "eyebrow", "Data & research")}
       title={textOf(content, "title", "Research & Insights")}
       description={textOf(content, "description", "Explore useful real estate insights and data for the GTA")}
+      action={{ label: "View All", href: "/research" }}
     >
       <ul className="grid gap-6 sm:grid-cols-3">
         {listOf<{ title: string; description?: string; desc?: string; imageUrl?: string; img?: string; imageAlt?: string; href: string }>(
@@ -87,7 +89,7 @@ export function ResearchInsights({ content }: { content?: Record<string, unknown
               href="/blog"
               className="text-small font-medium text-navy underline-offset-4 hover:underline"
             >
-              All research &amp; insights →
+              All articles →
             </Link>
           </p>
         </>

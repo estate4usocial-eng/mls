@@ -94,6 +94,13 @@ export default async function HtmlSitemapPage() {
           title="News"
           links={[{ label: "Daily real estate & financial news", href: "/news" }]}
         />
+        <LinkGroup
+          title="Research & resources"
+          links={[
+            { label: "Research & insights", href: "/research" },
+            { label: "Resources & guides", href: "/resources" },
+          ]}
+        />
         <LinkGroup title="Partners" links={[{ label: "Trusted partners", href: "/partners" }]} />
         <LinkGroup
           title="Incentives"

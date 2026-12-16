@@ -19,6 +19,8 @@ export function revalidateSite() {
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/news");
+  revalidatePath("/research");
+  revalidatePath("/resources", "layout");
   revalidatePath("/communities");
   revalidatePath("/map-search");
   revalidatePath("/homes");
