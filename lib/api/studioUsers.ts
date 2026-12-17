@@ -340,7 +340,78 @@ export async function getStudioUserTimeline(
   return mapTimelinePage(raw);
 }
 
-/** Erase a member's account now (no grace period). Team accounts are refused. */
-export async function deleteStudioUser(token: string, id: number): Promise<void> {
-  await apiFetch<void>(`/api/mls/studio/users/${id}/`, { method: "DELETE", token });
+export interface DeletionRecipient {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+}
+
+/** What deleting an account would do, and whether this viewer may do it. */
+export interface DeletionPreview {
+  canDelete: boolean;
+  /** Why not, in plain words, when canDelete is false. */
+  reason: string | null;
+  /** Staff, admin or author: the dialog asks for their email. */
+  isTeam: boolean;
+  role: string;
+  name: string;
+  email: string;
+  /** Listings they submitted (moved to a team member, not erased). */
+  listings: number;
+  liveListings: number;
+  /** Blog posts that stay up without an author. */
+  blogPosts: number;
+  recipients: DeletionRecipient[];
+  defaultRecipient: number | null;
+}
+
+export async function getDeletionPreview(token: string, id: number): Promise<DeletionPreview> {
+  const raw = await apiFetch<Raw>(`/api/mls/studio/users/${id}/delete-preview/`, { token, cache: "no-store" });
+  const recipients = Array.isArray(raw.recipients) ? (raw.recipients as Raw[]) : [];
+  return {
+    canDelete: raw.can_delete === true,
+    reason: typeof raw.reason === "string" ? raw.reason : null,
+    isTeam: raw.is_team === true,
+    role: typeof raw.role === "string" ? raw.role : "member",
+    name: typeof raw.name === "string" ? raw.name : "",
+    email: typeof raw.email === "string" ? raw.email : "",
+    listings: Number(raw.listings) || 0,
+    liveListings: Number(raw.live_listings) || 0,
+    blogPosts: Number(raw.blog_posts) || 0,
+    recipients: recipients
+      .map((r) => ({
+        id: Number(r.id),
+        name: typeof r.name === "string" ? r.name : "",
+        email: typeof r.email === "string" ? r.email : "",
+        role: typeof r.role === "string" ? r.role : "",
+      }))
+      .filter((r) => Number.isFinite(r.id) && r.id > 0),
+    defaultRecipient: typeof raw.default_recipient === "number" ? raw.default_recipient : null,
+  };
+}
+
+/**
+ * Erase an account now (no grace period). Their listings move to `transferTo`
+ * (a team member; defaults to the admin); a team account also needs its email
+ * typed out. Every deletion is recorded on the server.
+ */
+export async function deleteStudioUser(
+  token: string,
+  id: number,
+  options: { transferTo?: number | null; confirmEmail?: string } = {},
+): Promise<{ listingsMoved: number; movedTo: string | null }> {
+  const raw = await apiFetch<Raw | null>(`/api/mls/studio/users/${id}/`, {
+    method: "DELETE",
+    token,
+    body: {
+      ...(options.transferTo ? { transfer_to: options.transferTo } : {}),
+      ...(options.confirmEmail ? { confirm_email: options.confirmEmail } : {}),
+    },
+  });
+  const movedTo = raw?.moved_to as Raw | null | undefined;
+  return {
+    listingsMoved: Number(raw?.listings_moved) || 0,
+    movedTo: movedTo && typeof movedTo.name === "string" ? movedTo.name : null,
+  };
 }

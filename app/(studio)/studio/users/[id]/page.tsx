@@ -18,8 +18,10 @@ import { RankList, SegmentedLinks } from "@/components/studio/ui/ListToolbar";
 import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { ApiError } from "@/lib/api/client";
 import {
+  getDeletionPreview,
   getStudioUser,
   getStudioUserTimeline,
+  type DeletionPreview,
   type Ranked,
   type StudioUserProfile,
   type UserTimelinePage,
@@ -64,6 +66,10 @@ export default async function StudioUserPage({
       </div>
     );
   }
+
+  // Whether this viewer may delete the account, and what it would do. Full
+  // admins delete anyone but themselves; other staff delete members only.
+  const deletion: DeletionPreview | null = await getDeletionPreview(session.token, id).catch(() => null);
 
   const { account, stats, interests } = profile;
   const now = new Date();
@@ -123,10 +129,7 @@ export default async function StudioUserPage({
                 Call
               </StudioLinkButton>
             ) : null}
-            {/* Team accounts are removed from Team, not here (the API refuses them too). */}
-            {account.isStaff ? null : (
-              <DeleteUserButton id={account.id} name={account.name} submissions={stats.submissions} />
-            )}
+            {deletion?.canDelete ? <DeleteUserButton id={account.id} preview={deletion} /> : null}
           </div>
         </div>
       </section>
