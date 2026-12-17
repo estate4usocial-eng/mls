@@ -58,3 +58,19 @@ describe("area totals", () => {
     expect(citiesToTotal(["Bolton"])).toEqual(["Bolton"]);
   });
 });
+
+describe("region cities beyond the site communities", () => {
+  it("map every city to one region only, and never repeat a site community", async () => {
+    const { regionCities } = await import("@/lib/constants/areas");
+    const all = SEARCH_AREAS.flatMap((area) => regionCities(area).map((city) => city.toLowerCase()));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("search a region's other towns too, and find their region", () => {
+    expect(cityParamFor({ area: "quinte" })).toContain("Belleville");
+    expect(cityParamFor({ area: "simcoe" })?.startsWith("Barrie,")).toBe(true);
+    expect(cityParamFor({ area: "simcoe" })).toContain("Midland");
+    expect(areaOfCity("sault ste. marie")?.key).toBe("northern");
+    expect(areaOfCity("Windsor")?.key).toBe("windsor-sarnia");
+  });
+});

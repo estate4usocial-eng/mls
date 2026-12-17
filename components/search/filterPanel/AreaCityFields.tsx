@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Field, Select } from "@/components/ui/Field";
 import {
@@ -10,10 +10,11 @@ import {
   areaOfCity,
   citiesToTotal,
   joinCities,
+  regionCities,
   SEARCH_AREAS,
   splitCities,
 } from "@/lib/constants/areas";
-import { getSiteCommunityReport } from "@/lib/api/market";
+import { getAllCityStats, getSiteCommunityReport } from "@/lib/api/market";
 import type { CityCatalogStat, ListingTransaction } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
@@ -40,6 +41,11 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * - Cities ticked: exactly those are searched. With a region chosen the list
  *   only offers that region's cities, so ticking narrows the region.
  * - Choosing a region drops ticked cities that are not in it.
+ *
+ * The list offers every city with listings, not only the 86 site
+ * communities: mapped ones under their region, the rest under "Other cities".
+ * A name typed into the box can be added as a city even when it is not listed
+ * (Enter, or the "Search" row).
  *
  * A one-line summary under the list always says what will be searched, and
  * each city shows its live count for the chosen listing type.
@@ -70,6 +76,14 @@ export function AreaCityFields({
     enabled: mls,
     staleTime: 5 * 60_000,
   });
+  // Every city with active listings. Gives the cities beyond the 86, and their
+  // for-sale counts (the endpoint has no rent or sold figures).
+  const allCities = useQuery({
+    queryKey: ["market", "all-cities"],
+    queryFn: () => getAllCityStats(),
+    enabled: mls,
+    staleTime: 15 * 60_000,
+  });
 
   const selectedArea = areaByKey(area);
   const chosen = splitCities(city);
@@ -78,13 +92,19 @@ export function AreaCityFields({
   const counts = useMemo(() => {
     const out = new Map<string, number | null>();
     if (mls) {
+      if (transaction === "sale") {
+        for (const row of allCities.data ?? []) out.set(row.city.toLowerCase(), row.activeCount);
+      }
       for (const row of report.data?.rows ?? []) out.set(row.city.toLowerCase(), countOf(row, transaction));
     } else {
       for (const bucket of cityFacets ?? []) out.set(bucket.value.toLowerCase(), bucket.count);
     }
     return out;
-  }, [mls, report.data, transaction, cityFacets]);
-  const countFor = (name: string) => counts.get(name.toLowerCase()) ?? null;
+  }, [mls, report.data, allCities.data, transaction, cityFacets]);
+  // For sale, the all-cities list covers every city with a listing, so a
+  // city missing from it has none. Rent and sold counts exist only for the 86.
+  const fullSaleCounts = transaction === "sale" && Boolean(allCities.data);
+  const countFor = (name: string) => counts.get(name.toLowerCase()) ?? (fullSaleCounts ? 0 : null);
   const countsReady = mls ? Boolean(report.data) : Boolean(cityFacets?.length);
 
   const total = (cities: readonly string[]) => {
@@ -98,22 +118,33 @@ export function AreaCityFields({
     return sum;
   };
 
-  // Every offered city, grouped by region. Pre-con / assignment facets that
-  // are not one of the 86 go under "Other".
+  // Every offered city, grouped by region: the region's site communities
+  // always, its other municipalities when they have listings (or before the
+  // counts load). Cities with listings but no region go under "Other cities".
   const options = useMemo<Option[]>(() => {
+    const known = mls ? new Set((allCities.data ?? []).map((row) => row.city.toLowerCase())) : null;
+    const listed = (name: string) => !known?.size || known.has(name.toLowerCase());
     const regions = selectedArea ? [selectedArea] : SEARCH_AREAS;
     const out: Option[] = regions.flatMap((region) =>
-      region.cities.map((name) => ({ name, count: counts.get(name.toLowerCase()) ?? null, group: region.label })),
+      regionCities(region)
+        .filter((name) => region.cities.includes(name) || !mls || listed(name))
+        .map((name) => ({ name, count: counts.get(name.toLowerCase()) ?? null, group: region.label })),
     );
-    if (!mls && !selectedArea) {
-      for (const bucket of cityFacets ?? []) {
-        if (!areaOfCity(bucket.value)) out.push({ name: bucket.value, count: bucket.count, group: "Other" });
-      }
+    if (!selectedArea) {
+      const extra = mls
+        ? (allCities.data ?? []).map((row) => ({ name: row.city, count: counts.get(row.city.toLowerCase()) ?? null }))
+        : (cityFacets ?? []).map((bucket) => ({ name: bucket.value, count: bucket.count }));
+      const others = extra
+        .filter((item) => !areaOfCity(item.name))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((item) => ({ ...item, group: "Other cities" }));
+      out.push(...others);
     }
     return out;
-  }, [selectedArea, counts, mls, cityFacets]);
+  }, [selectedArea, counts, mls, allCities.data, cityFacets]);
 
-  const needle = filter.trim().toLowerCase();
+  const typed = filter.trim();
+  const needle = typed.toLowerCase();
   const shown = needle ? options.filter((option) => option.name.toLowerCase().includes(needle)) : options;
   const groups = shown.reduce<Array<{ label: string; items: Option[] }>>((acc, option) => {
     const last = acc.at(-1);
@@ -126,11 +157,32 @@ export function AreaCityFields({
   const toggle = (name: string) =>
     setCities(isChosen(name) ? chosen.filter((item) => !same(item, name)) : [...chosen, name]);
 
+  // A typed name that is not offered can still be searched: the backend
+  // matches any city name, and its communities too.
+  const exact = options.find((option) => same(option.name, typed));
+  const canAddTyped = typed.length >= 2 && !exact && !isChosen(typed);
+  const addTyped = () => {
+    const name = exact?.name ?? typed;
+    if (name.length < 2) return;
+    if (!isChosen(name)) setCities([...chosen, name]);
+    setFilter("");
+  };
+  const onFilterKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    // Enter must not submit the filter form.
+    event.preventDefault();
+    if (exact || canAddTyped) addTyped();
+    else if (shown.length === 1 && !isChosen(shown[0].name)) {
+      toggle(shown[0].name);
+      setFilter("");
+    }
+  };
+
   const pickArea = (key: string) => {
     const nextArea = areaByKey(key);
     // Ticked cities outside the new region would make the search say one
     // thing and do another: drop them.
-    const kept = nextArea ? chosen.filter((name) => nextArea.cities.some((item) => same(item, name))) : chosen;
+    const kept = nextArea ? chosen.filter((name) => regionCities(nextArea).some((item) => same(item, name))) : chosen;
     setFilter("");
     onChange({ area: nextArea?.key ?? "", city: joinCities(kept) });
   };
@@ -142,8 +194,9 @@ export function AreaCityFields({
       return `Searching ${scope}${sum !== null ? ` · ${formatNumber(sum)} listings` : ""}.`;
     }
     if (selectedArea) {
-      const sum = total(selectedArea.cities);
-      return `Searching all ${selectedArea.cities.length} cities in ${selectedArea.label}${
+      const all = regionCities(selectedArea);
+      const sum = total(all);
+      return `Searching all ${all.length} cities in ${selectedArea.label}${
         sum !== null ? ` · ${formatNumber(sum)} listings` : ""
       }. Tick cities to narrow it.`;
     }
@@ -160,7 +213,7 @@ export function AreaCityFields({
         <Select id="sheet-area" value={selectedArea?.key ?? ""} onChange={(event) => pickArea(event.target.value)}>
           <option value="">All regions</option>
           {SEARCH_AREAS.map((entry) => {
-            const sum = total(entry.cities);
+            const sum = total(regionCities(entry));
             return (
               <option key={entry.key} value={entry.key}>
                 {sum === null ? entry.label : `${entry.label} (${formatNumber(sum)})`}
@@ -211,7 +264,8 @@ export function AreaCityFields({
             type="search"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            placeholder={selectedArea ? `Find a city in ${selectedArea.label}` : "Find a city"}
+            onKeyDown={onFilterKey}
+            placeholder={selectedArea ? `Find a city in ${selectedArea.label}` : "Find or type a city"}
             aria-controls={listId}
             aria-describedby={summaryId}
             autoComplete="off"
@@ -220,8 +274,18 @@ export function AreaCityFields({
         </div>
 
         <div id={listId} className="max-h-64 overflow-y-auto rounded-lg border border-line" role="group" aria-label="Cities">
+          {canAddTyped && (
+            <button
+              type="button"
+              onClick={addTyped}
+              className="flex w-full items-center gap-2.5 border-b border-line px-3 py-2 text-left text-small font-medium text-navy hover:bg-surface-alt"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="min-w-0 truncate">Search “{typed}”</span>
+            </button>
+          )}
           {groups.length === 0 ? (
-            <p className="px-3 py-4 text-caption text-ink-muted">No city matches “{filter.trim()}”.</p>
+            !canAddTyped && <p className="px-3 py-4 text-caption text-ink-muted">No city matches “{typed}”.</p>
           ) : (
             groups.map((group) => (
               <div key={group.label}>
