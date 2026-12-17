@@ -64,7 +64,7 @@ def _send_now(user_id: int, token: str, to_email: str | None = None) -> dict:
             f"If you did not create an account, you can safely ignore this email."
         )
 
-    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@vsell4u.ca")
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca")
     subject = (
         "Confirm your new VSell4U email address" if to_email
         else "Verify your VSell4U email address"
@@ -131,7 +131,7 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
         # No template deployed: plain text is a complete email on its own.
         logger.info("reset_password.html not found; sending text-only reset email")
 
-    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@vsell4u.ca")
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca")
 
     try:
         msg = EmailMultiAlternatives(

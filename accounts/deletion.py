@@ -133,7 +133,7 @@ def _send_deletion_scheduled_email(user, erase_on) -> None:
         send_mail(
             "Your HomeAtlas account will be deleted",
             body,
-            getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@vsell4u.ca"),
+            getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca"),
             [user.email],
             fail_silently=False,
         )
