@@ -464,9 +464,10 @@ export function parsePreconMeta(
     postalCode: text(meta.postal_code),
     lastUpdated: lastUpdated && /^\d{4}-\d{2}-\d{2}$/.test(lastUpdated) ? lastUpdated : null,
     priceDisplay: text(meta.price_display),
-    // Beds/baths show the maximum only (client rule), not the low–high range.
-    bedroomRange: formatRange(null, meta.bedrooms_max, rangeLow(meta.bedrooms_min, columns.bedrooms)),
-    bathroomRange: formatRange(null, meta.bathrooms_max, rangeLow(meta.bathrooms_min, columns.bathrooms)),
+    // The detail page shows the range entered in Studio ("2–4"); cards show
+    // only the maximum (lib/api/mappers.ts).
+    bedroomRange: formatRange(rangeLow(meta.bedrooms_min, columns.bedrooms), meta.bedrooms_max),
+    bathroomRange: formatRange(rangeLow(meta.bathrooms_min, columns.bathrooms), meta.bathrooms_max),
     areaRange: formatRange(rangeLow(meta.area_min, columns.area), meta.area_max),
     areaUnit: text(meta.area_unit) ?? "sq ft",
     garageCount: formatRange(

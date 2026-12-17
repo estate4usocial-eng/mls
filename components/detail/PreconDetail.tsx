@@ -152,7 +152,6 @@ export async function PreconDetail({ segment }: { segment: string }) {
       title: "Project",
       facts: [
         { label: "Listing ID", value: project.publicId },
-        { label: "Developer", value: project.developer },
         { label: "Style", value: project.propertyStyle },
         { label: "Last updated", value: project.lastUpdated ? formatDate(project.lastUpdated) : null },
       ],

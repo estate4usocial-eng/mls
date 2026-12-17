@@ -80,7 +80,6 @@ async function lookupPin(listing: PublicListing): Promise<{ latitude: number; lo
 function describe(listing: PublicListing): string {
   const parts = [
     `${listing.propertyType || "Home"} assignment in ${listing.city}`,
-    listing.builderName ? `by ${listing.builderName}` : null,
     listing.askingPrice ? `asking ${formatPrice(listing.askingPrice)}` : null,
     listing.occupancyDate ? `occupancy ${formatDate(listing.occupancyDate)}` : null,
   ].filter(Boolean);
@@ -449,7 +448,6 @@ function AssignmentDetailsTable({
       title: "Project",
       facts: [
         { label: "Project", value: listing.projectName || null },
-        { label: "Builder", value: listing.builderName || null },
         { label: "Occupancy / closing", value: listing.occupancyDate ? formatDate(listing.occupancyDate) : null },
         { label: "Listed on", value: listing.publishedAt ? formatDate(listing.publishedAt) : null },
       ],

@@ -76,8 +76,9 @@ export function PropertyCard({
     title,
   } = property;
   const isMls = inventoryKind === "mls";
-  const headline = title || address;
-  // The builder is kept off every card (pre-con and assignments alike).
+  // Assignments lead with price then address; pre-con and MLS with the project
+  // name or address. The builder is kept off every card.
+  const headline = inventoryKind === "assignment" ? address : title || address;
   const metaLine = [neighbourhood, community].filter(Boolean).join(", ");
 
   const { locked: soldLocked, closePrice: revealedClose } = useSoldLock({

@@ -46,7 +46,9 @@ function location(property: PropertySummary): string {
   return [property.neighbourhood, property.community].filter(Boolean).join(", ") || EMPTY;
 }
 
+/** Assignments lead with the address (price, then address); others with the project name. */
 function cardTitle(property: PropertySummary): string {
+  if (property.inventoryKind === "assignment") return property.address;
   return property.title || property.address;
 }
 
