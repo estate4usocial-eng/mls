@@ -173,6 +173,14 @@ class AssignmentSearchTests(TestCase):
         bounds = {"lat_min": "43.7", "lat_max": "43.9", "lng_min": "-79.6", "lng_max": "-79.4"}
         self.assertEqual(keys(bounds), {town.pk})
 
+    def test_several_cities_at_once(self):
+        brampton = approved(city="brampton")
+        vaughan = approved(city="Woodbridge")
+        approved(city="Kingston")
+        keys = lambda params: set(filter_assignment_queryset(params).values_list("pk", flat=True))  # noqa: E731
+        self.assertEqual(keys({"city": "Brampton,Vaughan,King"}), {brampton.pk, vaughan.pk})
+        self.assertEqual(keys({"city": "Brampton"}), {brampton.pk})
+
 
 class AssignmentPinTests(TestCase):
     @override_settings(PRECON_AUTO_GEOCODE=True)

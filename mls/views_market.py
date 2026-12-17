@@ -529,6 +529,63 @@ def _site_community_stats() -> list[dict[str, Any]]:
     return results
 
 
+CITY_COUNTS_CACHE_KEY = "catalog-city-counts:v1"
+CITY_COUNTS_TTL = 60 * 30
+
+# The listings page's three tabs, as a site community card's links send them.
+_CITY_COUNT_TABS = {
+    "sale_count": {"transaction_type": "sale", "status_group": "active"},
+    "rent_count": {"transaction_type": "rent", "status_group": "active"},
+    "sold_count_90d": {
+        "transaction_type": "sold",
+        "status_group": "sold",
+        "sold_within_days": SITE_COMMUNITIES_SOLD_DAYS,
+    },
+}
+
+
+def _all_city_counts() -> list[dict[str, Any]]:
+    """For sale, for rent and 90-day sold counts for every Ontario city.
+
+    The search panel's city picker shows a count beside each city for the tab
+    it is on. The 86 site communities get theirs from ``_site_community_stats``
+    (one search per city); for every city that is too many searches, so each
+    tab here is one search over the whole catalogue (the listings page's own
+    queryset, so the rules match) grouped by base city name: "Toronto (Annex)"
+    and "Toronto C01" count as Toronto.
+    """
+    from django.http import QueryDict
+
+    from mls.services.listing_search import search_queryset
+
+    preferred = {name.lower(): name for name in GTA_CITIES}
+    names: dict[str, str] = {}
+    counts: dict[str, dict[str, int]] = defaultdict(lambda: {field: 0 for field in _CITY_COUNT_TABS})
+    for field, params in _CITY_COUNT_TABS.items():
+        query = QueryDict(mutable=True)
+        query.update({key: str(value) for key, value in params.items()})
+        qs, _ = search_queryset(query, allow_delisted=False)
+        rows = (
+            qs.filter(Q(state_or_province__iexact="ON") | Q(state_or_province__istartswith="Ontario"))
+            .exclude(city__isnull=True)
+            .exclude(city__exact="")
+            .order_by()
+            .values("city")
+            .annotate(n=Count("pk"))
+            .values_list("city", "n")
+        )
+        for raw_city, n in rows:
+            base = _city_base_name(str(raw_city or ""))
+            if len(base) < 2:
+                continue
+            key = base.lower()
+            names.setdefault(key, preferred.get(key, base))
+            counts[key][field] += int(n)
+    results = [{"city": names[key], **values} for key, values in counts.items()]
+    results.sort(key=lambda row: (-(row["sale_count"] + row["rent_count"]), row["city"].lower()))
+    return results
+
+
 MARKET_COMMUNITIES_CACHE_TTL = 60 * 30
 
 # Board codes in front of a community name: Ottawa's "4101 - Ottawa Centre".
@@ -1338,7 +1395,8 @@ class CatalogStatsBulkAPIView(APIView):
             "Returns active_count, median_list_price, mean_list_price, median_price_per_sqft (GAP-27), "
             "sold_count_90d, median_sold_price_90d and avg_sold_price_90d (GAP-06) per city. "
             "Use ?cities=Toronto,Vaughan,... or ?scope=gta for the GTA headline, "
-            "or ?scope=all for every city with active listings (no sold data). "
+            "or ?scope=all for every city with active listings (no sold data), "
+            "or ?scope=city-counts for every city's for-sale, for-rent and 90-day sold counts. "
             "Sold data is optional (?include_sold=false skips the AMPRE call)."
         ),
         parameters=[
@@ -1382,6 +1440,21 @@ class CatalogStatsBulkAPIView(APIView):
                 results = [{**row, **{key: None for key in sold_keys}} for row in results]
             return Response({
                 "scope": "communities",
+                "sold_days": SITE_COMMUNITIES_SOLD_DAYS,
+                "sold_locked": not can_view_sold,
+                "results": results,
+            })
+
+        if scope == "city-counts":
+            # Every city's count per listings tab, for the search panel's picker.
+            results = cache.get(CITY_COUNTS_CACHE_KEY)
+            if results is None:
+                results = _all_city_counts()
+                cache.set(CITY_COUNTS_CACHE_KEY, results, CITY_COUNTS_TTL)
+            if not can_view_sold:
+                results = [{**row, "sold_count_90d": None} for row in results]
+            return Response({
+                "scope": "city-counts",
                 "sold_days": SITE_COMMUNITIES_SOLD_DAYS,
                 "sold_locked": not can_view_sold,
                 "results": results,

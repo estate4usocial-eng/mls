@@ -17,6 +17,7 @@ from django.db.models.functions import ExtractYear
 
 from mls.models import Content, ListingSubmission, ListingSubmissionMedia, PreComProperty
 from mls.services.query_helpers import BASEMENT_APARTMENT_Q, BASEMENT_WALKOUT_Q, keyword_terms
+from mls.services.place_match import filter_by_places, place_counts, split_city_list
 from mls.serializers_precon import _featured_image_url
 
 
@@ -291,8 +292,6 @@ def _precon_base_qs():
 
 def filter_precon_queryset(params: Mapping[str, Any]):
     """Apply precon filters. Defaults to excluding sold_out unless overridden."""
-    from mls.services.visitor_place import parse_cities_param
-
     qs = _precon_base_qs()
 
     exclude_raw = (params.get("exclude_stage") or "").strip()
@@ -311,13 +310,11 @@ def filter_precon_queryset(params: Mapping[str, Any]):
     if developer:
         qs = qs.filter(developer_name__icontains=developer)
 
-    cities = parse_cities_param(params.get("cities") or params.get("city")) or []
-    cities = [c for c in cities if c.lower() not in {"null", "undefined"}]
+    # Every picked city (a region sends dozens), matched forgivingly: project
+    # cities are typed by hand ("Woodbridge", "Bradford").
+    cities = split_city_list(params.get("cities") or params.get("city"))
     if cities:
-        city_q = Q()
-        for city in cities:
-            city_q |= Q(city__iexact=city) | Q(address__icontains=city)
-        qs = qs.filter(city_q)
+        qs = filter_by_places(qs, cities, field="city", fallback="address")
 
     neighbourhood = (params.get("neighbourhood") or params.get("neighborhood") or "").strip()
     if neighbourhood:
@@ -473,9 +470,10 @@ def _public_assignments_qs():
 def filter_assignment_queryset(params: Mapping[str, Any]):
     qs = _public_assignments_qs()
 
-    city = (params.get("city") or "").strip()
-    if city:
-        qs = qs.filter(city__iexact=city)
+    # One city or several, comma-separated (the search panel's multi-city pick).
+    cities = split_city_list(params.get("city"))
+    if cities:
+        qs = filter_by_places(qs, cities, field="city")
 
     search = (params.get("search") or params.get("keywords") or "").strip()
     if search:
@@ -708,7 +706,8 @@ def _precon_facets(qs) -> dict:
         .values("occupancy_year").annotate(count=Count("id")).order_by("occupancy_year")
     ]
     stages = _value_counts(qs, "sales_stage")
-    cities = _value_counts(qs, "city")
+    # Per municipality, as the city picker offers and the city filter matches.
+    cities = place_counts(qs.order_by().values_list("city", flat=True))
     # One bucket per value of the form's vocabulary; a project with Freehold
     # and POTL home types counts in both.
     ownership = [
@@ -780,7 +779,7 @@ def _assignment_facets(qs) -> dict:
         .annotate(year=ExtractYear("occupancy_date"))
         .values("year").annotate(count=Count("id")).order_by("year")
     ]
-    cities = _value_counts(qs, "city")
+    cities = place_counts(qs.order_by().values_list("city", flat=True))
     builders = _value_counts(qs, "builder_name")
     ownership = _value_counts(qs, "ownership_title")
 
