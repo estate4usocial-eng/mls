@@ -22,6 +22,10 @@ from .views_push import PushSubscribeAPIView, PushVapidAPIView
 from .views_properties import PropertyFilterView
 from .views_schools import (
     SchoolBoundaryAPIView,
+    SchoolCatchmentsAPIView,
+    SchoolCoverageAPIView,
+    SchoolDetailAPIView,
+    SchoolsMapAPIView,
     SchoolsNearAPIView,
     SchoolsSearchAPIView,
     TopSchoolsAPIView,
@@ -190,7 +194,11 @@ urlpatterns = [
     path('schools/top/', TopSchoolsAPIView.as_view(), name='schools-top'),
     path('schools/search/', SchoolsSearchAPIView.as_view(), name='schools-search'),
     path('schools/zoned/', ZonedSchoolsAPIView.as_view(), name='schools-zoned'),
+    path('schools/map/', SchoolsMapAPIView.as_view(), name='schools-map'),
+    path('schools/catchments/', SchoolCatchmentsAPIView.as_view(), name='schools-catchments'),
+    path('schools/coverage/', SchoolCoverageAPIView.as_view(), name='schools-coverage'),
     path('schools/<str:school_id>/boundary/', SchoolBoundaryAPIView.as_view(), name='school-boundary'),
+    path('schools/<str:school_id>/', SchoolDetailAPIView.as_view(), name='school-detail'),
     path('climate-risk/', ClimateRiskAPIView.as_view(), name='climate-risk'),
     path('nearest-school/', NearestSchoolAPIView.as_view(), name='nearest-school'),
     path('nearby-amenities/', NearbyAmenitiesAPIView.as_view(), name='nearby-amenities'),

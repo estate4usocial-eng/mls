@@ -112,7 +112,9 @@ class BuyerIncentive(OrderedActiveModel):
 
     title = models.CharField(max_length=160)
     label = models.CharField(max_length=80, blank=True, help_text="Short tag, e.g. 'First-time buyers'.")
-    icon = models.CharField(max_length=20, choices=ICON_CHOICES, default="home")
+    # A built-in key from ICON_CHOICES, or a library icon "lucide:<name>"
+    # (homepage/icons.py); the serializer checks which.
+    icon = models.CharField(max_length=67, default="home")
     amount_text = models.CharField(max_length=80, help_text="Display amount, e.g. 'Up to $40,000'.")
     description = models.TextField()
     source_url = models.URLField(blank=True)

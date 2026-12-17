@@ -14,6 +14,7 @@ import json
 from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 
+from mls.services import school_catalog
 from mls.services.school_boundaries import school_ids_with_boundary
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "ontario_schools.json.gz"
@@ -30,15 +31,18 @@ SOURCE = {
     "licence": "Open Government Licence – Ontario",
     "url": "https://data.ontario.ca/dataset/school-information-and-student-demographics",
     "boundary_note": (
-        "Attendance boundaries are set by the school board. Where a board publishes "
-        "its catchment map we show it; otherwise the schools below are the nearest "
-        "ones in the Ministry list."
+        "Attendance boundaries are set by the school board. Assigned schools come only "
+        "from the board's official catchment map; schools listed by distance are "
+        "nearby schools, not necessarily the assigned ones."
     ),
 }
 
 
 def load_schools() -> list[dict]:
+    """Ministry schools: the ``School`` table once imported, else the bundled file."""
     global _SCHOOLS
+    if school_catalog.schools_loaded():
+        return school_catalog.school_dicts()
     if _SCHOOLS is None:
         with gzip.open(_DATA, "rt", encoding="utf-8") as handle:
             payload = json.load(handle)
@@ -93,6 +97,10 @@ def _public_school(school: dict, distance_km: float | None = None) -> dict:
         "eqao_label": eqao_label(school),
         "has_boundary": str(school.get("id") or "") in school_ids_with_boundary(),
     }
+    # Address and grades come with the database import (the bundled file has none).
+    for key in ("address", "grades", "language"):
+        if school.get(key):
+            row[key] = school[key]
     if distance_km is not None:
         row["distance_km"] = round(distance_km, 1)
     return row

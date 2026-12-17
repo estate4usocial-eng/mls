@@ -48,7 +48,8 @@ AMPRE_SOLD_SELECT = [
     "ListPrice",
     "OriginalListPrice",
     "OriginalEntryTimestamp",
-    "LivingArea",
+    # No "LivingArea": AMPRE has no such field and rejects the whole query
+    # (400 "property 'LivingArea' is not defined"). Size comes as a range.
     "LivingAreaRange",
     "YearBuilt",
     "ApproximateAge",

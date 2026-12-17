@@ -295,6 +295,8 @@ QUEUE_FILTERS = {
     "approved": [Status.APPROVED],
     "rejected": [Status.REJECTED],
     "all": [Status.SUBMITTED, Status.UNDER_REVIEW, Status.NEEDS_CHANGES, Status.APPROVED, Status.REJECTED],
+    # Taken off the site by staff but kept; restorable.
+    "archived": [Status.ARCHIVED],
 }
 
 # Which decisions a reviewer may make from each status.
@@ -305,6 +307,8 @@ ALLOWED_DECISIONS = {
     # Unpublishing an approved listing, or sending it back for edits.
     Status.APPROVED: {Status.NEEDS_CHANGES, Status.REJECTED},
     Status.REJECTED: {Status.UNDER_REVIEW},
+    # Restore an archived listing: straight back live, or back into review.
+    Status.ARCHIVED: {Status.APPROVED, Status.UNDER_REVIEW},
 }
 NOTE_REQUIRED = {Status.NEEDS_CHANGES, Status.REJECTED}
 # Owners' withdrawal requests: listed by request, whatever the status.
@@ -312,13 +316,18 @@ WITHDRAWAL_QUEUE = "withdrawals"
 
 
 def _pending_withdrawals(queryset):
-    return queryset.filter(withdrawal_requested_at__isnull=False).exclude(status=Status.WITHDRAWN)
+    return queryset.filter(withdrawal_requested_at__isnull=False).exclude(status__in=[Status.WITHDRAWN, Status.ARCHIVED])
 
 
 def _allowed_decisions(submission) -> list[str]:
-    """Review decisions, plus Withdraw while the owner's request is pending."""
+    """Review decisions, plus Withdraw while the owner's request is pending.
+
+    Staff can archive any listing (it leaves the public site, the record stays).
+    """
     allowed = set(ALLOWED_DECISIONS.get(submission.status, ()))
-    if getattr(submission, "withdrawal_requested_at", None) and submission.status != Status.WITHDRAWN:
+    if submission.status not in (Status.ARCHIVED, Status.DRAFT):
+        allowed.add(Status.ARCHIVED)
+    if getattr(submission, "withdrawal_requested_at", None) and submission.status not in (Status.WITHDRAWN, Status.ARCHIVED):
         allowed.add(Status.WITHDRAWN)
     return sorted(allowed)
 

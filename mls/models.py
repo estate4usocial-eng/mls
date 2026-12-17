@@ -1611,6 +1611,8 @@ class ListingSubmission(models.Model):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
+        # Staff took it off the site but kept the record (Studio "Archive").
+        ARCHIVED = "archived", "Archived"
 
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1979,3 +1981,7 @@ class AIAssistLog(models.Model):
 
     def __str__(self):
         return f"AIAssist<{self.question[:40]}>"
+
+
+# School locations, board territories and catchments live in their own module.
+from mls.models_schools import School, SchoolBoard, SchoolCatchment, SchoolDataset  # noqa: E402,F401

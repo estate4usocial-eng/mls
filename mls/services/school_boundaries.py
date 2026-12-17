@@ -9,8 +9,13 @@ This module reads that file:
 * ``boundary_for_school(id)`` — the catchment drawn for one school.
 * ``zoned_schools(lat, lon)`` — the schools whose catchment contains a point.
 
-Boards that publish no polygons are simply absent; callers fall back to
-distance (``ontario_schools.schools_near``).
+Once ``load_school_catchments`` has filled the ``SchoolCatchment`` table the
+same functions read the database instead (``school_catalog``); the bundled
+file stays as the fallback so a deploy works before the loaders run.
+
+Boards that publish no polygons are absent. They are reported as coverage
+``unavailable`` (``school_catalog.coverage_at``); the nearest school is never
+presented as the assigned one.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import gzip
 import json
 from pathlib import Path
 
+from mls.services import school_catalog
 from mls.services.geometry import largest_polygon, point_in_multipolygon, simplify_to_max
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "school_boundaries.json.gz"
@@ -45,7 +51,7 @@ def _load() -> dict:
         else:
             payload = {"areas": [], "sources": []}
         areas = []
-        for area in payload.get("areas") or []:
+        for index, area in enumerate(payload.get("areas") or []):
             polygons = [
                 [[(float(lat), float(lng)) for lat, lng in ring] for ring in polygon]
                 for polygon in area.get("polygons") or []
@@ -53,7 +59,7 @@ def _load() -> dict:
             polygons = [polygon for polygon in polygons if polygon and len(polygon[0]) >= 3]
             if not polygons:
                 continue
-            areas.append({**area, "polygons": polygons})
+            areas.append({**area, "polygons": polygons, "catchment_id": f"{area.get('source') or 'file'}:{index}"})
         by_school: dict[str, list[dict]] = {}
         for area in areas:
             if area.get("school_id"):
@@ -72,11 +78,39 @@ def reset_cache() -> None:
     _CACHE = None
 
 
+def file_catchments_in_bounds(
+    min_lat: float, min_lng: float, max_lat: float, max_lng: float, *, level: str = "", limit: int = 200
+) -> list[dict]:
+    """Bundled-file catchments overlapping a map viewport (before the DB is loaded)."""
+    out = []
+    for area in _load()["areas"]:
+        a_min_lat, a_min_lng, a_max_lat, a_max_lng = area["bbox"]
+        if a_min_lat > max_lat or a_max_lat < min_lat or a_min_lng > max_lng or a_max_lng < min_lng:
+            continue
+        if level and (area.get("level") or "").lower() != level.lower():
+            continue
+        row = _area_payload(area, include_geometry=False)
+        row["school_year"] = ""
+        row["dataset"] = {"key": f"catchments:{area.get('source') or ''}", "label": row["source"]}
+        row["rings"] = [
+            [{"lat": lat, "lng": lng} for lat, lng in simplify_to_max(polygon[0], 60)]
+            for polygon in area["polygons"]
+        ]
+        out.append(row)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def school_ids_with_boundary() -> set[str]:
+    if school_catalog.catchments_loaded():
+        return school_catalog.school_ids_with_boundary()
     return set(_load()["by_school"])
 
 
 def sources() -> list[dict]:
+    if school_catalog.catchments_loaded():
+        return [row for row in school_catalog.datasets_summary() if row["kind"] == "catchments"]
     return list(_load()["sources"])
 
 
@@ -90,6 +124,7 @@ def _program_rank(area: dict) -> int:
 
 def _area_payload(area: dict, *, include_geometry: bool) -> dict:
     row = {
+        "catchment_id": area.get("catchment_id") or None,
         "school_id": area.get("school_id") or None,
         "name": area.get("name") or "",
         "board": area.get("board") or "",
@@ -110,8 +145,26 @@ def _area_payload(area: dict, *, include_geometry: bool) -> dict:
     return row
 
 
+def _boundary_from_db(school_id: str, program: str | None) -> dict | None:
+    catchments = school_catalog.catchments_for_school(school_id)
+    if not catchments:
+        return None
+    programs = sorted({catchment.program or "" for catchment in catchments})
+    if program:
+        wanted = program.strip().lower()
+        matching = [catchment for catchment in catchments if (catchment.program or "").lower() == wanted]
+        if matching:
+            catchments = matching
+    catchment = sorted(catchments, key=lambda row: _program_rank({"program": row.program}))[0]
+    payload = school_catalog.catchment_payload(catchment, include_geometry=True, ring_points=SEARCH_RING_POINTS)
+    payload["programs"] = programs
+    return payload
+
+
 def boundary_for_school(school_id: str, *, program: str | None = None) -> dict | None:
     """Catchment for a Ministry school id; the regular program when several."""
+    if school_catalog.catchments_loaded():
+        return _boundary_from_db(str(school_id).strip(), program)
     areas = _load()["by_school"].get(str(school_id).strip())
     if not areas:
         return None
@@ -129,6 +182,9 @@ def boundary_for_school(school_id: str, *, program: str | None = None) -> dict |
 def zoned_schools(lat: float, lon: float, *, areas: list[dict] | None = None) -> list[dict]:
     """Every published catchment containing the point (no geometry)."""
     hits: list[dict] = []
+    if areas is None and school_catalog.catchments_loaded():
+        hits = school_catalog.zoned_catchments(lat, lon)
+        areas = []
     for area in areas if areas is not None else _load()["areas"]:
         min_lat, min_lng, max_lat, max_lng = area["bbox"]
         if not (min_lat <= lat <= max_lat and min_lng <= lon <= max_lng):

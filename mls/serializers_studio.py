@@ -329,6 +329,8 @@ class SubmissionDecisionSerializer(serializers.Serializer):
             ListingSubmission.Status.REJECTED,
             # Staff deactivating a listing whose owner asked to withdraw it.
             ListingSubmission.Status.WITHDRAWN,
+            # Staff archiving a listing: off the site, record kept.
+            ListingSubmission.Status.ARCHIVED,
         ]
     )
     review_note = serializers.CharField(required=False, allow_blank=True, max_length=4000, default="")

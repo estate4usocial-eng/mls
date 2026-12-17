@@ -1642,23 +1642,17 @@ class ValuationAPITests(TestCase):
             "year_built": 1900,
             "age": 120,
         }
-        with mock.patch("mls.views_valuation.select_comps") as select_comps:
-            select_comps.return_value = []
+        with mock.patch("mls.views_valuation.gather_sold_candidates") as gather:
+            gather.return_value = []
             with mock.patch("mls.views_valuation.select_active_comps", return_value=[]):
-                with mock.patch("mls.views_valuation.apply_hedonic") as apply_hedonic:
-                    apply_hedonic.return_value = {
-                        "point": 0,
-                        "low": 0,
-                        "high": 0,
-                        "breakdown": [],
-                    }
+                with mock.patch("mls.views_valuation.compute_trend", return_value={"series": []}):
                     r = self.client.post(
                         "/api/mls/valuation/estimate/",
                         data=json.dumps(body),
                         content_type="application/json",
                     )
                     self.assertEqual(r.status_code, 200)
-                    subject = select_comps.call_args[0][0]
+                    subject = gather.call_args[0][0]
                     self.assertEqual(subject.get("year_built"), 2005)
 
 

@@ -2,6 +2,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from rest_framework import serializers
 
+from .icons import is_library_icon
 from .models import BuyerIncentive, CommunityImage, NearbyAlert, NewsArticle, Partner
 from .services.subscriptions import MAX_RADIUS_KM
 
@@ -14,6 +15,12 @@ class BuyerIncentiveSerializer(serializers.ModelSerializer):
             "source_url", "reviewed_at", "is_active", "display_order",
         ]
         read_only_fields = ["id"]
+
+    def validate_icon(self, value):
+        built_in = {key for key, _ in BuyerIncentive.ICON_CHOICES}
+        if value in built_in or is_library_icon(value):
+            return value
+        raise serializers.ValidationError("Choose one of the icons or one from the icon library.")
 
 
 class PartnerSerializer(serializers.ModelSerializer):

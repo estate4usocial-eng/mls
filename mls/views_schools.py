@@ -4,8 +4,15 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from mls.services import school_boundaries
-from mls.services.ontario_schools import SOURCE, schools_near, search_schools, top_secondary_schools
+from mls.services import school_boundaries, school_catalog
+from mls.services.ontario_schools import (
+    SOURCE,
+    _public_school,
+    load_schools,
+    schools_near,
+    search_schools,
+    top_secondary_schools,
+)
 from mls.services.visitor_place import parse_cities_param
 
 
@@ -128,9 +135,15 @@ class SchoolBoundaryAPIView(APIView):
 class ZonedSchoolsAPIView(APIView):
     """GET /api/mls/schools/zoned/?lat=&lon=
 
-    Schools whose published attendance area contains the point. ``covered`` is
+    Schools whose official attendance area contains the point. ``covered`` is
     false when no board layer covers the area at all (so the UI can say
     "boundaries not published" rather than "no school").
+
+    ``coverage`` says, per board serving the point and per level, whether the
+    school was found in an official catchment (``assigned``), the board
+    publishes catchments but none holds the point (``not_found``), or the board
+    has no usable official data (``unavailable`` / ``restricted``). No school
+    is ever chosen by distance here.
     """
 
     permission_classes = [AllowAny]
@@ -144,6 +157,164 @@ class ZonedSchoolsAPIView(APIView):
             "note": school_boundaries.BOUNDARY_NOTE,
             "covered": bool(schools),
             "schools": schools,
+            "coverage": school_catalog.coverage_at(*point, schools),
         })
         response["Cache-Control"] = "public, max-age=86400"
+        return response
+
+
+def _bounds(request, *, max_span: float):
+    """``bbox=south,west,north,east`` → floats, or an error Response."""
+    try:
+        south, west, north, east = (float(part) for part in (request.query_params.get("bbox") or "").split(","))
+    except ValueError:
+        return None, Response({"error": "bbox=south,west,north,east is required."}, status=400)
+    if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+        return None, Response({"error": "bbox is out of range."}, status=400)
+    if north - south > max_span or east - west > max_span * 1.5:
+        return None, None
+    return (south, west, north, east), None
+
+
+def _level(request) -> str:
+    level = (request.query_params.get("level") or "").strip().lower()
+    return {"elementary": "Elementary", "secondary": "Secondary"}.get(level, "")
+
+
+class SchoolsMapAPIView(APIView):
+    """GET /api/mls/schools/map/?bbox=south,west,north,east&level=&limit=400
+
+    Ministry school pins inside a map viewport, with whether the board has an
+    official catchment for each one. ``too_large`` asks the map to zoom in.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        bounds, error = _bounds(request, max_span=1.2)
+        if error is not None:
+            return error
+        if bounds is None:
+            return Response({"too_large": True, "schools": []})
+        south, west, north, east = bounds
+        level = _level(request)
+        try:
+            limit = min(800, max(1, int(request.query_params.get("limit") or 400)))
+        except ValueError:
+            return Response({"error": "limit must be a number."}, status=400)
+        coverage = school_catalog.board_coverage_map()
+        rows = []
+        truncated = False
+        for school in load_schools():
+            lat, lon = school.get("lat"), school.get("lon")
+            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+                continue
+            if not (south <= lat <= north and west <= lon <= east):
+                continue
+            if level and (school.get("level") or "") != level:
+                continue
+            if len(rows) >= limit:
+                truncated = True
+                break
+            row = _public_school(school)
+            board_levels = coverage.get(row["board"]) or {}
+            row["catchment_coverage"] = board_levels.get(row["level"]) or school_catalog.UNAVAILABLE
+            rows.append(row)
+        response = Response({"too_large": False, "truncated": truncated, "schools": rows})
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
+
+
+class SchoolCatchmentsAPIView(APIView):
+    """GET /api/mls/schools/catchments/?bbox=south,west,north,east&level=
+
+    Official catchment polygons overlapping a viewport (simplified rings),
+    for shading on the map. Each row names its board, source dataset, the
+    date the publisher last updated it and its verification status.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        bounds, error = _bounds(request, max_span=0.6)
+        if error is not None:
+            return error
+        if bounds is None:
+            return Response({"too_large": True, "catchments": [], "note": school_boundaries.BOUNDARY_NOTE})
+        south, west, north, east = bounds
+        level = _level(request)
+        if school_catalog.catchments_loaded():
+            rows = school_catalog.catchments_in_bounds(south, west, north, east, level=level, limit=250)
+        else:
+            rows = school_boundaries.file_catchments_in_bounds(south, west, north, east, level=level, limit=250)
+        response = Response({"too_large": False, "note": school_boundaries.BOUNDARY_NOTE, "catchments": rows})
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
+
+
+class SchoolDetailAPIView(APIView):
+    """GET /api/mls/schools/<id>/ — one Ministry school, its catchments and board coverage."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, school_id: str):
+        wanted = str(school_id).strip()
+        school = next((row for row in load_schools() if str(row.get("id") or "") == wanted), None)
+        if school is None:
+            return Response({"error": "School not found."}, status=404)
+        row = _public_school(school)
+        for key in ("phone", "postal_code", "enrolment", "special_condition"):
+            if school.get(key) not in (None, ""):
+                row[key] = school[key]
+        if school_catalog.catchments_loaded():
+            catchments = [
+                school_catalog.catchment_payload(catchment, include_geometry=False)
+                for catchment in school_catalog.catchments_for_school(wanted)
+            ]
+        else:
+            catchments = [
+                school_boundaries._area_payload(area, include_geometry=False)  # noqa: SLF001
+                for area in school_boundaries._load()["by_school"].get(wanted, [])  # noqa: SLF001
+            ]
+        board_levels = school_catalog.board_coverage_map().get(row["board"]) or {}
+        coverage = board_levels.get(row["level"]) or school_catalog.UNAVAILABLE
+        response = Response({
+            **SOURCE,
+            "school": row,
+            "catchments": catchments,
+            "catchment_coverage": coverage,
+            "coverage_note": (
+                ""
+                if catchments
+                else board_levels.get("note")
+                or school_catalog.board_note(row["board"], row["level"])
+                or school_catalog.GENERIC_UNAVAILABLE_NOTE
+            ),
+            "note": school_boundaries.BOUNDARY_NOTE,
+        })
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
+
+
+class SchoolCoverageAPIView(APIView):
+    """GET /api/mls/schools/coverage/ — every board's catchment coverage and the datasets behind it."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        if school_catalog.schools_loaded():
+            boards = school_catalog.boards_summary()
+            datasets = school_catalog.datasets_summary()
+        else:
+            boards = [
+                {"name": name, "elementary": levels["Elementary"], "secondary": levels["Secondary"]}
+                for name, levels in sorted(school_catalog.board_coverage_map().items())
+            ]
+            datasets = school_boundaries.sources()
+        response = Response({
+            "loaded_from": "database" if school_catalog.schools_loaded() else "bundled_files",
+            "boards": boards,
+            "datasets": datasets,
+        })
+        response["Cache-Control"] = "public, max-age=3600"
         return response

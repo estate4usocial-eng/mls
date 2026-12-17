@@ -412,9 +412,31 @@ def _filter_label(filters: dict) -> str:
 
 
 class StudioUserProfileAPIView(APIView):
-    """GET /api/mls/studio/users/<id>/?days=90 — everything about one account."""
+    """GET /api/mls/studio/users/<id>/?days=90 — everything about one account.
+
+    DELETE erases a member's account at once (no grace period): their saved
+    homes, searches, alerts, notes and submitted listings go with it; inquiries
+    and anonymous analytics stay with the user detached. Team accounts (staff,
+    admins, authors) and your own account are removed from Team instead.
+    """
 
     permission_classes = [IsStaffUser]
+
+    def delete(self, request, pk):
+        user = User.objects.filter(pk=pk).first()
+        if user is None:
+            return Response({"error": "User not found."}, status=404)
+        if user.pk == request.user.pk:
+            return Response({"error": "You can't delete your own account here."}, status=400)
+        if user.is_staff or user.is_superuser or getattr(user, "can_author", False):
+            return Response(
+                {"error": "This is a team account. Remove its access from Team first."},
+                status=400,
+            )
+        user_id = user.pk
+        user.delete()
+        logger.info("Studio user %s deleted account id=%s", request.user.pk, user_id)
+        return Response(status=204)
 
     def get(self, request, pk):
         user = User.objects.filter(pk=pk).first()

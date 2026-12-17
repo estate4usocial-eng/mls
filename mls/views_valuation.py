@@ -11,17 +11,19 @@ from rest_framework import status
 
 from mls.models import Property
 from mls.services.valuation import (
-    ai_cma,
-    apply_hedonic,
-    blend_with_prior_anchor,
     compute_trend,
     match_agent,
     parse_lot_depth_from_dimensions,
-    prior_sale_anchor,
-    pricing_comps,
     select_active_comps,
-    select_comps,
 )
+from mls.services.valuation.client_cma import (
+    TARGET_MIN as CLIENT_TARGET_MIN,
+    breakdown_rows,
+    home_type_class,
+    lot_sqft,
+    value_home,
+)
+from mls.services.valuation.client_cma_data import gather_sold_candidates
 from mls.services.valuation.avm_report import confidence_stars, property_details, subject_details
 from mls.services.valuation.lot_dims import infer_lot_depth
 
@@ -324,72 +326,47 @@ class ValuationEstimateAPIView(APIView):
             if not subject["last_sold_date"] and prop.close_date:
                 subject["last_sold_date"] = prop.close_date.isoformat()
 
-        # Sold comps for the comparison table; active for-sale for suggestions.
-        comps = [
-            c
-            for c in select_comps(subject)
-            if c.get("source") in {"sold", "sold_proxy"}
-        ]
-        active_comps = select_active_comps(subject)
-        hed_comps = pricing_comps(comps, active_comps)
-        if not hed_comps:
-            hed_comps = active_comps
-        hed = apply_hedonic(subject, hed_comps or comps)
+        # Client CMA (see mls/services/valuation/client_cma.py): completed sales
+        # only, exact property type, index-adjusted, feature-adjusted with local
+        # rates, similarity-weighted; 80% comparables + 20% previous sale.
+        if prop is not None:
+            subject["type_class"] = home_type_class(
+                prop.property_sub_type,
+                prop.structure_type,
+                prop.property_attached_yn,
+                prop.architectural_style,
+            )
+        else:
+            subject["type_class"] = home_type_class(subject.get("property_sub_type"))
+        subject["lot_sqft"] = lot_sqft(frontage=subject.get("lot_frontage"), depth=subject.get("lot_depth"))
+        if subject["lot_sqft"] is None and prop is not None:
+            subject["lot_sqft"] = lot_sqft(
+                area=prop.lot_size_area,
+                area_units=prop.lot_size_units,
+            )
 
         fsa = _fsa_from_postal(postal)
         trend = compute_trend(fsa, city=city, community=city_region or None)
-        mult = 1.0 + float(trend.get("applied") or 0)
+        candidates = gather_sold_candidates(subject)
+        model = value_home(subject, candidates, trend)
+        active_comps = select_active_comps(subject)
 
-        cma_point = float(hed["point"] or 0) * mult
-        # Last-resort anchors when comps are empty: prior sale, then city
-        # median sold from the trend series, then the subject's own list price.
-        if cma_point <= 0:
-            series = trend.get("series") or []
-            medians = [
-                float(p["median_sold_price"])
-                for p in series
-                if isinstance(p, dict) and p.get("median_sold_price")
-            ]
-            if medians:
-                cma_point = medians[-1] * mult
-            elif prop and prop.list_price:
-                cma_point = float(prop.list_price)
-            elif subject.get("last_sold_price"):
-                cma_point = float(subject["last_sold_price"]) * mult
-
-        anchor = prior_sale_anchor(subject, trend)
-        cma_point = blend_with_prior_anchor(cma_point, anchor)
-
-        sold_for_ai = [c for c in comps if c.get("source") == "sold"]
-        ai = ai_cma.suggest(
-            subject,
-            sold_for_ai or comps or active_comps,
-            active_comps,
-            trend,
-            cma_point,
-        )
-        point = ai_cma.blend(cma_point, ai)
-
-        # Rebuild range around the blended market using hedonic band ratios.
-        hed_point = float(hed["point"] or 0)
-        if hed_point > 0 and float(hed.get("low") or 0) > 0:
-            low_ratio = float(hed["low"]) / hed_point
-            high_ratio = float(hed["high"]) / hed_point
-            qsl_ratio = float(hed["quick_sale_low"]) / hed_point
-            qsh_ratio = float(hed["quick_sale_high"]) / hed_point
-        else:
-            low_ratio, high_ratio, qsl_ratio, qsh_ratio = 0.88, 1.12, 0.85, 0.94
-        low = point * low_ratio
-        high = point * high_ratio
-        qsl = point * qsl_ratio
-        qsh = point * qsh_ratio
+        point = float(model.get("final_value") or 0)
+        low = float(model.get("low") or 0)
+        high = float(model.get("high") or 0)
+        qsl = point * 0.89
+        qsh = point * 0.94
+        candidate_by_key = {}
+        for cand in candidates:
+            key = cand.get("listing_key")
+            if key and key not in candidate_by_key:
+                candidate_by_key[key] = cand
+        analysis_by_key = {row["listing_key"]: row for row in model["comparables"] if row.get("listing_key")}
+        comps = [candidate_by_key[key] for key in analysis_by_key if key in candidate_by_key]
+        sold_count = model["summary"]["count"]
+        sparse = sold_count < CLIENT_TARGET_MIN or point <= 0
 
         agent = match_agent(fsa, city, city_region)
-
-        sold_count = sum(1 for c in comps if c.get("source") == "sold")
-        pricing_n = len(hed_comps or comps)
-        # WOWA targets ≥5 sold comps for a solid CMA.
-        sparse = (sold_count < 5 and pricing_n < 5) or point <= 0
 
         all_comp_rows = comps + [
             a for a in active_comps if a.get("listing_key") not in {c.get("listing_key") for c in comps}
@@ -464,26 +441,28 @@ class ValuationEstimateAPIView(APIView):
                 payload["image_url"] = photo_by_key.get(key) or None
             return payload
 
-        # Comparison table: sold / sold_proxy only. Suggestions: active for-sale + photo.
-        comps_out = [_comp_out(c) for c in comps]
+        # Comparison table: the comparables the model used, best match first.
+        comps_out = []
+        for c in comps:
+            row = _comp_out(c)
+            row["analysis"] = analysis_by_key.get(c.get("listing_key"))
+            row["data_source"] = c.get("data_source")
+            comps_out.append(row)
         active_out = [_comp_out(c, include_photo=True) for c in active_comps]
 
         from mls.services.sold_access import redact_sold_comp_row, viewer_can_view_sold
 
         can_view_sold = viewer_can_view_sold(request.user)
+        valuation = {key: value for key, value in model.items() if key != "comparables"}
         if not can_view_sold:
-            comps_out = [redact_sold_comp_row(row) for row in comps_out]
+            comps_out = [{**redact_sold_comp_row(row), "analysis": None} for row in comps_out]
+            # Sold-price statistics are MLS® sold data: account holders only.
+            valuation["summary"] = {
+                key: (None if "price" in key else value) for key, value in valuation["summary"].items()
+            }
+            valuation["historical"] = {**valuation["historical"], "purchase_price": None}
 
-        breakdown = list(hed.get("breakdown") or [])
-        for adj in ai.get("adjustments") or []:
-            breakdown.append(
-                {
-                    "feature": adj.get("feature"),
-                    "delta": adj.get("delta"),
-                    "source": "ai",
-                    "note": adj.get("note"),
-                }
-            )
+        breakdown = breakdown_rows(model)
 
         user = request.user if getattr(request, "user", None) and request.user.is_authenticated else None
         if user and getattr(user, "email", None):
@@ -518,8 +497,15 @@ class ValuationEstimateAPIView(APIView):
                     user=user,
                 )
 
+        detail = None
+        if point <= 0:
+            detail = (
+                "There are not enough recent completed sales of similar homes nearby to value this "
+                "home reliably. Ask an agent for a manual market analysis."
+            )
         return Response(
             {
+                "detail": detail,
                 "estimate": {
                     "low": round(low, 2),
                     "market": round(point, 2),
@@ -539,24 +525,16 @@ class ValuationEstimateAPIView(APIView):
                 "agent": agent,
                 "beta": True,
                 "sparse": sparse,
-                "confidence": hed.get("confidence"),
-                "confidence_stars": confidence_stars(
-                    hed.get("confidence"),
-                    max(sold_count, len(hed_comps or comps)),
-                ),
+                "confidence": model["confidence"],
+                "confidence_stars": confidence_stars(model["confidence"], sold_count),
                 "valuation_date": timezone.localdate().isoformat(),
                 "subject_details": subject_details(prop, subject),
-                "ai": {
-                    "suggested": ai.get("suggested"),
-                    "weight": ai.get("weight") or 0.0,
-                    "rationale": ai.get("rationale"),
-                    "adjustments": ai.get("adjustments") or [],
-                    "used": bool(ai.get("used")),
-                    "confidence": ai.get("confidence"),
-                },
-                "methodology": "hybrid_cma_v2",
-                "cma_point": round(cma_point, 2),
-                "prior_sale_anchor": anchor,
+                # The client's model has no AI step; kept for older frontends.
+                "ai": {"suggested": None, "weight": 0.0, "rationale": None, "adjustments": [], "used": False, "confidence": None},
+                "methodology": model["method"],
+                "cma_point": model.get("comparable_value"),
+                "prior_sale_anchor": model["historical"].get("value") if model["historical"].get("used") else None,
+                "valuation": valuation,
             },
             status=status.HTTP_200_OK,
         )

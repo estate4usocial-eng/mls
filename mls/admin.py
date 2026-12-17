@@ -1772,3 +1772,6 @@ class ListingSubmissionMediaAdmin(admin.ModelAdmin):
     def submission_display(self, obj):
         s = obj.submission
         return f"#{s.id} · {s.address_line_1 or s.project_name or 'submission'}"
+
+
+from mls import admin_schools  # noqa: E402,F401  (school data admin)

@@ -3239,6 +3239,8 @@ class NearestSchoolAPIView(APIView):
         payload = {
             "user_location": {"lat": lat, "lon": lon},
             "nearest_schools": schools[:10],  # Return top 10 closest
+            # Distance only (OpenStreetMap). Never the assigned school: use schools/zoned/.
+            "assignment_note": "Nearest schools by distance, not the assigned (catchment) schools.",
             "total_found": len(schools),
             "search_radius_m": radius
         }

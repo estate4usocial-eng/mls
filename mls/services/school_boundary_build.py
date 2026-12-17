@@ -275,112 +275,157 @@ def _level_for(source: BoundarySource, attributes: dict) -> str:
     return source.level
 
 
-def build(sources: list[BoundarySource], *, log: Callable[[str], None] = print) -> dict:
-    schools = load_schools()
+def school_indexes(schools: list[dict] | None = None) -> tuple[dict, dict]:
+    """Ministry schools by id and by (board, level), for ``match_school``."""
+    schools = load_schools() if schools is None else schools
     schools_by_id = {str(school.get("id")): school for school in schools if school.get("id")}
     schools_by_board: dict[tuple[str, str], list[dict]] = {}
     for school in schools:
         key = (school.get("board") or "", school.get("level") or "")
         schools_by_board.setdefault(key, []).append(school)
+    return schools_by_id, schools_by_board
+
+
+def build_areas(
+    source: BoundarySource,
+    features: list[dict],
+    codes: dict[str, str],
+    schools_by_id: dict[str, dict],
+    schools_by_board: dict[tuple[str, str], list[dict]],
+    *,
+    log: Callable[[str], None] = print,
+) -> tuple[list[dict], dict]:
+    """Group a layer's features into one area per school + level + program.
+
+    Works for any feature list (ArcGIS layer, shapefile, GeoJSON, KML), so new
+    boards can be added from whatever format they publish.
+    """
+    # Some boards publish one polygon per grade (or per year); merge them into
+    # one area per school + level + program, dropping identical rings.
+    groups: dict[tuple[str, str, str], dict] = {}
+    for feature in features:
+        attributes = feature["attributes"]
+        if source.keep is not None and not source.keep(attributes):
+            continue
+        level = _level_for(source, attributes)
+        if level not in {"Elementary", "Secondary"}:
+            continue
+        raw_name = _attr(attributes, source.name_fields)
+        name = " ".join((source.clean_name(raw_name) if source.clean_name else raw_name).split())
+        if not name or _FUTURE_SCHOOL.match(name):
+            # Areas drawn for schools that are not built yet: no school to show.
+            continue
+        polygons = _simplify(feature["polygons"])
+        if not polygons:
+            continue
+        program = source.program or (source.program_fn(attributes) if source.program_fn else "")
+        number = _attr(attributes, source.id_fields) if source.id_fields else ""
+        if not number and source.id_join:
+            number = codes.get(_attr(attributes, (source.id_join.area_field,)).upper(), "")
+        key = (name.lower(), level, program)
+        group = groups.setdefault(key, {
+            "name": name,
+            "level": level,
+            "program": program,
+            "number": number,
+            "grades": _attr(attributes, (source.grades_field,)) if source.grades_field else "",
+            "polygons": [],
+            "seen": set(),
+        })
+        group["number"] = group["number"] or number
+        for polygon in polygons:
+            ring_id = _ring_key(polygon[0])
+            if ring_id in group["seen"]:
+                continue
+            group["seen"].add(ring_id)
+            group["polygons"].append(polygon)
+
+    areas: list[dict] = []
+    matched = 0
+    unlinked: list[str] = []
+    for group in groups.values():
+        polygons = group["polygons"]
+        school = match_school(
+            group["name"], group["number"], source, group["level"], polygons,
+            schools_by_id, schools_by_board,
+        )
+        name = group["name"]
+        min_lat, min_lng, max_lat, max_lng = bbox(polygons)
+        areas.append({
+            "school_id": str(school["id"]) if school else None,
+            "name": school["name"] if school else (name.title() if name.isupper() else name),
+            "board_name": name,
+            "board": source.board,
+            "level": group["level"],
+            "program": group["program"],
+            "grades": group["grades"],
+            "source": source.id,
+            "source_label": source.label,
+            "bbox": [min_lat, min_lng, max_lat, max_lng],
+            "polygons": [[[list(point) for point in ring] for ring in polygon] for polygon in polygons],
+        })
+        if school:
+            matched += 1
+        else:
+            unlinked.append(f"{name} ({group['level'][:4]}{' ' + group['program'] if group['program'] else ''})")
+    unlinked.sort()
+    log(f"  {source.id}: {len(groups)} areas from {len(features)} features, {matched} linked")
+    if unlinked:
+        log(f"    unlinked: {', '.join(unlinked[:25])}{' …' if len(unlinked) > 25 else ''}")
+    row = {
+        "id": source.id,
+        "label": source.label,
+        "board": source.board,
+        "url": source.url,
+        "areas": len(groups),
+        "linked": matched,
+        "terms": source.terms,
+    }
+    return areas, row
+
+
+def layer_updated(source: BoundarySource, session: requests.Session) -> str | None:
+    """When the board last edited the layer (ArcGIS ``editingInfo``), ISO-8601."""
+    try:
+        response = session.get(source.url, params={"f": "json"}, timeout=(10, 30))
+        response.raise_for_status()
+        info = response.json() or {}
+    except Exception:  # noqa: BLE001 - metadata is optional
+        return None
+    editing = info.get("editingInfo") or {}
+    stamp = editing.get("dataLastEditDate") or editing.get("lastEditDate")
+    if not isinstance(stamp, (int, float)) or stamp <= 0:
+        return None
+    return datetime.fromtimestamp(stamp / 1000, tz=timezone.utc).isoformat(timespec="seconds")
+
+
+def build(sources: list[BoundarySource], *, log: Callable[[str], None] = print) -> dict:
+    schools_by_id, schools_by_board = school_indexes()
 
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
 
     areas: list[dict] = []
     source_rows: list[dict] = []
+    failures: list[dict] = []
     for source in sources:
         try:
             features = fetch_layer(source, session)
             codes = _id_join_map(source.id_join, session) if source.id_join else {}
         except Exception as exc:  # noqa: BLE001 - one board failing must not stop the rest
             log(f"  ! {source.id}: {exc}")
+            failures.append({"id": source.id, "board": source.board, "error": str(exc)[:500]})
             continue
-
-        # Some boards publish one polygon per grade (or per year); merge them into
-        # one area per school + level + program, dropping identical rings.
-        groups: dict[tuple[str, str, str], dict] = {}
-        for feature in features:
-            attributes = feature["attributes"]
-            if source.keep is not None and not source.keep(attributes):
-                continue
-            level = _level_for(source, attributes)
-            if level not in {"Elementary", "Secondary"}:
-                continue
-            raw_name = _attr(attributes, source.name_fields)
-            name = " ".join((source.clean_name(raw_name) if source.clean_name else raw_name).split())
-            if not name or _FUTURE_SCHOOL.match(name):
-                # Areas drawn for schools that are not built yet: no school to show.
-                continue
-            polygons = _simplify(feature["polygons"])
-            if not polygons:
-                continue
-            program = source.program or (source.program_fn(attributes) if source.program_fn else "")
-            number = _attr(attributes, source.id_fields) if source.id_fields else ""
-            if not number and source.id_join:
-                number = codes.get(_attr(attributes, (source.id_join.area_field,)).upper(), "")
-            key = (name.lower(), level, program)
-            group = groups.setdefault(key, {
-                "name": name,
-                "level": level,
-                "program": program,
-                "number": number,
-                "grades": _attr(attributes, (source.grades_field,)) if source.grades_field else "",
-                "polygons": [],
-                "seen": set(),
-            })
-            group["number"] = group["number"] or number
-            for polygon in polygons:
-                ring_id = _ring_key(polygon[0])
-                if ring_id in group["seen"]:
-                    continue
-                group["seen"].add(ring_id)
-                group["polygons"].append(polygon)
-
-        matched = 0
-        unlinked: list[str] = []
-        for group in groups.values():
-            polygons = group["polygons"]
-            school = match_school(
-                group["name"], group["number"], source, group["level"], polygons,
-                schools_by_id, schools_by_board,
-            )
-            name = group["name"]
-            min_lat, min_lng, max_lat, max_lng = bbox(polygons)
-            areas.append({
-                "school_id": str(school["id"]) if school else None,
-                "name": school["name"] if school else (name.title() if name.isupper() else name),
-                "board_name": name,
-                "board": source.board,
-                "level": group["level"],
-                "program": group["program"],
-                "grades": group["grades"],
-                "source": source.id,
-                "source_label": source.label,
-                "bbox": [min_lat, min_lng, max_lat, max_lng],
-                "polygons": [[[list(point) for point in ring] for ring in polygon] for polygon in polygons],
-            })
-            if school:
-                matched += 1
-            else:
-                unlinked.append(f"{name} ({group['level'][:4]}{' ' + group['program'] if group['program'] else ''})")
-        unlinked.sort()
-        log(f"  {source.id}: {len(groups)} areas from {len(features)} features, {matched} linked")
-        if unlinked:
-            log(f"    unlinked: {', '.join(unlinked[:25])}{' …' if len(unlinked) > 25 else ''}")
-        source_rows.append({
-            "id": source.id,
-            "label": source.label,
-            "board": source.board,
-            "url": source.url,
-            "areas": len(groups),
-            "linked": matched,
-            "terms": source.terms,
-        })
+        source_areas, row = build_areas(source, features, codes, schools_by_id, schools_by_board, log=log)
+        row["source_updated"] = layer_updated(source, session)
+        areas.extend(source_areas)
+        source_rows.append(row)
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sources": source_rows,
         "areas": areas,
+        "failures": failures,
     }
 
 
@@ -388,4 +433,15 @@ def dumps(payload: dict) -> str:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
 
-__all__ = ["BoundarySource", "IdJoin", "build", "dumps", "fetch_layer", "match_school", "name_score"]
+__all__ = [
+    "BoundarySource",
+    "IdJoin",
+    "build",
+    "build_areas",
+    "dumps",
+    "fetch_layer",
+    "layer_updated",
+    "match_school",
+    "name_score",
+    "school_indexes",
+]

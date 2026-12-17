@@ -10,6 +10,7 @@ Keep the limits aligned with ``lib/site/validate.ts`` in mls-v3-frontend.
 from __future__ import annotations
 
 import re
+from homepage.icons import is_library_icon
 from urllib.parse import urlparse
 
 SCHEMA_VERSION = 1
@@ -503,6 +504,16 @@ def _number(value, path: str, errors: dict, lo: float, hi: float) -> float:
     return round(number, 1)
 
 
+def _icon(value, path: str, errors: dict, built_in: set[str]) -> str:
+    """A section's built-in icon key, or any icon from the library ("lucide:…")."""
+    if is_library_icon(value):
+        return value
+    if value not in built_in:
+        _err(errors, path, "Choose one of the available icons.")
+        return next(iter(built_in))
+    return value
+
+
 def _enum(value, path: str, errors: dict, allowed: set[str]) -> str:
     if value not in allowed:
         _err(errors, path, "Choose one of the available options.")
@@ -637,7 +648,7 @@ def _section_content(section_id: str, content: dict, path: str, errors: dict) ->
             "title": _text(content.get("title"), f"{path}.title", errors, 60),
             "items": [
                 {
-                    "icon": _enum(_obj(item).get("icon"), f"{path}.items.{i}.icon", errors, TYPE_ICONS),
+                    "icon": _icon(_obj(item).get("icon"), f"{path}.items.{i}.icon", errors, TYPE_ICONS),
                     "label": _text(_obj(item).get("label"), f"{path}.items.{i}.label", errors, 24),
                     "href": _link_value(_obj(item).get("href"), f"{path}.items.{i}.href", errors),
                 }
@@ -735,7 +746,7 @@ def _section_content(section_id: str, content: dict, path: str, errors: dict) ->
             "title": _text(content.get("title"), f"{path}.title", errors, 48),
             "items": [
                 {
-                    "icon": _enum(_obj(item).get("icon"), f"{path}.items.{i}.icon", errors, ADVANTAGE_ICONS),
+                    "icon": _icon(_obj(item).get("icon"), f"{path}.items.{i}.icon", errors, ADVANTAGE_ICONS),
                     "title": _text(_obj(item).get("title"), f"{path}.items.{i}.title", errors, 40),
                     "description": _text(_obj(item).get("description"), f"{path}.items.{i}.description", errors, 140),
                 }
@@ -804,7 +815,7 @@ def _section_content(section_id: str, content: dict, path: str, errors: dict) ->
 def _card(item, path: str, errors: dict, *, icon: set[str]) -> dict:
     row = _obj(item)
     return {
-        "icon": _enum(row.get("icon"), f"{path}.icon", errors, icon),
+        "icon": _icon(row.get("icon"), f"{path}.icon", errors, icon),
         "label": _text(row.get("label"), f"{path}.label", errors, 24),
         "description": _text(row.get("description"), f"{path}.description", errors, 48),
         "href": _link_value(row.get("href"), f"{path}.href", errors),
@@ -954,8 +965,10 @@ def _chrome(document: dict, errors: dict) -> dict:
             icon = row.get("icon")
             if isinstance(icon, str) and icon.strip():
                 icon = icon.strip()
-                # A built-in icon key (see lib/content/socialIcons.ts) or an uploaded image.
-                if len(icon) > 300 or not (SOCIAL_ICON_KEY.match(icon) or icon.startswith("https://")):
+                # A built-in icon key (see lib/content/socialIcons.ts), a library icon, or an uploaded image.
+                if len(icon) > 300 or not (
+                    SOCIAL_ICON_KEY.match(icon) or is_library_icon(icon) or icon.startswith("https://")
+                ):
                     _err(errors, f"footer.socials.{i}.icon", "Pick an icon from the list or upload one.")
                 else:
                     row_out["icon"] = icon
