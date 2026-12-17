@@ -274,8 +274,9 @@ function deriveBadge(
   }
 
   const age = daysSince(raw.original_entry_timestamp ?? raw.modification_timestamp ?? null);
+  // Listed in the last 24 hours → "New today"; 1–7 days → "New".
   if (age !== null && age <= NEW_LISTING_DAYS) {
-    return { label: "New", tone: "new" };
+    return { label: age === 0 ? "New today" : "New", tone: "new" };
   }
 
   const category = (raw.category_type ?? "").toLowerCase();

@@ -12,7 +12,10 @@ import { TextControl } from "@/components/studio/site/fields";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { ChipToggle } from "@/components/ui/Field";
 import { MultiChipField } from "@/components/search/MultiChipField";
+import { getFilterSchema } from "@/lib/api/properties";
+import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { parseBasements } from "@/lib/search/basement";
+import { LOT_ACRE_OPTIONS, UNIT_FLOOR_OPTIONS, UNIT_OPTIONS } from "@/lib/search/mlsFilters";
 import { formatCuratedPostal } from "@/lib/seo/curatedPages";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -51,7 +54,6 @@ import {
 import type { FieldErrors } from "@/lib/site/validate";
 import { parsePostalList } from "@/lib/utils/postal";
 
-const SCHEMA: FilterSchema = DEFAULT_FILTER_SCHEMA;
 
 const UI_TO_HOME_TYPE: Record<string, string> = {
   Detached: "detached",
@@ -84,6 +86,10 @@ const STUDIO_FIELDS: readonly SheetFieldKey[] = [
   "precon_property",
   "listed_since",
   "sold_within_days",
+  "sold_date",
+  "unit_floor",
+  "units",
+  "lot_acres",
   "open_houses",
   "keywords",
 ];
@@ -111,28 +117,36 @@ const FIELD_QUERY_KEYS: Partial<Record<SheetFieldKey, ReadonlyArray<keyof Listin
   precon_property: ["preconPropertyId"],
   listed_since: ["listedSince"],
   sold_within_days: ["soldWithinDays"],
+  sold_date: ["soldFrom", "soldTo"],
+  unit_floor: ["unitFloors"],
+  units: ["units"],
+  lot_acres: ["lotAcres"],
   open_houses: ["openHouse", "livestream"],
   keywords: ["keywords"],
 };
 
-function basementOptionsFor(transaction: ListingTransaction): ReadonlyArray<{ value: string; label: string }> {
-  return isMlsTransaction(transaction) ? BASEMENT_OPTIONS : SCHEMA.option_sets.precon_basement;
+function basementOptionsFor(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+): ReadonlyArray<{ value: string; label: string }> {
+  return isMlsTransaction(transaction) ? BASEMENT_OPTIONS : schema.option_sets.precon_basement;
 }
 
-function ownershipOptionsFor(transaction: ListingTransaction): readonly string[] {
-  if (transaction === "assignment") return SCHEMA.option_sets.assignment_ownership_titles;
-  if (transaction === "precon") return SCHEMA.option_sets.precon_ownership_titles;
+function ownershipOptionsFor(schema: FilterSchema, transaction: ListingTransaction): readonly string[] {
+  if (transaction === "assignment") return schema.option_sets.assignment_ownership_titles;
+  if (transaction === "precon") return schema.option_sets.precon_ownership_titles;
   return OWNERSHIP_OPTIONS;
 }
 
 function visibleStudioFields(
+  schema: FilterSchema,
   transaction: ListingTransaction,
   homeTypes: readonly string[],
 ): SheetFieldKey[] {
   const visible = panelVisibleFields(
-    SCHEMA,
+    schema,
     transaction,
-    allowedHomeTypes(SCHEMA, transaction, homeTypes),
+    allowedHomeTypes(schema, transaction, homeTypes),
   );
   return STUDIO_FIELDS.filter(
     (field) => visible.has(field) && !(field === "open_houses" && transaction === "sold"),
@@ -145,11 +159,12 @@ function visibleStudioFields(
  * keyword page never carries hidden filters.
  */
 function clearHiddenPatch(
+  schema: FilterSchema,
   query: Partial<ListingQuery>,
   transaction: ListingTransaction,
   homeTypes: readonly string[],
 ): Partial<ListingQuery> {
-  const visible = new Set(visibleStudioFields(transaction, homeTypes));
+  const visible = new Set(visibleStudioFields(schema, transaction, homeTypes));
   const patch: Partial<Record<keyof ListingQuery, undefined>> = {};
   for (const field of STUDIO_FIELDS) {
     if (visible.has(field)) continue;
@@ -157,13 +172,13 @@ function clearHiddenPatch(
   }
   if (query.basement?.length) {
     // Drop kinds the new transaction doesn't offer (e.g. "apartment" on precon).
-    const allowed = new Set(basementOptionsFor(transaction).map((option) => option.value));
+    const allowed = new Set(basementOptionsFor(schema, transaction).map((option) => option.value));
     const kept = query.basement.filter((kind) => allowed.has(kind));
     if (kept.length !== query.basement.length) {
       (patch as Partial<ListingQuery>).basement = kept.length ? kept : undefined;
     }
   }
-  if (query.ownership && !ownershipOptionsFor(transaction).includes(query.ownership)) {
+  if (query.ownership && !ownershipOptionsFor(schema, transaction).includes(query.ownership)) {
     patch.ownership = undefined;
   }
   return patch as Partial<ListingQuery>;
@@ -191,6 +206,11 @@ const ERROR_KEY_TO_FIELD: Record<string, SheetFieldKey> = {
   keywords: "keywords",
   soldWithinDays: "sold_within_days",
   listedSince: "listed_since",
+  soldFrom: "sold_date",
+  soldTo: "sold_date",
+  unitFloors: "unit_floor",
+  units: "units",
+  lotAcres: "lot_acres",
   buildingType: "building_type",
   ownership: "ownership",
 };
@@ -264,12 +284,19 @@ export function KeywordsListingFilters({
   errorPrefix: string;
   onChange: (patch: Partial<ListingQuery>) => void;
 }) {
+  // The live schema the public filter sheet uses, so Studio offers exactly the
+  // filters (and option sets) the site does.
+  const { data: schema = DEFAULT_FILTER_SCHEMA } = useMlsQuery<FilterSchema>(
+    ["listings", "filter-schema"],
+    () => getFilterSchema(),
+    DEFAULT_FILTER_SCHEMA,
+  );
   const transaction: ListingTransaction = query.transaction ?? "sale";
   const isRent = transaction === "rent";
 
-  const priceOptions = priceOptionsForTransaction(SCHEMA, transaction);
-  const bedOptions = SCHEMA.option_sets.bedrooms;
-  const bathOptions = SCHEMA.option_sets.bathrooms;
+  const priceOptions = priceOptionsForTransaction(schema, transaction);
+  const bedOptions = schema.option_sets.bedrooms;
+  const bathOptions = schema.option_sets.bathrooms;
   const homeTypes = resolveHomeTypes(query);
   const floorsMinNum = query.storiesMin ?? null;
   const floorsMaxNum = query.storiesMax ?? null;
@@ -282,11 +309,11 @@ export function KeywordsListingFilters({
 
   function setTransaction(next: ListingTransaction) {
     if (next === transaction) return;
-    const keepMin = isPriceAllowed(SCHEMA, next, query.priceMin);
-    const keepMax = isPriceAllowed(SCHEMA, next, query.priceMax);
-    const nextHomeTypes = allowedHomeTypes(SCHEMA, next, homeTypes);
+    const keepMin = isPriceAllowed(schema, next, query.priceMin);
+    const keepMax = isPriceAllowed(schema, next, query.priceMax);
+    const nextHomeTypes = allowedHomeTypes(schema, next, homeTypes);
     onChange({
-      ...clearHiddenPatch(query, next, nextHomeTypes),
+      ...clearHiddenPatch(schema, query, next, nextHomeTypes),
       transaction: next,
       homeTypes: nextHomeTypes.length ? nextHomeTypes : undefined,
       type: undefined,
@@ -303,17 +330,17 @@ export function KeywordsListingFilters({
       ? homeTypes.filter((value) => value !== backendValue)
       : [...homeTypes, backendValue];
     onChange({
-      ...clearHiddenPatch(query, transaction, next),
+      ...clearHiddenPatch(schema, query, transaction, next),
       homeTypes: next.length ? next : undefined,
       type: undefined,
     });
   }
 
   // Schema-driven, same as the public listings sheet: transaction + home types.
-  const fields = visibleStudioFields(transaction, homeTypes);
-  const basementOptions = basementOptionsFor(transaction);
-  const ownershipOptions = ownershipOptionsFor(transaction);
-  const occupancyYears = SCHEMA.option_sets.occupancy_years;
+  const fields = visibleStudioFields(schema, transaction, homeTypes);
+  const basementOptions = basementOptionsFor(schema, transaction);
+  const ownershipOptions = ownershipOptionsFor(schema, transaction);
+  const occupancyYears = schema.option_sets.occupancy_years;
 
   const errorFields = new Set<SheetFieldKey>(
     Object.entries(ERROR_KEY_TO_FIELD)
@@ -520,6 +547,51 @@ export function KeywordsListingFilters({
             ) : null}
           </label>
         );
+      case "sold_date": {
+        const dateError = errors[`${errorPrefix}.soldFrom`] || errors[`${errorPrefix}.soldTo`];
+        return (
+          <fieldset className="min-w-0">
+            <legend className="mb-1.5 text-caption text-ink-muted">Sold date</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {(["soldFrom", "soldTo"] as const).map((key) => (
+                <label key={key} className="block text-caption text-ink-muted">
+                  {key === "soldFrom" ? "From" : "To"}
+                  <input
+                    type="date"
+                    className="mt-1 block h-10 w-full rounded-control border border-line bg-surface px-3 text-small text-ink"
+                    value={query[key] ?? ""}
+                    min={key === "soldTo" ? query.soldFrom || undefined : undefined}
+                    max={key === "soldFrom" ? query.soldTo || undefined : undefined}
+                    onChange={(event) => onChange({ [key]: event.target.value || undefined })}
+                  />
+                </label>
+              ))}
+            </div>
+            {dateError ? <span className="mt-1 block text-caption text-red-700">{dateError}</span> : null}
+          </fieldset>
+        );
+      }
+      case "unit_floor":
+      case "units":
+      case "lot_acres": {
+        const config = {
+          unit_floor: { label: "Unit floor", key: "unitFloors", options: UNIT_FLOOR_OPTIONS },
+          units: { label: "Units", key: "units", options: UNIT_OPTIONS },
+          lot_acres: { label: "Lot size", key: "lotAcres", options: LOT_ACRE_OPTIONS },
+        }[field];
+        return (
+          <MultiChipField
+            label={config.label}
+            options={config.options}
+            value={(query[config.key as "unitFloors" | "units" | "lotAcres"] ?? []).join(",")}
+            counts={null}
+            onChange={(next) => {
+              const values = next.split(",").filter(Boolean);
+              onChange({ [config.key]: values.length ? values : undefined });
+            }}
+          />
+        );
+      }
       case "sold_within_days":
         return (
           <label className="block text-caption text-ink-muted">
@@ -532,7 +604,7 @@ export function KeywordsListingFilters({
               }
             >
               <option value="">Any time</option>
-              {SCHEMA.option_sets.sold_within_days.map((days) => (
+              {schema.option_sets.sold_within_days.map((days) => (
                 <option key={days} value={String(days)}>
                   {days} days
                 </option>
@@ -794,6 +866,11 @@ export function KeywordsListingFilters({
     feeMax: query.feeMax,
     listedSince: query.listedSince,
     soldWithinDays: query.soldWithinDays,
+    soldFrom: query.soldFrom,
+    soldTo: query.soldTo,
+    unitFloors: query.unitFloors,
+    units: query.units,
+    lotAcres: query.lotAcres,
     event: eventValue,
     lotSizeMin: query.lotSizeMin,
     lotSizeMax: query.lotSizeMax,
@@ -892,7 +969,7 @@ export function KeywordsListingFilters({
         />
       </section>
 
-      {isPropertyTypeApplicable(SCHEMA, transaction) ? (
+      {isPropertyTypeApplicable(schema, transaction) ? (
       <section className="space-y-2 border-t border-line pt-4">
         <span className="block text-caption font-medium text-ink">Home type</span>
         <div className="flex flex-wrap gap-2">
@@ -900,7 +977,7 @@ export function KeywordsListingFilters({
             active={homeTypes.length === 0}
             onClick={() =>
               onChange({
-                ...clearHiddenPatch(query, transaction, []),
+                ...clearHiddenPatch(schema, query, transaction, []),
                 homeTypes: undefined,
                 type: undefined,
               })

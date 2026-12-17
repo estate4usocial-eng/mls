@@ -359,6 +359,16 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (typeof queryRaw.listedSince === "string" && /^\d{4}-\d{2}-\d{2}$/.test(queryRaw.listedSince)) {
     query.listedSince = queryRaw.listedSince;
   }
+  for (const key of ["soldFrom", "soldTo"] as const) {
+    const value = queryRaw[key];
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) query[key] = value;
+  }
+  for (const key of ["unitFloors", "units", "lotAcres"] as const) {
+    const raw = queryRaw[key];
+    if (!Array.isArray(raw)) continue;
+    const values = raw.filter((value): value is string => typeof value === "string" && value.trim() !== "");
+    if (values.length) query[key] = Array.from(new Set(values.map((value) => value.trim())));
+  }
 
   const priceMin = positiveInt(queryRaw.priceMin);
   const priceMax = positiveInt(queryRaw.priceMax);

@@ -31,6 +31,11 @@ import {
 import { parsePostalList } from "@/lib/utils/postal";
 import { isSocialIconKey } from "@/lib/content/socialIcons";
 import { isLibraryIcon } from "@/lib/icons/library";
+import { LOT_ACRE_OPTIONS, UNIT_FLOOR_OPTIONS, UNIT_OPTIONS } from "@/lib/search/mlsFilters";
+
+const UNIT_FLOOR_VALUES = new Set<string>(UNIT_FLOOR_OPTIONS.map((option) => option.value));
+const UNIT_VALUES = new Set<string>(UNIT_OPTIONS.map((option) => option.value));
+const LOT_ACRE_VALUES = new Set<string>(LOT_ACRE_OPTIONS.map((option) => option.value));
 import { FOOTER_COLUMN_MAX_LINKS } from "@/lib/site/fillDefaults";
 
 export type FieldErrors = Record<string, string>;
@@ -709,6 +714,38 @@ export function validateCurated(document: unknown): FieldErrors {
     if (query.listedSince != null && query.listedSince !== "") {
       if (typeof query.listedSince !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(query.listedSince)) {
         errors[`${path}.query.listedSince`] = "Use a YYYY-MM-DD date.";
+      }
+    }
+    // Sold date range (sold pages), as on the public filter sheet.
+    for (const key of ["soldFrom", "soldTo"] as const) {
+      const value = query[key];
+      if (value == null || value === "") continue;
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        errors[`${path}.query.${key}`] = "Use a YYYY-MM-DD date.";
+      }
+    }
+    if (
+      typeof query.soldFrom === "string" &&
+      typeof query.soldTo === "string" &&
+      query.soldFrom &&
+      query.soldTo &&
+      !errors[`${path}.query.soldFrom`] &&
+      !errors[`${path}.query.soldTo`] &&
+      query.soldFrom > query.soldTo
+    ) {
+      errors[`${path}.query.soldTo`] = "Pick a date after From.";
+    }
+    // Multi-choice MLS chips: every value must be one the sheet offers.
+    for (const [key, allowed] of [
+      ["unitFloors", UNIT_FLOOR_VALUES],
+      ["units", UNIT_VALUES],
+      ["lotAcres", LOT_ACRE_VALUES],
+    ] as const) {
+      const raw: unknown = query[key];
+      if (raw == null || raw === "") continue;
+      const items = Array.isArray(raw) ? raw : [raw];
+      if (items.some((item) => typeof item !== "string" || !allowed.has(item))) {
+        errors[`${path}.query.${key}`] = "Pick one of the listed options.";
       }
     }
     if (query.postalCodes != null && query.postalCodes !== "") {

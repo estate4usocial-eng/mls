@@ -142,6 +142,22 @@ describe("mapPropertySummary inventory kinds", () => {
   });
 });
 
+describe("mapPropertySummary new-listing badge", () => {
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+  it("says New today within 24 hours, New for up to 7 days", () => {
+    expect(mapPropertySummary(row({ original_entry_timestamp: hoursAgo(3) })).badge).toEqual({
+      label: "New today",
+      tone: "new",
+    });
+    expect(mapPropertySummary(row({ original_entry_timestamp: hoursAgo(30) })).badge).toEqual({
+      label: "New",
+      tone: "new",
+    });
+    expect(mapPropertySummary(row({ original_entry_timestamp: hoursAgo(24 * 9) })).badge?.tone).not.toBe("new");
+  });
+});
+
 describe("mapPropertySummary Featured badge", () => {
   it("uses API badge Featured", () => {
     const summary = mapPropertySummary(row({ list_price: "899000", badge: "Featured" }));

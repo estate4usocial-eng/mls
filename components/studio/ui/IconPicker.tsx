@@ -63,9 +63,10 @@ export function IconPicker({
     setOpen(true);
   }
 
+  // Icon tiles are a fixed 44px square; text choices (Auto) size to their label.
   const tile = (selected: boolean) =>
     cn(
-      "grid aspect-square place-items-center rounded-[10px] border text-studio-ink transition-colors hover:bg-studio-hover",
+      "grid place-items-center rounded-[10px] border text-studio-ink transition-colors hover:bg-studio-hover",
       selected ? "border-studio-ink ring-2 ring-studio-ink ring-offset-1" : "border-studio-line bg-white",
     );
 
@@ -133,7 +134,7 @@ export function IconPicker({
                     role="radio"
                     aria-checked={staged === ""}
                     onClick={() => setStaged("")}
-                    className={cn(tile(staged === ""), "aspect-auto h-11 px-3 text-caption font-semibold")}
+                    className={cn(tile(staged === ""), "h-11 whitespace-nowrap px-3 text-caption font-semibold")}
                   >
                     {emptyLabel}
                   </button>
@@ -168,7 +169,7 @@ export function IconPicker({
               <div
                 role="radiogroup"
                 aria-label="Icon library"
-                className="grid max-h-[46vh] grid-cols-6 gap-2 overflow-y-auto pr-1 sm:grid-cols-10"
+                className="grid max-h-[46vh] grid-cols-[repeat(auto-fill,2.75rem)] justify-start gap-2 overflow-y-auto p-1"
               >
                 {matches.slice(0, limit).map((name) => {
                   const stored = toLibraryIcon(name);
@@ -181,7 +182,7 @@ export function IconPicker({
                       aria-label={libraryIconLabel(name)}
                       title={libraryIconLabel(name)}
                       onClick={() => setStaged(stored)}
-                      className={tile(staged === stored)}
+                      className={cn(tile(staged === stored), "h-11 w-11")}
                     >
                       <LibraryIcon icon={name} size={20} strokeWidth={1.75} />
                     </button>
