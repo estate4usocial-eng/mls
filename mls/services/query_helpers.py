@@ -487,7 +487,21 @@ def _apply_status_filters(qs, params, *, allow_delisted: bool = False):
     return qs
 
 
+# An MLS number as boards write it: TRREB "C12594932", other boards "40712345"
+# or "H4201234". Never a street number, postal code or word.
+MLS_NUMBER_RE = re.compile(r"^[A-Za-z]{0,2}\d{6,}$")
+
+
+def looks_like_mls_number(term: str) -> bool:
+    return bool(MLS_NUMBER_RE.match((term or "").strip()))
+
+
 def _build_search_q(search_term: str) -> Q:
+    term = (search_term or "").strip()
+    if looks_like_mls_number(term):
+        # Exact match on the indexed UPPER(listing_id) / UPPER(listing_key):
+        # the contains-search below reads every row's remarks (seconds).
+        return Q(listing_id__iexact=term) | Q(listing_key__iexact=term)
     search_q = Q()
     for field in SEARCH_TEXT_FIELDS:
         search_q |= Q(**{f"{field}__icontains": search_term})

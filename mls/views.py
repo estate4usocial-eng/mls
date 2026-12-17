@@ -272,6 +272,12 @@ def _build_status_group_q(raw_value: str | None):
 
 
 def _build_search_q(search_term: str) -> Q:
+    from mls.services.query_helpers import looks_like_mls_number
+
+    term = (search_term or "").strip()
+    if looks_like_mls_number(term):
+        # Indexed exact match; see query_helpers._build_search_q.
+        return Q(listing_id__iexact=term) | Q(listing_key__iexact=term)
     search_q = Q()
     for field in SEARCH_TEXT_FIELDS:
         search_q |= Q(**{f"{field}__icontains": search_term})

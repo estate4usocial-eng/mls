@@ -139,3 +139,17 @@ class SearchQuerysetTests(SimpleTestCase):
     def test_every_group_has_params(self):
         for key, group in FILTER_GROUPS.items():
             self.assertTrue(group.params, key)
+
+
+class MlsNumberSearchTests(SimpleTestCase):
+    def test_mls_numbers_use_exact_lookup(self):
+        from mls.services.query_helpers import looks_like_mls_number
+
+        for term in ("C12594932", "w1234567", "40712345", "H4201234"):
+            self.assertTrue(looks_like_mls_number(term), term)
+        for term in ("123 Main St", "M5V 2T6", "Toronto", "12", "1234"):
+            self.assertFalse(looks_like_mls_number(term), term)
+        where = sql("search=C12594932")
+        self.assertIn("listing_id", where)
+        self.assertNotIn("public_remarks", where)
+        self.assertIn("public_remarks", sql("search=Main%20Street"))
