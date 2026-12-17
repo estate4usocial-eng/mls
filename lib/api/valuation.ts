@@ -2,7 +2,8 @@
  * Home valuation — the seller funnel.
  *
  * Backed by mls-v2 hybrid CMA (`mls/services/valuation/`): AMPRE sold comps,
- * sold-market trends, hedonic adjustments, and an optional AI blend.
+ * sold-market price index, similarity-weighted feature adjustments, and the
+ * property's own sale history (lib/api/valuationModel.ts).
  */
 
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
@@ -11,6 +12,14 @@ import type {
   BackendValuationEstimate,
   BackendValuationSuggestion,
 } from "@/lib/types/backend";
+import {
+  mapCompAnalysis,
+  mapValuationModel,
+  type CompAnalysis,
+  type ValuationModel,
+} from "@/lib/api/valuationModel";
+
+export type { CompAnalysis, ValuationModel } from "@/lib/api/valuationModel";
 
 const MLS = "/api/mls";
 
@@ -132,6 +141,8 @@ export interface ValuationComp {
   /** Primary photo — mainly for active_listing suggestion cards. */
   imageUrl: string | null;
   details: AvmDetails;
+  /** How the valuation model adjusted and weighted this sale (sold comps only). */
+  analysis: CompAnalysis | null;
 }
 
 export interface ValuationTrendPoint {
@@ -188,6 +199,8 @@ export interface ValuationResult {
   message: string | null;
   /** Anonymous sold gate — hide sold comps / sold trend dollars. */
   soldLocked: boolean;
+  /** The comparable-sales model's working; null on older backends. */
+  valuation: ValuationModel | null;
 }
 
 /** Minimum characters before the backend will answer (enforced server-side). */
@@ -295,6 +308,7 @@ function mapComp(comp: Record<string, unknown>): ValuationComp {
     // Optional for sold table rows; used mainly by active suggestion cards.
     imageUrl: typeof comp.image_url === "string" ? comp.image_url.trim() || null : null,
     details,
+    analysis: mapCompAnalysis(comp.analysis),
   };
 }
 
@@ -412,6 +426,7 @@ export async function estimateValue(
       data.sold_locked === true ||
       data.sold_login_required === true ||
       data.access === "login_required",
+    valuation: mapValuationModel(data.valuation),
   };
 }
 

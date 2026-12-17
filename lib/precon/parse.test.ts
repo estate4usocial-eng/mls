@@ -179,7 +179,7 @@ describe("parsePreconMeta / parseDocuments", () => {
       { bathrooms: 2, garages: 1 },
     );
     expect(fields.occupancy).toBe("2028");
-    expect(fields.bedroomRange).toBe("1–3");
+    expect(fields.bedroomRange).toBe("3");
     expect(fields.bathroomRange).toBe("2");
     expect(fields.garageCount).toBe("1");
     expect(fields.areaUnit).toBe("sq. ft.");
@@ -213,8 +213,8 @@ describe("parsePreconMeta / parseDocuments", () => {
       }),
       { bedrooms: 3, bathrooms: 1.5, area: 1143, garages: 1 },
     );
-    expect(fields.bedroomRange).toBe("3–4");
-    expect(fields.bathroomRange).toBe("1.5–3.5");
+    expect(fields.bedroomRange).toBe("4");
+    expect(fields.bathroomRange).toBe("3.5");
     expect(fields.areaRange).toBe("1,143–2,068");
     expect(fields.garageCount).toBe("1–2");
   });

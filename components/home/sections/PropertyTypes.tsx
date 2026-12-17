@@ -16,6 +16,8 @@ import { listingQueryFromParams } from "@/lib/search/listingQueryFromParams";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import type { PropertyTypeFacet, UiPropertyType } from "@/lib/types/domain";
 import { textOf } from "@/lib/site/read";
+import { isLibraryIcon } from "@/lib/icons/library";
+import { SiteIcon } from "./SiteIcon";
 import { formatNumber } from "@/lib/utils/format";
 
 /** Canonical explore tiles — order matches GET property-types. */
@@ -127,13 +129,18 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
     counts.set(facet.uiType, (counts.get(facet.uiType) ?? 0) + facet.count);
   }
 
+  // Studio rows override a tile's label, link and icon. A built-in icon key
+  // names its tile; a library icon ("lucide:…") can't, so that row keeps the
+  // tile at its own position in the list.
   const custom = Array.isArray(content?.items) ? content.items : [];
-  const customByIcon = new Map<string, { label?: string; href?: string }>();
-  for (const item of custom) {
-    if (!item || typeof item !== "object") continue;
+  const customByIcon = new Map<string, { label?: string; href?: string; icon?: string }>();
+  custom.forEach((item, index) => {
+    if (!item || typeof item !== "object") return;
     const row = item as { icon?: string; label?: string; href?: string };
-    if (row.icon) customByIcon.set(row.icon, row);
-  }
+    const named = row.icon ? TILES.find((tile) => tileKeys(tile).includes(row.icon!)) : undefined;
+    const tile = named ?? (isLibraryIcon(row.icon) ? TILES[index] : undefined);
+    if (tile && !customByIcon.has(tile.icon)) customByIcon.set(tile.icon, row);
+  });
 
   // Prefer API order when every tile has a matching facet; otherwise keep TILES order.
   const byUiType = new Map(TILES.map((tile) => [tile.uiType, tile]));
@@ -146,16 +153,14 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
       : TILES;
 
   const tiles = ordered.map((tile) => {
-    const override =
-      tileKeys(tile)
-        .map((key) => customByIcon.get(key))
-        .find(Boolean) ?? undefined;
+    const override = customByIcon.get(tile.icon);
     // Studio's href wins for every tile (Luxury included); the code default
     // is only the fallback when the admin leaves it blank.
     return {
       ...tile,
       label: override?.label?.trim() || tile.label,
       href: override?.href?.trim() || tile.href,
+      glyph: override?.icon && isLibraryIcon(override.icon) ? override.icon : null,
     };
   });
 
@@ -177,7 +182,7 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
       className="border-y border-line"
     >
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {tiles.map(({ label, href, Icon, uiType }) => {
+        {tiles.map(({ label, href, Icon, glyph, uiType }) => {
           const count = hrefCounts
             ? hrefCounts[href]
             : listingsSearch(href) !== null
@@ -189,7 +194,7 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
                 href={href}
                 className="group flex h-full flex-col items-start gap-5 rounded-control border border-transparent bg-surface p-5 shadow-card transition-all hover:border-gold/20 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
               >
-                <Icon className="transition-transform group-hover:scale-110" />
+                <SiteIcon icon={glyph} Fallback={Icon} className="transition-transform group-hover:scale-110" />
                 <span className="flex w-full items-baseline justify-between gap-2">
                   <span className="text-small font-medium text-ink">{label}</span>
                   {count !== undefined && (

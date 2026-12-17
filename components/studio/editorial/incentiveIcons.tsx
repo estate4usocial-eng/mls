@@ -1,7 +1,10 @@
 import { HardHat, House, Leaf, PiggyBank, TrendingUp, Umbrella } from "lucide-react";
+import { LibraryIcon } from "@/components/ui/LibraryIcon";
+import { isLibraryIcon } from "@/lib/icons/library";
 
 /** Studio preview glyph for an incentive `icon` value (see INCENTIVE_ICONS). */
 export function IncentiveGlyph({ value, className }: { value: unknown; className?: string }) {
+  if (isLibraryIcon(value)) return <LibraryIcon icon={String(value)} size={16} strokeWidth={2} className={className} />;
   switch (String(value ?? "home")) {
     case "savings":
       return <PiggyBank className={className} aria-hidden />;

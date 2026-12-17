@@ -353,12 +353,22 @@ export const REVIEW_QUEUES = [
   { key: "needs_changes", label: "Needs changes" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
+  { key: "archived", label: "Archived" },
   { key: "all", label: "All" },
 ] as const;
 export type ReviewQueue = (typeof REVIEW_QUEUES)[number]["key"];
 
-/** `withdrawn` is only offered while the owner has asked to take the listing down. */
-export type ReviewDecision = "under_review" | "needs_changes" | "approved" | "rejected" | "withdrawn";
+/**
+ * `withdrawn` is only offered while the owner has asked to take the listing down.
+ * `archived` takes any listing off the site but keeps the record (restorable).
+ */
+export type ReviewDecision =
+  | "under_review"
+  | "needs_changes"
+  | "approved"
+  | "rejected"
+  | "withdrawn"
+  | "archived";
 
 export const DECISION_LABELS: Record<ReviewDecision, string> = {
   under_review: "Start review",
@@ -366,6 +376,7 @@ export const DECISION_LABELS: Record<ReviewDecision, string> = {
   approved: "Approve and publish",
   rejected: "Reject",
   withdrawn: "Deactivate listing",
+  archived: "Archive listing",
 };
 
 /** Decisions that must explain themselves to the submitter (backend enforces). */
@@ -402,7 +413,7 @@ export interface ReviewSubmissionSummary {
 
 /** The owner asked to withdraw and staff haven't deactivated or dismissed it yet. */
 export function hasPendingWithdrawal(item: Pick<ReviewSubmissionSummary, "withdrawalRequestedAt" | "status">) {
-  return Boolean(item.withdrawalRequestedAt) && item.status !== "withdrawn";
+  return Boolean(item.withdrawalRequestedAt) && item.status !== "withdrawn" && item.status !== "archived";
 }
 
 export interface ReviewMedia {

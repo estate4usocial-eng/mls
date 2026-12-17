@@ -5,7 +5,7 @@ import { AdvantageGlyph } from "./contentIcons";
 
 /** "Why Choose HomeAtlas" — HomeAtlasUI HomePage L998-1021. */
 export function WhyHomeAtlas({ content }: { content?: Record<string, unknown> }) {
-  const items = listOf<{ title: string; description?: string; desc?: string; icon: AdvantageIcon }>(
+  const items = listOf<{ title: string; description?: string; desc?: string; icon: AdvantageIcon | string }>(
     content,
     "items",
     advantages.map((item) => ({ title: item.title, description: item.desc, icon: item.icon })),

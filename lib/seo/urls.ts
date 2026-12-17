@@ -6,6 +6,7 @@
  * between two addresses for the same content.
  */
 
+import { parsePublicId } from "@/lib/precon/publicId";
 import type { InventoryKind, PropertySummary } from "@/lib/types/domain";
 
 /** Lowercase, ASCII a-z0-9 words joined by single hyphens. */
@@ -54,6 +55,9 @@ export function detailKind(key: string): {
   } catch {
     // Malformed escape: treat as-is.
   }
+  // Display ids (HA142 / HAA145) open the listing; the bare id 308s to the slug.
+  const code = parsePublicId(value);
+  if (code) return { kind: code.kind, segment: String(code.id) };
   const lower = value.toLowerCase();
   if (lower.startsWith(PRECON_KEY_PREFIX)) {
     return { kind: "precon", segment: value.slice(PRECON_KEY_PREFIX.length) };

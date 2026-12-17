@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { SafeImage } from "@/components/ui/SafeImage";
+import { ValuationMethod } from "@/components/valuation/ValuationMethod";
 import type { AvmDetails, ValuationComp, ValuationResult } from "@/lib/api/valuation";
 import { cn } from "@/lib/utils/cn";
 import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
@@ -72,7 +73,9 @@ function statusOf(c: Column): string | null {
  * Comparison rows in the order the team set (the same 36 fields as Compare
  * homes, minus Last Sold Price): Municipality through Pool, then the AVM fields
  * (garage, heating, air, site and floor areas, list price, sold price and date,
- * distance, province, postal code), then Property Taxes, Status and MLS®.
+ * distance), the valuation model's working for each sale (similarity, $/sq ft,
+ * today's-market price, adjustments, adjusted value), province, postal code,
+ * then Property Taxes, Status and MLS®.
  * Missing values render as a dash.
  */
 const ROWS: Row[] = [
@@ -223,6 +226,45 @@ const ROWS: Row[] = [
     value: (c) =>
       c.kind === "subject" ? EMPTY : dash(c.comp.distanceKm === null ? null : num(c.comp.distanceKm, 2)),
   },
+  // The valuation model's working for each sale (absent on older payloads).
+  {
+    label: "Similarity to Your Home",
+    value: (c) => (c.kind === "comp" && c.comp.analysis ? `${Math.round(c.comp.analysis.similarity * 100)}%` : EMPTY),
+  },
+  {
+    label: "Sold Price per sq ft",
+    value: (c) =>
+      c.kind === "comp" && c.comp.analysis?.pricePerSqft ? money(c.comp.analysis.pricePerSqft) : EMPTY,
+  },
+  {
+    label: "Price at Today's Market",
+    value: (c) =>
+      c.kind === "comp" && c.comp.analysis ? money(c.comp.analysis.marketAdjustedPrice) : EMPTY,
+  },
+  {
+    label: "Feature Adjustments",
+    value: (c) => {
+      const analysis = c.kind === "comp" ? c.comp.analysis : null;
+      if (!analysis) return EMPTY;
+      return (
+        <>
+          {signedPrice(analysis.netAdjustment)}
+          {analysis.adjustmentCapped && (
+            <span className="block text-caption text-ink-muted">Capped at 25%</span>
+          )}
+        </>
+      );
+    },
+  },
+  {
+    label: "Adjusted Value for Your Home",
+    value: (c) =>
+      c.kind === "comp" && c.comp.analysis ? (
+        <span className="font-semibold text-ink">{money(c.comp.analysis.adjustedValue)}</span>
+      ) : (
+        EMPTY
+      ),
+  },
   { label: "Province", value: (c) => dash(c.details.province) },
   { label: "Postal Code", value: (c) => dash(c.details.postalCode) },
 
@@ -332,20 +374,26 @@ export function AvmReport({
   const active = result.activeComps
     .filter((c) => c.source !== "sold" && c.source !== "sold_proxy")
     .slice(0, 5);
-  const hedonic = result.breakdown.filter((b) => b.source !== "ai" && b.delta !== 0).slice(0, 8);
-  const aiAdj = result.breakdown.filter((b) => b.source === "ai").slice(0, 8);
+  const adjustments = result.breakdown.filter((b) => b.source !== "ai" && b.delta !== 0).slice(0, 8);
 
   return (
     <div className="space-y-6">
-      {(hedonic.length > 0 || aiAdj.length > 0) && (
+      {result.valuation && (
+        <ReportSection
+          title="How this estimate was calculated"
+          description="Recent completed sales nearby, adjusted to today's market and to your home's features, then weighted by how similar each one is."
+        >
+          <ValuationMethod model={result.valuation} />
+        </ReportSection>
+      )}
+
+      {adjustments.length > 0 && (
         <ReportSection
           title="Value adjustments"
-          description={`How your home's features moved the estimate compared with nearby sales${
-            aiAdj.length > 0 ? ", plus AI-suggested adjustments" : ""
-          }.`}
+          description="Average adjustment applied to the comparable sales, weighted by similarity. Positive means the sales were brought up to match your home."
         >
           <ul className="grid gap-x-10 sm:grid-cols-2">
-            {[...hedonic, ...aiAdj].map((item) => (
+            {adjustments.map((item) => (
               <li
                 key={`${item.source}-${item.feature}`}
                 className="flex items-start justify-between gap-4 border-b border-line-soft py-3 text-small last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
@@ -353,9 +401,6 @@ export function AvmReport({
                 <div>
                   <p className="font-medium text-ink">{featureLabel(item.feature)}</p>
                   {item.note && <p className="text-caption text-ink-muted">{item.note}</p>}
-                  <p className="text-caption text-ink-muted">
-                    {item.source === "ai" ? "AI" : "Comparable model"}
-                  </p>
                 </div>
                 <p className={cn("shrink-0 font-semibold tabular-nums", item.delta >= 0 ? "text-positive" : "text-negative")}>
                   {signedPrice(item.delta)}
@@ -561,9 +606,18 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
   return <article className={className}>{body}</article>;
 }
 
+const CONFIDENCE_LABELS: Record<string, string> = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  insufficient: "Insufficient data",
+};
+
 export function confidenceLabel(result: ValuationResult): string {
+  const band = result.confidence?.toLowerCase() ?? "";
+  if (band === "insufficient") return CONFIDENCE_LABELS.insufficient;
   if (result.sparse) return "Low";
-  if (result.confidence) return result.confidence;
+  if (result.confidence) return CONFIDENCE_LABELS[band] ?? result.confidence;
   if (result.confidenceStars >= 4) return "High";
   if (result.confidenceStars >= 3) return "Medium";
   if (result.confidenceStars >= 1) return "Low";
@@ -571,6 +625,9 @@ export function confidenceLabel(result: ValuationResult): string {
 }
 
 export function confidenceHint(result: ValuationResult): string {
+  if (result.confidence?.toLowerCase() === "insufficient") {
+    return "Too few reliable nearby sales to value this home with confidence. Ask a Realtor for a full review.";
+  }
   if (result.sparse) {
     return "Fewer than five nearby solds matched, so treat the number as indicative only.";
   }
@@ -602,6 +659,8 @@ const FEATURE_LABELS: Record<string, string> = {
   parking_total: "Parking",
   garage_spaces: "Garage spaces",
   lot_area: "Lot size",
+  lot_size: "Lot size",
+  market_movement: "Market movement since sale",
   year_built: "Year built",
   property_age: "Property age",
   basement: "Basement",

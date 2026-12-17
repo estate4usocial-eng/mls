@@ -73,19 +73,12 @@ export function PropertyCard({
     closePrice,
     closeDate,
     inventoryKind,
-    developerName,
     title,
   } = property;
   const isMls = inventoryKind === "mls";
   const headline = title || address;
-  // Assignments: project is the headline — don't repeat it or show builder.
-  // Pre-con: developer under the title (address is its own line below).
-  const metaLine = [
-    inventoryKind === "assignment" ? null : developerName,
-    [neighbourhood, community].filter(Boolean).join(", ") || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // The builder is kept off every card (pre-con and assignments alike).
+  const metaLine = [neighbourhood, community].filter(Boolean).join(", ");
 
   const { locked: soldLocked, closePrice: revealedClose } = useSoldLock({
     soldLocked: property.soldLocked,
@@ -242,11 +235,11 @@ export function PropertyCard({
 
         <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-caption text-ink">
           <Spec
-            label={inventoryKind === "precon" ? "Max beds" : "Beds"}
+            label="Beds"
             value={property.bedsLabel ?? (beds === null ? EMPTY : formatNumber(beds))}
           />
           <Spec
-            label={inventoryKind === "precon" ? "Max baths" : "Baths"}
+            label="Baths"
             value={property.bathsLabel ?? (baths === null ? EMPTY : formatNumber(baths))}
           />
           {type && <Spec label="Type" value={type} />}
@@ -267,7 +260,7 @@ export function PropertyCard({
           />
         ) : (
           <p className="mt-2 text-caption text-ink-muted">
-            {inventoryKind === "precon" ? `ID ${mls}` : mls}
+            {`ID ${mls}`}
           </p>
         )}
       </div>

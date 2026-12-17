@@ -1,4 +1,5 @@
 import { Globe, Link2, Mail, MessageCircle, Phone, type LucideIcon } from "lucide-react";
+import { LibraryIcon } from "@/components/ui/LibraryIcon";
 import type { ResolvedSocialIcon } from "@/lib/content/socialIcons";
 import { cn } from "@/lib/utils/cn";
 
@@ -52,6 +53,9 @@ export function SocialIcon({
         <path d={icon.path} />
       </svg>
     );
+  }
+  if (icon.kind === "library") {
+    return <LibraryIcon icon={icon.icon} size={size} strokeWidth={2.2} className={className} />;
   }
   const Icon = GENERIC[icon.key] ?? Link2;
   return <Icon width={size} height={size} strokeWidth={2.2} aria-hidden="true" className={cn("shrink-0", className)} />;

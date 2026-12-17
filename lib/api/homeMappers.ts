@@ -8,6 +8,7 @@
  */
 
 import type { IncentiveIcon } from "@/lib/home/staticSections";
+import { isLibraryIcon } from "@/lib/icons/library";
 import type { ConnectionIcon } from "@/lib/home/contentSections";
 import {
   formatDate,
@@ -553,7 +554,8 @@ export interface Incentive {
   id: string;
   title: string;
   label: string;
-  icon: IncentiveIcon;
+  /** A built-in key, or a library icon ("lucide:…") picked in Studio. */
+  icon: IncentiveIcon | string;
   amountText: string;
   description: string;
   sourceUrl: string | null;
@@ -569,14 +571,15 @@ export function mapIncentives(payload: unknown): Incentive[] {
     const r = record(raw);
     const title = str(r.title);
     if (!title) return [];
-    const icon = str(r.icon) as IncentiveIcon | null;
+    const icon = str(r.icon);
     const orderRaw = Number(r.display_order);
     return [
       {
         id: String(r.id ?? title),
         title,
         label: str(r.label) ?? "",
-        icon: icon && INCENTIVE_ICONS.includes(icon) ? icon : "home",
+        icon:
+          icon && (INCENTIVE_ICONS.includes(icon as IncentiveIcon) || isLibraryIcon(icon)) ? icon : "home",
         amountText: str(r.amount_text) ?? "",
         description: str(r.description) ?? "",
         sourceUrl: safeUrl(r.source_url),

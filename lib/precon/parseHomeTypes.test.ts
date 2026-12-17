@@ -26,10 +26,10 @@ const TYPES = JSON.stringify([
 ]);
 
 describe("per-type home records on the public page", () => {
-  it("reads the client's form fields, with ranges", () => {
+  it("reads the client's form fields: max beds/baths, size ranges", () => {
     const [towns, singles] = parseHomeCollections(TYPES);
     expect(towns.bedrooms).toBe("3");
-    expect(towns.bathrooms).toBe("1.5–2.5");
+    expect(towns.bathrooms).toBe("2.5");
     expect(towns.area).toBe("1495–1995 sq ft");
     expect(towns.closing).toBe("2028");
     expect(towns.floorPlan).toBe("Urban Towns Floor Plans");

@@ -8,6 +8,7 @@ import {
   type PinColorMode,
 } from "@/lib/map/basemap";
 import { pinModeLegend } from "@/lib/map/pinStyles";
+import { SCHOOL_LEVEL_COLORS, SCHOOL_NO_CATCHMENT_COLOR } from "@/lib/map/schoolStyles";
 import { cn } from "@/lib/utils/cn";
 
 /** Small painted previews so the basemap choice is visual, not just a word. */
@@ -42,12 +43,16 @@ export function MapLayersPanel({
   shareUrl,
   onBasemap,
   onPinMode,
+  showSchools = false,
+  onShowSchools,
 }: {
   basemap: BasemapId;
   pinMode: PinColorMode;
   shareUrl?: string;
   onBasemap: (next: BasemapId) => void;
   onPinMode: (next: PinColorMode) => void;
+  showSchools?: boolean;
+  onShowSchools?: (next: boolean) => void;
 }) {
   const legend = pinModeLegend(pinMode);
   const [copied, setCopied] = useState(false);
@@ -143,6 +148,65 @@ export function MapLayersPanel({
           ))}
         </ul>
       </div>
+
+      {onShowSchools && (
+        <div className="mt-4">
+          <SectionLabel>Overlays</SectionLabel>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showSchools}
+            onClick={() => onShowSchools(!showSchools)}
+            className={cn(
+              "flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-caption font-semibold transition-colors",
+              showSchools ? "border-navy bg-navy-tint text-navy" : "border-line text-ink hover:border-ink-subtle",
+            )}
+          >
+            Schools &amp; catchments
+            <span
+              aria-hidden
+              className={cn(
+                "relative inline-block h-4 w-7 rounded-full transition-colors",
+                showSchools ? "bg-navy" : "bg-line",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all",
+                  showSchools ? "left-3.5" : "left-0.5",
+                )}
+              />
+            </span>
+          </button>
+          {showSchools && (
+            <>
+              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="School legend">
+                {[
+                  { label: "Elementary", color: SCHOOL_LEVEL_COLORS.elementary },
+                  { label: "Secondary", color: SCHOOL_LEVEL_COLORS.secondary },
+                  { label: "No official catchment", color: SCHOOL_NO_CATCHMENT_COLOR },
+                ].map((item) => (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-soft"
+                  >
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                      style={{ background: item.color }}
+                      aria-hidden
+                    />
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-ink-muted">
+                Shaded areas are official board catchments. Where a board publishes none, no
+                area is drawn. Zoom in to see schools.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {shareUrl && (
         <button

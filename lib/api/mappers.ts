@@ -19,7 +19,7 @@ import type {
   BackendWashroomInfo,
 } from "@/lib/types/backend";
 import { salesStageLabel, type PreconSalesStage } from "@/lib/api/preconstruction";
-import { preconPublicId } from "@/lib/precon/publicId";
+import { assignmentPublicId, preconPublicId } from "@/lib/precon/publicId";
 import {
   UI_PROPERTY_TYPES,
   type AuthUser,
@@ -580,7 +580,9 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
         : inventoryKind === "precon"
           ? raw.listing_id?.trim() ||
             (entityId != null ? preconPublicId(entityId) : `HA${listingKey}`)
-          : title || `Assignment #${entityId ?? listingKey}`,
+          : entityId != null
+            ? assignmentPublicId(entityId)
+            : title || listingKey,
     image: summaryImage(raw),
     photosCount: raw.photos_count ?? 0,
     latitude: toNumber(raw.latitude),

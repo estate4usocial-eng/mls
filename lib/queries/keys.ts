@@ -65,6 +65,10 @@ export const qk = {
   },
   schools: {
     search: (q: string) => ["schools", "search", normText(q)] as const,
+    /** Viewport rounded to 3 decimals so small pans share an entry. */
+    mapPins: (bbox: string) => ["schools", "map-pins", bbox] as const,
+    catchments: (bbox: string) => ["schools", "catchments", bbox] as const,
+    detail: (id: string) => ["schools", "detail", id] as const,
   },
   home: {
     /** Point rounded to 3 decimals (≈100 m) so nearby picks share an entry. */

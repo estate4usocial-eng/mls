@@ -339,3 +339,8 @@ export async function getStudioUserTimeline(
   });
   return mapTimelinePage(raw);
 }
+
+/** Erase a member's account now (no grace period). Team accounts are refused. */
+export async function deleteStudioUser(token: string, id: number): Promise<void> {
+  await apiFetch<void>(`/api/mls/studio/users/${id}/`, { method: "DELETE", token });
+}

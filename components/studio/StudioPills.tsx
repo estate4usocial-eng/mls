@@ -15,6 +15,7 @@ const SUBMISSION_STATUS: Record<string, { tone: string; dot: string }> = {
   approved: { tone: "text-positive", dot: "bg-positive" },
   rejected: { tone: "text-negative", dot: "bg-negative" },
   withdrawn: { tone: "text-ink-subtle", dot: "bg-ink-subtle" },
+  archived: { tone: "text-ink-subtle", dot: "bg-ink-subtle" },
 };
 
 const PILL = "inline-flex items-center gap-1.5 whitespace-nowrap text-caption font-medium";

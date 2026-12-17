@@ -408,6 +408,8 @@ export interface BackendValuationEstimate {
   methodology?: string;
   cma_point?: number;
   prior_sale_anchor?: number | null;
+  /** Home-evaluation model working (client_cma); comps carry `analysis`. */
+  valuation?: Record<string, unknown> | null;
 }
 
 export interface BackendValuationSuggestion {

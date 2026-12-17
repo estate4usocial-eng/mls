@@ -7,6 +7,7 @@ import { StudioBack } from "@/components/studio/chrome";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
 import { ActivityChart } from "@/components/studio/users/ActivityChart";
+import { DeleteUserButton } from "@/components/studio/users/DeleteUserButton";
 import { RecencyDot, UserAvatar } from "@/components/studio/users/UserAvatar";
 import { UserTimeline } from "@/components/studio/users/UserTimeline";
 import { formatDateTime, formatDay, recencyTone, timeAgo } from "@/components/studio/users/format";
@@ -122,6 +123,10 @@ export default async function StudioUserPage({
                 Call
               </StudioLinkButton>
             ) : null}
+            {/* Team accounts are removed from Team, not here (the API refuses them too). */}
+            {account.isStaff ? null : (
+              <DeleteUserButton id={account.id} name={account.name} submissions={stats.submissions} />
+            )}
           </div>
         </div>
       </section>

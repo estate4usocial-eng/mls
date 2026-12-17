@@ -34,9 +34,10 @@ const DECISION_VARIANT: Record<ReviewDecision, StudioButtonVariant> = {
   needs_changes: "secondary",
   rejected: "danger-outline",
   withdrawn: "danger",
+  archived: "secondary",
 };
 // Most useful first. `withdrawn` has its own card (WithdrawalRequest), not a button here.
-const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "rejected"];
+const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "rejected", "archived"];
 
 /** Decision buttons, the note to the submitter, and the pre-con project link. */
 export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmission }) {
@@ -66,6 +67,15 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
       if (!accepted) return;
     }
 
+    if (decision === "archived") {
+      const accepted = await feedback.confirm({
+        title: "Archive this listing?",
+        message: `“${submission.title || "This listing"}” will leave the public site and move to Archived. Nothing is deleted and you can restore it later. The owner is not emailed.`,
+        confirmLabel: "Archive",
+      });
+      if (!accepted) return;
+    }
+
     if (decision === "rejected") {
       const unpublishing = submission.status === "approved";
       const accepted = await feedback.confirm({
@@ -80,10 +90,12 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     }
 
     try {
-      const updated = await decide.mutateAsync({ status: decision, review_note: note.trim(), notify });
+      // Archiving is internal housekeeping: the owner is never emailed about it.
+      const emailOwner = decision === "archived" ? false : notify;
+      const updated = await decide.mutateAsync({ status: decision, review_note: note.trim(), notify: emailOwner });
       const message =
         `Marked ${updated.statusLabel.toLowerCase()}.` +
-        (notify ? (updated.emailed ? ` ${submission.contactEmail} was emailed.` : " The email could not be sent.") : "");
+        (emailOwner ? (updated.emailed ? ` ${submission.contactEmail} was emailed.` : " The email could not be sent.") : "");
       setResult(message);
       feedback.toast(message);
     } catch (error) {
@@ -146,7 +158,13 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
                   loading={decide.isPending && decide.variables?.status === decision}
                   disabled={decide.isPending}
                 >
-                  {submission.status === "approved" && decision === "rejected" ? "Unpublish (reject)" : DECISION_LABELS[decision]}
+                  {submission.status === "approved" && decision === "rejected"
+                    ? "Unpublish (reject)"
+                    : submission.status === "archived" && decision === "approved"
+                      ? "Restore and publish"
+                      : submission.status === "archived" && decision === "under_review"
+                        ? "Restore to review"
+                        : DECISION_LABELS[decision]}
                 </StudioButton>
               ))}
             </div>

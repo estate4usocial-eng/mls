@@ -6,6 +6,8 @@
  * network its link points at. Anything else gets a plain link icon.
  */
 
+import { isLibraryIcon } from "@/lib/icons/library";
+
 /** Brand marks, 24×24 viewBox, filled. */
 export const BRAND_ICON_PATHS: Record<string, string> = {
   facebook:
@@ -85,7 +87,8 @@ export function networkFromHref(href: string): string | null {
 export type ResolvedSocialIcon =
   | { kind: "image"; url: string }
   | { kind: "brand"; path: string }
-  | { kind: "generic"; key: string };
+  | { kind: "generic"; key: string }
+  | { kind: "library"; icon: string };
 
 /** What to draw for one footer social. */
 export function resolveSocialIcon(item: {
@@ -95,6 +98,7 @@ export function resolveSocialIcon(item: {
 }): ResolvedSocialIcon {
   const icon = item.icon?.trim() ?? "";
   if (isIconImageUrl(icon)) return { kind: "image", url: icon };
+  if (isLibraryIcon(icon)) return { kind: "library", icon };
   const key = icon || (item.network !== "custom" ? item.network : "") || networkFromHref(item.href) || "";
   if (BRAND_ICON_PATHS[key]) return { kind: "brand", path: BRAND_ICON_PATHS[key] };
   if (GENERIC_ICON_LABELS[key]) return { kind: "generic", key };

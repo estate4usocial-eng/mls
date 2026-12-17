@@ -8,6 +8,7 @@ import {
   IconSell,
 } from "@/components/home/icons";
 import { listOf } from "@/lib/site/read";
+import { SiteIcon } from "./SiteIcon";
 
 /**
  * Quick-action cards under the hero (HomeAtlasUI HomePage L204-232).
@@ -18,6 +19,7 @@ import { listOf } from "@/lib/site/read";
 const ACTIONS: Array<{
   label: string;
   href: string;
+  icon?: string;
   Icon: ComponentType<{ className?: string }>;
 }> = [
   { label: "Buy", href: "/listings?transaction_type=sale", Icon: IconBuy },
@@ -39,6 +41,7 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
     ? custom.map((item) => ({
         label: item.label || "Explore",
         href: item.href || "/listings?transaction_type=sale",
+        icon: item.icon,
         Icon: ICONS[item.icon || "buy"] ?? IconBuy,
       }))
     : ACTIONS;
@@ -51,13 +54,13 @@ export function QuickActions({ content }: { content?: Record<string, unknown> })
             actions.length > 4 ? "lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"
           }`}
         >
-          {actions.map(({ label, href, Icon }) => (
+          {actions.map(({ label, href, icon, Icon }) => (
             <li key={label} className="min-w-0">
               <Link
                 href={href}
                 className="group flex h-full flex-col items-start justify-between gap-5 rounded-control border border-line bg-surface p-6 shadow-card transition-all hover:border-gold/30 hover:shadow-card-hover focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
               >
-                <Icon className="shrink-0 transition-transform group-hover:scale-110" />
+                <SiteIcon icon={icon} Fallback={Icon} className="shrink-0 transition-transform group-hover:scale-110" />
                 <span className="flex w-full items-center justify-between gap-2">
                   <span className="min-w-0 text-h3 font-semibold text-ink">{label}</span>
                   <IconArrowRight className="text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-navy" />

@@ -18,6 +18,8 @@ export type MapUiPrefs = {
   listWidthPct: number;
   basemap: BasemapId;
   pinMode: PinColorMode;
+  /** School pins and official catchment polygons. */
+  showSchools: boolean;
 };
 
 const DEFAULTS: MapUiPrefs = {
@@ -26,6 +28,7 @@ const DEFAULTS: MapUiPrefs = {
   listWidthPct: 0.4,
   basemap: "streets",
   pinMode: "status",
+  showSchools: false,
 };
 
 function readJson<T>(key: string): T | null {
@@ -66,6 +69,7 @@ export function readMapUiPrefs(): MapUiPrefs {
     listWidthPct: clampWidth(stored.listWidthPct ?? DEFAULTS.listWidthPct),
     basemap: asBasemap(stored.basemap),
     pinMode: asPinMode(stored.pinMode),
+    showSchools: stored.showSchools === true,
   };
 }
 

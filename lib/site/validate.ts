@@ -30,6 +30,7 @@ import {
 } from "@/lib/site/types";
 import { parsePostalList } from "@/lib/utils/postal";
 import { isSocialIconKey } from "@/lib/content/socialIcons";
+import { isLibraryIcon } from "@/lib/icons/library";
 import { FOOTER_COLUMN_MAX_LINKS } from "@/lib/site/fillDefaults";
 
 export type FieldErrors = Record<string, string>;
@@ -243,7 +244,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     const items = count(errors, `${path}.items`, content.items, 2, 6);
     items.forEach((item, index) => {
       const row = isRecord(item) ? item : {};
-      if (!TYPES.has(String(row.icon))) errors[`${path}.items.${index}.icon`] = "Choose one of the available icons.";
+      if (!TYPES.has(String(row.icon)) && !isLibraryIcon(row.icon)) errors[`${path}.items.${index}.icon`] = "Choose one of the available icons.";
       text(errors, `${path}.items.${index}.label`, row.label, 24);
       link(errors, `${path}.items.${index}.href`, row.href);
     });
@@ -346,7 +347,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     const items = count(errors, `${path}.items`, content.items, 2, 6);
     items.forEach((item, index) => {
       const row = isRecord(item) ? item : {};
-      if (!ADVANTAGE.has(String(row.icon))) errors[`${path}.items.${index}.icon`] = "Choose one of the available icons.";
+      if (!ADVANTAGE.has(String(row.icon)) && !isLibraryIcon(row.icon)) errors[`${path}.items.${index}.icon`] = "Choose one of the available icons.";
       text(errors, `${path}.items.${index}.title`, row.title, 40);
       text(errors, `${path}.items.${index}.description`, row.description, 140);
     });
@@ -403,7 +404,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
 
 function card(errors: FieldErrors, path: string, item: unknown, icons: Set<string>): void {
   const row = isRecord(item) ? item : {};
-  if (!icons.has(String(row.icon))) errors[`${path}.icon`] = "Choose one of the available icons.";
+  if (!icons.has(String(row.icon)) && !isLibraryIcon(row.icon)) errors[`${path}.icon`] = "Choose one of the available icons.";
   text(errors, `${path}.label`, row.label, 24);
   text(errors, `${path}.description`, row.description, 48);
   link(errors, `${path}.href`, row.href);
@@ -456,7 +457,7 @@ export function validateChrome(document: unknown): FieldErrors {
       else if (label.length > 30) errors[`footer.socials.${index}.label`] = "Keep the name to 30 characters or fewer.";
       if (!href) errors[`footer.socials.${index}.href`] = "Enter the profile link.";
       const icon = typeof row.icon === "string" ? row.icon.trim() : "";
-      if (icon && !isSocialIconKey(icon) && !icon.startsWith("https://")) {
+      if (icon && !isSocialIconKey(icon) && !isLibraryIcon(icon) && !icon.startsWith("https://")) {
         errors[`footer.socials.${index}.icon`] = "Pick an icon from the list or upload one.";
       } else if (icon.length > 300) {
         errors[`footer.socials.${index}.icon`] = "This icon link is too long.";

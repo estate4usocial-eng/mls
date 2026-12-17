@@ -17,6 +17,8 @@ export function MapControls({
   basemap = "streets",
   pinMode = "status",
   shareUrl,
+  showSchools,
+  onShowSchools,
   bottomInset = 0,
   onZoomIn,
   onZoomOut,
@@ -33,6 +35,9 @@ export function MapControls({
   basemap?: BasemapId;
   pinMode?: PinColorMode;
   shareUrl?: string;
+  /** School pins + catchment overlay; the toggle shows only when a handler is passed. */
+  showSchools?: boolean;
+  onShowSchools?: (next: boolean) => void;
   /** Pixels covered by the mobile results sheet — style panel must stay above it. */
   bottomInset?: number;
   onZoomIn: () => void;
@@ -213,6 +218,8 @@ export function MapControls({
                 shareUrl={shareUrl}
                 onBasemap={onBasemap!}
                 onPinMode={onPinMode!}
+                showSchools={showSchools}
+                onShowSchools={onShowSchools}
               />
             </div>
           )}

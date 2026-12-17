@@ -19,6 +19,8 @@ import { DocumentEditor } from "@/components/studio/site/DocumentEditor";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
 import { SocialIcon } from "@/components/layout/SocialIcon";
 import { isIconImageUrl, resolveSocialIcon, SOCIAL_ICON_OPTIONS } from "@/lib/content/socialIcons";
+import { isLibraryIcon } from "@/lib/icons/library";
+import { IconPicker } from "@/components/studio/ui/IconPicker";
 import { TreeForm } from "@/components/studio/site/TreeForm";
 import { COMPANY_CONTACT, COMPANY_SOCIALS, isGenericSocialHome } from "@/lib/content/company";
 import { MAX_CUSTOM_SOCIALS, type ChromeDocument, type SeoDocument } from "@/lib/site/types";
@@ -1041,6 +1043,18 @@ function SocialIconPicker({
             <SocialIcon icon={resolveSocialIcon({ network: "custom", href: "", icon: option.key })} size={14} />
           </button>
         ))}
+        {isLibraryIcon(value) ? (
+          <button
+            type="button"
+            role="radio"
+            aria-checked
+            aria-label="Library icon"
+            title="Library icon"
+            className={tile(true)}
+          >
+            <SocialIcon icon={resolveSocialIcon({ network: "custom", href: "", icon: value })} size={14} />
+          </button>
+        ) : null}
         {uploaded ? (
           <button
             type="button"
@@ -1074,6 +1088,15 @@ function SocialIconPicker({
             event.target.value = "";
             if (file) void upload(file);
           }}
+        />
+      </div>
+      <div className="mt-3 max-w-sm">
+        <IconPicker
+          label="Or pick from the icon library"
+          value={isLibraryIcon(value) ? value : ""}
+          onChange={onChange}
+          allowEmpty
+          emptyLabel="Auto (from the link)"
         />
       </div>
       <p className={cn("mt-2 text-caption", error || uploadError ? "text-studio-danger" : "text-studio-muted")}>

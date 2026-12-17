@@ -8,6 +8,7 @@ export const SUBMISSION_TONE: Record<string, StudioTone> = {
   approved: "success",
   rejected: "danger",
   withdrawn: "neutral",
+  archived: "neutral",
 };
 
 export function SubmissionStatusBadge({

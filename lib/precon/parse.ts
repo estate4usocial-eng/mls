@@ -265,6 +265,11 @@ function span(low: unknown, high: unknown, unit = ""): string | null {
   return `${a ?? b}${unit}`;
 }
 
+/** Beds/baths: always the top of the range, never "1–3" or a "Max" label. */
+function maxOnly(low: unknown, high: unknown, fallback?: unknown): string | null {
+  return text(high) ?? text(low) ?? text(fallback);
+}
+
 function listOf(value: unknown): string[] {
   return Array.isArray(value)
     ? unique(value.map((item) => text(item)).filter((item): item is string => item !== null))
@@ -280,8 +285,8 @@ export function parseHomeCollections(value: string | null | undefined): HomeColl
       return {
         name,
         homeType: text(row.home_type),
-        bedrooms: span(row.bedrooms_min, row.bedrooms_max) ?? text(row.bedrooms),
-        bathrooms: span(row.bathrooms_min, row.bathrooms_max) ?? text(row.bathrooms),
+        bedrooms: maxOnly(row.bedrooms_min, row.bedrooms_max, row.bedrooms),
+        bathrooms: maxOnly(row.bathrooms_min, row.bathrooms_max, row.bathrooms),
         area: span(row.area_min, row.area_max, " sq ft") ?? text(row.area),
         startingPrice: text(row.starting_price),
         priceNotes: text(row.price_notes),
@@ -459,8 +464,9 @@ export function parsePreconMeta(
     postalCode: text(meta.postal_code),
     lastUpdated: lastUpdated && /^\d{4}-\d{2}-\d{2}$/.test(lastUpdated) ? lastUpdated : null,
     priceDisplay: text(meta.price_display),
-    bedroomRange: formatRange(rangeLow(meta.bedrooms_min, columns.bedrooms), meta.bedrooms_max),
-    bathroomRange: formatRange(rangeLow(meta.bathrooms_min, columns.bathrooms), meta.bathrooms_max),
+    // Beds/baths show the maximum only (client rule), not the low–high range.
+    bedroomRange: formatRange(null, meta.bedrooms_max, rangeLow(meta.bedrooms_min, columns.bedrooms)),
+    bathroomRange: formatRange(null, meta.bathrooms_max, rangeLow(meta.bathrooms_min, columns.bathrooms)),
     areaRange: formatRange(rangeLow(meta.area_min, columns.area), meta.area_max),
     areaUnit: text(meta.area_unit) ?? "sq ft",
     garageCount: formatRange(

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { LibraryIcon } from "@/components/ui/LibraryIcon";
+import { isLibraryIcon } from "@/lib/icons/library";
 import { cn } from "@/lib/utils/cn";
 import type { AdvantageIcon, ConnectionIcon } from "@/lib/home/contentSections";
 
@@ -81,8 +83,12 @@ const CONNECTION_PATHS: Record<ConnectionIcon, ReactNode> = {
   ),
 };
 
-export function AdvantageGlyph({ icon, className }: { icon: AdvantageIcon; className?: string }) {
-  return <Svg className={className}>{ADVANTAGE_PATHS[icon]}</Svg>;
+/** A built-in advantage glyph, or a library icon Studio picked ("lucide:…"). */
+export function AdvantageGlyph({ icon, className }: { icon: AdvantageIcon | string; className?: string }) {
+  if (isLibraryIcon(icon)) {
+    return <LibraryIcon icon={icon} size={28} strokeWidth={1.75} className={className} />;
+  }
+  return <Svg className={className}>{ADVANTAGE_PATHS[icon as AdvantageIcon] ?? ADVANTAGE_PATHS.mls}</Svg>;
 }
 
 export function ConnectionGlyph({ icon, className }: { icon: ConnectionIcon; className?: string }) {

@@ -10,6 +10,7 @@ import { AssignmentDocuments } from "@/components/assignments/AssignmentDocument
 import { AmenityCards, CheckSection, IncentiveHighlight } from "@/components/precon/PreconDetailSections";
 import { PreconFacts, type PreconFactGroup } from "@/components/precon/PreconFacts";
 import { ShareButton } from "@/components/property/ListingShareActions";
+import { assignmentPublicId } from "@/lib/precon/publicId";
 import { CommunityPanel } from "@/components/property/CommunityPanel";
 import { PropertyTabs, type PropertyTab } from "@/components/property/PropertyTabs";
 import { SchoolsPanel } from "@/components/property/SchoolsPanel";
@@ -424,6 +425,7 @@ function AssignmentDetailsTable({
     {
       title: "Home & pricing",
       facts: [
+        { label: "Listing ID", value: assignmentPublicId(listing.id) },
         { label: "Home type", value: listing.propertyType || null },
         { label: "Bedrooms", value: listing.beds !== null ? formatNumber(listing.beds) : null },
         { label: "Bathrooms", value: listing.baths !== null ? formatNumber(listing.baths) : null },

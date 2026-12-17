@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { NumberBadge } from "@/components/studio/ui";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
+import { builtInIconsFor } from "@/components/studio/site/iconBuiltIns";
+import { IconPicker } from "@/components/studio/ui/IconPicker";
 import { Switch } from "@/components/ui/Switch";
 import type { FieldErrors } from "@/lib/site/validate";
 import { cn } from "@/lib/utils/cn";
@@ -109,12 +111,6 @@ const MAX: Record<string, number> = {
   whatsappMessage: 180,
   newsletterTitle: 70,
   newsletterDescription: 160,
-};
-
-const ICONS: Record<string, string[]> = {
-  quick: ["buy", "rent", "precon", "sell"],
-  type: ["detached", "semiDetached", "semi", "condo", "townhome", "luxury", "openHouse", "rental"],
-  advantage: ["mls", "precon", "local", "guidance"],
 };
 
 function labelFor(key: string): string {
@@ -301,20 +297,14 @@ function FieldEditor({
   }
   if (typeof value === "string") {
     if (name === "icon") {
-      const options = Object.values(ICONS).find((set) => set.includes(value)) ?? ICONS.quick;
       return (
-        <label className="block text-small font-medium text-studio-ink">
-          Icon
-          <StudioSelect
-            className="mt-1.5"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-          >
-            {options.map((option) => (
-              <option key={option} value={option}>{option}</option>
-            ))}
-          </StudioSelect>
-        </label>
+        <IconPicker
+          value={value}
+          onChange={onChange}
+          builtIns={builtInIconsFor(path)}
+          error={errors[path]}
+          hint="Pick one of this section's icons or any icon from the library."
+        />
       );
     }
     if (name === "network") {

@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { IncentiveGlyph } from "@/components/studio/editorial/incentiveIcons";
+import { IconPicker } from "@/components/studio/ui/IconPicker";
 import {
   FIELD_HINTS,
   FIELD_LABELS,
@@ -112,42 +113,17 @@ export function EditorialFields({
       const current = values[field] == null ? "home" : String(values[field]);
       return (
         <div key={field} className="col-span-full">
-          <p id={`${id}-label`} className="mb-1.5 text-caption font-semibold text-studio-ink">
-            {label}
-          </p>
-          <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid grid-cols-3 gap-2 min-[520px]:grid-cols-6">
-            {INCENTIVE_ICONS.map((icon) => {
-              const active = current === icon.value;
-              return (
-                <button
-                  key={icon.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={disabled}
-                  onClick={() => onChange(field, icon.value)}
-                  className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-[10px] border px-2 py-2.5 text-caption font-semibold transition-colors disabled:opacity-60",
-                    active
-                      ? "border-studio-ink bg-studio-accent-soft text-studio-ink"
-                      : "border-studio-line bg-white text-studio-ink-soft hover:bg-studio-hover",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid h-8 w-8 place-items-center rounded-lg",
-                      active ? "bg-studio-ink text-white" : "bg-studio-chip text-studio-ink-soft",
-                    )}
-                    aria-hidden
-                  >
-                    <IncentiveGlyph value={icon.value} className="h-4 w-4" />
-                  </span>
-                  {icon.label}
-                </button>
-              );
-            })}
-          </div>
-          {hint ? <p className="mt-1 text-caption text-studio-muted">{hint}</p> : null}
+          <IconPicker
+            label={label}
+            value={current}
+            onChange={(next) => onChange(field, next)}
+            builtIns={INCENTIVE_ICONS.map((icon) => ({
+              value: icon.value,
+              label: icon.label,
+              preview: <IncentiveGlyph value={icon.value} className="h-4 w-4" />,
+            }))}
+            hint={hint ?? undefined}
+          />
         </div>
       );
     }

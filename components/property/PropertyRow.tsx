@@ -68,18 +68,13 @@ export function PropertyRow({
     closePrice,
     closeDate,
     inventoryKind,
-    developerName,
     title,
   } = property;
 
   const isMls = inventoryKind === "mls";
   const headline = title || address;
-  const location = [
-    inventoryKind === "assignment" ? null : developerName,
-    [neighbourhood, community].filter(Boolean).join(", ") || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // The builder is kept off every card (pre-con and assignments alike).
+  const location = [neighbourhood, community].filter(Boolean).join(", ");
 
   const { locked: soldLocked, closePrice: revealedClose } = useSoldLock({
     soldLocked: property.soldLocked,
@@ -212,11 +207,11 @@ export function PropertyRow({
 
         <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink">
           <Spec
-            label={inventoryKind === "precon" ? "Max beds" : "Beds"}
+            label="Beds"
             value={property.bedsLabel ?? (beds === null ? EMPTY : formatNumber(beds))}
           />
           <Spec
-            label={inventoryKind === "precon" ? "Max baths" : "Baths"}
+            label="Baths"
             value={property.bathsLabel ?? (baths === null ? EMPTY : formatNumber(baths))}
           />
           {type && <Spec label="Type" value={type} />}
@@ -228,7 +223,7 @@ export function PropertyRow({
             }
           />
           <span className="text-ink-muted">
-            {isMls ? `MLS® ${mls}` : inventoryKind === "precon" ? `ID ${mls}` : mls}
+            {isMls ? `MLS® ${mls}` : `ID ${mls}`}
           </span>
         </dl>
         {isMls ? (

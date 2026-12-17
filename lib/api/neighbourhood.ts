@@ -6,8 +6,9 @@
  *   nearby-amenities/ → groceries / cafes / parks / transit, grouped
  *   census/fsa/<fsa>/ → StatCan census profile for the forward sortation area
  *
- * These power the reference's "Catchment Schools" and "Neighbourhood Insights"
- * sections. Note the school records carry NO rating — the reference showed
+ * Nearest schools are distance only: never present them as catchment or
+ * assigned schools (those come from `schoolBoundaries.getZonedSchools`).
+ * Note the school records carry NO rating — the reference showed
  * "8.6 / 10" scores that OSM does not provide (see API_GAPS G13).
  */
 

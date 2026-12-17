@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
+import { LibraryIcon } from "@/components/ui/LibraryIcon";
+import { isLibraryIcon } from "@/lib/icons/library";
 import type { DealIcon, IncentiveIcon } from "@/lib/home/staticSections";
 
 /**
@@ -104,8 +106,12 @@ export function DealGlyph({ icon, className }: { icon: DealIcon; className?: str
   return <Svg className={className}>{DEAL_PATHS[icon]}</Svg>;
 }
 
-export function IncentiveGlyph({ icon, className }: { icon: IncentiveIcon; className?: string }) {
-  return <Svg className={className}>{INCENTIVE_PATHS[icon]}</Svg>;
+/** A built-in incentive glyph, or a library icon Studio picked ("lucide:…"). */
+export function IncentiveGlyph({ icon, className }: { icon: IncentiveIcon | string; className?: string }) {
+  if (isLibraryIcon(icon)) {
+    return <LibraryIcon icon={icon} size={28} strokeWidth={1.75} className={className} />;
+  }
+  return <Svg className={className}>{INCENTIVE_PATHS[icon as IncentiveIcon] ?? INCENTIVE_PATHS.home}</Svg>;
 }
 
 export function StarGlyph({ className }: { className?: string }) {

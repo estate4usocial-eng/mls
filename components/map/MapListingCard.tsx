@@ -42,13 +42,8 @@ function specs(property: PropertySummary): string {
 }
 
 function location(property: PropertySummary): string {
-  const kindMeta =
-    property.inventoryKind === "assignment" ? null : property.developerName;
-  return (
-    [kindMeta, [property.neighbourhood, property.community].filter(Boolean).join(", ") || null]
-      .filter(Boolean)
-      .join(" · ") || EMPTY
-  );
+  // The builder is kept off every card (pre-con and assignments alike).
+  return [property.neighbourhood, property.community].filter(Boolean).join(", ") || EMPTY;
 }
 
 function cardTitle(property: PropertySummary): string {

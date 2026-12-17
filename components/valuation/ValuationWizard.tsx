@@ -933,8 +933,9 @@ function ResultCard({
             <AvmReport result={result} subjectListingKey={subject?.listingKey ?? null} />
 
             <p className="text-caption leading-relaxed text-ink-muted">
-              This automated estimate blends recent sold comparables and local sold-market trends
-              {result.ai.used ? ", plus AI adjustments" : ""}. It is not a formal appraisal or an offer
+              This automated estimate is based on recent completed sales nearby, adjusted to today&rsquo;s
+              market and to your home&rsquo;s features, and on your home&rsquo;s own sale history where
+              reliable. It is not a formal appraisal or an offer
               to purchase. Data is provided for consumers&rsquo; personal, non-commercial use.
             </p>
           </div>
@@ -992,9 +993,6 @@ function ValueSummary({
   }
 
   const notes = [
-    result.ai.used && result.ai.suggested != null
-      ? `AI review suggested ${formatPrice(result.ai.suggested)}${result.ai.rationale ? `: ${result.ai.rationale}` : "."}`
-      : null,
     result.beta ? "This estimate comes from a model still in beta." : null,
   ].filter(Boolean) as string[];
 

@@ -20,6 +20,7 @@ import { DrawHint, MapControls } from "@/components/map/MapControls";
 import { citiesForSearch, splitCities } from "@/lib/constants/areas";
 import { loadBoundary } from "@/lib/map/boundaries";
 import { MapPreviewCard } from "@/components/map/MapListingCard";
+import { SchoolLayer } from "@/components/map/SchoolLayer";
 import {
   MapResultsPanel,
   type SheetSnap,
@@ -270,6 +271,7 @@ export function MapSearch() {
     listWidthPct: 0.4,
     basemap: "streets",
     pinMode: "status",
+    showSchools: false,
   });
   // Peek by default so map chrome stays clear; drag up for the list.
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>("peek");
@@ -512,6 +514,22 @@ export function MapSearch() {
       });
     },
     [flyToPlace, pushQuery, query],
+  );
+
+  /** A clicked official catchment becomes the search area (like a school pick with a boundary). */
+  const searchCatchment = useCallback(
+    (ring: LatLngPoint[], label: string) => {
+      if (ring.length < 3) return;
+      forceSearchOnceRef.current = true;
+      pushQuery({
+        ...query,
+        polygon: ring,
+        schoolLabel: label,
+        schoolKm: undefined,
+        schoolBoundary: true,
+      });
+    },
+    [pushQuery, query],
   );
 
   const widenSchool = useCallback(() => {
@@ -798,6 +816,13 @@ export function MapSearch() {
             <AreaBoundary cities={outlineCities} frame={frameOutline} />
           )}
           {polygon && <DrawnArea points={polygon} />}
+          {prefs.showSchools && (
+            <SchoolLayer
+              interactive={!drawing.mode}
+              bottomInset={!isDesktop ? sheetHeightPx : 0}
+              onSearchCatchment={searchCatchment}
+            />
+          )}
 
           {clustered
             ? clusters.map((cell, index) => (
@@ -1007,6 +1032,8 @@ export function MapSearch() {
             onClear={clearShape}
             onBasemap={(next: BasemapId) => patchPrefs({ basemap: next })}
             onPinMode={(next: PinColorMode) => patchPrefs({ pinMode: next })}
+            showSchools={prefs.showSchools}
+            onShowSchools={(next) => patchPrefs({ showSchools: next })}
             onLayersOpenChange={(open) => {
               setLayersOpen(open);
               if (open && !isDesktop) setSheetSnap("peek");
