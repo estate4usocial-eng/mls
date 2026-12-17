@@ -228,15 +228,9 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
         }}
       />
 
-      {/* A comparison usually ends in a decision: let the visitor book a
-          viewing for the home they chose, right here. */}
+      {/* A comparison usually ends in a decision: offer a viewing of the home
+          they chose, in a dialog, rather than a dead end. */}
       <ScheduleViewing homes={properties} />
-
-      <div className="flex flex-wrap justify-center gap-3 pt-2">
-        <LinkButton variant="secondary" size="md" href="/listings?transaction_type=sale">
-          ← Back to listings
-        </LinkButton>
-      </div>
     </Shell>
   );
 }
@@ -244,67 +238,74 @@ export function CompareView({ ids: idsFromUrl }: { ids: string[] }) {
 type ViewingHome = { id: string; mls?: string; address: string; price?: number | null };
 
 /**
- * The listing page's "Schedule viewing" form for the compared homes. The
- * visitor picks which home to tour; the form is keyed on that home, so
- * switching gives a fresh form that names it.
+ * Closing CTAs: back to listings, and "Schedule viewing", which opens the
+ * listing page's viewing form in a dialog. With several homes compared the
+ * visitor first picks which one; the form is keyed on that home, so switching
+ * gives a fresh form that names it.
  */
 function ScheduleViewing({ homes }: { homes: readonly ViewingHome[] }) {
+  const [open, setOpen] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const home = homes.find((item) => item.id === pickedId) ?? homes[0];
   if (!home) return null;
   return (
-    <section
-      aria-labelledby="compare-viewing-title"
-      className="mx-auto w-full max-w-2xl space-y-4 rounded-surface border border-line bg-surface p-5 shadow-card"
-    >
-      <div>
-        <h2 id="compare-viewing-title" className="text-h3 text-ink">
-          Schedule viewing
-        </h2>
-        <p className="mt-1 text-caption text-ink-muted">
-          {homes.length > 1
-            ? "Pick the home you'd like to see. Tour with a HomeAtlas agent, no obligation."
-            : "Tour with a HomeAtlas agent. No obligation."}
-        </p>
+    <>
+      <div className="flex flex-wrap justify-center gap-3 pt-2">
+        <LinkButton variant="secondary" size="md" href="/listings?transaction_type=sale">
+          ← Back to listings
+        </LinkButton>
+        <Button variant="accent" size="md" onClick={() => setOpen(true)}>
+          Schedule viewing →
+        </Button>
       </div>
 
-      {homes.length > 1 && (
-        <fieldset>
-          <legend className="sr-only">Home to view</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {homes.map((item) => {
-              const checked = item.id === home.id;
-              return (
-                <label
-                  key={item.id}
-                  className={cn(
-                    "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-small",
-                    checked ? "border-navy bg-navy/5" : "border-line hover:bg-surface-alt",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="compare-viewing-home"
-                    value={item.id}
-                    checked={checked}
-                    onChange={() => setPickedId(item.id)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-navy"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">{item.address}</span>
-                    {item.price ? (
-                      <span className="block text-caption text-ink-muted">{formatPrice(item.price)}</span>
-                    ) : null}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
-      <InquiryForm key={home.id} listingKey={home.id} mls={home.mls} address={home.address} framed={false} />
-    </section>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Schedule viewing"
+        description={
+          homes.length > 1
+            ? "Pick the home you'd like to see. Tour with a HomeAtlas agent, no obligation."
+            : "Tour with a HomeAtlas agent. No obligation."
+        }
+      >
+        <div className="space-y-4">
+          {homes.length > 1 && (
+            <fieldset>
+              <legend className="mb-2 text-small font-medium text-ink">Home to view</legend>
+              <div className="space-y-2">
+                {homes.map((item) => {
+                  const checked = item.id === home.id;
+                  return (
+                    <label
+                      key={item.id}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-small",
+                        checked ? "border-navy bg-navy/5" : "border-line hover:bg-surface-alt",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="compare-viewing-home"
+                        value={item.id}
+                        checked={checked}
+                        onChange={() => setPickedId(item.id)}
+                        className="h-4 w-4 shrink-0 accent-navy"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium text-ink">{item.address}</span>
+                      {item.price ? (
+                        <span className="shrink-0 tabular-nums text-caption text-ink-muted">{formatPrice(item.price)}</span>
+                      ) : null}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+          <InquiryForm key={home.id} listingKey={home.id} mls={home.mls} address={home.address} framed={false} />
+        </div>
+      </Modal>
+    </>
   );
 }
 
