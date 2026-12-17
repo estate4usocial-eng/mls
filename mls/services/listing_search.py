@@ -32,6 +32,7 @@ from django.utils.dateparse import parse_date
 from mls.models import Property
 from mls.services.listing_classify import FLOOR_BUCKETS, HOME_TYPES, NON_HOME_TYPES, STOREY_LABELS
 from mls.services.query_helpers import (
+    with_bed_split,
     basements_q,
     HOME_TYPE_Q,
     _apply_common_filters,
@@ -77,6 +78,7 @@ FILTER_GROUPS: dict[str, FilterGroup] = {
     for g in (
         FilterGroup("price", ("price_min", "price_max")),
         FilterGroup("beds", ("bedrooms", "beds_min")),
+        FilterGroup("beds_plus", ("beds_plus",)),
         FilterGroup("baths", ("bathrooms", "baths_min")),
         FilterGroup("sqft", ("sqft_min", "sqft_max", "building_area_min", "building_area_max")),
         FilterGroup("home_type", ("home_type",)),
@@ -110,7 +112,7 @@ FILTER_GROUPS: dict[str, FilterGroup] = {
 
 # Groups this module applies itself; the rest go through _apply_common_filters.
 _OWN_GROUPS = (
-    "price", "beds", "baths", "sqft", "home_type", "storeys", "basement", "garages",
+    "price", "beds", "beds_plus", "baths", "sqft", "home_type", "storeys", "basement", "garages",
     "unit_floor", "parking", "locker", "maintenance_fee", "year_built", "listed_since",
     "open_house", "units", "lot_acres",
 )
@@ -121,6 +123,7 @@ UNIT_FLOOR_OPTIONS = tuple(key for key, _, _ in FLOOR_BUCKETS) + ("ph",)
 BASEMENT_OPTIONS = ("finished", "unfinished", "apartment", "walkout", "none")
 GARAGE_OPTIONS = (1, 2, 3)
 BED_OPTIONS = (1, 2, 3, 4, 5)
+BEDS_PLUS_OPTIONS = (1, 2, 3)
 BATH_OPTIONS = (1, 2, 3, 4)
 
 
@@ -417,8 +420,13 @@ def search_queryset(params, *, allow_delisted: bool, skip=(), ignore_scoped: boo
         qs = qs.filter(**{f"{price_field}__lte": high})
 
     beds = _int(p, "bedrooms") if p.get("bedrooms") not in (None, "") else _int(p, "beds_min")
+    beds_plus = _int(p, "beds_plus")
+    if beds or beds_plus:
+        qs = with_bed_split(qs)
     if beds:
-        qs = qs.filter(bedrooms_total__gte=beds)
+        qs = qs.filter(beds_main__gte=beds)
+    if beds_plus:
+        qs = qs.filter(beds_extra__gte=beds_plus)
     baths = _int(p, "bathrooms") if p.get("bathrooms") not in (None, "") else _int(p, "baths_min")
     if baths:
         qs = qs.filter(bathrooms_total_integer__gte=baths)
@@ -639,8 +647,10 @@ def _build_listing_facets(p, *, allow_delisted: bool, can_view_sold: bool) -> di
     visible = visible_groups(selected)
     fields: dict[str, dict] = {}
 
-    beds_rows = facet_qs("beds").values("bedrooms_total").annotate(n=Count("id")).order_by()
-    fields["beds"] = {"options": _at_least_counts(beds_rows, "bedrooms_total", BED_OPTIONS)}
+    beds_rows = with_bed_split(facet_qs("beds")).values("beds_main").annotate(n=Count("id")).order_by()
+    fields["beds"] = {"options": _at_least_counts(beds_rows, "beds_main", BED_OPTIONS)}
+    plus_rows = with_bed_split(facet_qs("beds_plus")).values("beds_extra").annotate(n=Count("id")).order_by()
+    fields["beds_plus"] = {"options": _at_least_counts(plus_rows, "beds_extra", BEDS_PLUS_OPTIONS)}
     baths_rows = facet_qs("baths").values("bathrooms_total_integer").annotate(n=Count("id")).order_by()
     fields["baths"] = {"options": _at_least_counts(baths_rows, "bathrooms_total_integer", BATH_OPTIONS)}
 

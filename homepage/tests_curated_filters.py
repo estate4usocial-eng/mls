@@ -73,3 +73,14 @@ class CuratedFilterKeyTests(SimpleTestCase):
         self.assertEqual(query["city"], "Mississauga,Brampton,Caledon")
         with self.assertRaises(SiteValidationError):
             validate_document("curated", self.doc_with(area="Peel Region!"))
+
+    def test_storeys_and_sort_from_the_listings_panel_are_kept(self):
+        cleaned = validate_document("curated", self.doc_with(storeys=["2", "split"], sort="price-asc"))
+        query = cleaned["pages"][0]["query"]
+        self.assertEqual(query["storeys"], ["2", "split"])
+        self.assertEqual(query["sort"], "price-asc")
+        default = validate_document("curated", self.doc_with(sort="newest"))["pages"][0]["query"]
+        self.assertNotIn("sort", default)
+        for bad in ({"storeys": ["7"]}, {"sort": "random"}):
+            with self.subTest(bad=bad), self.assertRaises(SiteValidationError):
+                validate_document("curated", self.doc_with(**bad))

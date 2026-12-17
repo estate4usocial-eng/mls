@@ -1200,6 +1200,7 @@ CURATED_INT_KEYS = (
     "priceMin",
     "priceMax",
     "bedsMin",
+    "bedsPlusMin",
     "bathsMin",
     "sqftMin",
     "sqftMax",
@@ -1234,7 +1235,12 @@ CURATED_CHOICE_LIST_KEYS = {
     "unitFloors": {"1-5", "6-10", "11-20", "21-30", "31+", "ph"},
     "units": {"2", "3", "4", "5+"},
     "lotAcres": {"0-1", "1-5", "5-10", "10-50", "50+"},
+    # House storeys chips (lib/search/mlsFilters.ts STOREY_OPTIONS).
+    "storeys": {"1", "1.5", "2", "2.5", "3+", "split"},
 }
+# The listings panel's "Sort by" (lib/types/domain.ts LISTING_SORTS); "newest"
+# is the default and is not stored.
+CURATED_SORTS = {"price-asc", "price-desc", "beds-desc", "sqft-desc"}
 CURATED_DATE_KEYS = ("soldFrom", "soldTo")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _POSTAL_RE = re.compile(r"^[A-Za-z]\d[A-Za-z](?: ?\d[A-Za-z]\d)?$")
@@ -1406,6 +1412,12 @@ def _curated_query(query: dict, path: str, errors: dict) -> dict:
     for key in CURATED_BOOL_KEYS:
         if query.get(key) is True:
             out[key] = True
+    sort = query.get("sort")
+    if sort not in (None, "", "newest", "relevance"):
+        if isinstance(sort, str) and sort in CURATED_SORTS:
+            out["sort"] = sort
+        else:
+            _err(errors, f"{path}.sort", "Pick one of the listed options.")
     # Open house and livestream are either/or on the public page.
     if out.get("livestream"):
         out.pop("openHouse", None)

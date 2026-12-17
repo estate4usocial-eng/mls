@@ -5,7 +5,7 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from difflib import get_close_matches
 
-from django.db.models import Q, Value
+from django.db.models import F, Q, Value
 from django.db.models.functions import Coalesce, Replace, Trim, Upper
 from django.utils import timezone
 
@@ -573,6 +573,21 @@ def _apply_location_filters(qs, params, *, relaxed_city: bool = False, city_cand
     return qs
 
 
+def with_bed_split(qs):
+    """TRREB-style bedrooms: ``beds_main`` (above grade) + ``beds_extra`` (the "+1").
+
+    Rows without the above-grade figure fall back to the total less any
+    below-grade rooms, so a 3+1 still reads as 3 main bedrooms.
+    """
+    return qs.annotate(
+        beds_main=Coalesce(
+            F("bedrooms_above_grade"),
+            F("bedrooms_total") - Coalesce(F("bedrooms_below_grade"), 0),
+        ),
+        beds_extra=Coalesce(F("bedrooms_below_grade"), 0),
+    )
+
+
 def _apply_common_filters(
     qs,
     params,
@@ -604,8 +619,12 @@ def _apply_common_filters(
     effective_status_group = params.get("status_group")
     if txn == "sold" and not effective_status_group:
         effective_status_group = "sold"
+    if params.get("bedrooms") or params.get("beds_plus"):
+        qs = with_bed_split(qs)
     if params.get("bedrooms"):
-        qs = qs.filter(bedrooms_total__gte=int(params.get("bedrooms")))
+        qs = qs.filter(beds_main__gte=int(params.get("bedrooms")))
+    if params.get("beds_plus"):
+        qs = qs.filter(beds_extra__gte=int(params.get("beds_plus")))
     if params.get("bathrooms"):
         qs = qs.filter(bathrooms_total_integer__gte=int(params.get("bathrooms")))
     if params.get("property_type_group"):
