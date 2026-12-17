@@ -11,7 +11,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useAuth, type AuthMode } from "@/components/providers/AuthProvider";
 import { AUTH_ERROR_PARAM, authRedirectErrorMessage } from "@/lib/auth/redirect-errors";
-import { resendVerificationRequest } from "@/lib/queries/auth";
+import { forgotPasswordRequest, resendVerificationRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
 import { cn } from "@/lib/utils/cn";
 import {
@@ -80,6 +80,9 @@ export function AuthModal() {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const resend = useMutation({ mutationFn: resendVerificationRequest });
+  // "Forgot password?" swaps the form for a single email field.
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const forgot = useMutation({ mutationFn: forgotPasswordRequest });
 
   const [values, setValues] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState<Errors>({});
@@ -110,6 +113,7 @@ export function AuthModal() {
       setNotice(null);
       setUnverifiedEmail(null);
       setSent(false);
+      setForgotOpen(false);
       setValues(EMPTY_FORM);
       setErrors({});
       setTouched({});
@@ -135,6 +139,7 @@ export function AuthModal() {
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
+    setForgotOpen(false);
     setError(null);
     setNotice(null);
     setUnverifiedEmail(null);
@@ -269,16 +274,52 @@ export function AuthModal() {
 
   const shown = (name: FieldName) => (touched[name] ? errors[name] : undefined);
 
+  function openForgot(open: boolean) {
+    setForgotOpen(open);
+    setError(null);
+    setUnverifiedEmail(null);
+    setErrors({});
+    setTouched({});
+  }
+
+  async function handleForgotSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const message = validateEmail(values.email);
+    if (message) {
+      setErrors({ email: message });
+      setTouched({ email: true });
+      document.getElementById("auth-forgot-email")?.focus();
+      return;
+    }
+    setError(null);
+    try {
+      const body = await forgot.mutateAsync(values.email.trim());
+      // The same words whether or not the email has an account.
+      setNotice(
+        body?.detail ??
+          "If an account exists for that email, we've sent a link to reset your password.",
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof HttpError && caught.status !== NETWORK_ERROR_STATUS
+          ? caught.message
+          : "Network error. Please try again.",
+      );
+    }
+  }
+
   return (
     <Modal
       open={authDialog.open}
       onClose={closeAuth}
       size="sm"
-      title={isSignup ? "Create your account" : "Welcome back"}
+      title={forgotOpen ? "Forgot your password?" : isSignup ? "Create your account" : "Welcome back"}
       description={
-        isSignup
-          ? "Save homes, track prices and get alerts on new listings."
-          : "Sign in to see your saved homes and alerts."
+        forgotOpen
+          ? "Enter the email you signed up with and we'll send you a link to choose a new password."
+          : isSignup
+            ? "Save homes, track prices and get alerts on new listings."
+            : "Sign in to see your saved homes and alerts."
       }
     >
       {/* Success state replaces the form — there is nothing left to submit. */}
@@ -291,6 +332,39 @@ export function AuthModal() {
             Close
           </Button>
         </div>
+      ) : forgotOpen ? (
+        <form onSubmit={handleForgotSubmit} className="space-y-4" noValidate>
+          {error && (
+            <div role="alert" className="rounded-control border border-negative/30 bg-negative-soft px-4 py-3">
+              <p className="text-small text-negative">{error}</p>
+            </div>
+          )}
+          <Field label="Email" htmlFor="auth-forgot-email" required error={shown("email")}>
+            <Input
+              id="auth-forgot-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={values.email}
+              onChange={(event) => handleChange("email", event.target.value)}
+              onBlur={() => handleBlur("email")}
+              aria-invalid={shown("email") ? true : undefined}
+              aria-describedby={shown("email") ? "auth-forgot-email-error" : undefined}
+            />
+          </Field>
+          <Button type="submit" variant="primary" block loading={forgot.isPending}>
+            Send reset link
+          </Button>
+          <button
+            type="button"
+            onClick={() => openForgot(false)}
+            className="block w-full text-center text-caption font-semibold text-navy underline underline-offset-2 hover:text-gold"
+          >
+            Back to sign in
+          </button>
+        </form>
       ) : (
         <div className="space-y-5">
           <Tabs
@@ -410,6 +484,18 @@ export function AuthModal() {
                 aria-describedby={shown("password") ? "auth-password-error" : undefined}
               />
             </Field>
+
+            {!isSignup && (
+              <div className="-mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => openForgot(true)}
+                  className="text-caption font-semibold text-navy underline underline-offset-2 hover:text-gold"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             {isSignup && values.password.length > 0 && !shown("password") && (
               <StrengthMeter strength={passwordStrength(values.password)} />

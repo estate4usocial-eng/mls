@@ -130,3 +130,21 @@ export function socialSignInRequest(body: {
     fallback: "Sign-in failed. Please try again.",
   });
 }
+
+/** "Forgot password?" — the reply is the same whether or not the email has an account. */
+export function forgotPasswordRequest(email: string) {
+  return fetchJson<{ detail?: string }>("/api/auth/password-reset", {
+    method: "POST",
+    body: { email },
+    fallback: "We couldn't send the email right now. Please try again shortly.",
+  });
+}
+
+/** Sets the new password from the emailed reset link. */
+export function resetPasswordRequest(input: { token: string; password: string }) {
+  return fetchJson<{ detail?: string }>("/api/auth/password-reset/confirm", {
+    method: "POST",
+    body: input,
+    fallback: "We couldn't reset your password right now. Please try again shortly.",
+  });
+}
