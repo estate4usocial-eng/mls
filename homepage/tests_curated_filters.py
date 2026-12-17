@@ -1,0 +1,52 @@
+"""Keyword pages keep the same filters the public listings sheet offers."""
+
+import copy
+
+from django.test import SimpleTestCase
+
+from homepage.site_content import SiteValidationError, default_documents, validate_document
+
+
+class CuratedFilterKeyTests(SimpleTestCase):
+    def doc_with(self, **query):
+        doc = copy.deepcopy(default_documents()["curated"])
+        doc["pages"] = [
+            {
+                "slug": "test-page",
+                "group": "Deals",
+                "label": "Test page",
+                "h1": "Test page",
+                "description": "A keyword page for tests.",
+                "query": query,
+            }
+        ]
+        return doc
+
+    def test_sold_dates_and_mls_chips_are_kept(self):
+        cleaned = validate_document(
+            "curated",
+            self.doc_with(
+                transaction="sold",
+                soldFrom="2026-01-01",
+                soldTo="2026-06-30",
+                unitFloors=["1-5", "ph"],
+                units=["2"],
+                lotAcres=["1-5"],
+            ),
+        )
+        query = cleaned["pages"][0]["query"]
+        self.assertEqual(query["soldFrom"], "2026-01-01")
+        self.assertEqual(query["soldTo"], "2026-06-30")
+        self.assertEqual(query["unitFloors"], ["1-5", "ph"])
+        self.assertEqual(query["units"], ["2"])
+        self.assertEqual(query["lotAcres"], ["1-5"])
+
+    def test_bad_values_are_refused(self):
+        for bad in (
+            {"soldFrom": "01/01/2026"},
+            {"soldFrom": "2026-06-30", "soldTo": "2026-01-01"},
+            {"unitFloors": ["99"]},
+            {"lotAcres": "huge"},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(SiteValidationError):
+                validate_document("curated", self.doc_with(**bad))

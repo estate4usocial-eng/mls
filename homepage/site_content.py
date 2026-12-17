@@ -1213,6 +1213,13 @@ CURATED_TEXT_KEYS = {
     "salesStage": 40,
 }
 CURATED_BOOL_KEYS = ("openHouse", "livestream", "hasParking", "hasLocker")
+# Multi-choice MLS chips (values as in lib/search/mlsFilters.ts).
+CURATED_CHOICE_LIST_KEYS = {
+    "unitFloors": {"1-5", "6-10", "11-20", "21-30", "31+", "ph"},
+    "units": {"2", "3", "4", "5+"},
+    "lotAcres": {"0-1", "1-5", "5-10", "10-50", "50+"},
+}
+CURATED_DATE_KEYS = ("soldFrom", "soldTo")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _POSTAL_RE = re.compile(r"^[A-Za-z]\d[A-Za-z](?: ?\d[A-Za-z]\d)?$")
 
@@ -1342,6 +1349,30 @@ def _curated_query(query: dict, path: str, errors: dict) -> dict:
             out["listedSince"] = listed_since
         else:
             _err(errors, f"{path}.listedSince", "Use a YYYY-MM-DD date.")
+    for key in CURATED_DATE_KEYS:
+        value = query.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, str) and _DATE_RE.match(value):
+            out[key] = value
+        else:
+            _err(errors, f"{path}.{key}", "Use a YYYY-MM-DD date.")
+    if out.get("soldFrom") and out.get("soldTo") and out["soldFrom"] > out["soldTo"]:
+        _err(errors, f"{path}.soldTo", "Pick a date after From.")
+    for key, allowed in CURATED_CHOICE_LIST_KEYS.items():
+        raw = query.get(key)
+        if raw in (None, "", []):
+            continue
+        items = raw if isinstance(raw, list) else [raw]
+        values: list[str] = []
+        for item in items:
+            if not isinstance(item, str) or item not in allowed:
+                _err(errors, f"{path}.{key}", "Pick one of the listed options.")
+                break
+            if item not in values:
+                values.append(item)
+        else:
+            out[key] = values
     if postal_codes:
         out["postalCodes"] = postal_codes
     if keywords:
