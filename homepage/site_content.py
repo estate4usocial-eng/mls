@@ -1335,7 +1335,15 @@ def _curated_query(query: dict, path: str, errors: dict) -> dict:
         _err(errors, f"{path}.postalCodes", "Postal codes must be a list.")
 
     city = query.get("city")
-    city_out = _text(city, f"{path}.city", errors, 80, required=False) if city not in (None, "") else None
+    city_out = _text(city, f"{path}.city", errors, 400, required=False) if city not in (None, "") else None
+    # Search region key (lib/constants/areas.ts, e.g. "peel"); cities narrow it.
+    area = query.get("area")
+    area_out = None
+    if area not in (None, ""):
+        if isinstance(area, str) and re.fullmatch(r"[a-z][a-z-]{1,39}", area.strip()):
+            area_out = area.strip()
+        else:
+            _err(errors, f"{path}.area", "Pick a region.")
 
     out: dict = {}
     if status_text:
@@ -1352,6 +1360,8 @@ def _curated_query(query: dict, path: str, errors: dict) -> dict:
             out[key] = number
     if city_out:
         out["city"] = city_out
+    if area_out:
+        out["area"] = area_out
     for key, max_len in CURATED_TEXT_KEYS.items():
         value = query.get(key)
         if value in (None, ""):

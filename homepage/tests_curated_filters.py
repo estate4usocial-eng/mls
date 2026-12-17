@@ -61,3 +61,15 @@ class CuratedFilterKeyTests(SimpleTestCase):
         self.assertEqual(query["search"], "Lakeshore")
         with self.assertRaises(SiteValidationError):
             validate_document("curated", self.doc_with(homeTypes=["castle"]))
+
+
+    def test_region_and_several_cities_are_kept(self):
+        cleaned = validate_document(
+            "curated",
+            self.doc_with(area="peel", city="Mississauga,Brampton,Caledon"),
+        )
+        query = cleaned["pages"][0]["query"]
+        self.assertEqual(query["area"], "peel")
+        self.assertEqual(query["city"], "Mississauga,Brampton,Caledon")
+        with self.assertRaises(SiteValidationError):
+            validate_document("curated", self.doc_with(area="Peel Region!"))
