@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Download, ExternalLink } from "lucide-react";
 import { Eyebrow } from "@/components/ui/Badge";
+import { ReadOnlyImage } from "@/components/resources/ReadOnlyImage";
+import { ReadOnlyPdf } from "@/components/resources/ReadOnlyPdf";
 import {
   fileTypeOf,
   formatFileSize,
@@ -33,17 +34,20 @@ function officeViewerUrl(fileUrl: string) {
   return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`;
 }
 
+/**
+ * Documents are read on the page only: no Download or "Open in new tab", and
+ * PDFs and images load through /api/resources/<slug>/file, so the storage
+ * address never appears in the page.
+ */
 function Viewer({ resource }: { resource: SiteResource }) {
   const type = fileTypeOf(resource);
   const frameClass = "h-[75vh] min-h-[32rem] w-full rounded-surface border border-line bg-surface";
+  const fileSrc = `/api/resources/${encodeURIComponent(resource.slug)}/file`;
   if (type === "pdf") {
-    return <iframe src={resource.fileUrl} title={resource.title} className={frameClass} />;
+    return <ReadOnlyPdf src={fileSrc} title={resource.title} />;
   }
   if (type === "image") {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- uploaded guide image, any size
-      <img src={resource.fileUrl} alt={resource.title} className="w-full rounded-surface border border-line" />
-    );
+    return <ReadOnlyImage src={fileSrc} alt={resource.title} />;
   }
   if ((type === "word" || type === "powerpoint" || type === "excel") && /^https:\/\//i.test(resource.fileUrl)) {
     if (!/\.csv(\?|$)/i.test(resource.fileName || resource.fileUrl)) {
@@ -52,8 +56,8 @@ function Viewer({ resource }: { resource: SiteResource }) {
   }
   return (
     <div className="rounded-surface border border-line bg-surface-alt p-8 text-center">
-      <p className="text-body text-ink">This file can&apos;t be previewed in the browser.</p>
-      <p className="mt-1 text-small text-ink-muted">Download it to open it on your device.</p>
+      <p className="text-body text-ink">This file can&apos;t be shown here yet.</p>
+      <p className="mt-1 text-small text-ink-muted">Contact us and we&apos;ll send you the details.</p>
     </div>
   );
 }
@@ -95,26 +99,7 @@ export default async function ResourcePage({ params }: PageProps) {
           {resource.description ? (
             <p className="mt-2 max-w-3xl text-small text-ink-muted">{resource.description}</p>
           ) : null}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <a
-              href={resource.fileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              download={resource.fileName || undefined}
-              className="inline-flex h-10 items-center gap-2 rounded-control bg-navy px-4 text-small font-semibold text-white hover:bg-navy-deep"
-            >
-              <Download className="h-4 w-4" aria-hidden /> Download
-            </a>
-            <a
-              href={resource.fileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-small font-semibold text-ink hover:border-navy"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden /> Open in new tab
-            </a>
-            <span className="text-caption text-ink-subtle">{details.join(" · ")}</span>
-          </div>
+          <p className="mt-4 text-caption text-ink-subtle">{details.join(" · ")}</p>
         </div>
       </header>
 

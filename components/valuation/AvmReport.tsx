@@ -6,7 +6,11 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { ValuationMethod } from "@/components/valuation/ValuationMethod";
-import type { AvmDetails, ValuationComp, ValuationResult } from "@/lib/api/valuation";
+import type {
+  AvmDetails,
+  ValuationComp,
+  ValuationResult,
+} from "@/lib/api/valuation";
 import { cn } from "@/lib/utils/cn";
 import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
 
@@ -22,9 +26,13 @@ const propertyHref = (listingKey: string | null | undefined) =>
 
 /** Address cell: links to the property page when the column has a listing. */
 function AddressCell({ column }: { column: Column }) {
-  const address = (column.kind === "comp" ? column.comp.address || null : null) ?? column.details.address;
+  const address =
+    (column.kind === "comp" ? column.comp.address || null : null) ??
+    column.details.address;
   if (!address) return <>{EMPTY}</>;
-  const href = propertyHref(column.kind === "comp" ? column.comp.listingKey : column.listingKey);
+  const href = propertyHref(
+    column.kind === "comp" ? column.comp.listingKey : column.listingKey,
+  );
   if (!href) return <>{address}</>;
   return (
     <Link
@@ -54,10 +62,14 @@ type Row = { label: string; value: (column: Column) => ReactNode };
 
 const dash = (value: ReactNode | null | undefined) =>
   value === null || value === undefined || value === "" ? EMPTY : value;
-const yesNo = (value: boolean | null) => (value === null ? EMPTY : value ? "Y" : "N");
+const yesNo = (value: boolean | null) =>
+  value === null ? EMPTY : value ? "Y" : "N";
 const num = (value: number | null, digits = 0) =>
-  value === null ? null : value.toLocaleString("en-CA", { maximumFractionDigits: digits });
-const money = (value: number | null) => (value === null ? EMPTY : formatPrice(value));
+  value === null
+    ? null
+    : value.toLocaleString("en-CA", { maximumFractionDigits: digits });
+const money = (value: number | null) =>
+  value === null ? EMPTY : formatPrice(value);
 
 /** Status for a comparable: the feed's own status, else what its source implies. */
 function statusOf(c: Column): string | null {
@@ -82,7 +94,8 @@ function statusOf(c: Column): string | null {
 const ROWS: Row[] = [
   {
     label: "Municipality",
-    value: (c) => dash(c.details.city ?? (c.kind === "comp" ? c.comp.city || null : null)),
+    value: (c) =>
+      dash(c.details.city ?? (c.kind === "comp" ? c.comp.city || null : null)),
   },
   { label: "Community", value: (c) => dash(c.details.community) },
   { label: "Address", value: (c) => <AddressCell column={c} /> },
@@ -93,13 +106,20 @@ const ROWS: Row[] = [
   { label: "Unit #", value: (c) => dash(c.details.unitNumber) },
   {
     label: "Lot Frontage",
-    value: (c) => dash(c.details.frontageFt ? `${num(c.details.frontageFt, 2)} ft` : null),
+    value: (c) =>
+      dash(c.details.frontageFt ? `${num(c.details.frontageFt, 2)} ft` : null),
   },
-  { label: "Lot Depth", value: (c) => dash(c.details.depthFt ? `${num(c.details.depthFt, 2)} ft` : null) },
+  {
+    label: "Lot Depth",
+    value: (c) =>
+      dash(c.details.depthFt ? `${num(c.details.depthFt, 2)} ft` : null),
+  },
   {
     label: "Days on Market",
     value: (c) => {
-      const days = c.details.daysOnMarket ?? (c.kind === "comp" ? c.comp.daysOnMarket : null);
+      const days =
+        c.details.daysOnMarket ??
+        (c.kind === "comp" ? c.comp.daysOnMarket : null);
       return dash(days === null ? null : String(days));
     },
   },
@@ -117,25 +137,37 @@ const ROWS: Row[] = [
   {
     label: "Number of Bedrooms",
     value: (c) => {
-      const bedrooms = c.details.bedrooms ?? (c.kind === "comp" ? c.comp.beds : null);
+      const bedrooms =
+        c.details.bedrooms ?? (c.kind === "comp" ? c.comp.beds : null);
       const { bedroomsBelowGrade } = c.details;
       if (bedrooms === null) return EMPTY;
-      return bedroomsBelowGrade ? `${bedrooms} + ${bedroomsBelowGrade}` : String(bedrooms);
+      return bedroomsBelowGrade
+        ? `${bedrooms} + ${bedroomsBelowGrade}`
+        : String(bedrooms);
     },
   },
   {
     label: "Number of Washrooms",
     value: (c) => {
       // One total ("4"), not full/half: x+y is for bedrooms and kitchens only.
-      if (c.details.bathroomsFull !== null || c.details.bathroomsHalf !== null) {
-        return String((c.details.bathroomsFull ?? 0) + (c.details.bathroomsHalf ?? 0));
+      if (
+        c.details.bathroomsFull !== null ||
+        c.details.bathroomsHalf !== null
+      ) {
+        return String(
+          (c.details.bathroomsFull ?? 0) + (c.details.bathroomsHalf ?? 0),
+        );
       }
       return dash(c.kind === "comp" ? num(c.comp.baths) : null);
     },
   },
   { label: "Number of Kitchens", value: (c) => dash(num(c.details.kitchens)) },
   { label: "Family Room", value: (c) => yesNo(c.details.familyRoom) },
-  { label: "Year Built", value: (c) => dash(c.details.yearBuilt === null ? null : String(c.details.yearBuilt)) },
+  {
+    label: "Year Built",
+    value: (c) =>
+      dash(c.details.yearBuilt === null ? null : String(c.details.yearBuilt)),
+  },
   {
     label: "Property Age",
     value: (c) => {
@@ -145,32 +177,57 @@ const ROWS: Row[] = [
       return age < 0 ? EMPTY : `${age} year${age === 1 ? "" : "s"}`;
     },
   },
-  { label: "Basement (Finished/Unfinished)", value: (c) => dash(c.details.basement) },
-  { label: "Garage Parking Spaces", value: (c) => dash(num(c.details.garageSpaces)) },
-  { label: "Total Parking Spaces", value: (c) => dash(num(c.details.parkingTotal)) },
+  {
+    label: "Basement (Finished/Unfinished)",
+    value: (c) => dash(c.details.basement),
+  },
+  {
+    label: "Garage Parking Spaces",
+    value: (c) => dash(num(c.details.garageSpaces)),
+  },
+  {
+    label: "Total Parking Spaces",
+    value: (c) => dash(num(c.details.parkingTotal)),
+  },
   { label: "Locker", value: (c) => yesNo(c.details.locker) },
   {
     label: "POTL Monthly Fees",
-    value: (c) => (c.details.potlMonthlyFees === null ? EMPTY : money(c.details.potlMonthlyFees)),
+    value: (c) =>
+      c.details.potlMonthlyFees === null
+        ? EMPTY
+        : money(c.details.potlMonthlyFees),
   },
   {
     label: "Maintenance",
-    value: (c) => (c.details.maintenance === null ? EMPTY : money(c.details.maintenance)),
+    value: (c) =>
+      c.details.maintenance === null ? EMPTY : money(c.details.maintenance),
   },
-  { label: "Included in Maintenance Costs", value: (c) => dash(c.details.maintenanceIncludes) },
-  { label: "Rental Items Under Contract", value: (c) => dash(c.details.rentalItems) },
+  {
+    label: "Included in Maintenance Costs",
+    value: (c) => dash(c.details.maintenanceIncludes),
+  },
+  {
+    label: "Rental Items Under Contract",
+    value: (c) => dash(c.details.rentalItems),
+  },
   { label: "Fronting On", value: (c) => dash(c.details.frontingOn) },
   { label: "Exterior", value: (c) => dash(c.details.exterior) },
   { label: "Laundry Level", value: (c) => dash(c.details.laundryLevel) },
   {
     label: "Fire Place",
     value: (c) =>
-      yesNo(c.details.fireplace ?? (c.details.fireplaces === null ? null : c.details.fireplaces > 0)),
+      yesNo(
+        c.details.fireplace ??
+          (c.details.fireplaces === null ? null : c.details.fireplaces > 0),
+      ),
   },
   { label: "Pool", value: (c) => yesNo(c.details.pool) },
 
   // AVM fields, in the order of the team's reference sheet.
-  { label: "Garage Type", value: (c) => dash(c.details.garageType ?? c.details.parkingFeatures) },
+  {
+    label: "Garage Type",
+    value: (c) => dash(c.details.garageType ?? c.details.parkingFeatures),
+  },
   { label: "Heating Type", value: (c) => dash(c.details.heating) },
   { label: "Air Conditioning", value: (c) => yesNo(c.details.airConditioning) },
   {
@@ -186,11 +243,17 @@ const ROWS: Row[] = [
     label: "Total Finished Basement Area (sqft)",
     value: (c) => dash(num(c.details.basementFinishedSqft)),
   },
-  { label: "Total Floor Area (sqft)", value: (c) => dash(num(c.details.floorAreaSqft)) },
+  {
+    label: "Total Floor Area (sqft)",
+    value: (c) => dash(num(c.details.floorAreaSqft)),
+  },
   // Asking price sits right above what it sold for, so the two read together.
   {
     label: "List Price",
-    value: (c) => money(c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null)),
+    value: (c) =>
+      money(
+        c.details.listPrice ?? (c.kind === "comp" ? c.comp.listPrice : null),
+      ),
   },
   {
     label: "Sold Price",
@@ -199,9 +262,13 @@ const ROWS: Row[] = [
         "Subject"
       ) : (
         <>
-          {formatPrice(c.comp.closePrice ?? c.comp.price ?? c.comp.details.lastSoldPrice)}
+          {formatPrice(
+            c.comp.closePrice ?? c.comp.price ?? c.comp.details.lastSoldPrice,
+          )}
           <span className="block text-caption text-ink-muted">
-            {c.comp.source === "sold_proxy" ? "Last asking (off market)" : "Sold (close price)"}
+            {c.comp.source === "sold_proxy"
+              ? "Last asking (off market)"
+              : "Sold (close price)"}
           </span>
         </>
       ),
@@ -225,22 +292,31 @@ const ROWS: Row[] = [
   {
     label: "Distance (km)",
     value: (c) =>
-      c.kind === "subject" ? EMPTY : dash(c.comp.distanceKm === null ? null : num(c.comp.distanceKm, 2)),
+      c.kind === "subject"
+        ? EMPTY
+        : dash(c.comp.distanceKm === null ? null : num(c.comp.distanceKm, 2)),
   },
   // The valuation model's working for each sale (absent on older payloads).
   {
     label: "Similarity to Your Home",
-    value: (c) => (c.kind === "comp" && c.comp.analysis ? `${Math.round(c.comp.analysis.similarity * 100)}%` : EMPTY),
+    value: (c) =>
+      c.kind === "comp" && c.comp.analysis
+        ? `${Math.round(c.comp.analysis.similarity * 100)}%`
+        : EMPTY,
   },
   {
     label: "Sold Price per sq ft",
     value: (c) =>
-      c.kind === "comp" && c.comp.analysis?.pricePerSqft ? money(c.comp.analysis.pricePerSqft) : EMPTY,
+      c.kind === "comp" && c.comp.analysis?.pricePerSqft
+        ? money(c.comp.analysis.pricePerSqft)
+        : EMPTY,
   },
   {
     label: "Price at Today's Market",
     value: (c) =>
-      c.kind === "comp" && c.comp.analysis ? money(c.comp.analysis.marketAdjustedPrice) : EMPTY,
+      c.kind === "comp" && c.comp.analysis
+        ? money(c.comp.analysis.marketAdjustedPrice)
+        : EMPTY,
   },
   {
     label: "Feature Adjustments",
@@ -251,7 +327,9 @@ const ROWS: Row[] = [
         <>
           {signedPrice(analysis.netAdjustment)}
           {analysis.adjustmentCapped && (
-            <span className="block text-caption text-ink-muted">Capped at 25%</span>
+            <span className="block text-caption text-ink-muted">
+              Capped at 25%
+            </span>
           )}
         </>
       );
@@ -261,7 +339,9 @@ const ROWS: Row[] = [
     label: "Adjusted Value for Your Home",
     value: (c) =>
       c.kind === "comp" && c.comp.analysis ? (
-        <span className="font-semibold text-ink">{money(c.comp.analysis.adjustedValue)}</span>
+        <span className="font-semibold text-ink">
+          {money(c.comp.analysis.adjustedValue)}
+        </span>
       ) : (
         EMPTY
       ),
@@ -271,7 +351,10 @@ const ROWS: Row[] = [
 
   { label: "Property Taxes", value: (c) => money(c.details.taxAnnualAmount) },
   { label: "Status", value: (c) => dash(statusOf(c)) },
-  { label: "MLS®", value: (c) => (c.kind === "subject" ? EMPTY : dash(c.details.mlsNumber)) },
+  {
+    label: "MLS®",
+    value: (c) => (c.kind === "subject" ? EMPTY : dash(c.details.mlsNumber)),
+  },
 ];
 
 /**
@@ -286,10 +369,17 @@ function ComparisonList({ columns }: { columns: Column[] }) {
 
   return (
     <div className="lg:hidden">
-      <p id="comp-picker-label" className="text-caption font-medium text-ink-soft">
+      <p
+        id="comp-picker-label"
+        className="text-caption font-medium text-ink-soft"
+      >
         Compare your home with
       </p>
-      <div role="tablist" aria-labelledby="comp-picker-label" className="mt-2 flex flex-wrap gap-2">
+      <div
+        role="tablist"
+        aria-labelledby="comp-picker-label"
+        className="mt-2 flex flex-wrap gap-2"
+      >
         {columns.slice(1).map((column, i) => {
           const index = i + 1;
           const active = index === saleIndex;
@@ -328,8 +418,12 @@ function ComparisonList({ columns }: { columns: Column[] }) {
             <div key={row.label} className="px-5 py-2.5 sm:px-4">
               <dt className="text-caption text-ink-muted">{row.label}</dt>
               <dd className="mt-0.5 grid grid-cols-2 gap-3 text-small">
-                <span className="min-w-0 break-words font-medium text-ink">{row.value(subject)}</span>
-                <span className="min-w-0 break-words text-ink-soft">{row.value(sale)}</span>
+                <span className="min-w-0 break-words font-medium text-ink">
+                  {row.value(subject)}
+                </span>
+                <span className="min-w-0 break-words text-ink-soft">
+                  {row.value(sale)}
+                </span>
               </dd>
             </div>
           ))}
@@ -363,19 +457,31 @@ export function AvmReport({
         ...result.comps.filter((c) => c.source === "sold_proxy"),
         ...result.comps.filter(
           (c) =>
-            c.source !== "sold" && c.source !== "sold_proxy" && c.source !== "active_listing",
+            c.source !== "sold" &&
+            c.source !== "sold_proxy" &&
+            c.source !== "active_listing",
         ),
       ].slice(0, AVM_COMP_COLUMNS);
   const columns: Column[] = [
-    { kind: "subject", details: result.subjectDetails, listingKey: subjectListingKey },
-    ...soldComps.map((comp) => ({ kind: "comp" as const, comp, details: comp.details })),
+    {
+      kind: "subject",
+      details: result.subjectDetails,
+      listingKey: subjectListingKey,
+    },
+    ...soldComps.map((comp) => ({
+      kind: "comp" as const,
+      comp,
+      details: comp.details,
+    })),
   ];
   const anyProxy = soldComps.some((comp) => comp.source === "sold_proxy");
   // For-sale suggestion cards only — never mixed into the sold table.
   const active = result.activeComps
     .filter((c) => c.source !== "sold" && c.source !== "sold_proxy")
     .slice(0, 5);
-  const adjustments = result.breakdown.filter((b) => b.source !== "ai" && b.delta !== 0).slice(0, 8);
+  const adjustments = result.breakdown
+    .filter((b) => b.source !== "ai" && b.delta !== 0)
+    .slice(0, 8);
 
   return (
     <div className="space-y-6">
@@ -400,10 +506,19 @@ export function AvmReport({
                 className="flex items-start justify-between gap-4 border-b border-line-soft py-3 text-small last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
               >
                 <div>
-                  <p className="font-medium text-ink">{featureLabel(item.feature)}</p>
-                  {item.note && <p className="text-caption text-ink-muted">{item.note}</p>}
+                  <p className="font-medium text-ink">
+                    {featureLabel(item.feature)}
+                  </p>
+                  {item.note && (
+                    <p className="text-caption text-ink-muted">{item.note}</p>
+                  )}
                 </div>
-                <p className={cn("shrink-0 font-semibold tabular-nums", item.delta >= 0 ? "text-positive" : "text-negative")}>
+                <p
+                  className={cn(
+                    "shrink-0 font-semibold tabular-nums",
+                    item.delta >= 0 ? "text-positive" : "text-negative",
+                  )}
+                >
                   {signedPrice(item.delta)}
                 </p>
               </li>
@@ -427,7 +542,9 @@ export function AvmReport({
             description="MLS® rules require a free account before sold comparables and close prices can be shown."
           />
         ) : soldComps.length === 0 ? (
-          <p className="text-small text-ink-muted">No nearby sold comparables found.</p>
+          <p className="text-small text-ink-muted">
+            No nearby sold comparables found.
+          </p>
         ) : (
           <>
             <ComparisonList columns={columns} />
@@ -454,10 +571,14 @@ export function AvmReport({
                         scope="col"
                         className={cn(
                           "px-3 py-2.5 text-caption font-semibold uppercase tracking-wide",
-                          column.kind === "subject" ? "bg-navy text-white" : "text-ink-muted",
+                          column.kind === "subject"
+                            ? "bg-navy text-white"
+                            : "text-ink-muted",
                         )}
                       >
-                        {column.kind === "subject" ? "Your home" : `Sale ${index}`}
+                        {column.kind === "subject"
+                          ? "Your home"
+                          : `Sale ${index}`}
                       </th>
                     ))}
                   </tr>
@@ -476,7 +597,8 @@ export function AvmReport({
                           key={index}
                           className={cn(
                             "break-words px-3 py-2 align-top text-ink-soft",
-                            column.kind === "subject" && "bg-navy/5 font-medium text-ink",
+                            column.kind === "subject" &&
+                              "bg-navy/5 font-medium text-ink",
                           )}
                         >
                           {row.value(column)}
@@ -495,9 +617,12 @@ export function AvmReport({
             </p>
             <div className="mt-5 flex flex-col gap-3 rounded-control border border-line bg-surface-alt p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-body font-semibold text-ink">Want a Realtor to review these sales?</p>
+                <p className="text-body font-semibold text-ink">
+                  Want to discuss your estimated home price with Realtor?
+                </p>
                 <p className="mt-0.5 text-small text-ink-muted">
-                  Get a free consultation on your home&apos;s price, with no obligation.
+                  Get a free consultation on your home&apos;s price, with no
+                  obligation.
                 </p>
               </div>
               <Link
@@ -546,7 +671,9 @@ export function ReportSection({
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-ink">{title}</h2>
-          {description ? <p className="mt-0.5 text-caption text-ink-muted">{description}</p> : null}
+          {description ? (
+            <p className="mt-0.5 text-caption text-ink-muted">{description}</p>
+          ) : null}
         </div>
         {action}
       </header>
@@ -579,15 +706,21 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
         <p className="line-clamp-2 text-small font-medium text-ink">
           {comp.address || "Nearby listing"}
         </p>
-        {comp.city ? <p className="mt-0.5 text-caption text-ink-muted">{comp.city}</p> : null}
+        {comp.city ? (
+          <p className="mt-0.5 text-caption text-ink-muted">{comp.city}</p>
+        ) : null}
         {facts.length > 0 ? (
-          <p className="mt-1 text-caption text-ink-muted">{facts.join(" · ")}</p>
+          <p className="mt-1 text-caption text-ink-muted">
+            {facts.join(" · ")}
+          </p>
         ) : null}
         <p className="mt-3 text-small font-semibold text-ink">
           {formatPrice(comp.listPrice ?? comp.price)}
         </p>
         <p className="mt-0.5 text-caption text-ink-muted">
-          {comp.daysOnMarket != null ? `${comp.daysOnMarket} days on market` : "Active"}
+          {comp.daysOnMarket != null
+            ? `${comp.daysOnMarket} days on market`
+            : "Active"}
         </p>
       </div>
     </>
@@ -598,7 +731,12 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
 
   if (href) {
     return (
-      <Link href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      <Link
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+      >
         {body}
         <span className="sr-only"> (opens in a new tab)</span>
       </Link>
@@ -644,7 +782,11 @@ export function confidenceHint(result: ValuationResult): string {
 export function Stars({ count }: { count: number }) {
   const filled = Math.max(0, Math.min(5, Math.round(count)));
   return (
-    <span role="img" aria-label={`${filled} out of 5 stars`} className="tracking-wider text-gold">
+    <span
+      role="img"
+      aria-label={`${filled} out of 5 stars`}
+      className="tracking-wider text-gold"
+    >
       {"★".repeat(filled)}
       <span className="text-line">{"★".repeat(5 - filled)}</span>
     </span>

@@ -1079,4 +1079,8 @@ input[type="week"]::-webkit-date-and-time-value {
   .studio-no-print {
     display: none !important;
   }
+  /* Research & guide documents are read on the site, not printed. */
+  .read-only-document {
+    display: none !important;
+  }
 }

@@ -1,3 +1,4 @@
+import { SEARCH_AREAS } from "@/lib/constants/areas";
 import { SITE_COMMUNITIES } from "@/lib/constants/communities";
 
 /**
@@ -33,10 +34,43 @@ const EXTRA_SEARCH_CITIES = [
   "Georgina",
 ] as const;
 
-// Every city the site covers (the client's 86), so "Ottawa" or "Kingston"
+/**
+ * Region towns that are also everyday words or surnames ("York", "Warren"):
+ * typed alone they are more likely a street, a name or York Region than the
+ * small township, so they stay free text.
+ */
+const AMBIGUOUS_TOWNS = new Set([
+  "york",
+  "hilton",
+  "perry",
+  "strong",
+  "warren",
+  "calvin",
+  "dawson",
+  "armstrong",
+  "joly",
+  "spanish",
+  "machar",
+  "coleman",
+  "horton",
+  "hagar",
+  "comber",
+  "walford",
+  "merlin",
+  "scotland",
+  "unorganized townships",
+]);
+
+// Every city the site covers: the client's 86 and every town mapped to a
+// region (lib/constants/areas.ts), so "Belleville" or "Sault Ste. Marie"
 // typed in a search box becomes a city filter just like "Brampton" does.
 const KNOWN_SEARCH_CITIES: readonly string[] = [
-  ...new Set<string>([...COMMUNITY_CITIES, ...EXTRA_SEARCH_CITIES, ...SITE_COMMUNITIES]),
+  ...new Set<string>([
+    ...COMMUNITY_CITIES,
+    ...EXTRA_SEARCH_CITIES,
+    ...SITE_COMMUNITIES,
+    ...SEARCH_AREAS.flatMap((area) => area.more ?? []).filter((town) => !AMBIGUOUS_TOWNS.has(town.toLowerCase())),
+  ]),
 ];
 
 /** Other ways people type a covered city. Keys are normalized (see below). */
@@ -57,19 +91,22 @@ const CITY_ALIASES: Readonly<Record<string, string>> = {
   "richmond hill": "Richmond Hill",
 };
 
-/** Lower case, "." and "-" read as spaces, one space between words. */
+/** Lower case, ".", "-" and "/" read as spaces, apostrophes dropped, one space between words. */
 function normalizeCityTerm(value: string): string {
   return value
     .trim()
     .toLowerCase()
-    .replace(/[.\-]/g, " ")
+    .replace(/['’]/g, "")
+    .replace(/[.\-/]/g, " ")
     .replace(/,?\s*(on|ontario|canada)$/, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+// When the feeds spell a town two ways ("Sault Ste. Marie" / "Sault Ste Marie"),
+// the first listed, the more common one, wins; aliases win over both.
 const CITY_BY_TERM: ReadonlyMap<string, string> = new Map([
-  ...KNOWN_SEARCH_CITIES.map((city) => [normalizeCityTerm(city), city] as const),
+  ...[...KNOWN_SEARCH_CITIES].reverse().map((city) => [normalizeCityTerm(city), city] as const),
   ...Object.entries(CITY_ALIASES),
 ]);
 

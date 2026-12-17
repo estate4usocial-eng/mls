@@ -42,7 +42,7 @@ const COPY: Record<
     homepage: 4,
     noun: "resource",
     empty: "No resources yet. Add a PDF guide or a link to get started.",
-    dialog: "Upload a guide for visitors to read and download, or link to a page.",
+    dialog: "Upload a guide for visitors to read on the site, or link to a page.",
     defaultKind: "file",
     cover: "Cover image (optional)",
     coverHint: "JPEG, PNG or WebP. Without one, the card shows a file icon.",
@@ -110,10 +110,39 @@ function errorText(caught: unknown, fallback: string) {
   return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
+type StoredFile = { url: string; name: string; size: number };
+
+/**
+ * Upload a guide file straight from the browser to the backend. Requests
+ * through this site stop at about 4.5 MB (Vercel's limit), so the site only
+ * hands out a short-lived upload ticket and the file itself skips it: up to
+ * the 25 MB the backend accepts.
+ */
+async function uploadResourceFile(file: File): Promise<StoredFile> {
+  const { uploadUrl } = await fetchJson<{ uploadUrl: string }>("/api/studio/resources/upload-ticket", {
+    method: "POST",
+    fallback: "Could not start the upload.",
+  });
+  const form = new FormData();
+  form.append("file", file, file.name);
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, { method: "POST", body: form });
+  } catch {
+    throw new Error("The upload did not reach the server. Check your connection and try again.");
+  }
+  const body = (await response.json().catch(() => null)) as (Partial<StoredFile> & { detail?: string }) | null;
+  if (!response.ok || !body?.url) {
+    if (response.status === 413) throw new Error("Files must be 25 MB or smaller.");
+    throw new Error(body?.detail || "Could not upload that file.");
+  }
+  return { url: body.url, name: body.name || file.name, size: body.size ?? file.size };
+}
+
 /**
  * Studio → Resources: the guides behind Resources & Guides. Each is an
- * uploaded file (read on its own /resources/<slug> page, with a download
- * button) or a link to another page. The first four shown ones fill the
+ * uploaded file (read on its own /resources/<slug> page, view only) or a
+ * link to another page. The first four shown ones fill the
  * homepage row; /resources lists them all.
  */
 export function ResourcesManager({
@@ -171,13 +200,7 @@ export function ResourcesManager({
     }
     setUploading("file");
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const stored = await fetchJson<{ url: string; name: string; size: number }>("/api/studio/resources/upload", {
-        method: "POST",
-        body: form,
-        fallback: "Could not upload that file.",
-      });
+      const stored = await uploadResourceFile(file);
       setDraft((current) =>
         current
           ? {
@@ -196,11 +219,7 @@ export function ResourcesManager({
         return next;
       });
     } catch (caught) {
-      const message =
-        caught instanceof HttpError && caught.status === 413
-          ? "This file is too large to send through the website. Compress the PDF, or put it on Google Drive or Dropbox and choose “Link to a page” instead."
-          : errorText(caught, "Could not upload that file.");
-      setErrors((current) => ({ ...current, fileUrl: message }));
+      setErrors((current) => ({ ...current, fileUrl: errorText(caught, "Could not upload that file.") }));
     } finally {
       setUploading(null);
     }
@@ -228,7 +247,7 @@ export function ResourcesManager({
   function validate(current: Draft): Record<string, string> {
     const found: Record<string, string> = {};
     if (!current.title.trim()) found.title = "Give the resource a title.";
-    if (current.kind === "file" && !current.fileUrl) found.fileUrl = "Upload the file visitors will read or download.";
+    if (current.kind === "file" && !current.fileUrl) found.fileUrl = "Upload the file visitors will read.";
     if (current.kind === "link") {
       const link = current.linkUrl.trim();
       if (!link) found.linkUrl = "Add the link this resource opens.";
@@ -470,7 +489,7 @@ export function ResourcesManager({
               <div className="grid grid-cols-2 gap-2" role="radiogroup">
                 {(
                   [
-                    { id: "file", label: "Upload a file", hint: "PDF, Word, Excel or PowerPoint. Read online or download.", icon: FileText },
+                    { id: "file", label: "Upload a file", hint: "PDF, Word, Excel or PowerPoint. Read on the site only.", icon: FileText },
                     { id: "link", label: "Link to a page", hint: "Another website, or a page on HomeAtlas.", icon: Link2 },
                   ] as const
                 ).map((option) => {

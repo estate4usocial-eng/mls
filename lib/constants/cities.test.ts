@@ -36,3 +36,20 @@ describe("cityFromPlaceLabel", () => {
     expect(cityFromPlaceLabel("Brampton Rd, Somewhere")).toBeNull();
   });
 });
+
+describe("matchKnownCity beyond the 86 site cities", () => {
+  it("turns region towns into a city filter", () => {
+    expect(matchKnownCity("belleville")).toBe("Belleville");
+    expect(matchKnownCity("Sault Ste Marie")).toBe("Sault Ste. Marie");
+    expect(matchKnownCity("prince edward county, on")).toBe("Prince Edward County");
+    expect(matchKnownCity("guelph eramosa")).toBe("Guelph/Eramosa");
+    expect(matchKnownCity("burks falls")).toBe("Burk's Falls");
+    expect(matchKnownCity("Oro-Medonte")).toBe("Oro-Medonte");
+  });
+
+  it("keeps everyday words free text", () => {
+    expect(matchKnownCity("york")).toBeNull();
+    expect(matchKnownCity("armstrong")).toBeNull();
+    expect(matchKnownCity("chatham")).toBe("Chatham-Kent");
+  });
+});
