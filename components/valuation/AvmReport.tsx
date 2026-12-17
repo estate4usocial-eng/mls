@@ -59,13 +59,24 @@ const num = (value: number | null, digits = 0) =>
   value === null ? null : value.toLocaleString("en-CA", { maximumFractionDigits: digits });
 const money = (value: number | null) => (value === null ? EMPTY : formatPrice(value));
 
+/** Status for a comparable: the feed's own status, else what its source implies. */
+function statusOf(c: Column): string | null {
+  if (c.kind === "subject") return null;
+  if (c.details.status) return c.details.status;
+  if (c.comp.source === "sold") return "Sold";
+  if (c.comp.source === "sold_proxy") return "Off market";
+  if (c.comp.source === "active_listing") return "Active";
+  return null;
+}
+
 /**
  * Comparison rows in the order the team set (the same 36 fields as Compare
  * homes, minus Last Sold Price): Municipality through Pool, then the AVM fields
  * (garage, heating, air, site and floor areas, list price, sold price and date,
  * distance), the valuation model's working for each sale (similarity, $/sq ft,
  * today's-market price, adjustments, adjusted value), province, postal code,
- * then Property Taxes.
+ * then Property Taxes, Status and MLS®. The home being valued shows no status
+ * or MLS® number there (only the comparables do).
  * Missing values render as a dash.
  */
 const ROWS: Row[] = [
@@ -259,6 +270,8 @@ const ROWS: Row[] = [
   { label: "Postal Code", value: (c) => dash(c.details.postalCode) },
 
   { label: "Property Taxes", value: (c) => money(c.details.taxAnnualAmount) },
+  { label: "Status", value: (c) => dash(statusOf(c)) },
+  { label: "MLS®", value: (c) => (c.kind === "subject" ? EMPTY : dash(c.details.mlsNumber)) },
 ];
 
 /**
