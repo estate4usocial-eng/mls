@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapAvmDetails } from "./valuation";
 import {
+  statusLabel,
   approximateAgeLabel,
   bathsLabelFrom,
   listingDataSource,
@@ -920,5 +921,14 @@ describe("listingDataSource", () => {
     expect(listingDataSource("30572504", "mls", "Toronto Regional Real Estate Board")).toBe("CREA DDF");
     expect(listingDataSource("W14235618", "mls", "Toronto Regional Real Estate Board")).toBe("TRREB (PropTx)");
     expect(listingDataSource("some-project", "precon", null)).toBeNull();
+  });
+});
+
+describe("statusLabel", () => {
+  it("labels rentals For Rent / Leased, sales For Sale / Sold", () => {
+    expect(statusLabel("active", true)).toBe("For Rent");
+    expect(statusLabel("sold", true)).toBe("Leased");
+    expect(statusLabel("active")).toBe("For Sale");
+    expect(statusLabel("sold")).toBe("Sold");
   });
 });

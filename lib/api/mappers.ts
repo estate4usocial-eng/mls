@@ -127,12 +127,13 @@ export function normalizeStatus(raw: string | null | undefined): PropertyStatus 
   return "other";
 }
 
-export function statusLabel(status: PropertyStatus): string {
+/** Rentals read "For Rent" / "Leased", never "For Sale" / "Sold". */
+export function statusLabel(status: PropertyStatus, isLease = false): string {
   switch (status) {
     case "active":
-      return "For Sale";
+      return isLease ? "For Rent" : "For Sale";
     case "sold":
-      return "Sold";
+      return isLease ? "Leased" : "Sold";
     case "leased":
       return "Leased";
     default:
@@ -1269,7 +1270,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Approx. age", approximateAge ?? ageLabel),
       ],
       [
-        fact("Status", statusLabel(summary.status)),
+        fact("Status", statusLabel(summary.status, summary.isLease)),
         fact("Property tax/year", taxLabel),
         fact("Property type", summary.type),
         fact("Municipality", summary.community),

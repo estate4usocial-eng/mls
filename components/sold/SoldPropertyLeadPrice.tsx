@@ -76,7 +76,7 @@ export function SoldPropertyLeadPrice({
           MLS® <span className="font-medium text-ink">{mls}</span>
           <span aria-hidden="true"> · </span>
           <span className={status === "active" ? "font-medium text-navy" : undefined}>
-            {status === "sold" && locked ? "Sold" : statusLabel(status)}
+            {status === "sold" && locked ? statusLabel("sold", isLease) : statusLabel(status, isLease)}
           </span>
         </p>
       </div>
