@@ -14,7 +14,7 @@ import {
   SEARCH_AREAS,
   splitCities,
 } from "@/lib/constants/areas";
-import { getAllCityStats, getSiteCommunityReport } from "@/lib/api/market";
+import { getAllCityCounts, getSiteCommunityReport } from "@/lib/api/market";
 import type { CityCatalogStat, ListingTransaction } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
@@ -76,11 +76,11 @@ export function AreaCityFields({
     enabled: mls,
     staleTime: 5 * 60_000,
   });
-  // Every city with active listings. Gives the cities beyond the 86, and their
-  // for-sale counts (the endpoint has no rent or sold figures).
+  // Every city with listings and its count per tab: the cities beyond the 86.
+  // Keyed on the viewer, like the report, since sold counts need a sign-in.
   const allCities = useQuery({
-    queryKey: ["market", "all-cities"],
-    queryFn: () => getAllCityStats(),
+    queryKey: ["communities", "city-counts", user?.id ?? "anon"],
+    queryFn: () => getAllCityCounts(),
     enabled: mls,
     staleTime: 15 * 60_000,
   });
@@ -92,8 +92,9 @@ export function AreaCityFields({
   const counts = useMemo(() => {
     const out = new Map<string, number | null>();
     if (mls) {
-      if (transaction === "sale") {
-        for (const row of allCities.data ?? []) out.set(row.city.toLowerCase(), row.activeCount);
+      for (const row of allCities.data ?? []) {
+        const value = transaction === "sale" ? row.sale : transaction === "rent" ? row.rent : row.sold;
+        out.set(row.city.toLowerCase(), value);
       }
       for (const row of report.data?.rows ?? []) out.set(row.city.toLowerCase(), countOf(row, transaction));
     } else {
@@ -101,10 +102,15 @@ export function AreaCityFields({
     }
     return out;
   }, [mls, report.data, allCities.data, transaction, cityFacets]);
-  // For sale, the all-cities list covers every city with a listing, so a
-  // city missing from it has none. Rent and sold counts exist only for the 86.
-  const fullSaleCounts = transaction === "sale" && Boolean(allCities.data);
-  const countFor = (name: string) => counts.get(name.toLowerCase()) ?? (fullSaleCounts ? 0 : null);
+  // The city-counts list covers every city with a listing, so a city missing
+  // from it has none. Sold counts are null for a signed-out viewer.
+  // Pre-con / assignment facets list every city with a project the same way.
+  const soldHidden = transaction === "sold" && allCities.data?.some((row) => row.sold === null);
+  const fullCounts = mls ? Boolean(allCities.data) && !soldHidden : Boolean(cityFacets);
+  const countFor = (name: string) => {
+    const value = counts.get(name.toLowerCase());
+    return value === undefined ? (fullCounts ? 0 : null) : value;
+  };
   const countsReady = mls ? Boolean(report.data) : Boolean(cityFacets?.length);
 
   const total = (cities: readonly string[]) => {
@@ -122,12 +128,13 @@ export function AreaCityFields({
   // always, its other municipalities when they have listings (or before the
   // counts load). Cities with listings but no region go under "Other cities".
   const options = useMemo<Option[]>(() => {
-    const known = mls ? new Set((allCities.data ?? []).map((row) => row.city.toLowerCase())) : null;
-    const listed = (name: string) => !known?.size || known.has(name.toLowerCase());
+    const names = mls ? (allCities.data ?? []).map((row) => row.city) : (cityFacets ?? []).map((bucket) => bucket.value);
+    const known = new Set(names.map((name) => name.toLowerCase()));
+    const listed = (name: string) => !known.size || known.has(name.toLowerCase());
     const regions = selectedArea ? [selectedArea] : SEARCH_AREAS;
     const out: Option[] = regions.flatMap((region) =>
       regionCities(region)
-        .filter((name) => region.cities.includes(name) || !mls || listed(name))
+        .filter((name) => region.cities.includes(name) || listed(name))
         .map((name) => ({ name, count: counts.get(name.toLowerCase()) ?? null, group: region.label })),
     );
     if (!selectedArea) {

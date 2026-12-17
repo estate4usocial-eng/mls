@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { FilterGroups } from "@/components/search/FilterGroups";
 import { AreaCityFields } from "@/components/search/filterPanel/AreaCityFields";
+import { useTransactionFacets } from "@/components/search/filterPanel/FilterPanel";
 import { areaByKey, citiesLabel, splitCities } from "@/lib/constants/areas";
 import { KeywordPicker, splitKeywords } from "@/components/search/KeywordPicker";
 import { TextControl } from "@/components/studio/site/fields";
@@ -369,6 +370,8 @@ export function KeywordsListingFilters({
   const basementOptions = basementOptionsFor(schema, transaction);
   const ownershipOptions = ownershipOptionsFor(schema, transaction);
   const occupancyYears = schema.option_sets.occupancy_years;
+  // Pre-con / assignment city counts, as the public sheet shows them (null for MLS).
+  const cityFacets = useTransactionFacets(transaction)?.cities ?? null;
 
   const errorFields = new Set<SheetFieldKey>(
     Object.entries(ERROR_KEY_TO_FIELD)
@@ -386,7 +389,7 @@ export function KeywordsListingFilters({
               area={query.area ?? ""}
               city={query.city ?? ""}
               transaction={transaction}
-              cityFacets={null}
+              cityFacets={cityFacets}
               onChange={({ area, city }) =>
                 onChange({ area: area || undefined, city: city.trim() || undefined })
               }

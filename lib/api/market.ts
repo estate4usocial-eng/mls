@@ -468,6 +468,39 @@ export async function getAllCityStats(options: RequestOptions = {}): Promise<Cit
     .filter((row) => row.city && row.activeCount > 0);
 }
 
+/** One city's listing counts per search tab. `sold` is null when the viewer may not see sold data. */
+export interface CityTabCounts {
+  city: string;
+  sale: number;
+  rent: number;
+  sold: number | null;
+}
+
+/**
+ * For sale, for rent and 90-day sold counts for every Ontario city with
+ * listings, from the listings search's own rules (one grouped pass per tab).
+ * Feeds the search panel's city picker. Called from the browser so the
+ * viewer's sign-in decides whether sold counts come back.
+ */
+export async function getAllCityCounts(options: RequestOptions = {}): Promise<CityTabCounts[]> {
+  const data = await apiFetch<{
+    results?: Array<{
+      city?: string;
+      sale_count?: number;
+      rent_count?: number;
+      sold_count_90d?: number | null;
+    }>;
+  }>(`${MLS}/catalog-stats/bulk/`, { ...options, params: { scope: "city-counts" } });
+  return (data.results ?? [])
+    .map((row) => ({
+      city: row.city ?? "",
+      sale: row.sale_count ?? 0,
+      rent: row.rent_count ?? 0,
+      sold: num(row.sold_count_90d),
+    }))
+    .filter((row) => row.city && (row.sale > 0 || row.rent > 0 || (row.sold ?? 0) > 0));
+}
+
 /** Days the communities' sold figures cover; the cards' Sold Data links use it too. */
 export const COMMUNITY_SOLD_DAYS = 90;
 
