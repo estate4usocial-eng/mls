@@ -205,18 +205,32 @@ export function CompareTable({
   const { user } = useAuth();
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const cardsRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
   const [cardsVisible, setCardsVisible] = useState(true);
+  const [tableVisible, setTableVisible] = useState(true);
 
   useEffect(() => {
-    const el = cardsRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => setCardsVisible(entry.isIntersecting), {
-      // Count the cards as gone once they slide under the sticky bars.
+    const cards = cardsRef.current;
+    const table = tableRef.current;
+    if (!cards || !table) return;
+    // Count the cards as gone once they slide under the sticky bars.
+    const cardsObserver = new IntersectionObserver(([entry]) => setCardsVisible(entry.isIntersecting), {
       rootMargin: "-140px 0px 0px 0px",
     });
-    observer.observe(el);
-    return () => observer.disconnect();
+    // And the comparison as over once its last rows pass under the pinned
+    // strip, so the strip does not ride on over the page footer.
+    const tableObserver = new IntersectionObserver(([entry]) => setTableVisible(entry.isIntersecting), {
+      rootMargin: "-220px 0px 0px 0px",
+    });
+    cardsObserver.observe(cards);
+    tableObserver.observe(table);
+    return () => {
+      cardsObserver.disconnect();
+      tableObserver.disconnect();
+    };
   }, []);
+  // The pinned strip shows only while the comparison itself is on screen.
+  const showStrip = !cardsVisible && tableVisible;
 
   const rows = COMPARE_ROWS.map((row) => {
     if (row.label !== LAST_SOLD_LABEL) return row;
@@ -261,7 +275,7 @@ export function CompareTable({
   }, []);
 
   return (
-    <div>
+    <div ref={tableRef}>
       {/* Home cards */}
       <div ref={cardsRef} className={COMPARE_GRID} style={gridStyle}>
         <div aria-hidden="true" className="hidden md:block" />
@@ -287,11 +301,11 @@ export function CompareTable({
 
       {/* Compact column header, pinned once the cards have scrolled away. */}
       <div
-        aria-hidden={cardsVisible}
+        aria-hidden={!showStrip}
         className={cn(
           "fixed inset-x-0 z-20 border-b border-line bg-surface/95 shadow-card backdrop-blur transition-[opacity,transform] duration-200",
           COMPARE_HEADS_TOP,
-          cardsVisible ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100",
+          showStrip ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0",
         )}
       >
         {/* px matches the matrix card's 1px border + px-4, so columns line up. */}
