@@ -28,6 +28,7 @@ import {
   getMarketCommunities,
   getSoldTrends,
   GTA_HEATMAP_CITIES,
+  cleanCommunityName,
   MARKET_RANGES,
   SOLD_PROPERTY_TYPES,
   type ListingActivity,
@@ -605,7 +606,7 @@ function BoardBodySkeleton() {
 function mergeCommunities(names: string[]): Array<{ name: string; unitsSold: number }> {
   const byKey = new Map<string, string>();
   for (const raw of names) {
-    const name = raw.trim();
+    const name = cleanCommunityName(raw);
     if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
   }
   return [...byKey.values()]

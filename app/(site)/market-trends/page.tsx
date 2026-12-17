@@ -6,6 +6,7 @@ import {
   getMarketCities,
   marketCityName,
   MARKET_CITIES,
+  cleanCommunityName,
   MARKET_RANGES,
   SOLD_PROPERTY_TYPES,
 } from "@/lib/api/market";
@@ -40,7 +41,8 @@ export default async function MarketTrendsPage({ searchParams }: PageProps<"/mar
     city,
     range: MARKET_RANGES.find((r) => r.key === first(params.range)) ?? MARKET_RANGES[0],
     type: SOLD_PROPERTY_TYPES.find((t) => t.key === first(params.type))?.key ?? null,
-    community: first(params.community)?.trim().slice(0, 120) || null,
+    // Old links may carry the board code ("4101 - Ottawa Centre").
+    community: cleanCommunityName(first(params.community) ?? "").slice(0, 120) || null,
   };
 
   return (

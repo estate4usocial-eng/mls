@@ -94,6 +94,16 @@ export function marketCityName(raw: string): string {
 }
 
 /**
+ * A community as people say it: board codes dropped, "4101 - Ottawa Centre"
+ * → "Ottawa Centre". Mirrors mls-backend `clean_community`, which also lets a
+ * cleaned name match every code it stands for (4101, 4102, 4103).
+ */
+export function cleanCommunityName(raw: string): string {
+  const value = raw.trim();
+  return value.replace(/^\d{2,5}\s*-\s*/, "").trim() || value;
+}
+
+/**
  * Every Ontario city with active listings, busiest first (the same list the
  * Communities page uses). Falls back to `/market/cities/` (top 40) on an
  * older backend, then to the fixed list.
@@ -532,7 +542,9 @@ export async function getMarketCommunities(city: string, options: RequestOptions
     ...options,
     params: { city },
   });
-  return (data.communities ?? []).map((row) => (typeof row.name === "string" ? row.name.trim() : "")).filter(Boolean);
+  return (data.communities ?? [])
+    .map((row) => (typeof row.name === "string" ? cleanCommunityName(row.name) : ""))
+    .filter(Boolean);
 }
 
 /** 90-day sold summary per city, fetched apart from the fast active stats. */
