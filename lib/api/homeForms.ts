@@ -22,6 +22,8 @@ export interface HomeNewsArticle {
   title: string;
   url: string;
   summary: string;
+  /** The publisher's description + the story's opening paragraphs, read from the article page. */
+  full_summary: string;
   image_url: string;
   tag: string;
   source: string;
@@ -85,6 +87,7 @@ type RawNewsArticle = {
   title?: string;
   url?: string;
   summary?: string;
+  full_summary?: string;
   image_url?: string;
   tag?: string;
   source?: string;
@@ -109,6 +112,7 @@ function normalizeCurated(raw: RawNewsArticle): HomeNewsArticle | null {
     title,
     url,
     summary: typeof raw.summary === "string" ? raw.summary : "",
+    full_summary: typeof raw.full_summary === "string" ? raw.full_summary : "",
     image_url: typeof raw.image_url === "string" ? raw.image_url : "",
     tag: typeof raw.tag === "string" && raw.tag.trim() ? raw.tag : "HomeAtlas",
     source: typeof raw.source === "string" && raw.source.trim() ? raw.source : "HomeAtlas",

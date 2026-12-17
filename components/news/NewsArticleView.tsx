@@ -24,7 +24,9 @@ function publishedLabel(value: string | null) {
 export function NewsArticleView({ article }: { article: HomeNewsArticle }) {
   const when = relativeNewsTime(article.published_at);
   const absolute = publishedLabel(article.published_at);
-  const paragraphs = summaryParagraphs(article.summary ?? "");
+  // The fuller excerpt read from the article page; the feed teaser otherwise.
+  const excerpt = summaryParagraphs(article.full_summary ?? "");
+  const paragraphs = excerpt.length > 0 ? excerpt : summaryParagraphs(article.summary ?? "");
 
   return (
     <article className="mx-auto max-w-3xl">
@@ -63,10 +65,21 @@ export function NewsArticleView({ article }: { article: HomeNewsArticle }) {
       {paragraphs.length > 0 ? (
         <div className="mt-6 space-y-4">
           {paragraphs.map((paragraph, index) => (
-            <p key={index} className="text-body leading-relaxed text-ink">
+            <p
+              key={index}
+              className={cn(
+                "text-body leading-relaxed text-ink",
+                excerpt.length > 0 && index === 0 && "font-medium",
+              )}
+            >
               {paragraph}
             </p>
           ))}
+          {excerpt.length > 0 && article.source ? (
+            <p className="text-small text-ink-muted">
+              Excerpt from {article.source}. The full story continues on the publisher&rsquo;s site.
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="mt-6 text-body leading-relaxed text-ink-muted">
