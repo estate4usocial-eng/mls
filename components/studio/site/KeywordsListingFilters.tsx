@@ -15,7 +15,14 @@ import { MultiChipField } from "@/components/search/MultiChipField";
 import { getFilterSchema } from "@/lib/api/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { parseBasements } from "@/lib/search/basement";
-import { LOT_ACRE_OPTIONS, UNIT_FLOOR_OPTIONS, UNIT_OPTIONS } from "@/lib/search/mlsFilters";
+import {
+  LOT_ACRE_OPTIONS,
+  MLS_HOME_TYPES,
+  MLS_NON_HOME_TYPES,
+  UNIT_FLOOR_OPTIONS,
+  UNIT_OPTIONS,
+} from "@/lib/search/mlsFilters";
+import { HOME_TYPE_TO_UI } from "@/lib/search/panelDraft";
 import { formatCuratedPostal } from "@/lib/seo/curatedPages";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -27,6 +34,7 @@ import {
   isPropertyTypeApplicable,
   panelVisibleFields,
   priceOptionsForTransaction,
+  supportedPropertyTypesFor,
   type FilterSchema,
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
@@ -47,7 +55,6 @@ import {
   type PropertyAgeId,
 } from "@/lib/search/listingFilterOptions";
 import {
-  SEARCH_PROPERTY_TYPES,
   type ListingQuery,
   type ListingTransaction,
 } from "@/lib/types/domain";
@@ -125,6 +132,24 @@ const FIELD_QUERY_KEYS: Partial<Record<SheetFieldKey, ReadonlyArray<keyof Listin
   keywords: ["keywords"],
 };
 
+/** Home-type chips the public sheet offers for this transaction, in its order. */
+function homeTypeOptionsFor(schema: FilterSchema, transaction: ListingTransaction): readonly string[] {
+  return isMlsTransaction(transaction)
+    ? [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES]
+    : supportedPropertyTypesFor(schema, transaction);
+}
+
+/** Picked home types that still apply to the transaction (MLS keeps its full list). */
+function studioHomeTypes(
+  schema: FilterSchema,
+  transaction: ListingTransaction,
+  homeTypes: readonly string[],
+): string[] {
+  if (!isMlsTransaction(transaction)) return allowedHomeTypes(schema, transaction, homeTypes);
+  const offered = new Set(homeTypeOptionsFor(schema, transaction));
+  return homeTypes.filter((type) => offered.has(type));
+}
+
 function basementOptionsFor(
   schema: FilterSchema,
   transaction: ListingTransaction,
@@ -146,7 +171,7 @@ function visibleStudioFields(
   const visible = panelVisibleFields(
     schema,
     transaction,
-    allowedHomeTypes(schema, transaction, homeTypes),
+    studioHomeTypes(schema, transaction, homeTypes),
   );
   return STUDIO_FIELDS.filter(
     (field) => visible.has(field) && !(field === "open_houses" && transaction === "sold"),
@@ -311,7 +336,7 @@ export function KeywordsListingFilters({
     if (next === transaction) return;
     const keepMin = isPriceAllowed(schema, next, query.priceMin);
     const keepMax = isPriceAllowed(schema, next, query.priceMax);
-    const nextHomeTypes = allowedHomeTypes(schema, next, homeTypes);
+    const nextHomeTypes = studioHomeTypes(schema, next, homeTypes);
     onChange({
       ...clearHiddenPatch(schema, query, next, nextHomeTypes),
       transaction: next,
@@ -890,6 +915,15 @@ export function KeywordsListingFilters({
   return (
     <div className="space-y-5">
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <TextControl
+            label="Search (address, city, postal code or MLS®)"
+            value={query.search ?? ""}
+            max={120}
+            error={errors[`${errorPrefix}.search`]}
+            onChange={(search) => onChange({ search: search.trim() ? search : undefined })}
+          />
+        </div>
         <label className="block text-caption text-ink-muted">
           Transaction type
           <StudioSelect
@@ -985,18 +1019,15 @@ export function KeywordsListingFilters({
           >
             All
           </ChipToggle>
-          {SEARCH_PROPERTY_TYPES.map((type) => {
-            const backend = UI_TO_HOME_TYPE[type];
-            return (
-              <ChipToggle
-                key={type}
-                active={homeTypes.includes(backend)}
-                onClick={() => toggleHomeType(backend)}
-              >
-                {type}
-              </ChipToggle>
-            );
-          })}
+          {homeTypeOptionsFor(schema, transaction).map((type) => (
+            <ChipToggle
+              key={type}
+              active={homeTypes.includes(type)}
+              onClick={() => toggleHomeType(type)}
+            >
+              {HOME_TYPE_TO_UI[type] ?? type}
+            </ChipToggle>
+          ))}
         </div>
       </section>
       ) : null}
