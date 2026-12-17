@@ -130,6 +130,8 @@ export interface BackendPropertySummary {
   longitude: string | null;
   photos_count: number | null;
   standard_status: string | null;
+  /** TRREB's own status (AMPRE MlsStatus): "New", "Price Change", "Sold Conditional"… */
+  mls_status?: string | null;
   /** NOTE: a single object (or null) on list endpoints — not an array. */
   media: BackendMediaSummary | null;
 

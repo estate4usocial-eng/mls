@@ -132,6 +132,8 @@ export interface PropertySummary {
   /** True when the size is a band, not a measurement. */
   sqftIsRange?: boolean;
   status: PropertyStatus;
+  /** TRREB's own status ("Price Change", "Sold Conditional"); null for other boards. */
+  boardStatus?: string | null;
   badge: PropertyBadge | null;
   /** From API `is_featured` — Featured badge also maps when true. */
   isFeatured: boolean;

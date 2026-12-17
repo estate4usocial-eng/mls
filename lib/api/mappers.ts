@@ -127,11 +127,48 @@ export function normalizeStatus(raw: string | null | undefined): PropertyStatus 
   return "other";
 }
 
-/** Rentals read "For Rent" / "Leased", never "For Sale" / "Sold". */
-export function statusLabel(status: PropertyStatus, isLease = false): string {
+/**
+ * TRREB's own statuses for a listing still on the market, as the board shows
+ * them (New, PC, Ext, DFT, SC, SCE, LC, LCE). Anything else the feed sends
+ * ("not", "Expired" on a stale row) is not shown.
+ */
+const BOARD_STATUS_LABELS: Readonly<Record<string, string>> = {
+  new: "New",
+  "price change": "Price Change",
+  extension: "Extension",
+  "deal fell through": "Deal Fell Through",
+  "sold conditional": "Sold Conditional",
+  "sold conditional escape": "Sold Conditional (Escape Clause)",
+  "leased conditional": "Leased Conditional",
+  "leased conditional escape": "Leased Conditional (Escape Clause)",
+};
+
+/** Conditional deals: the home is no longer plainly for sale, so the board status stands alone. */
+const CONDITIONAL_STATUSES = new Set([
+  "sold conditional",
+  "sold conditional escape",
+  "leased conditional",
+  "leased conditional escape",
+]);
+
+/** The board status to show, or null when there is none worth showing. */
+export function boardStatusLabel(raw: string | null | undefined): string | null {
+  return BOARD_STATUS_LABELS[(raw ?? "").trim().toLowerCase()] ?? null;
+}
+
+/**
+ * Rentals read "For Rent" / "Leased", never "For Sale" / "Sold". An on-market
+ * TRREB listing adds the board's status: "For Sale · Price Change", or
+ * "Sold Conditional" alone for a conditional deal.
+ */
+export function statusLabel(status: PropertyStatus, isLease = false, boardStatus?: string | null): string {
   switch (status) {
-    case "active":
-      return isLease ? "For Rent" : "For Sale";
+    case "active": {
+      const base = isLease ? "For Rent" : "For Sale";
+      const board = boardStatusLabel(boardStatus);
+      if (!board) return base;
+      return CONDITIONAL_STATUSES.has((boardStatus ?? "").trim().toLowerCase()) ? board : `${base} · ${board}`;
+    }
     case "sold":
       return isLease ? "Leased" : "Sold";
     case "leased":
@@ -573,6 +610,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     sqftLabel,
     sqftIsRange,
     status,
+    boardStatus: raw.mls_status ?? null,
     badge: kindBadge ?? deriveBadge(raw, status),
     isFeatured:
       raw.is_featured === true || /^featured$/i.test(String(raw.badge ?? "").trim()),
@@ -1270,7 +1308,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Approx. age", approximateAge ?? ageLabel),
       ],
       [
-        fact("Status", statusLabel(summary.status, summary.isLease)),
+        fact("Status", statusLabel(summary.status, summary.isLease, summary.boardStatus)),
         fact("Property tax/year", taxLabel),
         fact("Property type", summary.type),
         fact("Municipality", summary.community),

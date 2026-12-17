@@ -282,6 +282,7 @@ export default async function PropertyPage({
           closePrice={property.closePrice}
           listPrice={property.price}
           isLease={property.isLease}
+          boardStatus={property.boardStatus}
           mls={property.mls}
           address={property.address}
           location={location}

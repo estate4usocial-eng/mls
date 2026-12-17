@@ -173,7 +173,7 @@ export const COMPARE_ROWS: Array<{
     numeric: (p) => p.taxAnnualAmount,
     lowerIsBetter: true,
   },
-  { label: "Status", section: "Taxes & listing", value: (p) => statusLabel(p.status, p.isLease) },
+  { label: "Status", section: "Taxes & listing", value: (p) => statusLabel(p.status, p.isLease, p.boardStatus) },
   { label: "MLS®", section: "Taxes & listing", value: (p) => p.mls },
 ];
 

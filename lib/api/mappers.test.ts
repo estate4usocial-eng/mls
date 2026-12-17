@@ -932,3 +932,28 @@ describe("statusLabel", () => {
     expect(statusLabel("sold")).toBe("Sold");
   });
 });
+
+describe("board status (TRREB MlsStatus)", () => {
+  it("adds the board status to an on-market listing", async () => {
+    const { statusLabel } = await import("@/lib/api/mappers");
+    expect(statusLabel("active", false, "Price Change")).toBe("For Sale · Price Change");
+    expect(statusLabel("active", true, "New")).toBe("For Rent · New");
+    expect(statusLabel("active", false, "Extension")).toBe("For Sale · Extension");
+    expect(statusLabel("active", false, "Deal Fell Through")).toBe("For Sale · Deal Fell Through");
+  });
+
+  it("shows a conditional deal on its own", async () => {
+    const { statusLabel } = await import("@/lib/api/mappers");
+    expect(statusLabel("active", false, "Sold Conditional")).toBe("Sold Conditional");
+    expect(statusLabel("active", false, "sold conditional escape")).toBe("Sold Conditional (Escape Clause)");
+    expect(statusLabel("active", true, "Leased Conditional")).toBe("Leased Conditional");
+  });
+
+  it("ignores 'not', unknown values, and off-market rows", async () => {
+    const { statusLabel } = await import("@/lib/api/mappers");
+    expect(statusLabel("active", false, "not")).toBe("For Sale");
+    expect(statusLabel("active", false, "Expired")).toBe("For Sale");
+    expect(statusLabel("active", false, null)).toBe("For Sale");
+    expect(statusLabel("sold", false, "Sold Conditional")).toBe("Sold");
+  });
+});

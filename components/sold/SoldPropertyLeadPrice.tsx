@@ -17,6 +17,7 @@ export function SoldPropertyLeadPrice({
   closePrice,
   listPrice,
   isLease,
+  boardStatus,
   mls,
   address,
   location,
@@ -26,6 +27,8 @@ export function SoldPropertyLeadPrice({
   closePrice: number | null;
   listPrice: number | null;
   isLease: boolean;
+  /** TRREB's own status (MlsStatus), shown next to "For Sale" while active. */
+  boardStatus?: string | null;
   mls: string;
   address: string;
   location: string;
@@ -76,7 +79,7 @@ export function SoldPropertyLeadPrice({
           MLS® <span className="font-medium text-ink">{mls}</span>
           <span aria-hidden="true"> · </span>
           <span className={status === "active" ? "font-medium text-navy" : undefined}>
-            {status === "sold" && locked ? statusLabel("sold", isLease) : statusLabel(status, isLease)}
+            {status === "sold" && locked ? statusLabel("sold", isLease) : statusLabel(status, isLease, boardStatus)}
           </span>
         </p>
       </div>
