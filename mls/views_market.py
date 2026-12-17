@@ -385,8 +385,10 @@ def _market_cities_from_db(limit: int = 24) -> list[dict[str, Any]]:
     return usable[: max(1, min(limit, 40))]
 
 
-ALL_CITIES_CACHE_KEY = "catalog-stats-bulk:v6:all"
-ALL_CITIES_MAX = 500
+ALL_CITIES_CACHE_KEY = "catalog-stats-bulk:v7:all"
+# High enough for every Ontario city with a listing: the search panel offers
+# all of them, and 500 cut off a few hundred small towns.
+ALL_CITIES_MAX = 2000
 
 
 def _active_stats_all_cities() -> list[dict[str, Any]]:

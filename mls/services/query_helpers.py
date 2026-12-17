@@ -278,9 +278,19 @@ def city_match_q(city: str) -> Q:
 def _is_city_name(name: str) -> bool:
     """True when listings use this name as their city ("Toronto"), so it is
     not read as a community (CityRegion) of some other city."""
+    from django.core.cache import cache
+
     from mls.models import Property
 
-    return Property.objects.filter(Q(city__iexact=name) | Q(city__istartswith=f"{name} (")).exists()
+    # A region search sends a hundred cities or more, each needing this
+    # answer; it rarely changes, so ask the database once a day per name.
+    key = f"is-city-name:v1:{re.sub(r'[^a-z0-9]+', '-', name.strip().lower())[:180]}"
+    cached = cache.get(key)
+    if cached is not None:
+        return bool(cached)
+    found = Property.objects.filter(Q(city__iexact=name) | Q(city__istartswith=f"{name} (")).exists()
+    cache.set(key, int(found), 24 * 60 * 60)
+    return found
 
 
 def _base_city_q(city: str) -> Q:
