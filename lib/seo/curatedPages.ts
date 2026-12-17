@@ -10,6 +10,7 @@
  * reads as empty rather than as unrelated homes.
  */
 
+import { areaByKey } from "@/lib/constants/areas";
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
 import { parseBasements } from "@/lib/search/basement";
 import type { ListingQuery } from "@/lib/types/domain";
@@ -342,6 +343,8 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
     if (homeTypes.length) query.homeTypes = Array.from(new Set(homeTypes));
   }
   if (typeof queryRaw.city === "string" && queryRaw.city.trim()) query.city = queryRaw.city.trim();
+  // Search region (lib/constants/areas.ts); a city narrows it.
+  if (typeof queryRaw.area === "string" && areaByKey(queryRaw.area.trim())) query.area = queryRaw.area.trim();
   if (typeof queryRaw.search === "string" && queryRaw.search.trim()) query.search = queryRaw.search.trim();
   if (typeof queryRaw.buildingType === "string" && queryRaw.buildingType.trim()) {
     query.buildingType = queryRaw.buildingType.trim();

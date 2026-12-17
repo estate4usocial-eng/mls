@@ -31,6 +31,7 @@ import {
 import { parsePostalList } from "@/lib/utils/postal";
 import { isSocialIconKey } from "@/lib/content/socialIcons";
 import { isLibraryIcon } from "@/lib/icons/library";
+import { areaByKey } from "@/lib/constants/areas";
 import { LOT_ACRE_OPTIONS, UNIT_FLOOR_OPTIONS, UNIT_OPTIONS } from "@/lib/search/mlsFilters";
 
 const UNIT_FLOOR_VALUES = new Set<string>(UNIT_FLOOR_OPTIONS.map((option) => option.value));
@@ -710,6 +711,9 @@ export function validateCurated(document: unknown): FieldErrors {
       !CURATED_OWNERSHIP_SET.has(String(query.ownership))
     ) {
       errors[`${path}.query.ownership`] = "Pick an ownership type.";
+    }
+    if (query.area != null && query.area !== "" && !areaByKey(String(query.area))) {
+      errors[`${path}.query.area`] = "Pick a region.";
     }
     if (query.listedSince != null && query.listedSince !== "") {
       if (typeof query.listedSince !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(query.listedSince)) {

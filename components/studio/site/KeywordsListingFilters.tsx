@@ -7,6 +7,8 @@
 
 import { useState, type ReactNode } from "react";
 import { FilterGroups } from "@/components/search/FilterGroups";
+import { AreaCityFields } from "@/components/search/filterPanel/AreaCityFields";
+import { areaByKey, citiesLabel, splitCities } from "@/lib/constants/areas";
 import { KeywordPicker, splitKeywords } from "@/components/search/KeywordPicker";
 import { TextControl } from "@/components/studio/site/fields";
 import { StudioSelect } from "@/components/studio/StudioSelect";
@@ -103,7 +105,7 @@ const STUDIO_FIELDS: readonly SheetFieldKey[] = [
 
 /** Query keys each field writes — cleared when the field stops applying. */
 const FIELD_QUERY_KEYS: Partial<Record<SheetFieldKey, ReadonlyArray<keyof ListingQuery>>> = {
-  city: ["city"],
+  city: ["city", "area"],
   neighbourhood: ["neighbourhood"],
   postal_code: ["postalCodes"],
   sqft: ["sqftMin", "sqftMax"],
@@ -212,6 +214,7 @@ function clearHiddenPatch(
 /** Validation error key (after the prefix) to the field whose group must open. */
 const ERROR_KEY_TO_FIELD: Record<string, SheetFieldKey> = {
   city: "city",
+  area: "city",
   postalCodes: "postal_code",
   sqftMin: "sqft",
   sqftMax: "sqft",
@@ -376,14 +379,24 @@ export function KeywordsListingFilters({
   const renderField = (field: SheetFieldKey): ReactNode => {
     switch (field) {
       case "city":
+        // Region, then any number of cities — the public sheet's own control.
         return (
-          <TextControl
-            label="City"
-            value={query.city ?? ""}
-            max={80}
-            error={errors[`${errorPrefix}.city`]}
-            onChange={(city) => onChange({ city: city.trim() || undefined })}
-          />
+          <div>
+            <AreaCityFields
+              area={query.area ?? ""}
+              city={query.city ?? ""}
+              transaction={transaction}
+              cityFacets={null}
+              onChange={({ area, city }) =>
+                onChange({ area: area || undefined, city: city.trim() || undefined })
+              }
+            />
+            {errors[`${errorPrefix}.city`] || errors[`${errorPrefix}.area`] ? (
+              <span className="mt-1 block text-caption text-red-700">
+                {errors[`${errorPrefix}.city`] || errors[`${errorPrefix}.area`]}
+              </span>
+            ) : null}
+          </div>
         );
       case "postal_code":
         return (
@@ -872,7 +885,7 @@ export function KeywordsListingFilters({
   };
 
   const summaryValues: FilterSummaryValues = {
-    city: query.city,
+    city: citiesLabel(splitCities(query.city ?? "")) || areaByKey(query.area ?? "")?.label,
     postal: query.postalCodes,
     sqftMin: query.sqftMin,
     sqftMax: query.sqftMax,
