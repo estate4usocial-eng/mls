@@ -41,6 +41,32 @@ describe("listingPeriods", () => {
     ]);
   });
 
+  it("keeps Sold when the sale and its For Sale row start at the same moment (W14138698)", () => {
+    const rows = listingPeriods(
+      [
+        row({ listingId: "W14138698", event: "Sold", dateStart: "2026-11-02T15:47:43Z", dateEnd: "2026-12-10", listPrice: 682000 }),
+        row({ listingId: "W14138698", dateStart: "2026-11-02T15:47:43Z", dateEnd: "2026-11-02T15:47:43Z", listPrice: 725000 }),
+      ],
+      "W14138698",
+    );
+    expect(rows.map((r) => `${r.event} ${r.dateStart}..${r.dateEnd} ${r.listPrice}`)).toEqual([
+      "Sold 2026-11-02T15:47:43Z..2026-12-10 682000",
+    ]);
+  });
+
+  it("puts a result after the asking row it closed when both share a date", () => {
+    const rows = listingPeriods(
+      [
+        row({ listingId: "W9", event: "Terminated", dateStart: "2026-05-01", dateEnd: "2026-05-01" }),
+        row({ listingId: "W9", dateStart: "2026-04-01", dateEnd: "2026-05-01", listPrice: 500000 }),
+      ],
+      "W9",
+    );
+    expect(rows.map((r) => `${r.event} ${r.dateStart}..${r.dateEnd} ${r.listPrice}`)).toEqual([
+      "Terminated 2026-04-01..2026-05-01 500000",
+    ]);
+  });
+
   it("keeps each listing of the home as its own row, even when they overlap", () => {
     const rows = listingPeriods(
       [
