@@ -194,6 +194,15 @@ def stamp_mls_rows(rows: list[dict]) -> list[dict]:
     return out
 
 
+def _precon_size(obj: PreComProperty) -> dict[str, Any]:
+    """Size as the card reads it: a "1,500–2,000 sq ft" band when Studio
+    recorded a range, else the single figure."""
+    low, high = _to_float(obj.area), _to_float(obj.area_max)
+    if low and high and high > low:
+        return {"living_area": low, "living_area_minimum": low, "living_area_maximum": high, "building_area_total": None}
+    return {"building_area_total": low or high}
+
+
 def normalize_precon(obj: PreComProperty) -> dict[str, Any]:
     content = getattr(obj, "content", None)
     slug = getattr(content, "slug", "") if content is not None else ""
@@ -212,10 +221,14 @@ def normalize_precon(obj: PreComProperty) -> dict[str, Any]:
         "price": price,
         "bedrooms": obj.bedrooms,
         "bedrooms_total": obj.bedrooms,
+        # The card shows the top of the Studio range (max beds / baths).
+        "bedrooms_max": obj.bedrooms_max,
         "bathrooms": _to_float(obj.bathrooms),
         "bathrooms_total_integer": _to_int(obj.bathrooms),
-        "building_area_total": _to_float(obj.area),
+        "bathrooms_max": _to_float(obj.bathrooms_max),
+        **_precon_size(obj),
         "area": _to_float(obj.area),
+        "area_max": _to_float(obj.area_max),
         "latitude": _to_float(obj.latitude),
         "longitude": _to_float(obj.longitude),
         "developer_name": obj.developer_name or "",
@@ -249,12 +262,15 @@ def normalize_assignment(obj: ListingSubmission, *, request=None) -> dict[str, A
     parts = [obj.address_line_1 or "", obj.address_line_2 or ""]
     address = ", ".join(p for p in parts if p).strip()
     title = obj.project_name or address or f"Assignment #{obj.id}"
+    # The card leads with price, then this address, so it carries the city.
+    city = (obj.city or "").strip()
+    full_address = ", ".join(p for p in (address, city.title() if city.islower() else city) if p)
     return {
         "inventory_kind": "assignment",
         "id": obj.id,
         "listing_key": f"assignment-{obj.id}",
         "title": title,
-        "unparsed_address": address or title,
+        "unparsed_address": full_address or title,
         "address_line_1": obj.address_line_1 or "",
         "address_line_2": obj.address_line_2 or "",
         "city": obj.city or "",

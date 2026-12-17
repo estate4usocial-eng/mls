@@ -38,3 +38,27 @@ class PlaceMatchTests(SimpleTestCase):
                 {"value": "Vaughan", "count": 1},
             ],
         )
+
+
+class CardFieldsTests(SimpleTestCase):
+    def test_precon_size_is_a_band_when_studio_has_a_range(self):
+        from decimal import Decimal
+
+        from mls.models import PreComProperty
+        from mls.services.unified_listings import _precon_size
+
+        band = _precon_size(PreComProperty(area=Decimal("1143"), area_max=Decimal("2068")))
+        self.assertEqual((band["living_area_minimum"], band["living_area_maximum"]), (1143.0, 2068.0))
+        self.assertEqual(_precon_size(PreComProperty(area=Decimal("1500")))["building_area_total"], 1500.0)
+
+    def test_assignment_address_carries_the_city(self):
+        from mls.models import ListingSubmission
+        from mls.services.unified_listings import normalize_assignment
+
+        row = ListingSubmission(id=7, address_line_1="123 Heritage St", city="brampton", project_name="Laurel")
+        with self.settings():
+            from unittest import mock
+
+            with mock.patch("mls.services.unified_listings._assignment_photo_url", return_value=None):
+                data = normalize_assignment(row)
+        self.assertEqual(data["unparsed_address"], "123 Heritage St, Brampton")
