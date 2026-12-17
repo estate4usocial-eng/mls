@@ -53,6 +53,11 @@ urlpatterns = [
     path("studio/community-images/<str:city_key>/", studio_editorial.StudioCommunityImageDetailView.as_view(), name="studio-community-image"),
     path("studio/resources/", resources.StudioResourceListView.as_view(), name="studio-resources"),
     path("studio/resources/upload/", resources.StudioResourceUploadView.as_view(), name="studio-resources-upload"),
+    path(
+        "studio/resources/upload-ticket/",
+        resources.StudioResourceUploadTicketView.as_view(),
+        name="studio-resources-upload-ticket",
+    ),
     path("studio/resources/<int:pk>/", resources.StudioResourceDetailView.as_view(), name="studio-resource"),
     path("studio/news/", studio_editorial.StudioNewsListView.as_view(), name="studio-news"),
     path("studio/news/<int:pk>/", studio_editorial.StudioNewsDetailView.as_view(), name="studio-news-item"),

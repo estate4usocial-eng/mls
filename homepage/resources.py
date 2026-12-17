@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -150,10 +150,71 @@ class StudioResourceDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class StudioResourceUploadView(APIView):
-    """Store a resource file and return its link, name and size."""
+# Upload tickets. The website's server can only pass about 4.5 MB on to us
+# (Vercel's request limit), so Studio sends a resource file straight from the
+# browser. The browser holds no API token; instead the site's server, signed
+# in as staff, asks for a ticket that allows one kind of thing, a resource
+# upload, for a few minutes.
+UPLOAD_TICKET_SALT = "homepage.resources.upload-ticket"
+UPLOAD_TICKET_MAX_AGE = 10 * 60
+
+
+def make_upload_ticket(user) -> str:
+    from django.core import signing
+
+    return signing.dumps({"uid": user.pk, "p": "resource-upload"}, salt=UPLOAD_TICKET_SALT)
+
+
+def user_for_upload_ticket(ticket: str | None):
+    """The staff user a still-valid ticket was issued to, else None."""
+    from django.contrib.auth import get_user_model
+    from django.core import signing
+
+    if not ticket:
+        return None
+    try:
+        data = signing.loads(ticket, salt=UPLOAD_TICKET_SALT, max_age=UPLOAD_TICKET_MAX_AGE)
+    except signing.BadSignature:
+        return None
+    if not isinstance(data, dict) or data.get("p") != "resource-upload":
+        return None
+    # Still staff, and not an account being deleted.
+    return get_user_model().objects.filter(
+        pk=data.get("uid"), is_staff=True, deletion_scheduled_at__isnull=True
+    ).first()
+
+
+class IsStaffOrUploadTicket(BasePermission):
+    """Staff, or a browser holding a valid upload ticket (``?ticket=``)."""
+
+    message = "Only administrators can upload resources."
+
+    def has_permission(self, request, view):
+        if IsStaffUser().has_permission(request, view):
+            return True
+        return user_for_upload_ticket(request.query_params.get("ticket")) is not None
+
+
+class StudioResourceUploadTicketView(APIView):
+    """A short-lived ticket for uploading one resource file from the browser."""
 
     permission_classes = [IsStaffUser]
+
+    def post(self, request):
+        return Response(
+            {"ticket": make_upload_ticket(request.user), "expires_in": UPLOAD_TICKET_MAX_AGE},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class StudioResourceUploadView(APIView):
+    """Store a resource file and return its link, name and size.
+
+    Called by the website's server (staff token) or straight from Studio in
+    the browser with an upload ticket, for files too big to pass through it.
+    """
+
+    permission_classes = [IsStaffOrUploadTicket]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):

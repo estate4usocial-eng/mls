@@ -72,6 +72,32 @@ class ResourceApiTests(TestCase):
         bad = self.client.post("/api/home/studio/resources/upload/", {"file": exe}, format="multipart")
         self.assertEqual(bad.status_code, 400)
 
+    @patch("homepage.resources.precon_asset_storage_configured", return_value=True)
+    @patch("homepage.resources.upload_precon_asset", return_value="https://cdn.example.com/site/resources/big.pdf")
+    def test_browser_uploads_with_a_staff_ticket(self, _upload, _configured):
+        # Anonymous clients cannot get a ticket.
+        self.assertIn(self.client.post("/api/home/studio/resources/upload-ticket/").status_code, (401, 403))
+        self.client.force_authenticate(self.staff)
+        ticket = self.client.post("/api/home/studio/resources/upload-ticket/").json()["ticket"]
+        browser = APIClient()  # no sign-in, as Studio's direct upload
+        url = "/api/home/studio/resources/upload/"
+        pdf = SimpleUploadedFile("Big.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        ok = browser.post(f"{url}?ticket={ticket}", {"file": pdf}, format="multipart")
+        self.assertEqual(ok.status_code, 201, ok.content)
+        pdf = SimpleUploadedFile("Big.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        self.assertIn(browser.post(f"{url}?ticket=forged", {"file": pdf}, format="multipart").status_code, (401, 403))
+        pdf = SimpleUploadedFile("Big.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        self.assertIn(browser.post(url, {"file": pdf}, format="multipart").status_code, (401, 403))
+
+    def test_ticket_stops_working_when_staff_access_is_removed(self):
+        from homepage.resources import make_upload_ticket, user_for_upload_ticket
+
+        ticket = make_upload_ticket(self.staff)
+        self.assertEqual(user_for_upload_ticket(ticket), self.staff)
+        self.staff.is_staff = False
+        self.staff.save()
+        self.assertIsNone(user_for_upload_ticket(ticket))
+
 
 class ResearchSectionTests(TestCase):
     def test_section_param_separates_research_cards(self):
