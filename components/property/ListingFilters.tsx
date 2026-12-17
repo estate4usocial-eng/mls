@@ -97,6 +97,16 @@ export function ListingFilters({
   const { user, openAuth } = useAuth();
   const isClient = useIsClient();
 
+  // The mobile Filters pill is fixed to the bottom of the screen; tell other
+  // floating controls (scroll-to-top) how much room it takes so they sit above it.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--mobile-filter-bar-height", "4.5rem");
+    return () => {
+      root.style.removeProperty("--mobile-filter-bar-height");
+    };
+  }, []);
+
   const urlQuery = paramGet(params, "search", "q");
   const [search, setSearch] = useState(urlQuery);
   const [sheetOpen, setSheetOpen] = useState(false);
