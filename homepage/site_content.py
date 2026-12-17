@@ -18,7 +18,21 @@ KEYS = ("homepage", "chrome", "seo", "curated")
 CURATED_GROUPS = ("Deals", "By price", "By type", "Rentals", "By city")
 CURATED_TYPES = ("Detached", "Semi-Detached", "Townhome", "Condo", "Luxury")
 CURATED_TRANSACTIONS = ("sale", "rent", "sold", "precon", "assignment")
-CURATED_HOME_TYPES = ("detached", "semi", "townhouse", "condo")
+# Every home type the public filter sheet offers (lib/search/panelDraft.ts
+# HOME_TYPE_TO_UI): MLS adds multiplex, land and commercial; pre-con and
+# assignments add the townhome kinds.
+CURATED_HOME_TYPES = (
+    "detached",
+    "semi",
+    "townhouse",
+    "condo",
+    "freehold_townhouse",
+    "condo_townhouse",
+    "stacked_townhouse",
+    "multiplex",
+    "land",
+    "commercial",
+)
 # filter: live search results; pins: only pinned MLS® numbers; both: pins
 # first, then search results. Older pages have no mode (pins replaced filters).
 CURATED_RESULT_MODES = ("filter", "pins", "both")
@@ -1204,6 +1218,8 @@ CURATED_INT_KEYS = (
     "preconPropertyId",
 )
 CURATED_TEXT_KEYS = {
+    # Free-text search box: address, city, postal code or MLS number.
+    "search": 120,
     "buildingType": 40,
     "ownership": 40,
     "basement": 20,
@@ -1258,7 +1274,7 @@ def _curated_query(query: dict, path: str, errors: dict) -> dict:
             if not key:
                 continue
             if key not in CURATED_HOME_TYPES:
-                _err(errors, f"{path}.homeTypes", "Pick detached, semi, townhouse or condo.")
+                _err(errors, f"{path}.homeTypes", "Pick one of the listed home types.")
                 continue
             if key not in home_types:
                 home_types.append(key)

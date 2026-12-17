@@ -50,3 +50,14 @@ class CuratedFilterKeyTests(SimpleTestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(SiteValidationError):
                 validate_document("curated", self.doc_with(**bad))
+
+    def test_every_sheet_home_type_and_search_text_are_kept(self):
+        cleaned = validate_document(
+            "curated",
+            self.doc_with(homeTypes=["multiplex", "land", "commercial", "stacked_townhouse"], search="Lakeshore"),
+        )
+        query = cleaned["pages"][0]["query"]
+        self.assertEqual(query["homeTypes"], ["multiplex", "land", "commercial", "stacked_townhouse"])
+        self.assertEqual(query["search"], "Lakeshore")
+        with self.assertRaises(SiteValidationError):
+            validate_document("curated", self.doc_with(homeTypes=["castle"]))
