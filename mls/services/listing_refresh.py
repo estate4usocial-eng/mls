@@ -30,6 +30,7 @@ SELECT_FIELDS_CORE = [
     "ListingKey",
     "ListingId",
     "StandardStatus",
+    "MlsStatus",
     "ListPrice",
     "OriginalListPrice",
     "ClosePrice",
@@ -464,6 +465,7 @@ def map_ampre_row(row: dict) -> dict:
     mapped = {
         "listing_id": (_str_or_join(row.get("ListingId") or row.get("ListingKey"), 50)),
         "standard_status": (_str_or_join(row.get("StandardStatus"), 50) or "Active"),
+        "mls_status": _str_or_join(row.get("MlsStatus"), 50),
         "list_price": _dec(row.get("ListPrice")),
         "original_list_price": _dec(row.get("OriginalListPrice")),
         "close_price": _dec(row.get("ClosePrice")),

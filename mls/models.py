@@ -141,6 +141,10 @@ class Property(models.Model):
     internet_entire_listing_display_yn = models.BooleanField(default=False,null=True, blank=True)
     internet_address_display_yn = models.BooleanField(default=False, null=True, blank=True)
     standard_status = models.CharField(max_length=50, null=True, blank=True)
+    # TRREB's own status (AMPRE MlsStatus): "New", "Price Change", "Extension",
+    # "Sold Conditional"... Set on DDF rows too, by MLS number
+    # (mls/services/board_status.py). Blank for other boards.
+    mls_status = models.CharField(max_length=50, null=True, blank=True)
     status_change_timestamp = models.DateTimeField(null=True, blank=True)
     public_remarks = models.TextField(null=True, blank=True)
     list_price = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)

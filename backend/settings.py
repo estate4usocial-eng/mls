@@ -270,6 +270,23 @@ if os.environ.get("AMPRE_CLOSED_BEAT_ENABLED", "0") == "1":
         },
     }
 
+# TRREB's detailed listing status (New, Price Change, Sold Conditional...).
+# Hourly for the last few hours' changes, and a full pass nightly at 5:15 AM
+# that also clears statuses of listings the board no longer lists.
+if os.environ.get("BOARD_STATUS_BEAT_ENABLED", "1") == "1":
+    CELERY_BEAT_SCHEDULE = {
+        **globals().get("CELERY_BEAT_SCHEDULE", {}),
+        "sync-board-statuses": {
+            "task": "mls.tasks.sync_board_statuses",
+            "schedule": crontab(minute=20),
+        },
+        "sync-board-statuses-full": {
+            "task": "mls.tasks.sync_board_statuses",
+            "schedule": crontab(hour=5, minute=15),
+            "kwargs": {"full": True},
+        },
+    }
+
 # Self-service account deletion (accounts/deletion.py): erase accounts whose
 # 30-day grace period has passed. On by default, unlike the jobs above: it only
 # touches users who asked to be deleted, and leaving them is the risk. Without

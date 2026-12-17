@@ -196,7 +196,7 @@ class PropertySerializer(serializers.ModelSerializer):
             "living_area_minimum",
             "living_area_maximum",
             "above_grade_finished_area",
-            'latitude', 'longitude', 'photos_count', 'standard_status',
+            'latitude', 'longitude', 'photos_count', 'standard_status', 'mls_status',
             'media',
             'close_price', 'close_date',
             'previous_list_price', 'price_change_timestamp',

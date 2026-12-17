@@ -36,6 +36,21 @@ def sync_listing_agent_names() -> dict:
 
 
 @shared_task
+def sync_board_statuses(full: bool = False) -> dict:
+    """TRREB's detailed status (New, Price Change, Sold Conditional...) onto
+    active listings: hourly for recent changes, nightly in full."""
+    from mls.services.board_status import sync_board_statuses as run_sync
+
+    result: dict = {}
+
+    def run() -> None:
+        result.update(run_sync(full=full))
+
+    outcome = _run_exclusive("sync_board_statuses", 2 * 60 * 60, run)
+    return {**outcome, **result}
+
+
+@shared_task
 def run_saved_search_alerts() -> dict:
     from mls.services.saved_search_alerts import send_saved_search_alerts
 
@@ -49,6 +64,7 @@ EXCLUSIVE_LOCKS = (
     "reconcile_ddf_listings",
     "sync_ampre_inactive_listings",
     "sync_listing_agent_names",
+    "sync_board_statuses",
 )
 
 
