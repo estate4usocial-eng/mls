@@ -44,7 +44,8 @@ class SoldFilterTests(SimpleTestCase):
         )
 
     def test_community_filter(self):
-        expr = views_market._sold_filter("Brampton", "2026-01-01", "2026-02-01", None, "Fletcher's Meadow")
+        with mock.patch.object(views_market, "community_variants", return_value=["Fletcher's Meadow"]):
+            expr = views_market._sold_filter("Brampton", "2026-01-01", "2026-02-01", None, "Fletcher's Meadow")
         self.assertIn("CityRegion eq 'Fletcher''s Meadow'", expr)
 
     def test_fetch_queries_every_city_month_chunk(self):

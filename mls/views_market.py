@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -528,6 +529,65 @@ def _site_community_stats() -> list[dict[str, Any]]:
 
 MARKET_COMMUNITIES_CACHE_TTL = 60 * 30
 
+# Board codes in front of a community name: Ottawa's "4101 - Ottawa Centre".
+_COMMUNITY_CODE = re.compile(r"^\s*\d{2,5}\s*-\s*")
+# Most board spellings one cleaned community may stand for.
+MAX_COMMUNITY_CODES = 12
+
+
+def clean_community(name: str | None) -> str:
+    """A community as people say it: "4101 - Ottawa Centre" -> "Ottawa Centre".
+
+    Several board codes can share one name (Ottawa Centre is 4101, 4102 and
+    4103); the picker lists it once and community_variants() finds them all.
+    """
+    raw = (name or "").strip()
+    cleaned = _COMMUNITY_CODE.sub("", raw).strip()
+    return cleaned or raw
+
+
+def community_variants(city: str, community: str | None) -> list[str]:
+    """Every board spelling of a community in a city, for exact CityRegion
+    filters: "Ottawa Centre" -> ["4101 - Ottawa Centre", "4102 - Ottawa Centre", ...].
+
+    Read from this site's listings (active and sold), cached; the name itself
+    is always included, so a community spelled without a code still matches.
+    """
+    label = clean_community(community)
+    if not label:
+        return []
+    key = "market:community-variants:" + hashlib.sha1(f"{(city or '').lower()}|{label.lower()}".encode()).hexdigest()
+    cached = cache.get(key)
+    if isinstance(cached, list):
+        return cached
+    variants: list[str] = [label]
+    seen = {label.lower()}
+    try:
+        rows = (
+            Property.objects.filter(city_match_q(city), city_region__icontains=label)
+            .values_list("city_region", flat=True)
+            .distinct()[:200]
+        )
+        for raw in rows:
+            name = (raw or "").strip()
+            if name and name.lower() not in seen and clean_community(name).lower() == label.lower():
+                seen.add(name.lower())
+                variants.append(name)
+    except Exception:  # pragma: no cover - a lookup failure still filters by the name itself
+        logger.warning("community variants lookup failed for %s / %s", city, label, exc_info=True)
+    variants = variants[:MAX_COMMUNITY_CODES]
+    cache.set(key, variants, MARKET_COMMUNITIES_CACHE_TTL)
+    return variants
+
+
+def _community_clause(city: str, community: str | None) -> str:
+    """OData filter for a community under any of its board spellings."""
+    names = community_variants(city, community)
+    if not names:
+        return ""
+    parts = [f"CityRegion eq '{name.replace(chr(39), chr(39) * 2)}'" for name in names]
+    return f" and ({' or '.join(parts)})"
+
 
 def _active_communities(city: str) -> list[dict[str, Any]]:
     """Every community (TRREB ``CityRegion``) with active listings in a city.
@@ -550,6 +610,7 @@ def _active_communities(city: str) -> list[dict[str, Any]]:
             raw_city = (row["city"] or "").strip()
             if " (" in raw_city and raw_city.endswith(")"):
                 name = raw_city.split(" (", 1)[1][:-1].strip()
+        name = clean_community(name)
         if len(name) < 2 or name.lower() == city.lower():
             continue
         key = name.lower()
@@ -834,7 +895,7 @@ def _sold_filter(
         )
         expression += f" and ({subtype_clause})"
     if community:
-        expression += f" and CityRegion eq '{community.replace(chr(39), chr(39) * 2)}'"
+        expression += _community_clause(city, community)
     return expression
 
 
@@ -1088,7 +1149,7 @@ def build_sold_trends_payload(
     if len(cities) == 1 and not community:
         counts: dict[str, int] = defaultdict(int)
         for row in rows:
-            name = (row.get("CityRegion") or "").strip()
+            name = clean_community(row.get("CityRegion"))
             if name:
                 counts[name] += 1
         payload["communities"] = [
@@ -1138,7 +1199,7 @@ def _listing_scope_clause(
         )
         clause += f" and ({subtype_clause})"
     if community:
-        clause += f" and CityRegion eq '{community.replace(chr(39), chr(39) * 2)}'"
+        clause += _community_clause(city, community)
     return clause
 
 
