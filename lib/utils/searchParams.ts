@@ -204,6 +204,7 @@ export function parseListingParams(params: RawParams): ListingQuery {
     priceMin: int(pick(params, "price_min", "priceMin")),
     priceMax: int(pick(params, "price_max", "priceMax")),
     bedsMin: int(pick(params, "bedrooms", "beds_min", "beds")),
+    bedsPlusMin: int(pick(params, "beds_plus")),
     bathsMin: int(pick(params, "bathrooms", "baths_min", "baths")),
     soldWithinDays: int(pick(params, "sold_within_days", "soldWithinDays")),
     soldFrom: isoDay(pick(params, "sold_from", "soldFrom")),
@@ -314,6 +315,7 @@ export function buildListingQueryString(
   if (query.priceMax) params.set("price_max", String(query.priceMax));
   // Canonical names only; readers still accept beds_min / baths_min.
   if (query.bedsMin) params.set("bedrooms", String(query.bedsMin));
+  if (query.bedsPlusMin) params.set("beds_plus", String(query.bedsPlusMin));
   if (query.bathsMin) params.set("bathrooms", String(query.bathsMin));
   if (query.soldWithinDays) {
     params.set("sold_within_days", String(query.soldWithinDays));
@@ -403,6 +405,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.priceMin ||
       query.priceMax ||
       query.bedsMin ||
+      query.bedsPlusMin ||
       query.bathsMin ||
       query.soldWithinDays ||
       query.soldFrom ||

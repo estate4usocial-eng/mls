@@ -213,6 +213,7 @@ export const FILTER_GROUP_REMOVAL: Record<
 > = {
   price: { label: "price", clear: ["priceMin", "priceMax"] },
   beds: { label: "bedrooms", clear: ["bedsMin"] },
+  beds_plus: { label: "bedrooms+", clear: ["bedsPlusMin"] },
   baths: { label: "bathrooms", clear: ["bathsMin"] },
   sqft: { label: "size", clear: ["sqftMin", "sqftMax"] },
   storeys: { label: "storeys", clear: ["storeys", "storiesMin", "storiesMax"] },

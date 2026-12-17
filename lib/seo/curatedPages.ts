@@ -13,8 +13,12 @@
 import { areaByKey } from "@/lib/constants/areas";
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
 import { parseBasements } from "@/lib/search/basement";
-import type { ListingQuery } from "@/lib/types/domain";
+import { STOREY_OPTIONS } from "@/lib/search/mlsFilters";
+import type { ListingQuery, ListingSort } from "@/lib/types/domain";
 import { formatPostal, parsePostalList } from "@/lib/utils/postal";
+
+/** "Sort by" values a keyword page may keep; "newest" is the default and not stored. */
+const CURATED_SORTS = new Set<string>(["price-asc", "price-desc", "beds-desc", "sqft-desc"]);
 
 export type CuratedGroup = "Deals" | "By price" | "By type" | "Rentals" | "By city";
 
@@ -372,10 +376,21 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
     const values = raw.filter((value): value is string => typeof value === "string" && value.trim() !== "");
     if (values.length) query[key] = Array.from(new Set(values.map((value) => value.trim())));
   }
+  // House storeys chips and "Sort by", as the listings panel sets them.
+  if (Array.isArray(queryRaw.storeys)) {
+    const storeys = queryRaw.storeys.filter((value): value is (typeof STOREY_OPTIONS)[number]["value"] =>
+      STOREY_OPTIONS.some((option) => option.value === value),
+    );
+    if (storeys.length) query.storeys = Array.from(new Set(storeys));
+  }
+  if (typeof queryRaw.sort === "string" && CURATED_SORTS.has(queryRaw.sort)) {
+    query.sort = queryRaw.sort as ListingSort;
+  }
 
   const priceMin = positiveInt(queryRaw.priceMin);
   const priceMax = positiveInt(queryRaw.priceMax);
   const bedsMin = positiveInt(queryRaw.bedsMin);
+  const bedsPlusMin = positiveInt(queryRaw.bedsPlusMin);
   const bathsMin = positiveInt(queryRaw.bathsMin);
   const sqftMin = positiveInt(queryRaw.sqftMin);
   const sqftMax = positiveInt(queryRaw.sqftMax);
@@ -395,6 +410,7 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   if (priceMin) query.priceMin = priceMin;
   if (priceMax) query.priceMax = priceMax;
   if (bedsMin) query.bedsMin = bedsMin;
+  if (bedsPlusMin) query.bedsPlusMin = bedsPlusMin;
   if (bathsMin) query.bathsMin = bathsMin;
   if (sqftMin) query.sqftMin = sqftMin;
   if (sqftMax) query.sqftMax = sqftMax;

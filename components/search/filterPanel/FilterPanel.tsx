@@ -144,6 +144,184 @@ export function FilterPanel({
   }
 
   const draftFacets = useTransactionFacets(draft.transaction);
+  const mls = isMlsTransaction(draft.transaction);
+
+  const useDialog = useMediaQuery("(min-width: 768px)");
+  const dirty = !sameDraft(draft, draftFromParams(params));
+  const blank = {
+    ...emptyDraft(draft.transaction),
+    search: showSearch ? "" : draft.search,
+  };
+
+
+  const apply = () => {
+    if (draft.transaction === "sold" && !user) {
+      openAuth("login", apply);
+      return;
+    }
+    const postal = parsePostalList(draft.postal);
+    if (postal.invalid.length > 0) {
+      setPostalError(
+        `Not a valid postal code: ${postal.invalid.join(", ")}. Use L7A or L7A 3K9.`,
+      );
+      setPanelTab("filters");
+      return;
+    }
+    setPostalError(null);
+    const changes = draftToParamChanges(
+      draft,
+      postal.codes,
+      schema,
+      mls ? null : draftFacets?.availableFields,
+      showSearch,
+    );
+    onApply(stageListingParams(params, changes), draft);
+  };
+
+  const id = (suffix: string) => `${idBase}-${suffix}`;
+
+  const footer =
+    panelTab === "ai" ? undefined : (
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="md"
+          className="shrink-0"
+          onClick={() => setDraft(blank)}
+          disabled={sameDraft(draft, blank)}
+        >
+          Reset
+        </Button>
+        <Button variant="primary" size="md" className="flex-1" onClick={apply}>
+          Show homes
+        </Button>
+      </div>
+    );
+
+  const body = (
+    <div id={id("filter-sheet")} className="space-y-5">
+      <Tabs
+        label="Filter panels"
+        idBase={id("filters")}
+        variant="pill"
+        value={panelTab}
+        onChange={setPanelTab}
+        items={[
+          { id: "filters", label: "Filters" },
+          { id: "ai", label: "AI Search" },
+        ]}
+      />
+
+      {panelTab === "ai" ? (
+        <div
+          role="tabpanel"
+          id={id("filters-panel-ai")}
+          aria-labelledby={id("filters-tab-ai")}
+          className="space-y-3"
+        >
+          <p className="text-small text-ink-muted">
+            Describe what you want in plain English — we turn it into filters.
+          </p>
+          <AiSearchBox
+            variant="panel"
+            basePath={aiBasePath}
+            current={aiCurrent}
+            onSearched={onClose}
+          />
+        </div>
+      ) : (
+        <form
+          role="tabpanel"
+          id={id("filters-panel-filters")}
+          aria-labelledby={id("filters-tab-filters")}
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+        >
+          <ListingFilterForm
+            draft={draft}
+            setDraft={setDraft}
+            params={params}
+            schema={schema}
+            idBase={idBase}
+            showSearch={showSearch}
+            active={open}
+            dirty={dirty}
+            postalError={postalError}
+            setPostalError={setPostalError}
+          />
+          {/* Enter in a text field applies, like Show homes. */}
+          <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        </form>
+      )}
+    </div>
+  );
+
+  return useDialog ? (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Filters"
+      description="Adjust your search, then show homes."
+      size="lg"
+      footer={footer}
+    >
+      {body}
+    </Modal>
+  ) : (
+    <SideSheet
+      open={open}
+      onClose={onClose}
+      title="Filters"
+      description="Adjust your search, then show homes."
+      footer={footer}
+    >
+      {body}
+    </SideSheet>
+  );
+}
+
+
+/**
+ * The listings filter form: Basics, Home type and More details, with live
+ * counts and only the filters that apply to the transaction, home types and
+ * data. The listings page panel and Studio's keyword pages both use it, so
+ * the two always offer exactly the same filters.
+ */
+export function ListingFilterForm({
+  draft,
+  setDraft,
+  params,
+  schema,
+  idBase,
+  showSearch,
+  active,
+  dirty,
+  postalError,
+  setPostalError,
+}: {
+  draft: Draft;
+  setDraft: Dispatch<SetStateAction<Draft>>;
+  /** The applied search the live counts start from. */
+  params: URLSearchParams;
+  schema: FilterSchema;
+  /** Prefix for element ids. */
+  idBase: string;
+  /** Show the keyword search box. */
+  showSearch: boolean;
+  /** Fetch live counts for the draft (the panel is open). */
+  active: boolean;
+  /** The draft differs from the applied search. */
+  dirty: boolean;
+  postalError: string | null;
+  setPostalError: (message: string | null) => void;
+}) {
+  const { user, openAuth } = useAuth();
+  const paramKey = params.toString();
+  const open = active;
+  const draftFacets = useTransactionFacets(draft.transaction);
   const nonMlsTabTotals = useNonMlsTabTotals();
   const mls = isMlsTransaction(draft.transaction);
   // Counts for what Show homes would return, refreshed as the draft changes.
@@ -169,13 +347,6 @@ export function FilterPanel({
     300,
   );
   const draftMlsFacets = useListingFacets(draftSearch, open).data ?? null;
-
-  const useDialog = useMediaQuery("(min-width: 768px)");
-  const dirty = !sameDraft(draft, draftFromParams(params));
-  const blank = {
-    ...emptyDraft(draft.transaction),
-    search: showSearch ? "" : draft.search,
-  };
 
   const setDraftTransaction = (next: ListingTransaction) => {
     if (next === "sold" && !user) {
@@ -242,30 +413,6 @@ export function FilterPanel({
     );
   };
 
-  const apply = () => {
-    if (draft.transaction === "sold" && !user) {
-      openAuth("login", apply);
-      return;
-    }
-    const postal = parsePostalList(draft.postal);
-    if (postal.invalid.length > 0) {
-      setPostalError(
-        `Not a valid postal code: ${postal.invalid.join(", ")}. Use L7A or L7A 3K9.`,
-      );
-      setPanelTab("filters");
-      return;
-    }
-    setPostalError(null);
-    const changes = draftToParamChanges(
-      draft,
-      postal.codes,
-      schema,
-      mls ? null : draftFacets?.availableFields,
-      showSearch,
-    );
-    onApply(stageListingParams(params, changes), draft);
-  };
-
   const supportedHomeTypes: HomeTypeKey[] = mls
     ? [...MLS_HOME_TYPES]
     : supportedPropertyTypesFor(schema, draft.transaction);
@@ -314,246 +461,176 @@ export function FilterPanel({
       : LISTING_SORTS;
   const id = (suffix: string) => `${idBase}-${suffix}`;
 
-  const footer =
-    panelTab === "ai" ? undefined : (
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="md"
-          className="shrink-0"
-          onClick={() => setDraft(blank)}
-          disabled={sameDraft(draft, blank)}
-        >
-          Reset
-        </Button>
-        <Button variant="primary" size="md" className="flex-1" onClick={apply}>
-          Show homes
-        </Button>
-      </div>
-    );
+  return (
+    <>
+      {showSearch ? (
+        <section className="space-y-3">
+          <h3 className="text-h3 text-ink">Keyword search</h3>
+          <SearchInput
+            label="Search by address, city, postal code or MLS number"
+            value={draft.search}
+            onValueChange={(value) =>
+              setDraft((d) => ({ ...d, search: value }))
+            }
+            placeholder="Address, city, postal or MLS…"
+          />
+        </section>
+      ) : null}
 
-  const body = (
-    <div id={id("filter-sheet")} className="space-y-5">
-      <Tabs
-        label="Filter panels"
-        idBase={id("filters")}
-        variant="pill"
-        value={panelTab}
-        onChange={setPanelTab}
-        items={[
-          { id: "filters", label: "Filters" },
-          { id: "ai", label: "AI Search" },
-        ]}
-      />
+      <section className="space-y-3">
+        <h3 className="text-h3 text-ink">Basics</h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Transaction type" htmlFor={id("sheet-transaction")}>
+            <Select
+              id={id("sheet-transaction")}
+              value={draft.transaction}
+              onChange={(event) =>
+                setDraftTransaction(event.target.value as ListingTransaction)
+              }
+            >
+            {TRANSACTION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {withTabCount(
+                  option.label,
+                  option.value,
+                  draftMlsFacets,
+                  nonMlsTabTotals,
+                )}
+              </option>
+            ))}
+            </Select>
+          </Field>
 
-      {panelTab === "ai" ? (
-        <div
-          role="tabpanel"
-          id={id("filters-panel-ai")}
-          aria-labelledby={id("filters-tab-ai")}
-          className="space-y-3"
-        >
-          <p className="text-small text-ink-muted">
-            Describe what you want in plain English — we turn it into filters.
-          </p>
-          <AiSearchBox
-            variant="panel"
-            basePath={aiBasePath}
-            current={aiCurrent}
-            onSearched={onClose}
+          <Field label="Sort by" htmlFor={id("sheet-sort")}>
+            <Select
+              id={id("sheet-sort")}
+              value={draft.sort}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, sort: event.target.value }))
+              }
+            >
+              {sortOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <PanelPriceField
+            id={id("sheet-price-min")}
+            label={`Min ${priceLabel}`}
+            placeholder="No min"
+            value={draft.priceMin}
+            options={priceOptions}
+            onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
+          />
+          <PanelPriceField
+            id={id("sheet-price-max")}
+            label={`Max ${priceLabel}`}
+            placeholder="No max"
+            value={draft.priceMax}
+            options={priceOptions}
+            onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
+          />
+
+          <CountSelect
+            id={id("sheet-beds")}
+            label="Bedrooms"
+            hint={mls ? "Above grade: the 3 in 3+1" : undefined}
+            value={draft.beds}
+            options={schema.option_sets.bedrooms}
+            counts={mls ? (draftMlsFacets?.options.beds ?? null) : null}
+            onChange={(beds) => setDraft((d) => ({ ...d, beds }))}
+          />
+          {mls ? (
+            <CountSelect
+              id={id("sheet-beds-plus")}
+              label="Bedrooms+"
+              hint="Below grade or den: the 1 in 3+1"
+              value={draft.bedsPlus}
+              options={BEDS_PLUS_OPTIONS}
+              counts={draftMlsFacets?.options.beds_plus ?? null}
+              onChange={(bedsPlus) => setDraft((d) => ({ ...d, bedsPlus }))}
+            />
+          ) : null}
+          <CountSelect
+            id={id("sheet-baths")}
+            label="Bathrooms"
+            value={draft.baths}
+            options={schema.option_sets.bathrooms}
+            counts={mls ? (draftMlsFacets?.options.baths ?? null) : null}
+            onChange={(baths) => setDraft((d) => ({ ...d, baths }))}
           />
         </div>
-      ) : (
-        <form
-          role="tabpanel"
-          id={id("filters-panel-filters")}
-          aria-labelledby={id("filters-tab-filters")}
-          className="space-y-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            apply();
-          }}
-        >
-          {showSearch ? (
-            <section className="space-y-3">
-              <h3 className="text-h3 text-ink">Keyword search</h3>
-              <SearchInput
-                label="Search by address, city, postal code or MLS number"
-                value={draft.search}
-                onValueChange={(value) =>
-                  setDraft((d) => ({ ...d, search: value }))
-                }
-                placeholder="Address, city, postal or MLS…"
-              />
-            </section>
-          ) : null}
+      </section>
 
-          <section className="space-y-3">
-            <h3 className="text-h3 text-ink">Basics</h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Transaction type" htmlFor={id("sheet-transaction")}>
-                <Select
-                  id={id("sheet-transaction")}
-                  value={draft.transaction}
-                  onChange={(event) =>
-                    setDraftTransaction(event.target.value as ListingTransaction)
-                  }
-                >
-                {TRANSACTION_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {withTabCount(
-                      option.label,
-                      option.value,
-                      draftMlsFacets,
-                      nonMlsTabTotals,
-                    )}
-                  </option>
-                ))}
-                </Select>
-              </Field>
-
-              <Field label="Sort by" htmlFor={id("sheet-sort")}>
-                <Select
-                  id={id("sheet-sort")}
-                  value={draft.sort}
-                  onChange={(event) =>
-                    setDraft((d) => ({ ...d, sort: event.target.value }))
-                  }
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <PanelPriceField
-                id={id("sheet-price-min")}
-                label={`Min ${priceLabel}`}
-                placeholder="No min"
-                value={draft.priceMin}
-                options={priceOptions}
-                onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
-              />
-              <PanelPriceField
-                id={id("sheet-price-max")}
-                label={`Max ${priceLabel}`}
-                placeholder="No max"
-                value={draft.priceMax}
-                options={priceOptions}
-                onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
-              />
-
-              <CountSelect
-                id={id("sheet-beds")}
-                label="Bedrooms"
-                value={draft.beds}
-                options={schema.option_sets.bedrooms}
-                counts={mls ? (draftMlsFacets?.options.beds ?? null) : null}
-                onChange={(beds) => setDraft((d) => ({ ...d, beds }))}
-              />
-              <CountSelect
-                id={id("sheet-baths")}
-                label="Bathrooms"
-                value={draft.baths}
-                options={schema.option_sets.bathrooms}
-                counts={mls ? (draftMlsFacets?.options.baths ?? null) : null}
-                onChange={(baths) => setDraft((d) => ({ ...d, baths }))}
-              />
+      {propertyTypeApplicable ? (
+        <section className="space-y-3 border-t border-line pt-5">
+          <div>
+            <h3 className="text-h3 text-ink">Home type</h3>
+            <p className="mt-1 text-small text-ink-muted">
+              Narrow results to the kinds of homes you want.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ChipToggle
+              active={draft.homeTypes.length === 0}
+              onClick={() => setDraftHomeTypes([])}
+            >
+              {mls ? "All homes" : "All"}
+            </ChipToggle>
+            {supportedHomeTypes.map(homeTypeChip)}
+          </div>
+          {mls ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
+              <span className="text-small text-ink-muted">Not homes:</span>
+              {MLS_NON_HOME_TYPES.map(homeTypeChip)}
             </div>
-          </section>
-
-          {propertyTypeApplicable ? (
-            <section className="space-y-3 border-t border-line pt-5">
-              <div>
-                <h3 className="text-h3 text-ink">Home type</h3>
-                <p className="mt-1 text-small text-ink-muted">
-                  Narrow results to the kinds of homes you want.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <ChipToggle
-                  active={draft.homeTypes.length === 0}
-                  onClick={() => setDraftHomeTypes([])}
-                >
-                  {mls ? "All homes" : "All"}
-                </ChipToggle>
-                {supportedHomeTypes.map(homeTypeChip)}
-              </div>
-              {mls ? (
-                <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
-                  <span className="text-small text-ink-muted">Not homes:</span>
-                  {MLS_NON_HOME_TYPES.map(homeTypeChip)}
-                </div>
-              ) : null}
-              {mls && draft.homeTypes.length === 0 ? (
-                <p className="text-small text-ink-muted">
-                  Pick a home type for more filters: unit floor for condos, storeys for
-                  houses, units for multiplexes, lot size for land. Shops, offices and
-                  businesses show only when you pick Commercial.
-                </p>
-              ) : null}
-            </section>
           ) : null}
+          {mls && draft.homeTypes.length === 0 ? (
+            <p className="text-small text-ink-muted">
+              Pick a home type for more filters: unit floor for condos, storeys for
+              houses, units for multiplexes, lot size for land. Shops, offices and
+              businesses show only when you pick Commercial.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
-          <section className="space-y-4 border-t border-line pt-5">
-            <div>
-              <h3 className="text-h3 text-ink">
-                More details
-              </h3>
-              <p className="mt-1 text-small text-ink-muted">
-                {dirty
-                  ? "Edit freely, then tap Show homes."
-                  : "Only filters that apply to your transaction and home type are shown."}
-              </p>
-            </div>
-            <FilterFields
-              draft={draft}
-              setDraft={setDraft}
-              transaction={draft.transaction}
-              schema={schema}
-              facets={draftFacets}
-              mlsFacets={draftMlsFacets}
-              postalError={postalError}
-              clearPostalError={() => setPostalError(null)}
-            />
-          </section>
-          {/* Enter in a text field applies, like Show homes. */}
-          <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        </form>
-      )}
-    </div>
-  );
-
-  return useDialog ? (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Filters"
-      description="Adjust your search, then show homes."
-      size="lg"
-      footer={footer}
-    >
-      {body}
-    </Modal>
-  ) : (
-    <SideSheet
-      open={open}
-      onClose={onClose}
-      title="Filters"
-      description="Adjust your search, then show homes."
-      footer={footer}
-    >
-      {body}
-    </SideSheet>
+      <section className="space-y-4 border-t border-line pt-5">
+        <div>
+          <h3 className="text-h3 text-ink">
+            More details
+          </h3>
+          <p className="mt-1 text-small text-ink-muted">
+            {dirty
+              ? "Edit freely, then tap Show homes."
+              : "Only filters that apply to your transaction and home type are shown."}
+          </p>
+        </div>
+        <FilterFields
+          draft={draft}
+          setDraft={setDraft}
+          transaction={draft.transaction}
+          schema={schema}
+          facets={draftFacets}
+          mlsFacets={draftMlsFacets}
+          postalError={postalError}
+          clearPostalError={() => setPostalError(null)}
+        />
+      </section>
+    </>
   );
 }
 
 /** "3+" select whose options show how many homes each gives (MLS). */
+const BEDS_PLUS_OPTIONS = [1, 2, 3] as const;
+
 function CountSelect({
   id,
   label,
+  hint,
   value,
   options,
   counts,
@@ -561,13 +638,14 @@ function CountSelect({
 }: {
   id: string;
   label: string;
+  hint?: string;
   value: string;
   options: readonly number[];
   counts: { value: string; count: number }[] | null;
   onChange: (next: string) => void;
 }) {
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} hint={hint}>
       <Select
         id={id}
         value={value}

@@ -58,6 +58,7 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
     chips.push({ key: "price", label: `Under ${formatPriceCompact(query.priceMax)}` });
   }
   if (query.bedsMin) chips.push({ key: "beds", label: `${query.bedsMin}+ beds` });
+  if (query.bedsPlusMin) chips.push({ key: "beds_plus", label: `+${query.bedsPlusMin} beds below grade` });
   if (query.bathsMin) chips.push({ key: "baths", label: `${query.bathsMin}+ baths` });
   if (query.sqftMin) {
     chips.push({ key: "sqft", label: `${query.sqftMin.toLocaleString("en-CA")}+ sq ft` });
@@ -129,6 +130,8 @@ export function clearMapChip(query: ListingQuery, key: string): ListingQuery {
       return { ...query, priceMin: undefined, priceMax: undefined };
     case "beds":
       return { ...query, bedsMin: undefined };
+    case "beds_plus":
+      return { ...query, bedsPlusMin: undefined };
     case "baths":
       return { ...query, bathsMin: undefined };
     case "sqft":

@@ -370,7 +370,10 @@ export interface ListingQuery {
   homeTypes?: string[];
   priceMin?: number;
   priceMax?: number;
+  /** Minimum main (above-grade) bedrooms: the 3 in 3+1 (MLS). URL `bedrooms`. */
   bedsMin?: number;
+  /** Minimum extra below-grade bedrooms: the 1 in 3+1 (MLS). URL `beds_plus`. */
+  bedsPlusMin?: number;
   bathsMin?: number;
   /** Sold in the last N days (`sold_within_days`) — sold transaction only. */
   soldWithinDays?: number;

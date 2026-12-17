@@ -73,6 +73,7 @@ export const PANEL_FIELDS = [
   { draft: "lotSizeMin", url: "lot_size_min" },
   { draft: "lotSizeMax", url: "lot_size_max" },
   { draft: "garages", url: "garages_min" },
+  { draft: "bedsPlus", url: "beds_plus" },
   { draft: "floors", url: "stories_min" },
   { draft: "basement", url: "basement" },
   { draft: "yearBuiltMin", url: "year_built_min" },
@@ -157,6 +158,7 @@ export const EMPTY_DETAILS: DetailDraft = {
   lotSizeMin: "",
   lotSizeMax: "",
   garages: "",
+  bedsPlus: "",
   floors: "",
   basement: "",
   yearBuiltMin: "",
@@ -311,6 +313,7 @@ export function draftFromParams(params: URLSearchParams): Draft {
     lotSizeMin: paramGet(params, "lot_size_min"),
     lotSizeMax: paramGet(params, "lot_size_max"),
     garages: paramGet(params, "garages_min", "garages"),
+    bedsPlus: paramGet(params, "beds_plus"),
     floors: paramGet(params, "stories_min", "floors"),
     basement: params.getAll("basement").join(","),
     yearBuiltMin: paramGet(params, "year_built_min", "yearBuiltMin"),
@@ -612,6 +615,8 @@ export function draftToParamChanges(
     lot_size_min: draft.lotSizeMin || null,
     lot_size_max: draft.lotSizeMax || null,
     garages_min: draft.garages || null,
+    // Bedrooms+ (the "+1" in 3+1) is an MLS field.
+    beds_plus: mls ? draft.bedsPlus || null : null,
     // MLS picks storey types; precon / assignment keep a min-max range.
     stories_min: mls ? null : draft.floors || null,
     stories_max: mls ? null : draft.floorsMax || null,

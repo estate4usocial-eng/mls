@@ -265,6 +265,7 @@ export function toBackendParams(
     price_min: query.priceMin,
     price_max: query.priceMax,
     bedrooms: query.bedsMin,
+    beds_plus: query.bedsPlusMin,
     bathrooms: query.bathsMin,
     sold_within_days:
       transaction === "sold" ? query.soldWithinDays : undefined,

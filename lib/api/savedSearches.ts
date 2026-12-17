@@ -292,6 +292,7 @@ export function fromBackendParams(
     priceMin: intParam(filters.price_min),
     priceMax: intParam(filters.price_max),
     bedsMin: intParam(filters.bedrooms) ?? intParam(filters.beds_min),
+    bedsPlusMin: intParam(filters.beds_plus),
     bathsMin: intParam(filters.bathrooms) ?? intParam(filters.baths_min),
     soldWithinDays: intParam(filters.sold_within_days),
     soldFrom: /^\d{4}-\d{2}-\d{2}$/.test(filters.sold_from ?? "") ? filters.sold_from : undefined,
@@ -468,6 +469,7 @@ export function describeCriteria(query: ListingQuery): string[] {
     chips.push(`Under ${formatPriceCompact(query.priceMax)}`);
   }
   if (query.bedsMin) chips.push(`${query.bedsMin}+ beds`);
+  if (query.bedsPlusMin) chips.push(`+${query.bedsPlusMin} beds below grade`);
   if (query.bathsMin) chips.push(`${query.bathsMin}+ baths`);
   if (query.sqftMin) chips.push(`${query.sqftMin.toLocaleString("en-CA")}+ sq ft`);
   {
@@ -531,7 +533,9 @@ export function defaultSearchName(query: ListingQuery): string {
   if (query.salesStage) name += ` · ${salesStageChip(query.salesStage)}`;
   if (query.priceMax) name += ` under ${formatPriceCompact(query.priceMax)}`;
   else if (query.priceMin) name += ` from ${formatPriceCompact(query.priceMin)}`;
-  if (query.bedsMin) name += `, ${query.bedsMin}+ beds`;
+  if (query.bedsMin && query.bedsPlusMin) name += `, ${query.bedsMin}+${query.bedsPlusMin} beds`;
+  else if (query.bedsMin) name += `, ${query.bedsMin}+ beds`;
+  else if (query.bedsPlusMin) name += `, +${query.bedsPlusMin} beds below grade`;
   if (query.livestream) name += " with livestreams";
   else if (query.openHouse) name += " with open houses";
   return name.slice(0, 120);
