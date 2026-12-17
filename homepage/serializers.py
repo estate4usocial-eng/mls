@@ -44,7 +44,10 @@ class NewsArticleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = NewsArticle
-        fields = ["id", "title", "url", "summary", "image_url", "tag", "source", "published_at", "is_hidden"]
+        fields = [
+            "id", "title", "url", "summary", "full_summary",
+            "image_url", "tag", "source", "published_at", "is_hidden",
+        ]
 
 
 class ConsentField(serializers.BooleanField):

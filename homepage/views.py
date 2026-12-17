@@ -103,7 +103,8 @@ class CommunityImageListView(PublicView):
 
 class NewsListView(PublicView):
     def get(self, request):
-        limit = _int_param(request, "limit", 3, 1, 20)
+        # 48: the /news page and story pages look stories up in this list.
+        limit = _int_param(request, "limit", 3, 1, 48)
         # Feed news only (no hand-entered items), with a picture, newest first:
         # the section refreshes itself as the hourly ingest brings in new stories.
         rows = (

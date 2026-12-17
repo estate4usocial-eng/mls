@@ -3,10 +3,13 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 
 from homepage.services import jobs, news, subscriptions
+from homepage.services.news_summary import summarize_pending
 from homepage.services.feeds import refresh_market_snapshot
 
 JOBS = {
     "news": news.ingest_all,
+    # Story excerpts from article pages; also the backfill for stories already stored.
+    "news-summaries": lambda: summarize_pending(limit=100),
     "market": lambda: bool(refresh_market_snapshot()),
     # Rebuilds Sold Below + Profitable Investments from the same AMPRE pull.
     "sold-below": jobs.refresh_sold_below_purchase,

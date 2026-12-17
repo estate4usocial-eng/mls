@@ -232,6 +232,11 @@ class NewsArticle(models.Model):
     published_at = models.DateTimeField(db_index=True)
     is_hidden = models.BooleanField(default=False, help_text="Hide an off-topic item without deleting it.")
     fetched_at = models.DateTimeField(auto_now_add=True)
+    # Read from the article page (homepage/services/news_summary.py): the
+    # publisher's description and the story's opening paragraphs, so the
+    # story page is worth reading without a trip to the publisher.
+    full_summary = models.TextField(blank=True, help_text="Paragraphs separated by a blank line.")
+    full_summary_attempted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-published_at"]
