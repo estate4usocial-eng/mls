@@ -1,7 +1,8 @@
 """Fetch agent names from DDF for the agent keys on active listings.
 
-The Studio's Sponsored listings agent search looks names up here. Agents
-found by brokerage are looked up on demand too; this fills the rest.
+The Studio's Sponsored listings agent search looks names up here. This runs
+nightly on its own (mls.tasks.sync_listing_agent_names); run it by hand to
+fill names at once:
 
     python manage.py sync_listing_agents            # keys with no name yet
     python manage.py sync_listing_agents --limit 500
@@ -9,8 +10,7 @@ found by brokerage are looked up on demand too; this fills the rest.
 
 from django.core.management.base import BaseCommand
 
-from homepage.services.sponsored import active_listings, fetch_and_store_members
-from mls.models import DdfMember
+from homepage.services.sponsored import sync_agent_names
 
 
 class Command(BaseCommand):
@@ -21,23 +21,12 @@ class Command(BaseCommand):
         parser.add_argument("--retry-missing", action="store_true", help="Ask DDF again for keys it didn't know.")
 
     def handle(self, *args, **options):
-        keys = set(
-            active_listings()
-            .exclude(list_agent_key__isnull=True)
-            .exclude(list_agent_key="")
-            .values_list("list_agent_key", flat=True)
-            .distinct()
+        def progress(done, total, named):
+            self.stdout.write(f"  {done:,}/{total:,} done, {named:,} names")
+
+        result = sync_agent_names(
+            limit=options["limit"], retry_missing=options["retry_missing"], progress=progress
         )
-        done = DdfMember.objects.exclude(full_name="")
-        if not options["retry_missing"]:
-            done = DdfMember.objects.exclude(full_name="", missing=False)
-        keys -= set(done.values_list("member_key", flat=True))
-        todo = sorted(keys)
-        if options["limit"]:
-            todo = todo[: options["limit"]]
-        self.stdout.write(f"Looking up {len(todo):,} agents in DDF...")
-        named = 0
-        for start in range(0, len(todo), 100):
-            named += fetch_and_store_members(todo[start:start + 100])
-            self.stdout.write(f"  {min(start + 100, len(todo)):,}/{len(todo):,} done, {named:,} names")
-        self.stdout.write(self.style.SUCCESS(f"Saved {named:,} agent names."))
+        self.stdout.write(
+            self.style.SUCCESS(f"Looked up {result['looked_up']:,} agents; saved {result['named']:,} names.")
+        )

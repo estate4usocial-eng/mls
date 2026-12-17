@@ -16,6 +16,25 @@ def warm_sold_trends_cache() -> dict:
     return warm_sold_trends()
 
 
+# Nightly cap: the first run after deploy may meet thousands of unnamed agents;
+# the rest are picked up the following nights.
+AGENT_NAMES_NIGHTLY_LIMIT = 5000
+
+
+@shared_task
+def sync_listing_agent_names() -> dict:
+    """Name agents new to active listings, for the Sponsored listings agent search."""
+    from homepage.services.sponsored import sync_agent_names
+
+    result: dict = {}
+
+    def run() -> None:
+        result.update(sync_agent_names(limit=AGENT_NAMES_NIGHTLY_LIMIT))
+
+    outcome = _run_exclusive("sync_listing_agent_names", 60 * 60 * 2, run)
+    return {**outcome, **result}
+
+
 @shared_task
 def run_saved_search_alerts() -> dict:
     from mls.services.saved_search_alerts import send_saved_search_alerts
@@ -29,6 +48,7 @@ EXCLUSIVE_LOCKS = (
     "refresh_ddf_open_houses",
     "reconcile_ddf_listings",
     "sync_ampre_inactive_listings",
+    "sync_listing_agent_names",
 )
 
 

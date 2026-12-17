@@ -283,6 +283,18 @@ if os.environ.get("ACCOUNT_PURGE_BEAT_ENABLED", "1") == "1":
         },
     }
 
+# Agent names for Studio's Sponsored listings search (DDF only sends agent
+# keys). Nightly at 4:45 AM, after the DDF reconcile (4 AM); on by default,
+# since without it new agents can't be found by name.
+if os.environ.get("AGENT_NAMES_BEAT_ENABLED", "1") == "1":
+    CELERY_BEAT_SCHEDULE = {
+        **globals().get("CELERY_BEAT_SCHEDULE", {}),
+        "sync-listing-agent-names": {
+            "task": "mls.tasks.sync_listing_agent_names",
+            "schedule": crontab(hour=4, minute=45),
+        },
+    }
+
 CACHE_URL = os.environ.get("CACHE_URL", os.environ.get("REDIS_URL", "")).strip()
 if CACHE_URL:
     CACHES = {

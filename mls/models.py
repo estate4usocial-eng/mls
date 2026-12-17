@@ -1983,5 +1983,46 @@ class AIAssistLog(models.Model):
         return f"AIAssist<{self.question[:40]}>"
 
 
+
+class AccountDeletionLog(models.Model):
+    """One account an admin deleted from Studio: who, whom, when, what moved.
+
+    The deleted person is kept as text (the account itself is gone); the admin
+    and the receiving team member are links that survive as text too.
+    """
+
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        related_name="account_deletions_made",
+        on_delete=models.SET_NULL,
+    )
+    deleted_by_email = models.EmailField(blank=True)
+    deleted_user_id = models.PositiveIntegerField()
+    deleted_email = models.EmailField(blank=True)
+    deleted_name = models.CharField(max_length=255, blank=True)
+    # "member", "author", "staff" or "admin" at the time it was deleted.
+    deleted_role = models.CharField(max_length=16)
+    listings_moved = models.PositiveIntegerField(default=0)
+    moved_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        related_name="account_deletion_listings_received",
+        on_delete=models.SET_NULL,
+    )
+    moved_to_email = models.EmailField(blank=True)
+    blog_posts_unassigned = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "account deletion"
+        verbose_name_plural = "account deletions"
+
+    def __str__(self) -> str:
+        return f"{self.deleted_email or self.deleted_user_id} deleted by {self.deleted_by_email or '?'}"
+
 # School locations, board territories and catchments live in their own module.
 from mls.models_schools import School, SchoolBoard, SchoolCatchment, SchoolDataset  # noqa: E402,F401

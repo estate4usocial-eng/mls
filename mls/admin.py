@@ -17,6 +17,7 @@ from .services.precon_assets import (
 )
 from .models import (
     AccessToken,
+    AccountDeletionLog,
     Agent,
     AgentServiceArea,
     AIAssistLog,
@@ -1775,3 +1776,22 @@ class ListingSubmissionMediaAdmin(admin.ModelAdmin):
 
 
 from mls import admin_schools  # noqa: E402,F401  (school data admin)
+
+
+@admin.register(AccountDeletionLog)
+class AccountDeletionLogAdmin(admin.ModelAdmin):
+    """Read-only record of accounts deleted from Studio."""
+
+    list_display = ("created_at", "deleted_email", "deleted_role", "deleted_by_email", "listings_moved", "moved_to_email")
+    list_filter = ("deleted_role",)
+    search_fields = ("deleted_email", "deleted_name", "deleted_by_email", "moved_to_email")
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

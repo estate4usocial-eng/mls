@@ -12,6 +12,13 @@ URL = "/api/home/feedback/"
 @override_settings(REALTOR_INBOX_EMAIL="")
 class FeedbackViewTests(TestCase):
     def setUp(self):
+        # Connections saved by migrations (lead inbox, From address) would
+        # override this test's own email settings on every request.
+        from homepage import runtime_config
+        from homepage.models import IntegrationSettings
+
+        IntegrationSettings.objects.all().delete()
+        runtime_config.invalidate()
         cache.clear()
         self.client = APIClient()
 

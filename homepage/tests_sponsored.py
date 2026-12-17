@@ -223,3 +223,42 @@ class DdfMemberLookupTests(SimpleTestCase):
         self.assertIn("'o''neil'", get.call_args_list[1].kwargs["params"]["$filter"])
         self.assertEqual(get.call_args_list[0].args[0], ddf_client.DDF_MEMBERS_URL)
         self.assertEqual(len(records), 2)
+
+
+@override_settings(CACHES=LOCMEM)
+class NightlyAgentNamesTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_only_unnamed_agents_on_active_listings_are_looked_up(self):
+        listing("n1", agent="111")
+        listing("n2", agent="222")
+        listing("n3", agent="333", status="Closed")
+        DdfMember.objects.create(member_key="222", full_name="Known Agent")
+        asked = []
+
+        def fake_fetch(batch):
+            asked.extend(batch)
+            for key in batch:
+                DdfMember.objects.update_or_create(member_key=key, defaults={"full_name": f"Agent {key}"})
+            return len(batch)
+
+        with mock.patch.object(sponsored, "fetch_and_store_members", side_effect=fake_fetch):
+            result = sponsored.sync_agent_names()
+        self.assertEqual(asked, ["111"])
+        self.assertEqual(result, {"looked_up": 1, "named": 1})
+        # The search now finds the new agent by name.
+        self.assertEqual([a["key"] for a in sponsored.agent_suggestions("Agent 111")], ["111"])
+
+    def test_nightly_task_runs_the_sync_and_is_scheduled(self):
+        from django.conf import settings
+
+        from mls import tasks
+
+        with mock.patch.object(sponsored, "sync_agent_names", return_value={"looked_up": 3, "named": 2}) as run:
+            result = tasks.sync_listing_agent_names()
+        run.assert_called_once_with(limit=tasks.AGENT_NAMES_NIGHTLY_LIMIT)
+        self.assertEqual(result, {"ok": True, "looked_up": 3, "named": 2})
+        self.assertEqual(
+            settings.CELERY_BEAT_SCHEDULE["sync-listing-agent-names"]["task"], "mls.tasks.sync_listing_agent_names"
+        )

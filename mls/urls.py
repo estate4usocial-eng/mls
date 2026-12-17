@@ -13,6 +13,7 @@ from .views_estate import (
 from .views_ai import AIAssistAPIView, AISearchParseAPIView
 from .views_activity import PreconActivityAPIView, StudioActivityAPIView
 from .views_user_activity import (
+    StudioUserDeletePreviewAPIView,
     StudioUserDirectoryAPIView,
     StudioUserExportAPIView,
     StudioUserProfileAPIView,
@@ -137,6 +138,7 @@ urlpatterns = [
     path('studio/users/export/', StudioUserExportAPIView.as_view(), name='studio-users-export'),
     path('studio/users/<int:pk>/', StudioUserProfileAPIView.as_view(), name='studio-user-profile'),
     path('studio/users/<int:pk>/timeline/', StudioUserTimelineAPIView.as_view(), name='studio-user-timeline'),
+    path('studio/users/<int:pk>/delete-preview/', StudioUserDeletePreviewAPIView.as_view(), name='studio-user-delete-preview'),
     path('studio/featured/', StudioFeaturedAPIView.as_view(), name='studio-featured'),
     path('studio/high-return/', StudioHighReturnAPIView.as_view(), name='studio-high-return'),
     path('studio/rail-pins/<slug:rail>/', StudioRailPinsAPIView.as_view(), name='studio-rail-pins'),

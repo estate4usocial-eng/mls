@@ -267,3 +267,34 @@ def fetch_and_store_members(keys) -> int:
         )
         saved += bool(name)
     return saved
+
+
+def sync_agent_names(*, limit: int = 0, retry_missing: bool = False, progress=None) -> dict:
+    """Cache DDF names for agent keys on active listings that have none yet.
+
+    Run nightly (mls.tasks.sync_listing_agent_names) so Studio's Sponsored
+    listings agent search finds new agents by name; also
+    ``manage.py sync_listing_agents``. Keys DDF did not know are skipped unless
+    ``retry_missing``. ``progress(done, total, named)`` is called per batch.
+    """
+    keys = set(
+        active_listings()
+        .exclude(list_agent_key__isnull=True)
+        .exclude(list_agent_key="")
+        .values_list("list_agent_key", flat=True)
+        .distinct()
+    )
+    done = DdfMember.objects.exclude(full_name="")
+    if not retry_missing:
+        done = DdfMember.objects.exclude(full_name="", missing=False)
+    keys -= set(done.values_list("member_key", flat=True))
+    todo = sorted(keys)
+    if limit:
+        todo = todo[:limit]
+    named = 0
+    for start in range(0, len(todo), 100):
+        named += fetch_and_store_members(todo[start:start + 100])
+        if progress:
+            progress(min(start + 100, len(todo)), len(todo), named)
+    return {"looked_up": len(todo), "named": named}
+

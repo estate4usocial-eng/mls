@@ -1,6 +1,7 @@
 """The Connections email fields move to info@homeatlas.ca."""
 
 import importlib
+import os
 from unittest import mock
 
 from django.apps import apps as global_apps
@@ -17,7 +18,11 @@ class ConnectionsEmailMigrationTests(TestCase):
         IntegrationSettings.objects.all().delete()
 
     def run_forwards(self, env=None):
-        with mock.patch.dict("os.environ", env or {}, clear=False):
+        with mock.patch.dict("os.environ", {}, clear=False):
+            # Earlier requests copy saved Connections into the environment.
+            for name in ("DEFAULT_FROM_EMAIL", "REALTOR_INBOX_EMAIL", "WEB_PUSH_VAPID_SUBJECT"):
+                os.environ.pop(name, None)
+            os.environ.update(env or {})
             migration.forwards(global_apps, None)
         return IntegrationSettings.objects.order_by("id").first().values
 

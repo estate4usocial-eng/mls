@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from statistics import median
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.http import StreamingHttpResponse
 from django.db.models import Count, IntegerField, Max, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce, TruncDate
@@ -30,6 +31,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from mls.models import (
+    AccountDeletionLog,
     AIAssistLog,
     AISearchLog,
     ListingSubmission,
@@ -411,32 +413,167 @@ def _filter_label(filters: dict) -> str:
     return " · ".join(bits[:6])
 
 
+TEAM_NEEDS_ADMIN = "Only a full admin can delete a team account."
+
+
+def is_team_account(user) -> bool:
+    return bool(user.is_staff or user.is_superuser or getattr(user, "can_author", False))
+
+
+def account_role(user) -> str:
+    if user.is_superuser:
+        return "admin"
+    if user.is_staff:
+        return "staff"
+    if getattr(user, "can_author", False):
+        return "author"
+    return "member"
+
+
+def deletion_refusal(actor, user) -> str | None:
+    """Why ``actor`` may not delete ``user`` from Studio, or None.
+
+    Full admins (superusers) delete anyone; other staff delete members only.
+    Nobody deletes themselves here (Account -> Delete keeps the 30-day grace),
+    and the last active full admin always stays.
+    """
+    if user.pk == actor.pk:
+        return "You can't delete your own account here. Use Account → Delete account instead."
+    if is_team_account(user) and not actor.is_superuser:
+        return TEAM_NEEDS_ADMIN
+    if user.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():
+        return "This is the only admin account. Make someone else an admin first."
+    return None
+
+
+def deletion_recipients(user):
+    """Active team members who can take over a deleted person's listings."""
+    return (
+        User.objects.filter(is_active=True)
+        .filter(Q(is_staff=True) | Q(is_superuser=True) | Q(can_author=True))
+        .exclude(pk=user.pk)
+        .order_by("first_name", "last_name", "email")
+    )
+
+
+def _person(user) -> dict:
+    return {"id": user.pk, "name": user.full_name or user.email, "email": user.email, "role": account_role(user)}
+
+
+class StudioUserDeletePreviewAPIView(APIView):
+    """GET /api/mls/studio/users/<id>/delete-preview/ — what deleting would do.
+
+    Whether you may delete the account (and why not), whether it is a team
+    account (the dialog then asks for their email), how many listings move and
+    to whom they can go, and how many blog posts lose their author.
+    """
+
+    permission_classes = [IsStaffUser]
+
+    def get(self, request, pk):
+        user = User.objects.filter(pk=pk).first()
+        if user is None:
+            return Response({"error": "User not found."}, status=404)
+        from vlog.models import VlogPost
+
+        listings = ListingSubmission.objects.filter(submitted_by=user)
+        live = listings.filter(status=ListingSubmission.Status.APPROVED).count()
+        refusal = deletion_refusal(request.user, user)
+        recipients = [_person(member) for member in deletion_recipients(user)[:200]]
+        return Response(
+            {
+                "can_delete": refusal is None,
+                "reason": refusal,
+                "is_team": is_team_account(user),
+                "role": account_role(user),
+                "name": user.full_name or user.email,
+                "email": user.email,
+                "listings": listings.count(),
+                "live_listings": live,
+                "blog_posts": VlogPost.objects.filter(author=user).count(),
+                "recipients": recipients,
+                "default_recipient": request.user.pk if any(r["id"] == request.user.pk for r in recipients) else None,
+            }
+        )
+
+
 class StudioUserProfileAPIView(APIView):
     """GET /api/mls/studio/users/<id>/?days=90 — everything about one account.
 
-    DELETE erases a member's account at once (no grace period): their saved
-    homes, searches, alerts, notes and submitted listings go with it; inquiries
-    and anonymous analytics stay with the user detached. Team accounts (staff,
-    admins, authors) and your own account are removed from Team instead.
+    DELETE erases an account at once (no grace period): their saved homes,
+    searches, alerts and notes go with it; their submitted listings move to a
+    team member; inquiries, analytics and blog posts stay, detached. Full
+    admins delete anyone but themselves and the last admin; other staff delete
+    members only. Every deletion is recorded in AccountDeletionLog.
     """
 
     permission_classes = [IsStaffUser]
 
     def delete(self, request, pk):
+        """Erase the account now. Body (or query): ``transfer_to`` (team member
+        id who receives their listings; defaults to you) and, for a team
+        account, ``confirm_email`` (their email, typed out)."""
         user = User.objects.filter(pk=pk).first()
         if user is None:
             return Response({"error": "User not found."}, status=404)
-        if user.pk == request.user.pk:
-            return Response({"error": "You can't delete your own account here."}, status=400)
-        if user.is_staff or user.is_superuser or getattr(user, "can_author", False):
-            return Response(
-                {"error": "This is a team account. Remove its access from Team first."},
-                status=400,
+        refusal = deletion_refusal(request.user, user)
+        if refusal:
+            return Response({"error": refusal}, status=403 if refusal == TEAM_NEEDS_ADMIN else 400)
+
+        data = request.data if isinstance(request.data, dict) else {}
+        team = is_team_account(user)
+        if team:
+            typed = str(data.get("confirm_email") or request.query_params.get("confirm_email") or "").strip()
+            if typed.lower() != (user.email or "").strip().lower():
+                return Response({"error": "Type their email exactly to confirm."}, status=400)
+
+        listings = ListingSubmission.objects.filter(submitted_by=user)
+        listing_count = listings.count()
+        recipient = None
+        if listing_count:
+            raw = data.get("transfer_to") or request.query_params.get("transfer_to")
+            try:
+                recipient_id = int(raw) if raw not in (None, "") else request.user.pk
+            except (TypeError, ValueError):
+                return Response({"error": "Choose who receives their listings."}, status=400)
+            recipient = deletion_recipients(user).filter(pk=recipient_id).first()
+            if recipient is None:
+                return Response({"error": "Their listings can only move to an active team member."}, status=400)
+
+        from vlog.models import VlogPost
+
+        posts = VlogPost.objects.filter(author=user).count()
+        with transaction.atomic():
+            # .update() moves them without the review emails a save could send.
+            moved = listings.update(submitted_by=recipient) if recipient else 0
+            AccountDeletionLog.objects.create(
+                deleted_by=request.user,
+                deleted_by_email=request.user.email or "",
+                deleted_user_id=user.pk,
+                deleted_email=user.email or "",
+                deleted_name=(user.full_name or "")[:255],
+                deleted_role=account_role(user),
+                listings_moved=moved,
+                moved_to=recipient,
+                moved_to_email=(recipient.email if recipient else "") or "",
+                blog_posts_unassigned=posts,
             )
-        user_id = user.pk
-        user.delete()
-        logger.info("Studio user %s deleted account id=%s", request.user.pk, user_id)
-        return Response(status=204)
+            user_id = user.pk
+            user.delete()
+        logger.info(
+            "Studio user %s deleted account id=%s (%s listings moved to %s)",
+            request.user.pk,
+            user_id,
+            moved,
+            recipient.pk if recipient else None,
+        )
+        return Response(
+            {
+                "listings_moved": moved,
+                "moved_to": _person(recipient) if recipient else None,
+                "blog_posts_unassigned": posts,
+            }
+        )
 
     def get(self, request, pk):
         user = User.objects.filter(pk=pk).first()

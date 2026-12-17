@@ -36,6 +36,13 @@ def make_submission(owner, status=Status.APPROVED, **extra):
 @mock.patch("mls.services.lead_ghl.push_lead_to_ghl")
 class WithdrawalRequestTests(TestCase):
     def setUp(self):
+        # Connections saved by migrations (lead inbox, From address) would
+        # override this test's own email settings on every request.
+        from homepage import runtime_config
+        from homepage.models import IntegrationSettings
+
+        IntegrationSettings.objects.all().delete()
+        runtime_config.invalidate()
         User = get_user_model()
         self.owner = User.objects.create_user(email="owner@example.com", password="pw-123456789", is_active=True)
         self.staff = User.objects.create_user(
