@@ -346,7 +346,9 @@ async function fetchListingsPage(
       ...opts,
       timeoutMs: LISTINGS_TIMEOUT_MS,
       ...extra,
-      params: next,
+      // Cards only: the backend trims the description and drops page-only
+      // fields (about 40% of the payload). Detail pages use their own endpoint.
+      params: { ...next, compact: "1" },
     });
 
   const withoutOrderby = { ...params, orderby: undefined };
