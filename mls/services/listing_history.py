@@ -327,15 +327,20 @@ def ampre_address_rows(addr, area: str) -> list[dict[str, Any]]:
     return found
 
 
-# TRREB board statuses (MlsStatus) that keep a listing on the market but
-# under a conditional deal: AMPRE still reports StandardStatus "Active".
-BOARD_CONDITIONAL_EVENTS = {
+# TRREB board statuses (MlsStatus) of a listing still on the market. AMPRE
+# reports all of them as StandardStatus "Active"; the board's own status is
+# the event a reader expects ("Price Change", "Sold Conditional", ...).
+BOARD_STATUS_EVENTS = {
+    "new": "New",
+    "price change": "Price Change",
+    "extension": "Extension",
+    "deal fell through": "Deal Fell Through",
     "sold conditional": "Sold Conditional",
     "sold conditional escape": "Sold Conditional (Escape Clause)",
     "leased conditional": "Leased Conditional",
     "leased conditional escape": "Leased Conditional (Escape Clause)",
 }
-ON_MARKET_EVENTS = {"For Sale", "For Lease", "Pending", *BOARD_CONDITIONAL_EVENTS.values()}
+ON_MARKET_EVENTS = {"For Sale", "For Lease", "Pending", *BOARD_STATUS_EVENTS.values()}
 
 
 def _open_own_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -346,8 +351,9 @@ def _open_own_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def apply_board_status(rows: list[dict[str, Any]], prop_row: dict[str, Any] | None) -> None:
-    """The open period reads the board's status: "Sold Conditional", not "For Sale"."""
-    label = BOARD_CONDITIONAL_EVENTS.get(((prop_row or {}).get("mls_status") or "").strip().lower())
+    """The open period reads the board's status ("Price Change", "Sold
+    Conditional", ...), not the generic "For Sale"."""
+    label = BOARD_STATUS_EVENTS.get(((prop_row or {}).get("mls_status") or "").strip().lower())
     row = _open_own_row(rows)
     if label and row and row.get("event") in {"For Sale", "For Lease"}:
         row["event"] = label
@@ -385,7 +391,7 @@ def add_board_price_change(rows: list[dict[str, Any]], prop_row: dict[str, Any] 
             "date_start": row.get("date_start"),
             "date_end": changed_at,
             "price": previous,
-            "event": "For Lease" if row.get("event", "").startswith("Leased") or row.get("event") == "For Lease" else "For Sale",
+            "event": "For Lease" if _is_rental(prop_row) else "For Sale",
             "standard_status": row.get("standard_status"),
             "listing_id": row.get("listing_id"),
             "listing_key": row.get("listing_key"),

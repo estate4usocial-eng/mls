@@ -80,6 +80,9 @@ class BoardStatusAndPriceChangeTests(SimpleTestCase):
         self.assertEqual(rows[0]["event"], "Sold Conditional")
         rows = [self.open_row()]
         apply_board_status(rows, {"mls_status": "Price Change"})
+        self.assertEqual(rows[0]["event"], "Price Change")
+        rows = [self.open_row()]
+        apply_board_status(rows, {"mls_status": "not"})
         self.assertEqual(rows[0]["event"], "For Sale")
 
     def test_board_price_change_splits_the_open_period(self):
