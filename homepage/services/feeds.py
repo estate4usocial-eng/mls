@@ -117,9 +117,12 @@ def _with_brokerage(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _gta_q() -> Q:
+    """Listings in a GTA city: whole names, so "King" is not Kingston."""
+    from mls.services.query_helpers import city_match_q
+
     q = Q()
     for city in GTA_CITIES:
-        q |= Q(city__istartswith=city)
+        q |= city_match_q(city)
     return q
 
 
@@ -1181,16 +1184,16 @@ def neighbour_activity(limit: int = 4, cities: list[str] | None = None) -> dict[
         | Q(property__standard_status__iexact="Pending")
     )
     oh_scope = Q()
-    for city in preferred or list(GTA_CITIES):
+    for city in preferred:
         oh_scope |= Q(property__city__istartswith=city)
+    if not preferred:
+        oh_scope = Q(property__in=Property.objects.filter(_gta_q()))
     open_house_rows: list[dict[str, Any]] = []
     oh_list = list(
         oh_base.filter(oh_scope).select_related("property").order_by("date", "start_time")[:limit]
     )
     if not oh_list and preferred:
-        gta_oh = Q()
-        for city in GTA_CITIES:
-            gta_oh |= Q(property__city__istartswith=city)
+        gta_oh = Q(property__in=Property.objects.filter(_gta_q()))
         oh_list = list(
             oh_base.filter(gta_oh).select_related("property").order_by("date", "start_time")[:limit]
         )

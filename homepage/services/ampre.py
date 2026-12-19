@@ -14,15 +14,13 @@ from typing import Any, Iterable
 from django.utils import timezone
 
 from mls.services.ampre_client import fetch_property_page
-from mls.views_market import GTA_CITIES
+from mls.views_market import GTA_CITIES, ampre_city_filter
 
 
 def city_clause(cities: Iterable[str]) -> str:
-    """OData OR of ``startswith(City, …)`` — AMPRE has no ``in``, and codes
-    Toronto by district ("Toronto C08"), so exact matches miss it."""
-    return " or ".join(
-        f"startswith(City,'{c.replace(chr(39), chr(39) * 2)}')" for c in cities
-    )
+    """OData OR of the cities: AMPRE has no ``in``, and codes Toronto by
+    district ("Toronto C08"), so each city also matches "<name> …"."""
+    return " or ".join(ampre_city_filter(c) for c in cities)
 
 
 # Homes only. AMPRE mixes in commercial, business sales, parking spaces and

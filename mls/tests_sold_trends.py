@@ -37,7 +37,7 @@ class MonthRangesTests(SimpleTestCase):
 class SoldFilterTests(SimpleTestCase):
     def test_quotes_are_escaped_and_subtypes_ored(self):
         expr = views_market._sold_filter("King's Town", "2026-01-01", "2026-02-01", ["Detached", "Semi-Detached"])
-        self.assertIn("startswith(City,'King''s Town')", expr)
+        self.assertIn("(City eq 'King''s Town' or startswith(City,'King''s Town '))", expr)
         self.assertIn("CloseDate lt 2026-02-01", expr)
         self.assertIn(
             "(startswith(PropertySubType,'Detached') or startswith(PropertySubType,'Semi-Detached'))", expr

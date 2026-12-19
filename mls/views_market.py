@@ -328,7 +328,28 @@ GTA_CITIES: list[str] = [
     "Whitby",
     "Oshawa",
     "Milton",
+    # The rest of the GTA's municipalities (Peel, Halton, York, Durham).
+    "Caledon",
+    "Halton Hills",
+    "Aurora",
+    "Newmarket",
+    "King",
+    "Whitchurch-Stouffville",
+    "East Gwillimbury",
+    "Georgina",
+    "Clarington",
+    "Uxbridge",
+    "Scugog",
+    "Brock",
 ]
+
+
+def ampre_city_filter(city: str) -> str:
+    """OData test for one AMPRE city: the name itself or a spelling that adds
+    a district or community after a space ("Toronto C08"). A bare
+    ``startswith`` also took Kingston for "King" and Brockville for "Brock"."""
+    quoted = (city or "").strip().replace("'", "''")
+    return f"(City eq '{quoted}' or startswith(City,'{quoted} '))"
 
 MARKET_CITIES_CACHE_KEY = "market-cities:v2"
 MARKET_CITIES_CACHE_TTL = 60 * 30
@@ -939,9 +960,8 @@ def _sold_filter(
     #
     # TransactionType keeps leases out: a closed lease has a ClosePrice too,
     # but it is a monthly rent, which dragged the median sold price to ~$2,000.
-    quoted = city.replace("'", "''")
     expression = (
-        f"startswith(City,'{quoted}') "
+        f"{ampre_city_filter(city)} "
         f"and StandardStatus eq 'Closed' "
         f"and TransactionType eq 'For Sale' "
         f"and CloseDate ge {start} "
@@ -1250,8 +1270,7 @@ def _listing_scope_clause(
 ) -> str:
     """City / type / community part of an AMPRE filter, for-sale only (a
     lease is not part of the sale market these charts describe)."""
-    quoted = city.replace("'", "''")
-    clause = f"startswith(City,'{quoted}') and TransactionType eq 'For Sale'"
+    clause = f"{ampre_city_filter(city)} and TransactionType eq 'For Sale'"
     if property_sub_types:
         subtype_clause = " or ".join(
             f"startswith(PropertySubType,'{t.replace(chr(39), chr(39) * 2)}')" for t in property_sub_types
@@ -1911,9 +1930,8 @@ def get_recent_sales(city: str, days: int) -> list[dict[str, Any]]:
     now = timezone.now()
     start = (now - timedelta(days=days)).date().isoformat()
     end = (now + timedelta(days=1)).date().isoformat()
-    quoted = city.replace("'", "''")
     raw = _fetch_recent_sales_raw(
-        f"startswith(City,'{quoted}') "
+        f"{ampre_city_filter(city)} "
         "and StandardStatus eq 'Closed' and TransactionType eq 'For Sale' "
         f"and {RESIDENTIAL_SOLD_CLAUSE} "
         f"and CloseDate ge {start} and CloseDate lt {end}"
