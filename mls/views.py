@@ -106,6 +106,7 @@ MAP_VIEW_CACHE_TTL_SECONDS = int(
 LISTING_CACHE_TTL_SECONDS = int(
     os.environ.get("LISTING_CACHE_TTL_SECONDS", "86400")
 )
+EXCLUSIVE_FRESH_SECONDS = 60 * 60
 RECOMMENDATION_CACHE_TTL_SECONDS = int(
     os.environ.get("RECOMMENDATION_CACHE_TTL_SECONDS", "300")
 )
@@ -201,27 +202,6 @@ MAP_FILTER_KEYS = {
     "common_interest",
     "property_attached_yn",
 }
-SEARCH_TEXT_FIELDS = [
-    "unparsed_address",
-    "public_remarks",
-    "city",
-    "postal_code",
-    "listing_id",
-    "listing_key",
-    "street_name",
-    "street_number",
-    "unit_number",
-    "subdivision_name",
-    "directions",
-    "property_sub_type",
-    "common_interest",
-    "list_aor",
-    "zoning",
-    "zoning_description",
-    "parcel_number",
-    "anchors_co_tenants",
-    "water_body_name",
-]
 
 
 def _normalize_text(value: str) -> str:
@@ -272,20 +252,10 @@ def _build_status_group_q(raw_value: str | None):
 
 
 def _build_search_q(search_term: str) -> Q:
-    from mls.services.query_helpers import looks_like_mls_number
+    # One implementation (indexed substring match): see query_helpers.
+    from mls.services.query_helpers import _build_search_q as shared_build_search_q
 
-    term = (search_term or "").strip()
-    if looks_like_mls_number(term):
-        # Indexed exact match; see query_helpers._build_search_q.
-        return Q(listing_id__iexact=term) | Q(listing_key__iexact=term)
-    search_q = Q()
-    for field in SEARCH_TEXT_FIELDS:
-        search_q |= Q(**{f"{field}__icontains": search_term})
-    compact = _normalize_postal(search_term)
-    if len(compact) >= 3:
-        search_q |= Q(postal_code__iexact=compact)
-        search_q |= Q(postal_code__iexact=f"{compact[:3]} {compact[3:]}")
-    return search_q
+    return shared_build_search_q(search_term)
 
 
 def _candidate_cities(base_qs, hint: str, limit: int = 8) -> list[str]:
@@ -2864,28 +2834,28 @@ class ExclusivePropertiesAPIView(APIView):
         auth=[],
     )
     def get(self, request):
+        from .services.swr_cache import swr_get
+
         cache_key = _build_query_params_cache_key(
-            "exclusive-properties", request.query_params
+            "exclusive-properties:swr", request.query_params
         )
-        cached_payload = cache.get(cache_key)
-        if cached_payload is not None:
-            return Response(cached_payload)
 
-        qs, limit, offset, fallback_meta = self.get_queryset(request.query_params)
-        paginator = Paginator(qs, limit)
-        page = paginator.get_page((offset // limit) + 1)
+        def build():
+            qs, limit, offset, fallback_meta = self.get_queryset(request.query_params)
+            paginator = Paginator(qs, limit)
+            page = paginator.get_page((offset // limit) + 1)
+            serializer = PropertySerializer(page.object_list, many=True, context={'request': request})
+            return {
+                "count": paginator.count,
+                "next": offset + limit if page.has_next() else None,
+                "previous": offset - limit if offset >= limit else None,
+                "results": serializer.data,
+                **fallback_meta,
+            }
 
-        serializer = PropertySerializer(page.object_list, many=True, context={'request': request})
-
-        payload = {
-            "count": paginator.count,
-            "next": offset + limit if page.has_next() else None,
-            "previous": offset - limit if offset >= limit else None,
-            "results": serializer.data,
-            **fallback_meta,
-        }
-        cache.set(cache_key, payload, LISTING_CACHE_TTL_SECONDS)
-        return Response(payload)
+        # Matching "exclusive" in the remarks reads the whole table (10 s+
+        # cold): rebuild hourly in the background, never on a visitor.
+        return Response(swr_get(cache_key, build, fresh=EXCLUSIVE_FRESH_SECONDS, keep=LISTING_CACHE_TTL_SECONDS))
     
 
 

@@ -20,3 +20,8 @@ class HomepageConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "homepage"
     verbose_name = "Homepage"
+
+    def ready(self):
+        from homepage import content_versions
+
+        content_versions.connect()

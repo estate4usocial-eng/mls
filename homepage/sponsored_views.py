@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from django.core.cache import cache
-from django.db.models import Max
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from homepage.models import HomepageRailPin, SponsoredListingsConfig
+from homepage.models import SponsoredListingsConfig
 from homepage.services import sponsored
 from mls.serializers import PropertySerializer
 from vlog.permissions import IsStaffUser
 
 PUBLIC_MAX_PAGE_SIZE = 48
-CACHE_SECONDS = 60
+CACHE_SECONDS = 300
+# A stale copy is served (and rebuilt in the background) for this long.
+KEEP_SECONDS = 24 * 60 * 60
 PREVIEW_SIZE = 8
 
 
@@ -54,23 +54,29 @@ class PublicSponsoredListingsView(APIView):
     def get(self, request):
         page = _int(request.query_params.get("page"), 1, 1, 10_000)
         page_size = _int(request.query_params.get("page_size"), 24, 1, PUBLIC_MAX_PAGE_SIZE)
-        config = SponsoredListingsConfig.load()
-        pins_changed = HomepageRailPin.objects.filter(rail=sponsored.PIN_RAIL).aggregate(m=Max("updated_at"))["m"]
-        key = f"sponsored:v1:{config.updated_at.timestamp() if config.updated_at else 0}:{pins_changed}:{page}:{page_size}"
-        cached = cache.get(key)
-        if cached is not None:
-            return Response(cached)
-        rows, total, pinned_count = sponsored.sponsored_page(config, offset=(page - 1) * page_size, limit=page_size)
-        pinned_ids = {p.id for p in sponsored.pinned_listings()} if pinned_count else set()
-        payload = {
-            "count": total,
-            "page": page,
-            "page_size": page_size,
-            "pinned_count": pinned_count,
-            "results": _cards(rows, request, pinned_ids),
-        }
-        cache.set(key, payload, CACHE_SECONDS)
-        return Response(payload)
+        from homepage import content_versions
+        from mls.services.swr_cache import swr_get
+
+        def build() -> dict:
+            config = SponsoredListingsConfig.load()
+            rows, total, pinned_count = sponsored.sponsored_page(config, offset=(page - 1) * page_size, limit=page_size)
+            pinned_ids = {p.id for p in sponsored.pinned_listings()} if pinned_count else set()
+            return {
+                "count": total,
+                "page": page,
+                "page_size": page_size,
+                "pinned_count": pinned_count,
+                "results": _cards(rows, request, pinned_ids),
+            }
+
+        # No database read on a cache hit: settings and pin saves bump these
+        # versions (homepage/content_versions.py), so changes still show at
+        # once, and a busy database can't hold the homepage rail up.
+        key = (
+            f"sponsored:v2:{content_versions.version('sponsored-settings')}:"
+            f"{content_versions.version('rail:' + sponsored.PIN_RAIL)}:{page}:{page_size}"
+        )
+        return Response(swr_get(key, build, fresh=CACHE_SECONDS, keep=KEEP_SECONDS))
 
 
 class StudioSponsoredSettingsView(APIView):

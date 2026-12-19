@@ -152,7 +152,11 @@ class MlsNumberSearchTests(SimpleTestCase):
         where = sql("search=C12594932")
         self.assertIn("listing_id", where)
         self.assertNotIn("public_remarks", where)
-        self.assertIn("public_remarks", sql("search=Main%20Street"))
+        # Text searches match the indexed short-field text, not the remarks
+        # (migration 0089; remarks are the Keywords filter's job).
+        text = sql("search=Main%20Street")
+        self.assertIn("unparsed_address", text)
+        self.assertNotIn("public_remarks", text)
 
 
 class CardRowTests(SimpleTestCase):

@@ -6,8 +6,9 @@ from django.core.cache import cache
 
 from mls.models import ListingSyncStatus, Property
 
-CACHE_KEY = "listing-sync-status:v4"
+CACHE_KEY = "listing-sync-status:v5"
 CACHE_TTL_SECONDS = 60
+KEEP_SECONDS = 24 * 60 * 60
 
 SOURCE_KEYS = (
     "ddf_properties",   # last finished DDF property run
@@ -45,13 +46,16 @@ def payload() -> dict:
 
 
 def clear_cache() -> None:
-    cache.delete(CACHE_KEY)
+    """Mark the cached copy stale: the next read refreshes it in the
+    background instead of every visitor waiting on the count."""
+    entry = cache.get(CACHE_KEY)
+    if isinstance(entry, dict) and "v" in entry:
+        cache.set(CACHE_KEY, {**entry, "at": 0}, KEEP_SECONDS)
 
 
 def cached_payload() -> dict:
-    cached = cache.get(CACHE_KEY)
-    if cached is not None:
-        return cached
-    body = payload()
-    cache.set(CACHE_KEY, body, CACHE_TTL_SECONDS)
-    return body
+    # Stale-while-revalidate: the Active count reads the whole table, which
+    # took over a minute on a busy database and blanked the hero's badge.
+    from mls.services.swr_cache import swr_get
+
+    return swr_get(CACHE_KEY, payload, fresh=CACHE_TTL_SECONDS, keep=KEEP_SECONDS)

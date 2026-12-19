@@ -150,13 +150,30 @@ if DATABASES['default'].get('ENGINE', '').endswith('postgresql'):
     _db_options = DATABASES['default'].setdefault('OPTIONS', {})
     # Give up on an unreachable database in seconds, not minutes.
     _db_options.setdefault('connect_timeout', int(os.environ.get('DB_CONNECT_TIMEOUT', '10')))
-    # Web requests only: no single query may hold a gunicorn thread for longer
-    # than this (gunicorn itself waits 120 s). Celery jobs and manage.py
-    # commands (syncs, migrations) are not limited. 0 turns it off.
-    _web_statement_ms = int(os.environ.get('WEB_STATEMENT_TIMEOUT_MS', '60000'))
-    if _web_statement_ms > 0 and 'gunicorn' in os.path.basename(sys.argv[0] if sys.argv else ''):
+    # Web requests: no single query may hold a gunicorn thread for longer
+    # than WEB_STATEMENT_TIMEOUT_MS (gunicorn itself waits 120 s). Celery
+    # jobs: WORKER_STATEMENT_TIMEOUT_MS. manage.py commands (full syncs,
+    # migrations) are not limited. 0 turns a limit off.
+    _program = os.path.basename(sys.argv[0] if sys.argv else '')
+    if 'gunicorn' in _program:
+        _db_role = 'web'
+    elif 'celery' in _program:
+        _db_role = 'beat' if 'beat' in sys.argv[1:] else 'worker'
+    else:
+        _db_role = 'manage:' + (sys.argv[1] if len(sys.argv) > 1 else _program)
+    # Shows in pg_stat_activity.application_name, so a long query can be
+    # traced to the web, the Celery worker or a manage.py command.
+    _db_options.setdefault('application_name', f'mls-{_db_role}'[:63])
+    _statement_ms = 0
+    if _db_role == 'web':
+        _statement_ms = int(os.environ.get('WEB_STATEMENT_TIMEOUT_MS', '60000'))
+    elif _db_role in ('worker', 'beat'):
+        # Background jobs get longer, but not forever: a runaway query once
+        # held the database for 12+ minutes and stalled the whole site.
+        _statement_ms = int(os.environ.get('WORKER_STATEMENT_TIMEOUT_MS', '600000'))
+    if _statement_ms > 0:
         _db_options['options'] = (
-            (_db_options.get('options', '') + f' -c statement_timeout={_web_statement_ms}').strip()
+            (_db_options.get('options', '') + f' -c statement_timeout={_statement_ms}').strip()
         )
 
 # Password validation

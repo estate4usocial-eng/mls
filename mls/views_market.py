@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from typing import Any, Iterable
 
 from django.core.cache import cache
-from django.db.models import Count, Q
+from django.db.models import Aggregate, Avg, Count, FloatField, Q
 from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -582,7 +582,108 @@ def _positive_floats(values) -> list[float]:
     return out
 
 
+class _Median(Aggregate):
+    """PostgreSQL's exact median (the same value ``statistics.median`` gives)."""
+
+    function = "PERCENTILE_CONT"
+    name = "Median"
+    template = "%(function)s(0.5) WITHIN GROUP (ORDER BY %(expressions)s)"
+    output_field = FloatField()
+
+
+# Tabs of a site community card: (field prefix, search params, price field).
+_COMMUNITY_TABS = (
+    ("active", {"transaction_type": "sale", "status_group": "active"}, None),
+    ("rent", {"transaction_type": "rent", "status_group": "active"}, None),
+    (
+        "sold",
+        {
+            "transaction_type": "sold",
+            "status_group": "sold",
+            "sold_within_days": SITE_COMMUNITIES_SOLD_DAYS,
+        },
+        "close_price",
+    ),
+)
+
+
+def _community_tab_figures(names: list[str], params: dict, price_override: str | None) -> list[tuple]:
+    """(count, median, mean) per community for one tab, in ONE query.
+
+    The tab's search (everything but the city) is built once; each community
+    is then a FILTER on the count / median / mean aggregates, using the same
+    ``city_match_q`` the listings page applies for ``?city=<name>``. One pass
+    over the tab's rows replaces ~6 scans per community.
+    """
+    from django.db.models.functions import Cast
+    from django.http import QueryDict
+
+    from mls.services.listing_search import search_queryset
+    from mls.services.query_helpers import city_match_q
+
+    query = QueryDict(mutable=True)
+    query.update({key: str(value) for key, value in params.items()})
+    base, price_field = search_queryset(query, allow_delisted=False)
+    price_field = price_override or price_field
+    city_qs = [city_match_q(name) for name in names]
+    any_city = Q()
+    for q in city_qs:
+        any_city |= q
+    price = Cast(price_field, FloatField())
+    priced = Q(**{f"{price_field}__gt": 0})
+    aggregates: dict[str, Any] = {}
+    for i, q in enumerate(city_qs):
+        aggregates[f"n{i}"] = Count("pk", filter=q)
+        aggregates[f"m{i}"] = _Median(price, filter=q & priced)
+        aggregates[f"a{i}"] = Avg(price, filter=q & priced)
+    row = base.filter(any_city).order_by().aggregate(**aggregates)
+    out = []
+    for i in range(len(names)):
+        median, mean = row[f"m{i}"], row[f"a{i}"]
+        out.append((
+            int(row[f"n{i}"] or 0),
+            float(median) if median is not None else None,
+            round(float(mean), 2) if mean is not None else None,
+        ))
+    return out
+
+
 def _site_community_stats() -> list[dict[str, Any]]:
+    """Figures for every site community: three grouped queries on PostgreSQL.
+
+    Same numbers as ``_site_community_stats_one_by_one`` (kept for SQLite,
+    which has no PERCENTILE_CONT), which ran ~500 searches, one of them seven
+    minutes for Toronto on a busy database.
+    """
+    from django.db import connection
+
+    from mls.site_communities import SITE_COMMUNITIES
+
+    if connection.vendor != "postgresql":
+        return _site_community_stats_one_by_one()
+    names = list(SITE_COMMUNITIES)
+    tabs = {prefix: _community_tab_figures(names, params, price) for prefix, params, price in _COMMUNITY_TABS}
+    results = []
+    for i, name in enumerate(names):
+        active_count, median_list, mean_list = tabs["active"][i]
+        rent_count, median_rent, avg_rent = tabs["rent"][i]
+        sold_count, median_sold, avg_sold = tabs["sold"][i]
+        results.append({
+            "city": name,
+            "active_count": active_count,
+            "median_list_price": median_list,
+            "mean_list_price": mean_list,
+            "rent_count": rent_count,
+            "median_rent": median_rent,
+            "avg_rent": avg_rent,
+            "sold_count_90d": sold_count,
+            "median_sold_price_90d": median_sold,
+            "avg_sold_price_90d": avg_sold,
+        })
+    return results
+
+
+def _site_community_stats_one_by_one() -> list[dict[str, Any]]:
     """Figures for exactly the communities the website lists, in order.
 
     Each name comes from mls/site_communities.py; one with no listings is

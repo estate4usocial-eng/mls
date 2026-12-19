@@ -149,9 +149,12 @@ BUILDING_TYPE_TO_SUBTYPES: dict[str, list[str]] = {
     "Fourplex": ["Fourplex", "Multiplex"],
 }
 
+# Short location / identity fields the search box matches. Long free text
+# (public remarks, directions, zoning description, co-tenants, common
+# interest) is left to the Keywords filter: an ILIKE over the remarks read
+# the whole 10 GB table on every search and stalled the database.
 SEARCH_TEXT_FIELDS = [
     "unparsed_address",
-    "public_remarks",
     "city",
     "postal_code",
     "listing_id",
@@ -160,16 +163,43 @@ SEARCH_TEXT_FIELDS = [
     "street_number",
     "unit_number",
     "subdivision_name",
-    "directions",
     "property_sub_type",
-    "common_interest",
     "list_aor",
     "zoning",
-    "zoning_description",
     "parcel_number",
-    "anchors_co_tenants",
     "water_body_name",
 ]
+# The fields as ONE upper-cased text, plus the postal code without its space
+# ("M5V2T6" finds "M5V 2T6"). Migration 0089 indexes exactly this expression
+# with a trigram GIN index, so a substring search uses the index instead of
+# scanning every row. Keep the two in step: a different expression here
+# means no index.
+SEARCH_BLOB_SEPARATOR = " | "
+
+
+def search_blob_sql(table: str = "") -> str:
+    prefix = f'"{table}".' if table else ""
+    parts = [f"COALESCE({prefix}{field}, '')" for field in SEARCH_TEXT_FIELDS]
+    parts.append(f"REPLACE(COALESCE({prefix}postal_code, ''), ' ', '')")
+    return "UPPER(" + f" || '{SEARCH_BLOB_SEPARATOR}' || ".join(parts) + ")"
+
+
+def _like_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def search_text_q(search_term: str) -> Q:
+    """Rows whose search fields contain ``search_term`` (any case)."""
+    from django.db.models import BooleanField
+    from django.db.models.expressions import RawSQL
+
+    pattern = "%" + _like_escape(search_term.strip().upper()) + "%"
+    condition = RawSQL(
+        search_blob_sql("mls_property") + " LIKE %s ESCAPE '\\'",
+        (pattern,),
+        output_field=BooleanField(),
+    )
+    return Q(condition)
 
 
 def _normalize_text(value: str) -> str:
@@ -502,14 +532,9 @@ def _build_search_q(search_term: str) -> Q:
         # Exact match on the indexed UPPER(listing_id) / UPPER(listing_key):
         # the contains-search below reads every row's remarks (seconds).
         return Q(listing_id__iexact=term) | Q(listing_key__iexact=term)
-    search_q = Q()
-    for field in SEARCH_TEXT_FIELDS:
-        search_q |= Q(**{f"{field}__icontains": search_term})
-    compact = _normalize_postal(search_term)
-    if len(compact) >= 3:
-        search_q |= Q(postal_code__iexact=compact)
-        search_q |= Q(postal_code__iexact=f"{compact[:3]} {compact[3:]}")
-    return search_q
+    # One indexed substring match. It covers the old postal_code exact
+    # matches too: the text holds the code with and without its space.
+    return search_text_q(term)
 
 
 def _candidate_cities(base_qs, hint: str, limit: int = 8) -> list[str]:

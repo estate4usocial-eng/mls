@@ -33,6 +33,8 @@ INVESTOR_TTL = 60 * 60
 DEALS_TTL = 30 * 60
 DEALS_KEEP = 12 * 60 * 60
 SNAPSHOT_MAX_AGE = 6 * 60 * 60
+# How long the cached snapshot row is served before a background re-read.
+SNAPSHOT_ROW_FRESH = 120
 INVESTOR_CANDIDATE_POOL = 600
 # 6+ bedroom listings are mostly rooming houses and multiplexes whose few
 # rental comps are whole-building rents; they swamp the ranking with yields
@@ -832,20 +834,44 @@ def _repeat_sale_feed(
     }
 
 
+REPEAT_SALE_FEED_KEEP = 24 * 60 * 60
+
+
+def _served_repeat_sale_feed(rail: str, limit: int, preferred: list[str], build: Callable[[], dict[str, Any]]):
+    """The whole rail, stale-while-revalidate.
+
+    Building it reads the nightly table, the local catalogue and the pins;
+    on a busy database that took over a minute and the homepage card gave up.
+    Visitors now get the last copy at once while one rebuild runs behind it.
+    A pin change bumps the rail's version, so it still shows straight away.
+    """
+    from homepage import content_versions
+    from mls.services.swr_cache import swr_get
+
+    city_part = ",".join(sorted(c.lower() for c in preferred)) or "all"
+    key = f"home:{rail}:feed:v1:{content_versions.version('rail:' + rail)}:{limit}:{city_part}"
+    return swr_get(key, build, fresh=REPEAT_SALE_RANKED_TTL, keep=REPEAT_SALE_FEED_KEEP)
+
+
 def sold_below_purchase(
     limit: int = 3,
     city: str | None = None,
     cities: list[str] | None = None,
 ) -> dict[str, Any]:
     preferred = [c for c in (cities or ([city] if city else [])) if c]
-    return _repeat_sale_feed(
-        rail="sold-below",
-        limit=limit,
-        preferred=preferred,
-        from_table=_sold_below_from_table,
-        from_local=_sold_below_from_local,
-        from_ampre=_sold_below_from_ampre,
-        is_complete=_is_complete_sold_below_row,
+    return _served_repeat_sale_feed(
+        "sold-below",
+        limit,
+        preferred,
+        lambda: _repeat_sale_feed(
+            rail="sold-below",
+            limit=limit,
+            preferred=preferred,
+            from_table=_sold_below_from_table,
+            from_local=_sold_below_from_local,
+            from_ampre=_sold_below_from_ampre,
+            is_complete=_is_complete_sold_below_row,
+        ),
     )
 
 
@@ -1043,14 +1069,19 @@ def profitable_investments(
 ) -> dict[str, Any]:
     """Homes that resold higher within the last 24 months (homepage + view-all)."""
     preferred = [c for c in (cities or ([city] if city else [])) if c]
-    return _repeat_sale_feed(
-        rail="profitable",
-        limit=limit,
-        preferred=preferred,
-        from_table=_profitable_from_table,
-        from_local=_profitable_from_local,
-        from_ampre=_profitable_from_ampre,
-        is_complete=_is_complete_profitable_row,
+    return _served_repeat_sale_feed(
+        "profitable",
+        limit,
+        preferred,
+        lambda: _repeat_sale_feed(
+            rail="profitable",
+            limit=limit,
+            preferred=preferred,
+            from_table=_profitable_from_table,
+            from_local=_profitable_from_local,
+            from_ampre=_profitable_from_ampre,
+            is_complete=_is_complete_profitable_row,
+        ),
     )
 
 
@@ -1079,15 +1110,22 @@ def market_snapshot(scope: str = "gta") -> dict[str, Any]:
     visitor's request only computes it when no snapshot exists at all — a
     stale one is served with ``stale: true`` instead of blocking the page."""
     from homepage.models import MarketSnapshot
+    from mls.services.swr_cache import swr_get
 
-    snapshot = MarketSnapshot.objects.filter(scope=scope).first()
-    if snapshot is None:
-        try:
-            snapshot = refresh_market_snapshot(scope)
-        except AmpreClientError as exc:
-            raise FeedUnavailable(str(exc)) from exc
-    age = (timezone.now() - snapshot.as_of).total_seconds()
-    return {**snapshot.payload, "scope": scope, "as_of": snapshot.as_of.isoformat(), "stale": age > SNAPSHOT_MAX_AGE}
+    def load() -> dict[str, Any]:
+        snapshot = MarketSnapshot.objects.filter(scope=scope).first()
+        if snapshot is None:
+            try:
+                snapshot = refresh_market_snapshot(scope)
+            except AmpreClientError as exc:
+                raise FeedUnavailable(str(exc)) from exc
+        return {"payload": snapshot.payload, "as_of": snapshot.as_of}
+
+    # The stored row, held in the cache so a busy database never holds the
+    # homepage card up; re-read in the background every couple of minutes.
+    row = swr_get(f"home:market-snapshot-row:v1:{scope}", load, fresh=SNAPSHOT_ROW_FRESH, keep=24 * 60 * 60)
+    age = (timezone.now() - row["as_of"]).total_seconds()
+    return {**row["payload"], "scope": scope, "as_of": row["as_of"].isoformat(), "stale": age > SNAPSHOT_MAX_AGE}
 
 # --------------------------------------------------------------------------
 # Neighbour activity preview (Just Listed / Price Drop / Open House / Sold)
