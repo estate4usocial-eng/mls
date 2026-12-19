@@ -18,7 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AreaBoundary } from "@/components/map/AreaBoundary";
 import { DrawHint, MapControls } from "@/components/map/MapControls";
 import { citiesForSearch, splitCities } from "@/lib/constants/areas";
-import { loadBoundary } from "@/lib/map/boundaries";
+import { isWithinBoundary, loadBoundary, loadBoundaryIndex } from "@/lib/map/boundaries";
 import { MapPreviewCard } from "@/components/map/MapListingCard";
 import { SchoolLayer } from "@/components/map/SchoolLayer";
 import {
@@ -621,12 +621,26 @@ export function MapSearch() {
   );
   const frameOutline = !(addressCity && query.city && addressCity.toLowerCase() === query.city.toLowerCase());
 
+  // The searched cities' outlines, to catch pins the feed placed far from
+  // their own city (a bad geocode): those stay in the list but get no pin.
+  const outlineIndex = useQuery({
+    queryKey: ["map", "boundary-index", outlineCities],
+    queryFn: () => loadBoundaryIndex(outlineCities),
+    enabled: outlineCities.length > 0 && !polygon,
+    staleTime: Infinity,
+  });
+  const boundaryIndex = outlineCities.length > 0 && !polygon ? outlineIndex.data : undefined;
+
   const mappable = useMemo(
     () =>
       soldNeedsAuth
         ? []
-        : properties.filter((p) => p.latitude !== null && p.longitude !== null),
-    [properties, soldNeedsAuth],
+        : properties.filter((p) => {
+            if (p.latitude === null || p.longitude === null) return false;
+            const outline = p.community ? boundaryIndex?.[p.community.toLowerCase()] : undefined;
+            return !outline || isWithinBoundary(p.latitude, p.longitude, outline);
+          }),
+    [properties, soldNeedsAuth, boundaryIndex],
   );
 
   const selected = selectedId ? (mappable.find((p) => p.id === selectedId) ?? null) : null;
