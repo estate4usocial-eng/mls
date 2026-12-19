@@ -89,6 +89,14 @@ def _refresh_state() -> None:
     _STATE.update({"checked": _now(), "catchments": catchments, "schools": schools, "version": version})
 
 
+def data_version() -> str:
+    """Changes whenever school or catchment data is reloaded; part of cache keys."""
+    import hashlib
+
+    _refresh_state()
+    return hashlib.md5(str(_STATE["version"]).encode()).hexdigest()[:12]
+
+
 def catchments_loaded() -> bool:
     _refresh_state()
     return bool(_STATE["catchments"])

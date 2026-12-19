@@ -105,6 +105,9 @@ def geocode_address(
     return None, None
 
 
+GEOCODE_MISS_SECONDS = 24 * 60 * 60
+
+
 def ensure_property_coordinates(p: "Property") -> tuple[Optional[float], Optional[float]]:
     """Return stored coords, or geocode + persist so detail/schools/valuation share one location.
 
@@ -118,12 +121,19 @@ def ensure_property_coordinates(p: "Property") -> tuple[Optional[float], Optiona
     if lat is not None and lng is not None:
         return lat, lng
 
+    # A listing no address form finds is not asked about again for a day:
+    # each attempt is up to 4 Nominatim calls of 8 s.
+    miss_key = f"geocode-miss:{p.pk}" if p.pk else None
+    if miss_key and cache.get(miss_key):
+        return None, None
     geo_lat, geo_lng = geocode_address(
         p.unparsed_address or "",
         city=p.city or "",
         postal_code=p.postal_code or "",
     )
     if geo_lat is None or geo_lng is None:
+        if miss_key:
+            cache.set(miss_key, 1, GEOCODE_MISS_SECONDS)
         return None, None
 
     from mls.models import Property

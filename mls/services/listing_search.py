@@ -583,14 +583,16 @@ def _count(params: Params, allow_delisted: bool, **kwargs) -> int:
 # --------------------------------------------------------------------------
 
 COUNT_FRESH_SECONDS = 300
-COUNT_KEEP_SECONDS = 6 * 3600
+# A count is served (and refreshed in the background) for up to a day after
+# it was built, so a search nobody ran for hours still answers at once.
+COUNT_KEEP_SECONDS = 24 * 3600
 # Params that never change which homes match.
 COUNT_IGNORED_PARAMS = frozenset(
     {"limit", "offset", "orderby", "sort", "page", "compact", "v", "semantic", "allow_fallback", "session_key"}
 )
 
 
-def count_cache_key(params, allow_delisted: bool) -> str:
+def _count_items(params) -> list:
     p = as_params(params)
     items = []
     for key in p.keys():
@@ -599,8 +601,88 @@ def count_cache_key(params, allow_delisted: bool) -> str:
         values = sorted(str(v) for v in p.getlist(key) if str(v) != "")
         if values:
             items.append((key, values))
-    raw = json.dumps([items, bool(allow_delisted)], sort_keys=True)
+    return items
+
+
+def count_cache_key(params, allow_delisted: bool) -> str:
+    raw = json.dumps([_count_items(params), bool(allow_delisted)], sort_keys=True)
     return "search-count:v1:" + hashlib.md5(raw.encode()).hexdigest()
+
+
+# Searches people actually run (keyword pages, popular cities, filters), so
+# warm_search_counts can rebuild their counts before they go cold. Learned
+# from traffic rather than listed by hand: it matches exactly what the
+# website sends, whatever Studio's keyword pages contain.
+WARM_REGISTRY_KEY = "search-count:warm-registry:v1"
+WARM_REGISTRY_MAX = 300
+WARM_SEEN_SECONDS = 60 * 60
+WARM_FORGET_SECONDS = 3 * 24 * 3600
+WARM_REBUILD_AFTER_SECONDS = 4 * 3600
+WARM_MAX_PER_RUN = 80
+WARM_RUN_BUDGET_SECONDS = 10 * 60
+
+
+def _remember_for_warming(key: str, params, allow_delisted: bool) -> None:
+    """Note that this search was run (at most once an hour per search)."""
+    import time as _time
+
+    from django.core.cache import cache
+
+    try:
+        if not cache.add(f"{key}:seen", 1, WARM_SEEN_SECONDS):
+            return
+        registry = cache.get(WARM_REGISTRY_KEY) or {}
+        registry[key] = {
+            "params": _count_items(params),
+            "allow_delisted": bool(allow_delisted),
+            "seen": _time.time(),
+        }
+        if len(registry) > WARM_REGISTRY_MAX:
+            newest = sorted(registry.items(), key=lambda kv: kv[1].get("seen", 0), reverse=True)
+            registry = dict(newest[:WARM_REGISTRY_MAX])
+        cache.set(WARM_REGISTRY_KEY, registry, WARM_FORGET_SECONDS)
+    except Exception:  # noqa: BLE001 - bookkeeping must never fail a search
+        pass
+
+
+def warm_search_counts() -> dict:
+    """Rebuild the counts of recently run searches before they would go cold."""
+    import time as _time
+
+    from django.core.cache import cache
+
+    from mls.services.swr_cache import store
+
+    started = _time.monotonic()
+    now = _time.time()
+    registry = cache.get(WARM_REGISTRY_KEY) or {}
+    recent = sorted(
+        (
+            (key, entry) for key, entry in registry.items()
+            if now - float(entry.get("seen", 0)) < WARM_FORGET_SECONDS
+        ),
+        key=lambda kv: kv[1].get("seen", 0),
+        reverse=True,
+    )
+    report = {"known": len(recent), "rebuilt": 0, "fresh": 0, "failed": 0, "skipped": 0}
+    for key, entry in recent[:WARM_MAX_PER_RUN]:
+        if _time.monotonic() - started > WARM_RUN_BUDGET_SECONDS:
+            report["skipped"] += 1
+            continue
+        cached = cache.get(key)
+        if isinstance(cached, dict) and now - float(cached.get("at", 0)) < WARM_REBUILD_AFTER_SECONDS:
+            report["fresh"] += 1
+            continue
+        try:
+            params = Params({name: values for name, values in entry["params"]})
+            if count_cache_key(params, entry["allow_delisted"]) != key:
+                continue
+            qs, _ = search_queryset(params, allow_delisted=entry["allow_delisted"])
+            store(key, qs.count(), COUNT_KEEP_SECONDS)
+            report["rebuilt"] += 1
+        except Exception:  # noqa: BLE001 - one bad entry must not stop the rest
+            report["failed"] += 1
+    return report
 
 
 def cached_count(params, *, allow_delisted: bool, qs=None) -> int:
@@ -613,12 +695,9 @@ def cached_count(params, *, allow_delisted: bool, qs=None) -> int:
         query = qs if qs is not None else search_queryset(p, allow_delisted=allow_delisted)[0]
         return query.count()
 
-    return swr_get(
-        count_cache_key(p, allow_delisted),
-        build,
-        fresh=COUNT_FRESH_SECONDS,
-        keep=COUNT_KEEP_SECONDS,
-    )
+    key = count_cache_key(p, allow_delisted)
+    _remember_for_warming(key, p, allow_delisted)
+    return swr_get(key, build, fresh=COUNT_FRESH_SECONDS, keep=COUNT_KEEP_SECONDS)
 
 
 # Facet queries run side by side (each on its own connection) instead of one

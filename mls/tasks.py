@@ -16,6 +16,20 @@ def warm_sold_trends_cache() -> dict:
     return warm_sold_trends()
 
 
+@shared_task
+def warm_search_counts_cache() -> dict:
+    from mls.services.listing_search import warm_search_counts
+
+    return warm_search_counts()
+
+
+@shared_task
+def warm_catalog_stats_cache() -> dict:
+    from mls.views_market import warm_catalog_stats
+
+    return warm_catalog_stats()
+
+
 # Nightly cap: the first run after deploy may meet thousands of unnamed agents;
 # the rest are picked up the following nights.
 AGENT_NAMES_NIGHTLY_LIMIT = 5000

@@ -247,9 +247,26 @@ class NeighbourActivityView(PublicView):
     def get(self, request):
         from mls.services.visitor_place import cities_for_request
 
+        import hashlib
+
+        from mls.services.swr_cache import swr_get
+
         limit = _int_param(request, "limit", 4, 1, 12)
-        cities = cities_for_request(request)
-        return Response(feeds.neighbour_activity(limit=limit, cities=cities or None))
+        cities = cities_for_request(request) or []
+        # ~8 queries over the GTA's cities, the same for everyone in an area:
+        # cached per city set, served stale while one refresh runs.
+        digest = hashlib.md5("|".join(sorted(c.lower() for c in cities)).encode()).hexdigest()
+        payload = swr_get(
+            f"neighbour-activity:v1:{limit}:{digest}",
+            lambda: feeds.neighbour_activity(limit=limit, cities=cities or None),
+            fresh=NEIGHBOUR_ACTIVITY_FRESH_SECONDS,
+            keep=NEIGHBOUR_ACTIVITY_KEEP_SECONDS,
+        )
+        return Response(payload)
+
+
+NEIGHBOUR_ACTIVITY_FRESH_SECONDS = 5 * 60
+NEIGHBOUR_ACTIVITY_KEEP_SECONDS = 60 * 60
 
 
 # --------------------------------------------------------------------------

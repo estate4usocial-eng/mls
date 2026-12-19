@@ -44,8 +44,11 @@ services:
       - "yes"
       - --maxmemory
       - 256mb
+      # Only entries with an expiry (the cache) may be dropped when memory
+      # is full; Celery's queue and bindings have none, so queued jobs and
+      # locks are never evicted.
       - --maxmemory-policy
-      - allkeys-lru
+      - volatile-lru
     volumes:
       - redis-data:/data
     healthcheck:

@@ -16,6 +16,9 @@ from django.db import close_old_connections
 logger = logging.getLogger(__name__)
 
 _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="side-work")
+# Listing refreshes call AMPRE / Nominatim (up to 30 s): their own pool, so
+# they never delay CRM pushes queued on the one above.
+_refresh_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="listing-refresh")
 
 
 def _run(fn, args, kwargs):
@@ -28,9 +31,24 @@ def _run(fn, args, kwargs):
         close_old_connections()
 
 
+def _inline() -> bool:
+    return bool(
+        getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)
+        or getattr(settings, "RUN_SIDE_WORK_INLINE", False)
+    )
+
+
 def run_in_background(fn, *args, **kwargs) -> None:
     """Queue ``fn(*args, **kwargs)``; runs inline when tasks are eager (tests)."""
-    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False) or getattr(settings, "RUN_SIDE_WORK_INLINE", False):
+    if _inline():
         _run(fn, args, kwargs)
         return
     _pool.submit(_run, fn, args, kwargs)
+
+
+def run_listing_refresh(fn, *args, **kwargs) -> None:
+    """Like ``run_in_background``, on the listing-refresh pool."""
+    if _inline():
+        _run(fn, args, kwargs)
+        return
+    _refresh_pool.submit(_run, fn, args, kwargs)

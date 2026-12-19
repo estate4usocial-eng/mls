@@ -1,5 +1,6 @@
 """School results from the Ontario open school file. No third-party licence."""
 
+from django.core.cache import cache
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -152,13 +153,23 @@ class ZonedSchoolsAPIView(APIView):
         point = _lat_lon(request)
         if point is None:
             return Response({"error": "lat and lon are required numbers."}, status=400)
-        schools = school_boundaries.zoned_schools(*point)
-        response = Response({
-            "note": school_boundaries.BOUNDARY_NOTE,
-            "covered": bool(schools),
-            "schools": schools,
-            "coverage": school_catalog.coverage_at(*point, schools),
-        })
+
+        def build():
+            schools = school_boundaries.zoned_schools(*point)
+            return {
+                "note": school_boundaries.BOUNDARY_NOTE,
+                "covered": bool(schools),
+                "schools": schools,
+                "coverage": school_catalog.coverage_at(*point, schools),
+            }
+
+        # The same listing's point is asked about by every visitor; the
+        # answer only changes when school data is reloaded (data_version).
+        key = (
+            f"schools-zoned:v1:{school_catalog.data_version()}:"
+            f"{round(point[0], 5)}:{round(point[1], 5)}"
+        )
+        response = Response(cache.get_or_set(key, build, SCHOOL_CACHE_SECONDS))
         response["Cache-Control"] = "public, max-age=86400"
         return response
 
@@ -174,6 +185,17 @@ def _bounds(request, *, max_span: float):
     if north - south > max_span or east - west > max_span * 1.5:
         return None, None
     return (south, west, north, east), None
+
+
+SCHOOL_CACHE_SECONDS = 24 * 60 * 60
+CATCHMENT_GRID = 0.02
+
+
+def _snap(value: float, *, down: bool) -> float:
+    import math
+
+    steps = value / CATCHMENT_GRID
+    return round((math.floor(steps) if down else math.ceil(steps)) * CATCHMENT_GRID, 4)
 
 
 def _level(request) -> str:
@@ -241,12 +263,21 @@ class SchoolCatchmentsAPIView(APIView):
             return error
         if bounds is None:
             return Response({"too_large": True, "catchments": [], "note": school_boundaries.BOUNDARY_NOTE})
-        south, west, north, east = bounds
+        # Snapped outward to a small grid, so nearby viewports share one entry
+        # instead of loading and simplifying the polygons again.
+        south, west, north, east = (
+            _snap(bounds[0], down=True), _snap(bounds[1], down=True),
+            _snap(bounds[2], down=False), _snap(bounds[3], down=False),
+        )
         level = _level(request)
-        if school_catalog.catchments_loaded():
-            rows = school_catalog.catchments_in_bounds(south, west, north, east, level=level, limit=250)
-        else:
-            rows = school_boundaries.file_catchments_in_bounds(south, west, north, east, level=level, limit=250)
+
+        def build():
+            if school_catalog.catchments_loaded():
+                return school_catalog.catchments_in_bounds(south, west, north, east, level=level, limit=250)
+            return school_boundaries.file_catchments_in_bounds(south, west, north, east, level=level, limit=250)
+
+        key = f"schools-catchments:v1:{school_catalog.data_version()}:{level}:{south}:{west}:{north}:{east}"
+        rows = cache.get_or_set(key, build, SCHOOL_CACHE_SECONDS)
         response = Response({"too_large": False, "note": school_boundaries.BOUNDARY_NOTE, "catchments": rows})
         response["Cache-Control"] = "public, max-age=3600"
         return response

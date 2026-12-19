@@ -551,6 +551,26 @@ def _parse_bbox(params):
     }
 
 
+def snap_bbox(bbox: dict, zoom: int) -> dict:
+    """Expand the box outward to multiples of a quarter map tile at ``zoom``."""
+    import math
+
+    step = 360.0 / (2 ** max(0, min(int(zoom), 20))) / 4
+
+    def down(value):
+        return round(math.floor(value / step) * step, 6)
+
+    def up(value):
+        return round(math.ceil(value / step) * step, 6)
+
+    return {
+        "latitude_min": max(-90.0, down(bbox["latitude_min"])),
+        "latitude_max": min(90.0, up(bbox["latitude_max"])),
+        "longitude_min": max(-180.0, down(bbox["longitude_min"])),
+        "longitude_max": min(180.0, up(bbox["longitude_max"])),
+    }
+
+
 def _has_map_filters(params):
     return any(
         params.get(k) not in (None, "", "null", "undefined")
@@ -1470,12 +1490,22 @@ class PropertyRecommendationsAPIView(APIView):
 
         limit = max(2, min(int(request.query_params.get("limit", "6")), 12))
         session_key = (request.query_params.get("session_key") or request.headers.get("X-Session-Key") or "")[:64]
-        segment = f"user:{request.user.id}" if request.user.is_authenticated else f"session:{session_key or 'anon'}"
-        # v2: stronger geo / home-type / size scoring — bust prior weak payloads.
-        cache_key = f"recommendations:v2:{listing_key}:{segment}:l{limit}"
+        # Signed-out visitors all get the same sections (personal scoring
+        # reads only an account's history), so they share one entry per
+        # listing; only the echoed session_key differs, set per request.
+        segment = f"user:{request.user.id}" if request.user.is_authenticated else "anon"
+        # v3: anonymous visitors share an entry (was one per session).
+        cache_key = f"recommendations:v3:{listing_key}:{segment}:l{limit}"
+
+        def _for_this_visitor(payload):
+            return {
+                **payload,
+                "metadata": {**payload.get("metadata", {}), "session_key": session_key or ""},
+            }
+
         cached_payload = cache.get(cache_key)
         if cached_payload is not None:
-            return Response(cached_payload, status=status.HTTP_200_OK)
+            return Response(_for_this_visitor(cached_payload), status=status.HTTP_200_OK)
 
         rec_payload = build_recommendation_payload(
             target_property=prop,
@@ -1510,7 +1540,7 @@ class PropertyRecommendationsAPIView(APIView):
             },
         }
         cache.set(cache_key, response_payload, RECOMMENDATION_CACHE_TTL_SECONDS)
-        return Response(response_payload, status=status.HTTP_200_OK)
+        return Response(_for_this_visitor(response_payload), status=status.HTTP_200_OK)
 
 
 class PropertyComparablesAPIView(APIView):
@@ -1820,8 +1850,17 @@ class MapAggregatesAPIView(APIView):
             )
 
         allow_delisted = viewer_can_see_delisted(request.user)
+        # Snap the box outward to a grid for this zoom: a small pan then asks
+        # for the same box, so it hits the cache instead of a fresh scan.
+        # Cells just past the screen edge come back too; the map ignores them.
+        bbox = snap_bbox(bbox, zoom)
+        snapped_params = request.query_params.copy()
+        for name in ("lat_min", "lat_max", "lng_min", "lng_max"):
+            snapped_params.pop(name, None)
+        for name, value in bbox.items():
+            snapped_params[name] = repr(value)
         cache_key = _build_map_aggregate_cache_key(
-            request.query_params, allow_delisted=allow_delisted
+            snapped_params, allow_delisted=allow_delisted
         )
         cached_payload = cache.get(cache_key)
         if cached_payload:
@@ -2158,6 +2197,91 @@ class ListingAISummaryAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+DETAIL_SIDE_WORK_SECONDS = 10 * 60
+DETAIL_CACHE_SECONDS = 5 * 60
+
+
+def detail_cache_key(prop) -> str:
+    """Changes whenever the sync or a refresh changes what the page shows."""
+    version = "|".join(
+        str(value)
+        for value in (
+            prop.modification_timestamp,
+            prop.list_price,
+            prop.standard_status,
+            getattr(prop, "mls_status", None),
+            prop.latitude,
+            prop.longitude,
+            getattr(prop, "photos_count", None),
+        )
+    )
+    digest = hashlib.md5(version.encode()).hexdigest()
+    return f"property-detail:v1:{prop.pk}:{digest}"
+
+
+def detail_payload(prop, *, use_cache: bool = True) -> dict:
+    """The listing's detail payload, the same for every viewer (sold-data
+    redaction is applied per request afterwards). Cached briefly per listing
+    version: it serializes every photo and room."""
+    from django.db.models import prefetch_related_objects
+
+    key = detail_cache_key(prop)
+    if use_cache:
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+    prefetch_related_objects([prop], "media", "rooms")
+    data = PropertyDetailSerializer(prop, context={}).data
+    try:
+        cache.set(key, data, DETAIL_CACHE_SECONDS)
+    except Exception:  # noqa: BLE001 - a cache outage must not fail the page
+        logger.exception("could not cache detail payload for %s", prop.pk)
+    return data
+
+
+def _detail_side_work(pk: int) -> None:
+    """AMPRE overlay, rooms backfill and geocoding for one listing."""
+    from mls.services.listing_refresh import maybe_refresh_stale_listing
+    from mls.services.valuation.geocode import ensure_property_coordinates
+
+    prop = Property.objects.filter(pk=pk).first()
+    if prop is None:
+        return
+    try:
+        prop = maybe_refresh_stale_listing(prop)
+    except Exception:
+        logger.exception("detail overlay failed for %s", pk)
+    # Many feed rows ship without lat/lng. Valuation already geocodes those;
+    # do the same so Schools / Climate / map tabs see a location.
+    ensure_property_coordinates(prop)
+
+
+def detail_needs_side_work(prop) -> bool:
+    from mls.services.listing_refresh import listing_is_stale_active, listing_needs_ampre_overlay
+
+    if prop.latitude is None or prop.longitude is None:
+        return True
+    if listing_is_stale_active(prop) or listing_needs_ampre_overlay(prop):
+        return True
+    return not prop.rooms.all()
+
+
+def queue_detail_side_work(prop) -> bool:
+    """Queue the refresh once per listing every few minutes; True if queued."""
+    try:
+        if not detail_needs_side_work(prop):
+            return False
+        if not cache.add(f"detail-side-work:{prop.pk}", 1, timeout=DETAIL_SIDE_WORK_SECONDS):
+            return False
+        from mls.services.background import run_listing_refresh
+
+        run_listing_refresh(_detail_side_work, prop.pk)
+        return True
+    except Exception:
+        logger.exception("could not queue detail side work for %s", getattr(prop, "pk", None))
+        return False
+
+
 class PropertyDetailView(APIView):
     """
     Fetches a single property from DDF┬« API by PropertyKey.
@@ -2193,26 +2317,13 @@ class PropertyDetailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        property_obj = (
-            Property.objects
-            .prefetch_related(
-                "media",
-                "rooms",
-            )
-            .filter(
-                listing_key=PropertyKey,
-            )
-            .first()
-        )
+        # Photos and rooms are loaded only when the cached payload below
+        # can't be used.
+        property_obj = Property.objects.filter(listing_key=PropertyKey).first()
         # Also accept the board MLS number (listing_id). Share links and
         # client reports often use W12914842 rather than the DDF listing_key.
         if property_obj is None:
-            property_obj = (
-                Property.objects
-                .prefetch_related("media", "rooms")
-                .filter(listing_id=PropertyKey)
-                .first()
-            )
+            property_obj = Property.objects.filter(listing_id=PropertyKey).first()
         # Sold TRREB homes on the Sold-below / Profitable rails come from
         # AMPRE and may never have been saved: fetch and save them once.
         if property_obj is None:
@@ -2241,42 +2352,34 @@ class PropertyDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Overlay AMPRE onto thin/stale DDF rows. Pass ?ampre_overlay=1 to force.
-        try:
-            from mls.services.listing_refresh import maybe_refresh_stale_listing
+        # Overlay AMPRE onto thin/stale DDF rows, fill missing rooms and
+        # geocode rows without lat/lng. These call AMPRE (30 s timeout) and
+        # Nominatim (up to 4 x 8 s), so they run off the request: this view
+        # answers from what is saved and a later view shows the refresh.
+        # ?ampre_overlay=1 still refreshes inline, for support checks.
+        force_overlay = str(
+            request.query_params.get("ampre_overlay")
+            or request.query_params.get("refresh_ampre")
+            or ""
+        ).strip().lower() in {"1", "true", "yes"}
+        if force_overlay:
+            try:
+                from mls.services.listing_refresh import maybe_refresh_stale_listing
 
-            force_overlay = str(
-                request.query_params.get("ampre_overlay")
-                or request.query_params.get("refresh_ampre")
-                or ""
-            ).strip().lower() in {"1", "true", "yes"}
-            property_obj = maybe_refresh_stale_listing(
-                property_obj, force=force_overlay
-            )
-            property_obj = (
-                Property.objects
-                .prefetch_related("media", "rooms")
-                .filter(pk=property_obj.pk)
-                .first()
-                or property_obj
-            )
-        except Exception:
-            pass
+                maybe_refresh_stale_listing(property_obj, force=True)
+                property_obj = (
+                    Property.objects
+                    .prefetch_related("media", "rooms")
+                    .filter(pk=property_obj.pk)
+                    .first()
+                    or property_obj
+                )
+            except Exception:
+                pass
+        else:
+            queue_detail_side_work(property_obj)
 
-        # Many feed rows ship without lat/lng. Valuation already geocodes those;
-        # do the same here so Schools / Climate / map tabs see a location.
-        try:
-            from mls.services.valuation.geocode import ensure_property_coordinates
-
-            ensure_property_coordinates(property_obj)
-        except Exception:
-            pass
-
-        serializer = PropertyDetailSerializer(
-            property_obj,
-            context={"request": request},
-        )
-        data = serializer.data
+        data = detail_payload(property_obj, use_cache=not force_overlay)
         from mls.services.sold_access import (
             is_vow_restricted_property,
             redact_sold_property_payload,

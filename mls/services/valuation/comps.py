@@ -66,6 +66,8 @@ WOWA_PASSES: List[Tuple[float, Optional[int], int, float, bool, int]] = [
     (0.25, None, 730, 10.0, False, 3),
 ]
 
+MAX_COMP_RADIUS_KM = max(p[3] for p in WOWA_PASSES)
+
 AMPRE_CACHE_SECONDS = 60 * 60
 # One AMPRE page is enough to rank nearby sold comps; 800-row pulls routinely
 # blew past the browser/proxy timeout on home-evaluation.
@@ -534,6 +536,13 @@ def _select_local_closed(subject: Dict[str, Any], k: int = PRICING_K) -> List[Di
     if city:
         qs = qs.filter(Q(city__istartswith=city) | Q(city__iexact=city))
 
+    # Ranking never looks past MAX_COMP_RADIUS_KM (WOWA_PASSES), so read only
+    # that box. When it holds fewer than k sales the old whole-city read is
+    # kept, since the last-resort fallback takes the nearest k at any distance.
+    near = qs.filter(**bounding_box(slat, slng, MAX_COMP_RADIUS_KM))
+    if near[:k].count() >= k:
+        qs = near
+
     candidates: List[Dict[str, Any]] = []
     for row in qs.iterator(chunk_size=400):
         try:
@@ -608,7 +617,9 @@ def _select_sold_proxy(subject: Dict[str, Any], k: int = PRICING_K) -> List[Dict
     comps: List[Dict[str, Any]] = []
     for radius in (2.0, 5.0, 10.0):
         batch: List[Dict[str, Any]] = []
-        for row in qs.iterator(chunk_size=500):
+        # Rows outside the radius are skipped below anyway; the box keeps
+        # them from being read at all.
+        for row in qs.filter(**bounding_box(slat, slng, radius)).iterator(chunk_size=500):
             d = haversine_km(slat, slng, float(row.latitude), float(row.longitude))
             if d > radius:
                 continue
@@ -653,6 +664,26 @@ def _select_sold_proxy(subject: Dict[str, Any], k: int = PRICING_K) -> List[Dict
     return comps
 
 
+ACTIVE_COMP_FIELDS = (
+    "id", "listing_key", "list_price", "latitude", "longitude", "bedrooms_total",
+    "bathrooms_total_integer", "living_area", "year_built", "parking_total",
+    "tax_annual_amount", "lot_size_area", "property_sub_type", "unparsed_address",
+    "city", "city_region", "original_entry_timestamp",
+)
+
+
+def bounding_box(lat: float, lng: float, radius_km: float) -> Dict[str, float]:
+    """latitude/longitude range filters covering ``radius_km`` around a point."""
+    dlat = radius_km / 111.0
+    dlng = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.01))
+    return {
+        "latitude__gte": lat - dlat,
+        "latitude__lte": lat + dlat,
+        "longitude__gte": lng - dlng,
+        "longitude__lte": lng + dlng,
+    }
+
+
 def select_active_comps(subject: Dict[str, Any], k: int = ACTIVE_K) -> List[Dict[str, Any]]:
     """Active for-sale listings near the subject — suggestion cards, not sold comps."""
     lat = subject.get("latitude")
@@ -682,6 +713,10 @@ def select_active_comps(subject: Dict[str, Any], k: int = ACTIVE_K) -> List[Dict
     )
     if sub_type:
         pqs = pqs.filter(property_sub_type__icontains=sub_type[:30])
+    # Only rows inside the radius's bounding box (the lat/lng index serves
+    # it); the haversine test below trims the corners. Without the box every
+    # active listing in the catalogue was read and measured in Python.
+    pqs = pqs.filter(**bounding_box(slat, slng, radius)).only(*ACTIVE_COMP_FIELDS)
 
     cand: List[Tuple[float, Property]] = []
     for row in pqs.iterator(chunk_size=300):

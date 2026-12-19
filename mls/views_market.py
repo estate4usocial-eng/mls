@@ -212,71 +212,151 @@ class PropertyFacetsAPIView(APIView):
                 return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             return Response(payload)
 
-        qs = Property.objects.all()
-        qs = _apply_facet_filters(qs, request.GET)
-        if qs is None:
+        if _apply_facet_filters(Property.objects.all(), request.GET) is None:
             return Response(
                 {"error": "One of the numeric filters is not an integer."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        # Public viewers never see delisted inventory in facet counts / tabs.
-        if not allow_delisted:
-            qs = qs.exclude(delisted_status_q())
+        # Never cached before: a whole-catalogue build took 15-35 s on every
+        # call. Served stale while one refresh runs in the background.
+        from mls.services.listing_search import count_cache_key
+        from mls.services.swr_cache import swr_get
 
-        status_counts = {
-            (row["standard_status"] or "Unknown"): row["count"]
-            for row in qs.values("standard_status").annotate(count=Count("id")).order_by()
-        }
-        # Fixed status tabs (For Sale / Sold / De-listed): every group is always
-        # present, zero included, and rows whose status belongs to no group
-        # (test data, "Unknown") are counted nowhere.
-        status_group_counts = {group: 0 for group in STATUS_GROUPS}
-        for raw_status, count in status_counts.items():
-            normalized = raw_status.strip().lower()
-            for group, statuses in STATUS_GROUPS.items():
-                if normalized in statuses:
-                    status_group_counts[group] += count
-                    break
-        if not allow_delisted:
-            status_group_counts["de-listed"] = 0
-        sub_type_counts = {
-            (row["property_sub_type"] or "Unknown"): row["count"]
-            for row in qs.exclude(property_sub_type__isnull=True)
-            .exclude(property_sub_type__exact="")
-            .values("property_sub_type")
-            .annotate(count=Count("id"))
-            .order_by("-count")[:40]
-        }
-
-        price_buckets: list[dict[str, Any]] = []
-        for lo, hi in PRICE_BUCKETS:
-            bucket_qs = qs.filter(list_price__gte=lo)
-            if hi is not None:
-                bucket_qs = bucket_qs.filter(list_price__lt=hi)
-            price_buckets.append(
-                {
-                    "min": lo,
-                    "max": hi,
-                    "count": bucket_qs.count(),
-                }
-            )
-
-        # Listings with an upcoming open house (today onwards) under the same
-        # filters — powers the "Open house" status tab. Reuses the exact helper
-        # PropertyFilterView applies for has_open_house=1, so the tab count and
-        # the result it links to cannot disagree. distinct() is applied inside
-        # the helper because the open_houses join duplicates rows.
-        open_house_count = _apply_open_house_filters(qs, {"has_open_house": "1"}).count()
-
-        return Response(
-            {
-                "status": status_counts,
-                "status_group": status_group_counts,
-                "property_sub_type": sub_type_counts,
-                "price_buckets": price_buckets,
-                "open_house": open_house_count,
-            }
+        params = request.GET.copy()
+        key = "legacy-facets:v1:" + count_cache_key(params, allow_delisted).rsplit(":", 1)[-1]
+        payload = swr_get(
+            key,
+            lambda: legacy_facets(params, allow_delisted=allow_delisted),
+            fresh=LEGACY_FACETS_FRESH_SECONDS,
+            keep=LEGACY_FACETS_KEEP_SECONDS,
         )
+        return Response(payload)
+
+
+LEGACY_FACETS_FRESH_SECONDS = 5 * 60
+LEGACY_FACETS_KEEP_SECONDS = 6 * 60 * 60
+
+
+def legacy_facets(params, *, allow_delisted: bool) -> dict[str, Any]:
+    """The v1 facets payload: status, sub-type, price-bucket and open-house counts."""
+    qs = _apply_facet_filters(Property.objects.all(), params)
+    # Public viewers never see delisted inventory in facet counts / tabs.
+    if not allow_delisted:
+        qs = qs.exclude(delisted_status_q())
+
+    status_counts = {
+        (row["standard_status"] or "Unknown"): row["count"]
+        for row in qs.values("standard_status").annotate(count=Count("id")).order_by()
+    }
+    # Fixed status tabs (For Sale / Sold / De-listed): every group is always
+    # present, zero included, and rows whose status belongs to no group
+    # (test data, "Unknown") are counted nowhere.
+    status_group_counts = {group: 0 for group in STATUS_GROUPS}
+    for raw_status, count in status_counts.items():
+        normalized = raw_status.strip().lower()
+        for group, statuses in STATUS_GROUPS.items():
+            if normalized in statuses:
+                status_group_counts[group] += count
+                break
+    if not allow_delisted:
+        status_group_counts["de-listed"] = 0
+    sub_type_counts = {
+        (row["property_sub_type"] or "Unknown"): row["count"]
+        for row in qs.exclude(property_sub_type__isnull=True)
+        .exclude(property_sub_type__exact="")
+        .values("property_sub_type")
+        .annotate(count=Count("id"))
+        .order_by("-count")[:40]
+    }
+
+    # Every price bucket in one pass instead of one COUNT each.
+    bucket_filters = {}
+    for index, (lo, hi) in enumerate(PRICE_BUCKETS):
+        cond = Q(list_price__gte=lo)
+        if hi is not None:
+            cond &= Q(list_price__lt=hi)
+        bucket_filters[f"b{index}"] = Count("id", filter=cond)
+    bucket_counts = qs.order_by().aggregate(**bucket_filters) if bucket_filters else {}
+    price_buckets: list[dict[str, Any]] = [
+        {"min": lo, "max": hi, "count": bucket_counts.get(f"b{index}") or 0}
+        for index, (lo, hi) in enumerate(PRICE_BUCKETS)
+    ]
+
+    # Listings with an upcoming open house (today onwards) under the same
+    # filters — powers the "Open house" status tab. Reuses the exact helper
+    # PropertyFilterView applies for has_open_house=1, so the tab count and
+    # the result it links to cannot disagree. distinct() is applied inside
+    # the helper because the open_houses join duplicates rows.
+    open_house_count = _apply_open_house_filters(qs, {"has_open_house": "1"}).count()
+
+    return {
+        "status": status_counts,
+        "status_group": status_group_counts,
+        "property_sub_type": sub_type_counts,
+        "price_buckets": price_buckets,
+        "open_house": open_house_count,
+    }
+
+
+# Catalogue-wide stats (/communities, the city picker, every city's figures).
+# A build is hundreds of queries, so a visitor never waits for one after the
+# first: entries are served stale while one refresh runs, and
+# warm_catalog_stats (beat) rebuilds them before they would go cold.
+CATALOG_STATS_FRESH_SECONDS = 15 * 60
+CATALOG_STATS_KEEP_SECONDS = 6 * 60 * 60
+
+
+def cached_site_community_stats() -> list[dict[str, Any]]:
+    from mls.services.swr_cache import swr_get
+
+    return swr_get(
+        SITE_COMMUNITIES_CACHE_KEY, _site_community_stats,
+        fresh=CATALOG_STATS_FRESH_SECONDS, keep=CATALOG_STATS_KEEP_SECONDS,
+    )
+
+
+def cached_city_counts() -> list[dict[str, Any]]:
+    from mls.services.swr_cache import swr_get
+
+    return swr_get(
+        CITY_COUNTS_CACHE_KEY, _all_city_counts,
+        fresh=CITY_COUNTS_TTL, keep=CATALOG_STATS_KEEP_SECONDS,
+    )
+
+
+def _all_cities_payload() -> dict[str, Any]:
+    return {"scope": "all", "results": _active_stats_all_cities()}
+
+
+def cached_all_cities_stats() -> dict[str, Any]:
+    from mls.services.swr_cache import swr_get
+
+    return swr_get(
+        ALL_CITIES_CACHE_KEY, _all_cities_payload,
+        fresh=CATALOG_STATS_FRESH_SECONDS, keep=CATALOG_STATS_KEEP_SECONDS,
+    )
+
+
+def warm_catalog_stats() -> dict[str, Any]:
+    """Rebuild the catalogue-wide stats now (beat), so no visitor builds them."""
+    import time as _time
+
+    from mls.services.swr_cache import store
+
+    report: dict[str, Any] = {}
+    for key, build in (
+        (SITE_COMMUNITIES_CACHE_KEY, _site_community_stats),
+        (CITY_COUNTS_CACHE_KEY, _all_city_counts),
+        (ALL_CITIES_CACHE_KEY, _all_cities_payload),
+    ):
+        started = _time.monotonic()
+        try:
+            store(key, build(), CATALOG_STATS_KEEP_SECONDS)
+            report[key] = round(_time.monotonic() - started, 1)
+        except Exception as exc:  # noqa: BLE001 - one failure must not stop the rest
+            logger.exception("warming %s failed", key)
+            report[key] = f"failed: {exc.__class__.__name__}"
+    return report
 
 
 def _parse_window_months(value: str | None, default: int = 12) -> int:
@@ -406,7 +486,7 @@ def _market_cities_from_db(limit: int = 24) -> list[dict[str, Any]]:
     return usable[: max(1, min(limit, 40))]
 
 
-ALL_CITIES_CACHE_KEY = "catalog-stats-bulk:v7:all"
+ALL_CITIES_CACHE_KEY = "catalog-stats-bulk:v8:all"
 # High enough for every Ontario city with a listing: the search panel offers
 # all of them, and 500 cut off a few hundred small towns.
 ALL_CITIES_MAX = 2000
@@ -469,7 +549,7 @@ def _active_stats_all_cities() -> list[dict[str, Any]]:
     return results[:ALL_CITIES_MAX]
 
 
-SITE_COMMUNITIES_CACHE_KEY = "catalog-stats-bulk:v2:communities"
+SITE_COMMUNITIES_CACHE_KEY = "catalog-stats-bulk:v3:communities"
 # The card's sold row and its "Sold Data" link both use this window.
 SITE_COMMUNITIES_SOLD_DAYS = 90
 
@@ -550,7 +630,7 @@ def _site_community_stats() -> list[dict[str, Any]]:
     return results
 
 
-CITY_COUNTS_CACHE_KEY = "catalog-city-counts:v1"
+CITY_COUNTS_CACHE_KEY = "catalog-city-counts:v2"
 CITY_COUNTS_TTL = 60 * 30
 
 # The listings page's three tabs, as a site community card's links send them.
@@ -1449,10 +1529,7 @@ class CatalogStatsBulkAPIView(APIView):
         if scope == "communities":
             # The website's /communities list: the client's fixed set, in order,
             # with active and 90-day sold figures from the listings search.
-            results = cache.get(SITE_COMMUNITIES_CACHE_KEY)
-            if results is None:
-                results = _site_community_stats()
-                cache.set(SITE_COMMUNITIES_CACHE_KEY, results, 60 * 15)
+            results = cached_site_community_stats()
             if not can_view_sold:
                 # Same rule as the Sold tab: sold figures need a signed-in viewer.
                 sold_keys = ("sold_count_90d", "median_sold_price_90d", "avg_sold_price_90d")
@@ -1466,10 +1543,7 @@ class CatalogStatsBulkAPIView(APIView):
 
         if scope == "city-counts":
             # Every city's count per listings tab, for the search panel's picker.
-            results = cache.get(CITY_COUNTS_CACHE_KEY)
-            if results is None:
-                results = _all_city_counts()
-                cache.set(CITY_COUNTS_CACHE_KEY, results, CITY_COUNTS_TTL)
+            results = cached_city_counts()
             if not can_view_sold:
                 results = [{**row, "sold_count_90d": None} for row in results]
             return Response({
@@ -1480,10 +1554,7 @@ class CatalogStatsBulkAPIView(APIView):
             })
 
         if scope == "all":
-            payload = cache.get(ALL_CITIES_CACHE_KEY)
-            if payload is None:
-                payload = {"scope": "all", "results": _active_stats_all_cities()}
-                cache.set(ALL_CITIES_CACHE_KEY, payload, 60 * 15)
+            payload = cached_all_cities_stats()
             return Response(payload)
 
         cities: list[str]

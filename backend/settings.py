@@ -75,6 +75,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so its time covers every other middleware and the view.
+    'backend.timing_middleware.RequestTimingMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -89,6 +91,17 @@ MIDDLEWARE = [
 
 
 ROOT_URLCONF = 'backend.urls'
+
+# Slow-request lines from backend/timing_middleware.py, to the container log.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {
+        "backend.timing": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
 
 TEMPLATES = [
     {
@@ -124,12 +137,27 @@ DATABASES = {
     'default': dj_database_url.config(
         default=_database_url,
         conn_max_age=600,
+        # A pooled connection is checked before reuse, so one dropped by a
+        # Cloud SQL proxy restart is replaced instead of failing a request.
+        conn_health_checks=True,
         ssl_require=(
             _database_url.startswith(("postgres://", "postgresql://"))
             and "sslmode=disable" not in _database_url
         ),
     )
 }
+if DATABASES['default'].get('ENGINE', '').endswith('postgresql'):
+    _db_options = DATABASES['default'].setdefault('OPTIONS', {})
+    # Give up on an unreachable database in seconds, not minutes.
+    _db_options.setdefault('connect_timeout', int(os.environ.get('DB_CONNECT_TIMEOUT', '10')))
+    # Web requests only: no single query may hold a gunicorn thread for longer
+    # than this (gunicorn itself waits 120 s). Celery jobs and manage.py
+    # commands (syncs, migrations) are not limited. 0 turns it off.
+    _web_statement_ms = int(os.environ.get('WEB_STATEMENT_TIMEOUT_MS', '60000'))
+    if _web_statement_ms > 0 and 'gunicorn' in os.path.basename(sys.argv[0] if sys.argv else ''):
+        _db_options['options'] = (
+            (_db_options.get('options', '') + f' -c statement_timeout={_web_statement_ms}').strip()
+        )
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
@@ -182,6 +210,12 @@ if os.environ.get("DAILY_NEWSLETTER_BEAT_ENABLED", "0") == "1":
 CELERY_BEAT_SCHEDULE = {
     **globals().get("CELERY_BEAT_SCHEDULE", {}),
     "homepage-ingest-news": {"task": "homepage.tasks.ingest_news", "schedule": crontab(minute=15)},
+    # /communities, the city picker and every city's figures: hundreds of
+    # queries a build, so rebuilt here and served from cache (views_market).
+    "warm-catalog-stats": {"task": "mls.tasks.warm_catalog_stats_cache", "schedule": crontab(minute=25, hour="*/2")},
+    # Counts of the searches people run (keyword pages, cities): rebuilt
+    # before they go cold, so the first visitor never waits (listing_search).
+    "warm-search-counts": {"task": "mls.tasks.warm_search_counts_cache", "schedule": crontab(minute=50)},
 }
 
 # Homepage feeds (homepage/tasks.py), Toronto time. Off unless enabled, like the newsletter
@@ -330,6 +364,18 @@ else:
             "LOCATION": "mls-v2-local-cache",
             "TIMEOUT": int(os.environ.get("DJANGO_CACHE_TIMEOUT", "300")),
             "KEY_PREFIX": os.environ.get("DJANGO_CACHE_KEY_PREFIX", "mls-v2"),
+        }
+    }
+
+# Test runs never touch a real Redis: many tests clear the cache, which would
+# wipe whatever CACHE_URL points at (the shared dev Redis locally), and a
+# remote cache made every request in a test slow.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "mls-tests",
+            "TIMEOUT": 300,
         }
     }
 

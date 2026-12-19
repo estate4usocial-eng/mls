@@ -36,6 +36,11 @@ def _refresh(key: str, build: Callable[[], Any], keep: int) -> None:
         close_old_connections()
 
 
+def store(key: str, value: Any, keep: int) -> None:
+    """Save a freshly built value, as a refresh would."""
+    cache.set(key, {"v": value, "at": time.time()}, keep)
+
+
 def swr_get(key: str, build: Callable[[], Any], *, fresh: int, keep: int) -> Any:
     """The cached value for ``key``; builds inline only when there is none."""
     entry = cache.get(key)

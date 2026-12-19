@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 INVESTOR_TTL = 60 * 60
 DEALS_TTL = 30 * 60
+DEALS_KEEP = 12 * 60 * 60
 SNAPSHOT_MAX_AGE = 6 * 60 * 60
 INVESTOR_CANDIDATE_POOL = 600
 # 6+ bedroom listings are mostly rooming houses and multiplexes whose few
@@ -488,7 +489,11 @@ def market_deals(limit: int = 4) -> dict[str, Any]:
             results.append({**deal.as_dict(), "listing_key": key, "image_url": image})
         return {"results": results, "generated_at": timezone.now().isoformat()}
 
-    return _cached(f"home:deals:{limit}", DEALS_TTL, build)
+    # Served stale while one background refresh pulls AMPRE again: with a
+    # plain TTL every visitor arriving as it expired waited on that pull.
+    from mls.services.swr_cache import swr_get
+
+    return swr_get(f"home:deals:v2:{limit}", build, fresh=DEALS_TTL, keep=DEALS_KEEP)
 
 
 # --------------------------------------------------------------------------

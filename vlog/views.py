@@ -24,8 +24,15 @@ from .serializers import (
 
 def published_posts():
     """Return posts that are ready for public display."""
-    return VlogPost.objects.filter(status=VlogPost.PUBLISHED).filter(
-        Q(publish_date__isnull=True) | Q(publish_date__lte=timezone.now())
+    from django.db.models import Count, Prefetch
+
+    # Each post's category with its post count, in one extra query rather
+    # than two per post (the nested serializer counts per category).
+    categories = VlogCategory.objects.annotate(post_count=Count("vlogpost"))
+    return (
+        VlogPost.objects.filter(status=VlogPost.PUBLISHED)
+        .filter(Q(publish_date__isnull=True) | Q(publish_date__lte=timezone.now()))
+        .prefetch_related(Prefetch("category", queryset=categories))
     )
 
 

@@ -761,6 +761,12 @@ def maybe_refresh_stale_listing(prop: Property, *, force: bool = False) -> Prope
     get the "gap" fields from any source; without this every single view of
     them waited on a live AMPRE call (30s timeout) that changed nothing.
     """
+    if not force:
+        from mls.services.ampre_media import is_trreb_property
+
+        # AMPRE only has TRREB listings: other boards' rows never match.
+        if not is_trreb_property(prop):
+            return prop
     if force or listing_is_stale_active(prop) or listing_needs_ampre_overlay(prop):
         if force:
             refreshed = refresh_listing_from_ampre(prop) or prop
