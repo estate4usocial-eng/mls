@@ -105,35 +105,19 @@ class ValuationAutocompleteAPIView(APIView):
         if len(q) < 2:
             return Response({"results": []}, status=status.HTTP_200_OK)
 
-        lim = 10
-        # Prefer rows that already have coordinates so the estimate step can
-        # run without a geocode round-trip. Still include others as a fallback.
-        matched = Property.objects.filter(
-            Q(unparsed_address__icontains=q)
-            | Q(street_name__icontains=q)
-            | Q(listing_key__icontains=q)
-            | Q(listing_id__icontains=q)
-        ).only(
-            "listing_key",
-            "unparsed_address",
-            "city",
-            "postal_code",
-            "latitude",
-            "longitude",
-        )
-        with_coords = list(
-            matched.exclude(latitude__isnull=True)
-            .exclude(longitude__isnull=True)[:lim]
-        )
-        qs = with_coords
-        if len(qs) < lim:
-            seen = {p.listing_key for p in qs}
-            for row in matched[:lim]:
-                if row.listing_key in seen:
-                    continue
-                qs.append(row)
-                if len(qs) >= lim:
-                    break
+        from mls.services.address_search import search_addresses
+        from mls.services.query_helpers import looks_like_mls_number
+
+        if looks_like_mls_number(q):
+            # An MLS number: exact, indexed lookup.
+            qs = list(
+                Property.objects.filter(Q(listing_id__iexact=q) | Q(listing_key__iexact=q))
+                .order_by("-modification_timestamp")[:1]
+            )
+        else:
+            # Tolerant of how an address is typed or pasted; indexed (see
+            # services/address_search.py). Best match first, one per address.
+            qs = search_addresses(q, limit=10)
 
         results = []
         for p in qs:
