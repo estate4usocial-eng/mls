@@ -47,7 +47,15 @@ export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string)
   return [...periods.values()].map((period) => period.merged);
 }
 
-const ON_MARKET = new Set(["for sale", "for lease"]);
+/** Asking periods: plainly listed, or under a conditional deal (board status). */
+const ON_MARKET = new Set([
+  "for sale",
+  "for lease",
+  "sold conditional",
+  "sold conditional (escape clause)",
+  "leased conditional",
+  "leased conditional (escape clause)",
+]);
 
 function isOnMarket(row: PriceSnapshot): boolean {
   return ON_MARKET.has((row.event ?? row.status ?? "").trim().toLowerCase());

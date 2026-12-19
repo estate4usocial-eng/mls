@@ -103,6 +103,17 @@ describe("askingPriceChanges", () => {
     expect(changes).toEqual([{ date: "2026-11-20", from: 699000, to: 679000 }]);
   });
 
+  it("counts a cut that led into a conditional sale", () => {
+    const changes = askingPriceChanges(
+      [
+        row({ listingId: "W1", dateStart: "2026-03-19", listPrice: 799000 }),
+        row({ listingId: "W1", event: "Sold Conditional", dateStart: "2026-11-02", listPrice: 749000 }),
+      ],
+      "W1",
+    );
+    expect(changes).toEqual([{ date: "2026-11-02", from: 799000, to: 749000 }]);
+  });
+
   it("finds none when the asking price never changed", () => {
     expect(
       askingPriceChanges(

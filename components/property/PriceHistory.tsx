@@ -148,13 +148,16 @@ function EventBadge({ event }: { event: string | null }) {
   const label = statusLabel(normalized);
   // If normalizeStatus collapses unknown strings to "other", keep the feed event text.
   const display = normalized === "other" && event.trim() ? event.trim() : label;
+  // Board status under a conditional deal ("Sold Conditional", ...).
+  const conditional = /\bconditional\b/i.test(event);
   return (
     <span
       className={cn(
         "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
-        normalized === "sold" && "bg-red-100 text-red-600",
-        normalized === "active" && "bg-green-100 text-green-700",
-        normalized !== "sold" && normalized !== "active" && "bg-surface-alt text-ink-muted",
+        conditional && "bg-amber-100 text-amber-800",
+        !conditional && normalized === "sold" && "bg-red-100 text-red-600",
+        !conditional && normalized === "active" && "bg-green-100 text-green-700",
+        !conditional && normalized !== "sold" && normalized !== "active" && "bg-surface-alt text-ink-muted",
       )}
     >
       {display}
