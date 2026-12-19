@@ -151,6 +151,10 @@ _ADDRESS_FIELDS = (
     "status_change_timestamp",
     "modification_timestamp",
     "txn_type",
+    "mls_status",
+    "previous_list_price",
+    "original_list_price",
+    "price_change_timestamp",
 )
 
 
@@ -323,7 +327,71 @@ def ampre_address_rows(addr, area: str) -> list[dict[str, Any]]:
     return found
 
 
-ON_MARKET_EVENTS = {"For Sale", "For Lease", "Pending", "Sold Conditional"}
+# TRREB board statuses (MlsStatus) that keep a listing on the market but
+# under a conditional deal: AMPRE still reports StandardStatus "Active".
+BOARD_CONDITIONAL_EVENTS = {
+    "sold conditional": "Sold Conditional",
+    "sold conditional escape": "Sold Conditional (Escape Clause)",
+    "leased conditional": "Leased Conditional",
+    "leased conditional escape": "Leased Conditional (Escape Clause)",
+}
+ON_MARKET_EVENTS = {"For Sale", "For Lease", "Pending", *BOARD_CONDITIONAL_EVENTS.values()}
+
+
+def _open_own_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """This listing's current, still-open period (newest first), if any."""
+    if rows and rows[0].get("date_end") is None and rows[0].get("event") in ON_MARKET_EVENTS:
+        return rows[0]
+    return None
+
+
+def apply_board_status(rows: list[dict[str, Any]], prop_row: dict[str, Any] | None) -> None:
+    """The open period reads the board's status: "Sold Conditional", not "For Sale"."""
+    label = BOARD_CONDITIONAL_EVENTS.get(((prop_row or {}).get("mls_status") or "").strip().lower())
+    row = _open_own_row(rows)
+    if label and row and row.get("event") in {"For Sale", "For Lease"}:
+        row["event"] = label
+
+
+def add_board_price_change(rows: list[dict[str, Any]], prop_row: dict[str, Any] | None) -> None:
+    """Show the board's last price change when our snapshots never saw it.
+
+    Snapshots start when we began tracking a listing, so a price cut made
+    before that is missing although the board reports it (PreviousListPrice
+    and PriceChangeTimestamp). Split the open period at the change: the old
+    asking price until then, the current one after.
+    """
+    prop_row = prop_row or {}
+    current = prop_row.get("list_price")
+    previous = prop_row.get("previous_list_price") or prop_row.get("original_list_price")
+    changed_at = _as_dt(prop_row.get("price_change_timestamp"))
+    row = _open_own_row(rows)
+    if current is None or previous is None or changed_at is None or row is None:
+        return
+    try:
+        current, previous = float(current), float(previous)
+    except (TypeError, ValueError):
+        return
+    if previous <= 0 or abs(previous - current) < 1 or row.get("price") is None or abs(row["price"] - current) >= 1:
+        return
+    if any(r.get("price") is not None and abs(r["price"] - previous) < 1 for r in rows):
+        return  # our snapshots already show it
+    start = _as_dt(row.get("date_start"))
+    if start is not None and changed_at <= start:
+        return  # changed before the period we know of; nothing to split
+    rows.insert(
+        1,
+        {
+            "date_start": row.get("date_start"),
+            "date_end": changed_at,
+            "price": previous,
+            "event": "For Lease" if row.get("event", "").startswith("Leased") or row.get("event") == "For Lease" else "For Sale",
+            "standard_status": row.get("standard_status"),
+            "listing_id": row.get("listing_id"),
+            "listing_key": row.get("listing_key"),
+        },
+    )
+    row["date_start"] = changed_at
 
 
 def order_own_rows(rows: list[dict[str, Any]], *, rental: bool, prop_row: dict[str, Any] | None) -> None:
@@ -578,6 +646,8 @@ def build_listing_history(listing_key: str, *, limit: int = 100) -> dict[str, An
         history.insert(0, own_event)
     rental = _is_rental(prop_row)
     order_own_rows(history, rental=rental, prop_row=prop_row)
+    apply_board_status(history, prop_row)
+    add_board_price_change(history, prop_row)
     if rental:
         rent = (prop_row or {}).get("lease_amount") or (prop_row or {}).get("total_actual_rent")
         for row in history:
