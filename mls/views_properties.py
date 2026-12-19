@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from decimal import Decimal
 
 from django.core.cache import cache
@@ -15,7 +16,7 @@ from django.db.models import Q
 from .models import Property, SearchEvent
 from .serializers import PropertySerializer
 from .services.listing_embeddings import rank_ids
-from .services.listing_search import SearchParamError, search_queryset
+from .services.listing_search import SearchParamError, cached_count, search_queryset
 from .services.query_helpers import (
     price_field_for,
     _apply_fallback_pipeline,
@@ -28,6 +29,31 @@ from .views import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# Fields only the listing page shows; cards (compact=1) go without them.
+CARD_DROP_FIELDS = ("directions", "listing_url", "virtual_tour_url")
+CARD_REMARKS_CHARS = 200
+_SQFT_PHRASE = re.compile(r"\d[\d,]*\s*(?:sq\.?\s*ft|sqft|square\s*feet)", re.IGNORECASE)
+
+
+def card_row(row: dict) -> dict:
+    """A search result trimmed to what a listing card reads.
+
+    The description is most of a result's weight (about 40%) and cards only
+    scan it for a size ("1,850 sq ft") when no size field is filled, so a
+    snippet that keeps that phrase serves them. The listing page loads the
+    full record from its own endpoint.
+    """
+    out = {key: value for key, value in row.items() if key not in CARD_DROP_FIELDS}
+    remarks = out.get("public_remarks")
+    if isinstance(remarks, str) and len(remarks) > CARD_REMARKS_CHARS:
+        snippet = remarks[:CARD_REMARKS_CHARS].rsplit(" ", 1)[0] + "…"
+        sqft = _SQFT_PHRASE.search(remarks)
+        if sqft and sqft.group(0) not in snippet:
+            snippet = f"{snippet} {sqft.group(0)}"
+        out["public_remarks"] = snippet
+    return out
 
 
 def _point_in_polygon(lat, lng, polygon):
@@ -201,7 +227,8 @@ class PropertyFilterView(APIView):
         # listing_key (unique) breaks ties. Price, beds and size sorts tie
         # constantly, and Postgres may order tied rows differently per query,
         # so offset paging repeated some homes across pages and skipped others.
-        if _is_truthy(request.GET.get("allow_fallback") or ""):
+        fallback = _is_truthy(request.GET.get("allow_fallback") or "")
+        if fallback:
             # Opt-in relaxed search (old clients only; the site sends false).
             base_qs, _ = price_field_for(Property.objects.all(), request.GET)
             final_qs, fallback_meta = _apply_fallback_pipeline(
@@ -264,10 +291,20 @@ class PropertyFilterView(APIView):
             else:
                 by_id = {prop.id: prop for prop in final_qs.filter(id__in=page_ids)}
             page_objects = [by_id[pid] for pid in page_ids if pid in by_id]
-        else:
+            total, has_next = paginator.count, page.has_next()
+        elif fallback or isinstance(final_qs, list):
             paginator = Paginator(final_qs, limit)
             page = paginator.get_page((offset // limit) + 1)
             page_objects = page.object_list
+            total, has_next = paginator.count, page.has_next()
+        else:
+            # The total is the expensive part (seconds for a broad search):
+            # shared and cached across pages, sorts and the facets request.
+            total = cached_count(request.GET, allow_delisted=allow_delisted, qs=qs)
+            last_page_start = max(0, ((max(total, 1) - 1) // limit) * limit)
+            start = min(offset - offset % limit, last_page_start)
+            page_objects = list(final_qs[start : start + limit])
+            has_next = start + limit < total
 
         serializer = PropertySerializer(page_objects, many=True, context={"request": request})
 
@@ -302,10 +339,12 @@ class PropertyFilterView(APIView):
                 else:
                     redacted.append(row)
             results = redacted
+        if _is_truthy(request.GET.get("compact") or ""):
+            results = [card_row(row) for row in results]
 
         payload = {
-            "count": paginator.count,
-            "next": offset + limit if page.has_next() else None,
+            "count": total,
+            "next": offset + limit if has_next else None,
             "previous": offset - limit if offset >= limit else None,
             "results": results,
             "inventory_kind": "mls",
@@ -327,6 +366,6 @@ class PropertyFilterView(APIView):
                 query=query[:255],
                 city=city[:255],
                 filters_json={k: v for k, v in request.GET.items() if k != "session_key"},
-                result_count=paginator.count,
+                result_count=total,
             )
         return Response(payload)

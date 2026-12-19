@@ -153,3 +153,32 @@ class MlsNumberSearchTests(SimpleTestCase):
         self.assertIn("listing_id", where)
         self.assertNotIn("public_remarks", where)
         self.assertIn("public_remarks", sql("search=Main%20Street"))
+
+
+class CardRowTests(SimpleTestCase):
+    def test_trims_remarks_and_keeps_size_phrase(self):
+        from mls.views_properties import CARD_REMARKS_CHARS, card_row
+
+        remarks = "Lovely home. " * 40 + "About 1,850 sq ft of living space."
+        row = card_row({"listing_key": "X1", "public_remarks": remarks, "directions": "Hwy 7", "media": [1]})
+        self.assertNotIn("directions", row)
+        self.assertEqual(row["media"], [1])
+        self.assertLess(len(row["public_remarks"]), CARD_REMARKS_CHARS + 40)
+        self.assertTrue(row["public_remarks"].endswith("1,850 sq ft"))
+        self.assertEqual(card_row({"public_remarks": "Short."})["public_remarks"], "Short.")
+
+
+class CountCacheKeyTests(SimpleTestCase):
+    def test_paging_and_sorting_share_one_count(self):
+        from mls.services.listing_search import count_cache_key
+
+        a = count_cache_key(QueryDict("transaction_type=sale&city=Toronto&limit=24&offset=0&orderby=-list_price"), False)
+        b = count_cache_key(QueryDict("city=Toronto&transaction_type=sale&offset=48&compact=1&limit=24"), False)
+        self.assertEqual(a, b)
+
+    def test_filters_and_visibility_change_the_key(self):
+        from mls.services.listing_search import count_cache_key
+
+        base = count_cache_key(QueryDict("transaction_type=sale&city=Toronto"), False)
+        self.assertNotEqual(base, count_cache_key(QueryDict("transaction_type=sale&city=Toronto&bedrooms=3"), False))
+        self.assertNotEqual(base, count_cache_key(QueryDict("transaction_type=sale&city=Toronto"), True))

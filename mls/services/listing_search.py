@@ -21,10 +21,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.db import close_old_connections, connection
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -567,8 +569,79 @@ def visible_groups(selected: list[str]) -> list[str]:
 
 
 def _count(params: Params, allow_delisted: bool, **kwargs) -> int:
+    if not kwargs:
+        return cached_count(params, allow_delisted=allow_delisted)
     qs, _ = search_queryset(params, allow_delisted=allow_delisted, **kwargs)
     return qs.count()
+
+
+# --------------------------------------------------------------------------
+# Shared result counts. A count over most of the catalogue reads the whole
+# (wide) table: seconds on production. The listings page asks for the same
+# number several times (results total, tab count, facets total) and again
+# for every page and sort, so one cached count serves them all.
+# --------------------------------------------------------------------------
+
+COUNT_FRESH_SECONDS = 300
+COUNT_KEEP_SECONDS = 6 * 3600
+# Params that never change which homes match.
+COUNT_IGNORED_PARAMS = frozenset(
+    {"limit", "offset", "orderby", "sort", "page", "compact", "v", "semantic", "allow_fallback", "session_key"}
+)
+
+
+def count_cache_key(params, allow_delisted: bool) -> str:
+    p = as_params(params)
+    items = []
+    for key in p.keys():
+        if key in COUNT_IGNORED_PARAMS:
+            continue
+        values = sorted(str(v) for v in p.getlist(key) if str(v) != "")
+        if values:
+            items.append((key, values))
+    raw = json.dumps([items, bool(allow_delisted)], sort_keys=True)
+    return "search-count:v1:" + hashlib.md5(raw.encode()).hexdigest()
+
+
+def cached_count(params, *, allow_delisted: bool, qs=None) -> int:
+    """How many homes match ``params``: cached, refreshed in the background."""
+    from mls.services.swr_cache import swr_get
+
+    p = as_params(params)
+
+    def build() -> int:
+        query = qs if qs is not None else search_queryset(p, allow_delisted=allow_delisted)[0]
+        return query.count()
+
+    return swr_get(
+        count_cache_key(p, allow_delisted),
+        build,
+        fresh=COUNT_FRESH_SECONDS,
+        keep=COUNT_KEEP_SECONDS,
+    )
+
+
+# Facet queries run side by side (each on its own connection) instead of one
+# after another. Small pool per process: the database also serves the sync.
+_FACET_POOL = ThreadPoolExecutor(max_workers=3, thread_name_prefix="facets")
+
+
+def _run_jobs(jobs: dict) -> dict:
+    """Run ``{name: callable}`` and return ``{name: result}``."""
+    if len(jobs) < 2 or connection.vendor != "postgresql" or connection.in_atomic_block:
+        # SQLite tests share one in-memory connection; a transaction's rows
+        # are invisible to other connections.
+        return {name: job() for name, job in jobs.items()}
+
+    def run(job):
+        close_old_connections()
+        try:
+            return job()
+        finally:
+            close_old_connections()
+
+    futures = {name: _FACET_POOL.submit(run, job) for name, job in jobs.items()}
+    return {name: future.result() for name, future in futures.items()}
 
 
 def _at_least_counts(rows, field: str, options) -> list[dict]:
@@ -610,31 +683,21 @@ def _build_listing_facets(p, *, allow_delisted: bool, can_view_sold: bool) -> di
     selected = selected_home_types(p)
     txn = (p.get("transaction_type") or "sale").strip().lower()
 
-    tabs = {
-        "sale": _count(tab_params(p, "sale"), allow_delisted),
-        "rent": _count(tab_params(p, "rent"), allow_delisted),
-        "sold": _count(tab_params(p, "sold"), allow_delisted) if can_view_sold else None,
-    }
     if txn == "sold" and not can_view_sold:
+        tabs = _run_jobs({
+            "sale": lambda: _count(tab_params(p, "sale"), allow_delisted),
+            "rent": lambda: _count(tab_params(p, "rent"), allow_delisted),
+        })
+        tabs["sold"] = None
         return {"tabs": tabs, "total": 0, "home_type": [], "fields": {}, "visible_fields": [], "empty_hint": None}
 
     total_qs, price_field = search_queryset(p, allow_delisted=allow_delisted)
-    total = total_qs.count()
-
-    # Home types: count each type with the filters that would apply to it.
     base_qs, _ = search_queryset(p, allow_delisted=allow_delisted, skip=["home_type"], ignore_scoped=True)
-    by_type = {
-        row["home_type"]: row["n"]
-        for row in base_qs.values("home_type").annotate(n=Count("id")).order_by()
-    }
     active_scoped = [g for g in SCOPED_GROUPS if group_is_set(p, g)]
-    home_types = []
-    for t in SEARCH_HOME_TYPES:
-        if any(t in FILTER_GROUPS[g].applies_to for g in active_scoped):
-            count = _count(p.with_values(home_type=t), allow_delisted)
-        else:
-            count = by_type.get(t, 0)
-        home_types.append({"value": t, "count": count})
+    scoped_types = [
+        t for t in SEARCH_HOME_TYPES
+        if any(t in FILTER_GROUPS[g].applies_to for g in active_scoped)
+    ]
 
     def facet_qs(group):
         qs, _ = search_queryset(p, allow_delisted=allow_delisted, skip=[group])
@@ -644,46 +707,70 @@ def _build_listing_facets(p, *, allow_delisted: bool, can_view_sold: bool) -> di
             qs = qs.filter(home_type_in(own)) if own else qs.none()
         return qs
 
+    def grouped(qs, field):
+        return list(qs.values(field).annotate(n=Count("id")).order_by())
+
     visible = visible_groups(selected)
-    fields: dict[str, dict] = {}
+    conditional = {}
+    if "unit_floor" in visible:
+        conditional["unit_floor"] = {key: unit_floor_q([key]) for key in UNIT_FLOOR_OPTIONS}
+    if "basement" in visible:
+        conditional["basement"] = {key: basement_q(key) for key in BASEMENT_OPTIONS}
+    if "garages" in visible:
+        conditional["garages"] = {str(n): Q(garages__gte=n) for n in GARAGE_OPTIONS}
+    if "parking" in visible:
+        conditional["parking"] = {str(n): Q(parking_total__gte=n) for n in (1, 2)}
+    if "units" in visible:
+        conditional["units"] = {key: units_q([key]) for key in UNIT_OPTIONS}
+    if "lot_acres" in visible:
+        conditional["lot_acres"] = {key: lot_acres_q([key]) for key, _, _ in LOT_ACRE_BUCKETS}
+    if "locker" in visible:
+        conditional["locker"] = {"1": LOCKER_Q}
 
-    beds_rows = with_bed_split(facet_qs("beds")).values("beds_main").annotate(n=Count("id")).order_by()
-    fields["beds"] = {"options": _at_least_counts(beds_rows, "beds_main", BED_OPTIONS)}
-    plus_rows = with_bed_split(facet_qs("beds_plus")).values("beds_extra").annotate(n=Count("id")).order_by()
-    fields["beds_plus"] = {"options": _at_least_counts(plus_rows, "beds_extra", BEDS_PLUS_OPTIONS)}
-    baths_rows = facet_qs("baths").values("bathrooms_total_integer").annotate(n=Count("id")).order_by()
-    fields["baths"] = {"options": _at_least_counts(baths_rows, "bathrooms_total_integer", BATH_OPTIONS)}
+    # Every count this payload needs, run side by side (see _run_jobs).
+    jobs = {
+        "tab:sale": lambda: _count(tab_params(p, "sale"), allow_delisted),
+        "tab:rent": lambda: _count(tab_params(p, "rent"), allow_delisted),
+        "total": lambda: cached_count(p, allow_delisted=allow_delisted, qs=total_qs),
+        "by_type": lambda: grouped(base_qs, "home_type"),
+        "beds": lambda: grouped(with_bed_split(facet_qs("beds")), "beds_main"),
+        "beds_plus": lambda: grouped(with_bed_split(facet_qs("beds_plus")), "beds_extra"),
+        "baths": lambda: grouped(facet_qs("baths"), "bathrooms_total_integer"),
+        "price": lambda: facet_qs("price").aggregate(min=Min(price_field), max=Max(price_field)),
+    }
+    if can_view_sold:
+        jobs["tab:sold"] = lambda: _count(tab_params(p, "sold"), allow_delisted)
+    for t in scoped_types:
+        jobs[f"type:{t}"] = (lambda t=t: _count(p.with_values(home_type=t), allow_delisted))
+    if "storeys" in visible:
+        jobs["storeys"] = lambda: grouped(facet_qs("storeys"), "storeys_label")
+    for group, options in conditional.items():
+        jobs[f"cond:{group}"] = (lambda group=group, options=options: _conditional_counts(facet_qs(group), options))
+    done = _run_jobs(jobs)
 
-    price_range = facet_qs("price").aggregate(min=Min(price_field), max=Max(price_field))
+    tabs = {"sale": done["tab:sale"], "rent": done["tab:rent"], "sold": done.get("tab:sold")}
+    total = done["total"]
+    by_type = {row["home_type"]: row["n"] for row in done["by_type"]}
+    home_types = [
+        {"value": t, "count": done[f"type:{t}"] if t in scoped_types else by_type.get(t, 0)}
+        for t in SEARCH_HOME_TYPES
+    ]
+
+    fields: dict[str, dict] = {
+        "beds": {"options": _at_least_counts(done["beds"], "beds_main", BED_OPTIONS)},
+        "beds_plus": {"options": _at_least_counts(done["beds_plus"], "beds_extra", BEDS_PLUS_OPTIONS)},
+        "baths": {"options": _at_least_counts(done["baths"], "bathrooms_total_integer", BATH_OPTIONS)},
+    }
+    price_range = done["price"]
     fields["price"] = {
         "min": float(price_range["min"]) if price_range["min"] is not None else None,
         "max": float(price_range["max"]) if price_range["max"] is not None else None,
     }
-
-    if "storeys" in visible:
-        rows = facet_qs("storeys").values("storeys_label").annotate(n=Count("id")).order_by()
-        by_label = {row["storeys_label"]: row["n"] for row in rows}
+    if "storeys" in done:
+        by_label = {row["storeys_label"]: row["n"] for row in done["storeys"]}
         fields["storeys"] = {"options": [{"value": v, "count": by_label.get(v, 0)} for v in STOREY_LABELS]}
-    if "unit_floor" in visible:
-        options = {key: unit_floor_q([key]) for key in UNIT_FLOOR_OPTIONS}
-        fields["unit_floor"] = {"options": _conditional_counts(facet_qs("unit_floor"), options)}
-    if "basement" in visible:
-        options = {key: basement_q(key) for key in BASEMENT_OPTIONS}
-        fields["basement"] = {"options": _conditional_counts(facet_qs("basement"), options)}
-    if "garages" in visible:
-        options = {str(n): Q(garages__gte=n) for n in GARAGE_OPTIONS}
-        fields["garages"] = {"options": _conditional_counts(facet_qs("garages"), options)}
-    if "parking" in visible:
-        options = {str(n): Q(parking_total__gte=n) for n in (1, 2)}
-        fields["parking"] = {"options": _conditional_counts(facet_qs("parking"), options)}
-    if "units" in visible:
-        options = {key: units_q([key]) for key in UNIT_OPTIONS}
-        fields["units"] = {"options": _conditional_counts(facet_qs("units"), options)}
-    if "lot_acres" in visible:
-        options = {key: lot_acres_q([key]) for key, _, _ in LOT_ACRE_BUCKETS}
-        fields["lot_acres"] = {"options": _conditional_counts(facet_qs("lot_acres"), options)}
-    if "locker" in visible:
-        fields["locker"] = {"options": _conditional_counts(facet_qs("locker"), {"1": LOCKER_Q})}
+    for group in conditional:
+        fields[group] = {"options": done[f"cond:{group}"]}
 
     # Hide a type filter that has no data for this search (unless in use).
     visible_fields = [
