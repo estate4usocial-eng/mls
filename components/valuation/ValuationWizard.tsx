@@ -555,6 +555,10 @@ function AddressStep({
   } else if (loading) {
     status = "Searching…";
     statusTone = "muted";
+  } else if (autocomplete.isError && query.trim().length >= AUTOCOMPLETE_MIN_CHARS) {
+    // A failed or timed-out search is not "no match".
+    status = "Address search didn't respond. Please try again in a moment.";
+    statusTone = "negative";
   } else if (query.trim().length > 0 && query.trim().length < AUTOCOMPLETE_MIN_CHARS) {
     status = `Keep typing — suggestions appear after ${AUTOCOMPLETE_MIN_CHARS} characters.`;
     statusTone = "subtle";

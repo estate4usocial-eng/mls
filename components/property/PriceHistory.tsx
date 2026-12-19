@@ -150,14 +150,16 @@ function EventBadge({ event }: { event: string | null }) {
   const display = normalized === "other" && event.trim() ? event.trim() : label;
   // Board status under a conditional deal ("Sold Conditional", ...).
   const conditional = /\bconditional\b/i.test(event);
+  // Board statuses of a listing still for sale or lease.
+  const listed = /^(new|price change|extension|deal fell through)$/i.test(event.trim());
   return (
     <span
       className={cn(
         "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
         conditional && "bg-amber-100 text-amber-800",
         !conditional && normalized === "sold" && "bg-red-100 text-red-600",
-        !conditional && normalized === "active" && "bg-green-100 text-green-700",
-        !conditional && normalized !== "sold" && normalized !== "active" && "bg-surface-alt text-ink-muted",
+        !conditional && (normalized === "active" || listed) && "bg-green-100 text-green-700",
+        !conditional && !listed && normalized !== "sold" && normalized !== "active" && "bg-surface-alt text-ink-muted",
       )}
     >
       {display}

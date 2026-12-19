@@ -47,10 +47,14 @@ export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string)
   return [...periods.values()].map((period) => period.merged);
 }
 
-/** Asking periods: plainly listed, or under a conditional deal (board status). */
+/** Asking periods: listed (board status New, Price Change, ...) or under a conditional deal. */
 const ON_MARKET = new Set([
   "for sale",
   "for lease",
+  "new",
+  "price change",
+  "extension",
+  "deal fell through",
   "sold conditional",
   "sold conditional (escape clause)",
   "leased conditional",
