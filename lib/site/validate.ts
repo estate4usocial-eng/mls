@@ -243,7 +243,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
     rail();
     return;
   }
-  if (id === "featuredListings" || id === "soldBelow" || id === "profitableInvestments") {
+  if (id === "featuredListings" || id === "soldBelow" || id === "profitableInvestments" || id === "blog") {
     rail(true);
     return;
   }

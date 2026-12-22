@@ -25,6 +25,7 @@ export const SECTION_IDS = [
   "thinkingOfSelling",
   "whyHomeAtlas",
   "research",
+  "blog",
   "partners",
   "howItWorks",
   "dailyNews",
@@ -227,7 +228,13 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   research: {
     label: "Research and insights",
     summary:
-      "Heading copy. The cards (photo + link) come from Studio → Research cards: the first three show here and /research lists them all. The cards below only show if none is published. The latest posts come from the blog.",
+      "Heading copy. The cards (photo + link) come from Studio → Research cards: the first three show here and /research lists them all. The cards below only show if none is published.",
+    canHide: true,
+  },
+  blog: {
+    label: "Latest from the blog",
+    summary:
+      "Heading, description and All articles link. The three newest published blog posts show below it; /blog lists them all. Hidden when no post is published.",
     canHide: true,
   },
   partners: {

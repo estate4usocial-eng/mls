@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Cloud Run runs the app from a Docker image; standalone output copies only
+  // the files the server needs into .next/standalone (see Dockerfile).
+  output: "standalone",
   // Phone / LAN testing hits the machine by IP; without this, Next blocks
   // /_next/* for that host and the client map UI can fail to hydrate.
   allowedDevOrigins: ["192.168.31.66", "127.0.0.1", "localhost"],

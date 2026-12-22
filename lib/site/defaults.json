@@ -527,6 +527,17 @@
         }
       },
       {
+        "id": "blog",
+        "visible": true,
+        "content": {
+          "eyebrow": "From the blog",
+          "title": "Latest from the Blog",
+          "description": "Market updates, buying and selling guides, and news from our team.",
+          "actionLabel": "All articles",
+          "actionHref": "/blog"
+        }
+      },
+      {
         "id": "partners",
         "visible": true,
         "content": {

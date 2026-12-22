@@ -113,7 +113,8 @@ export function BlogPostList({ category: requested }: { category: string | null 
   );
 }
 
-function PostCard({ post }: { post: BlogPost }) {
+/** One article card; also used by the homepage blog section. */
+export function PostCard({ post, heading: Heading = "h2" }: { post: BlogPost; heading?: "h2" | "h3" }) {
   return (
     <article className="h-full">
       <Link
@@ -131,7 +132,7 @@ function PostCard({ post }: { post: BlogPost }) {
         )}
         <div className="flex flex-1 flex-col p-5">
           {post.category && <Eyebrow>{post.category}</Eyebrow>}
-          <h2 className="mt-2 text-h3 text-ink group-hover:text-navy">{post.title}</h2>
+          <Heading className="mt-2 text-h3 text-ink group-hover:text-navy">{post.title}</Heading>
           {post.excerpt && (
             <p className="mt-2 line-clamp-3 text-small text-ink-muted">{post.excerpt}</p>
           )}

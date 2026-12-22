@@ -28,6 +28,7 @@ import {
 } from "@/components/home/sections/TrendingCommunities";
 import { TrustedConnections } from "@/components/home/sections/TrustedConnections";
 import { KeywordLinks } from "@/components/search/KeywordLinks";
+import { LatestBlog } from "@/components/home/sections/LatestBlog";
 import { WhyHomeAtlas } from "@/components/home/sections/WhyHomeAtlas";
 import { Section } from "@/components/ui/Section";
 import { PropertyGridSkeleton } from "@/components/ui/States";
@@ -45,6 +46,7 @@ import { SECTION_IDS, type SectionId, type SiteSection } from "@/lib/site/types"
  *   investments → top-rated schools
  *   → buyer's incentives → market intelligence → neighbour alerts → smart
  *   alerts → thinking of selling → why HomeAtlas → research & insights →
+ *   latest from the blog →
  *   trusted connections → how it works → daily news → resources & guides
  *
  * Live sections fetch from mls-v2 and stream in behind Suspense, so one slow
@@ -177,6 +179,12 @@ function HomeBlock({ section }: { section: SiteSection }) {
       return (
         <Live fallback={null}>
           <ResearchInsights content={content} />
+        </Live>
+      );
+    case "blog":
+      return (
+        <Live fallback={null}>
+          <LatestBlog content={content} />
         </Live>
       );
     case "partners":
