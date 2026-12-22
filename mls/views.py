@@ -834,6 +834,11 @@ class ListingSubmissionSubmitAPIView(APIView):
             return Response({"detail": "Verify your phone number before submitting a listing."}, status=status.HTTP_400_BAD_REQUEST)
         if not submission.ownership_confirmed or not submission.publication_consent:
             return Response({"detail": "Confirm ownership/authorization and publication consent before submitting."}, status=status.HTTP_400_BAD_REQUEST)
+        if submission.withdrawal_requested_at is not None:
+            return Response(
+                {"detail": "You asked us to withdraw this listing. Cancel that request before submitting it again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if (
             submission.purpose == ListingSubmission.Purpose.ASSIGNMENT
             and not submission.media.filter(media_type="photo").exists()
@@ -889,7 +894,13 @@ class ListingSubmissionWithdrawAPIView(APIView):
         submission = ListingSubmission.objects.filter(pk=pk, submitted_by=request.user).first()
         if not submission:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        if submission.status in {ListingSubmission.Status.REJECTED, ListingSubmission.Status.WITHDRAWN}:
+        # Archived listings are already off the site, and the Studio does not
+        # act on withdrawal requests for them (views_studio._pending_withdrawals).
+        if submission.status in {
+            ListingSubmission.Status.REJECTED,
+            ListingSubmission.Status.WITHDRAWN,
+            ListingSubmission.Status.ARCHIVED,
+        }:
             return Response({"detail": "This submission cannot be withdrawn."}, status=status.HTTP_400_BAD_REQUEST)
         if submission.status == ListingSubmission.Status.DRAFT:
             submission.status = ListingSubmission.Status.WITHDRAWN
@@ -899,9 +910,38 @@ class ListingSubmissionWithdrawAPIView(APIView):
             submission.withdrawal_requested_at = timezone.now()
             submission.withdrawal_reason = str(request.data.get("reason") or "").strip()[:2000]
             submission.save(update_fields=["withdrawal_requested_at", "withdrawal_reason", "updated_at"])
-            from mls.services.submission_notifications import notify_withdrawal_request
+            from mls.services.submission_notifications import (
+                notify_withdrawal_request,
+                send_owner_withdrawal_email,
+            )
 
             notify_withdrawal_request(submission, user=request.user)
+            send_owner_withdrawal_email(submission, "received")
+        return Response(ListingSubmissionSerializer(submission, context={"request": request}).data)
+
+
+class ListingSubmissionWithdrawCancelAPIView(APIView):
+    """POST: the owner takes back a withdrawal request our team hasn't acted on yet."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["Listing submissions"], summary="Cancel a withdrawal request")
+    def post(self, request, pk):
+        submission = ListingSubmission.objects.filter(pk=pk, submitted_by=request.user).first()
+        if not submission:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        final = {
+            ListingSubmission.Status.REJECTED,
+            ListingSubmission.Status.WITHDRAWN,
+            ListingSubmission.Status.ARCHIVED,
+        }
+        if submission.withdrawal_requested_at is not None and submission.status not in final:
+            submission.withdrawal_requested_at = None
+            submission.withdrawal_reason = ""
+            submission.save(update_fields=["withdrawal_requested_at", "withdrawal_reason", "updated_at"])
+            from mls.services.submission_notifications import notify_withdrawal_cancelled
+
+            notify_withdrawal_cancelled(submission)
         return Response(ListingSubmissionSerializer(submission, context={"request": request}).data)
 
 

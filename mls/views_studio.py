@@ -39,7 +39,7 @@ from mls.serializers_studio import (
 from mls.services.assignment_geocode import ensure_assignment_coordinates, refresh_assignment_coordinates
 from mls.services.precon_geocode import ensure_precon_coordinates
 from mls.services.precon_search_index import sync_precon_search_fields
-from mls.services.submission_notifications import send_submission_decision_email
+from mls.services.submission_notifications import send_owner_withdrawal_email, send_submission_decision_email
 from vlog.permissions import IsStaffUser
 
 logger = logging.getLogger(__name__)
@@ -315,6 +315,14 @@ NOTE_REQUIRED = {Status.NEEDS_CHANGES, Status.REJECTED}
 WITHDRAWAL_QUEUE = "withdrawals"
 
 
+def _withdrawal_pending(submission) -> bool:
+    """The owner asked to withdraw and staff haven't deactivated, archived or dismissed it."""
+    return bool(getattr(submission, "withdrawal_requested_at", None)) and submission.status not in (
+        Status.WITHDRAWN,
+        Status.ARCHIVED,
+    )
+
+
 def _pending_withdrawals(queryset):
     return queryset.filter(withdrawal_requested_at__isnull=False).exclude(status__in=[Status.WITHDRAWN, Status.ARCHIVED])
 
@@ -327,8 +335,11 @@ def _allowed_decisions(submission) -> list[str]:
     allowed = set(ALLOWED_DECISIONS.get(submission.status, ()))
     if submission.status not in (Status.ARCHIVED, Status.DRAFT):
         allowed.add(Status.ARCHIVED)
-    if getattr(submission, "withdrawal_requested_at", None) and submission.status not in (Status.WITHDRAWN, Status.ARCHIVED):
+    if _withdrawal_pending(submission):
         allowed.add(Status.WITHDRAWN)
+        # The owner asked to take it down: deactivate or dismiss the request
+        # before anyone can publish it.
+        allowed.discard(Status.APPROVED)
     return sorted(allowed)
 
 
@@ -443,6 +454,11 @@ class StudioSubmissionDecisionAPIView(APIView):
         data = serializer.validated_data
         decision = data["status"]
 
+        if decision == Status.APPROVED and _withdrawal_pending(submission):
+            return Response(
+                {"detail": "The owner asked to withdraw this listing. Deactivate it or dismiss the request first."},
+                status=status.HTTP_409_CONFLICT,
+            )
         if decision not in _allowed_decisions(submission):
             return Response(
                 {"detail": f"A {Status(submission.status).label.lower()} submission can't be moved to that status."},
@@ -455,6 +471,8 @@ class StudioSubmissionDecisionAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        was_pending = _withdrawal_pending(submission)
+        restoring = submission.status == Status.ARCHIVED
         submission.status = decision
         submission.review_note = note
         submission.reviewed_by = request.user
@@ -464,12 +482,27 @@ class StudioSubmissionDecisionAPIView(APIView):
         if "precon_property" in data:
             submission.precon_property = data["precon_property"]
             fields.append("precon_property")
+        # Archiving takes the listing off the site, which is what the owner asked
+        # for; restoring an archived listing drops a request it already settled.
+        settles_request = (decision == Status.ARCHIVED and was_pending) or (
+            restoring and submission.withdrawal_requested_at is not None
+        )
+        if settles_request:
+            submission.withdrawal_requested_at = None
+            submission.withdrawal_reason = ""
+            fields += ["withdrawal_requested_at", "withdrawal_reason"]
         submission.save(update_fields=fields)
         if decision == Status.APPROVED and submission.purpose == ListingSubmission.Purpose.ASSIGNMENT:
             # Live now: it needs a pin for map search and "View on map".
             ensure_assignment_coordinates(submission)
 
-        emailed = send_submission_decision_email(submission) if data.get("notify", True) else False
+        if decision == Status.ARCHIVED and was_pending:
+            # The owner is always told their request was carried out.
+            emailed = send_owner_withdrawal_email(submission, "archived")
+        elif decision == Status.WITHDRAWN and was_pending:
+            emailed = send_submission_decision_email(submission)
+        else:
+            emailed = send_submission_decision_email(submission) if data.get("notify", True) else False
         submission = _submission_queryset().get(pk=pk)
         payload = StudioSubmissionDetailSerializer(submission).data
         payload["allowed_decisions"] = _allowed_decisions(submission)
@@ -491,6 +524,8 @@ class StudioSubmissionWithdrawalDismissAPIView(APIView):
             submission.withdrawal_requested_at = None
             submission.withdrawal_reason = ""
             submission.save(update_fields=["withdrawal_requested_at", "withdrawal_reason", "updated_at"])
+            # Tell the owner, so the banner disappearing isn't the only sign.
+            send_owner_withdrawal_email(submission, "dismissed")
         data = StudioSubmissionDetailSerializer(submission).data
         data["allowed_decisions"] = _allowed_decisions(submission)
         return Response(data)

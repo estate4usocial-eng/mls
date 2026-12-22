@@ -113,6 +113,7 @@ urlpatterns = [
     path('listing-submissions/<int:pk>/media/', ListingSubmissionMediaUploadAPIView.as_view(), name='listing-submission-media'),
     path('listing-submissions/<int:pk>/submit/', ListingSubmissionSubmitAPIView.as_view(), name='listing-submission-submit'),
     path('listing-submissions/<int:pk>/withdraw/', ListingSubmissionWithdrawAPIView.as_view(), name='listing-submission-withdraw'),
+    path('listing-submissions/<int:pk>/withdraw/cancel/', ListingSubmissionWithdrawCancelAPIView.as_view(), name='listing-submission-withdraw-cancel'),
     path('feedback/', FeedbackAPIView.as_view(), name='feedback'),
     path('watched/', WatchedOverviewAPIView.as_view(), name='watched-overview'),
     path('watched/favorites/toggle/', WatchedFavoriteToggleAPIView.as_view(), name='watched-favorite-toggle'),

@@ -222,3 +222,135 @@ def notify_withdrawal_request(submission: ListingSubmission, *, user=None) -> bo
         except Exception:
             logger.exception("notify_withdrawal_request CRM note failed for submission %s", submission.pk)
     return sent
+
+
+# --------------------------------------------------------------------------- #
+# Withdrawal: what the owner is told at each step                              #
+# --------------------------------------------------------------------------- #
+
+# kind -> (subject, heading, opening, preheader)
+WITHDRAWAL_OWNER_COPY = {
+    "received": (
+        "We received your withdrawal request",
+        "We received your withdrawal request",
+        "Thanks for letting us know. Our team will deactivate this listing within 24 hours, "
+        "or contact you first if there are any concerns. Until then it stays as it is.",
+        "We'll deactivate your listing within 24 hours.",
+    ),
+    "dismissed": (
+        "Your listing is staying up",
+        "Your listing is staying up",
+        "Our team reviewed your withdrawal request and your listing stays as it is. If you still "
+        "want it taken down, reply to this email or request a withdrawal again from your account.",
+        "Your withdrawal request was closed and your listing stays as it is.",
+    ),
+    "archived": (
+        "Your listing has been taken off the site",
+        "Your listing has been taken off the site",
+        "As you requested, we've taken your listing off our site. It is no longer shown to buyers.",
+        "Your listing is no longer shown on HomeAtlas.",
+    ),
+}
+
+
+def _listing_title(submission: ListingSubmission) -> str:
+    return submission.project_name or submission.address_line_1
+
+
+def build_owner_withdrawal_email(submission: ListingSubmission, kind: str) -> tuple[str, str, str]:
+    """(subject, text, html) telling the owner where their withdrawal stands."""
+    subject, heading, opening, preheader = WITHDRAWAL_OWNER_COPY[kind]
+    title = _listing_title(submission)
+    base = str(getattr(settings, "FRONTEND_URL", "") or "").rstrip("/")
+    mine = f"{base}/watched?tab=listings" if base else ""
+    reason = (submission.withdrawal_reason or "").strip() if kind == "received" else ""
+
+    lines = [f"Hi {submission.contact_name or 'there'},", "", opening, "", f"Listing: {title}, {submission.city}"]
+    if reason:
+        lines += ["", "Your reason:", reason]
+    if mine:
+        lines += ["", f"Your listings: {mine}"]
+    lines += ["", "If you have questions, just reply to this email."]
+
+    html = render_email(
+        eyebrow="Your listing",
+        heading=heading,
+        greeting=greeting_for(submission.contact_name),
+        preheader=preheader,
+        blocks=[
+            paragraph(opening),
+            details([("Listing", f"{title}, {submission.city}")]),
+            quote(reason, "Your reason") if reason else None,
+            button("Open my listings", mine) if mine else None,
+            small(
+                "Changed your mind? Cancel the request from your listings before we act on it."
+                if kind == "received"
+                else "Questions? Just reply to this email."
+            ),
+        ],
+    )
+    return f"{subject}: {title}", "\n".join(lines), html
+
+
+def send_owner_withdrawal_email(submission: ListingSubmission, kind: str) -> bool:
+    """Best-effort email to the owner. Never raises; returns whether it sent."""
+    recipient = (submission.contact_email or "").strip()
+    if not recipient:
+        return False
+    subject, body, html = build_owner_withdrawal_email(submission, kind)
+    try:
+        send_mail(
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient],
+            fail_silently=False,
+            html_message=html,
+        )
+        return True
+    except Exception:
+        logger.exception("Owner withdrawal email (%s) failed for submission %s", kind, submission.pk)
+        return False
+
+
+def notify_withdrawal_cancelled(submission: ListingSubmission) -> bool:
+    """Tell the team inbox the owner took back their request, so nobody acts on it."""
+    to = (getattr(settings, "REALTOR_INBOX_EMAIL", "") or "").strip()
+    if not to:
+        return False
+    title = _listing_title(submission)
+    base = str(getattr(settings, "FRONTEND_URL", "") or "").rstrip("/")
+    studio = f"{base}/studio/assignments/{submission.pk}" if base else ""
+    owner = submission.contact_name or "The owner"
+    body = "\n".join(
+        [
+            f"{owner} cancelled their withdrawal request. No action is needed: the listing stays as it is.",
+            "",
+            f"Listing: {title}, {submission.city}",
+            f"Submission ID: {submission.pk}",
+        ]
+        + (["", f"Open it in the Studio: {studio}"] if studio else [])
+    )
+    html = render_email(
+        eyebrow="Team notice",
+        heading="Withdrawal request cancelled",
+        preheader=f"{owner} cancelled their withdrawal request for {title}.",
+        blocks=[
+            paragraph(f"{owner} cancelled their withdrawal request. No action is needed: the listing stays as it is."),
+            details([("Listing", f"{title}, {submission.city}"), ("Submission ID", str(submission.pk))]),
+            button("Open in the Studio", studio) if studio else None,
+        ],
+    )
+    try:
+        send_mail(
+            subject=f"Withdrawal cancelled: {title}",
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[to],
+            fail_silently=False,
+            html_message=html,
+        )
+        return True
+    except Exception:
+        logger.exception("Withdrawal-cancelled email failed for submission %s", submission.pk)
+        return False
