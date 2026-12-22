@@ -1091,52 +1091,58 @@ input[type="week"]::-webkit-date-and-time-value {
   /* Lift the bubble above the listing page's mobile action bar and the
      compare tray, as the old assistant button did. */
   #chtl-chat-icon-container {
-    margin-bottom: calc(var(--mobile-cta-height, 0px) + var(--compare-tray-height, 0px));
+    margin-bottom: calc(
+      var(--mobile-cta-height, 0px) + var(--compare-tray-height, 0px) + var(--cookie-banner-height, 0px)
+    );
   }
 
-  /* Brand the bubble: the embed sets its colours inline from the Chatling
-     dashboard, hence !important. Navy button, gold ring, site shadow. */
-  #chtl-open-chat-icon,
-  #chtl-close-chat-icon {
+  /* Brand the bubble. The embed's own stylesheet, injected after ours,
+     forces `background: transparent !important; box-shadow: none !important`
+     on the buttons with one id, so these rules carry two ids to win. The
+     navy goes on the inner circle, which that stylesheet leaves alone. */
+  #chtl-chat-icon-container #chtl-open-chat-icon,
+  #chtl-chat-icon-container #chtl-close-chat-icon {
     border-radius: 9999px !important;
-    background-color: var(--color-navy) !important;
     box-shadow:
       0 0 0 3px var(--color-surface),
       0 0 0 4.5px var(--color-gold),
       var(--shadow-pop) !important;
-    transition:
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 160ms ease,
-      box-shadow 160ms ease;
+    scale: 1;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  #chtl-open-chat-icon > div,
-  #chtl-close-chat-icon > div {
+  #chtl-chat-icon-container #chtl-open-chat-icon > div,
+  #chtl-chat-icon-container #chtl-close-chat-icon > div {
     border-radius: 9999px !important;
-    background-color: transparent !important;
+    background-color: var(--color-navy) !important;
+    transition: background-color 160ms ease;
   }
-  #chtl-open-chat-icon:hover,
-  #chtl-close-chat-icon:hover {
+  #chtl-chat-icon-container #chtl-open-chat-icon:hover,
+  #chtl-chat-icon-container #chtl-close-chat-icon:hover {
+    scale: 1;
     transform: translateY(-2px);
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon:hover > div,
+  #chtl-chat-icon-container #chtl-close-chat-icon:hover > div {
     background-color: var(--color-navy-soft) !important;
   }
-  #chtl-open-chat-icon:focus-visible,
-  #chtl-close-chat-icon:focus-visible {
+  #chtl-chat-icon-container #chtl-open-chat-icon:focus-visible,
+  #chtl-chat-icon-container #chtl-close-chat-icon:focus-visible {
     outline: 2px solid var(--color-gold) !important;
     outline-offset: 6px !important;
   }
-  #chtl-open-chat-icon svg path {
+  #chtl-chat-icon-container #chtl-open-chat-icon svg path {
     fill: var(--color-surface) !important;
   }
-  #chtl-close-chat-icon svg path {
+  #chtl-chat-icon-container #chtl-close-chat-icon svg path {
     stroke: var(--color-surface) !important;
   }
   @media (prefers-reduced-motion: reduce) {
-    #chtl-open-chat-icon,
-    #chtl-close-chat-icon {
+    #chtl-chat-icon-container #chtl-open-chat-icon,
+    #chtl-chat-icon-container #chtl-close-chat-icon {
       transition: none;
     }
-    #chtl-open-chat-icon:hover,
-    #chtl-close-chat-icon:hover {
+    #chtl-chat-icon-container #chtl-open-chat-icon:hover,
+    #chtl-chat-icon-container #chtl-close-chat-icon:hover {
       transform: none;
     }
   }
@@ -1144,11 +1150,28 @@ input[type="week"]::-webkit-date-and-time-value {
   /* The chat panel is Chatling's iframe: its inside follows the dashboard
      theme, its frame follows the site's cards. */
   @media (min-width: 641px) {
-    #chtl-chat-iframe {
+    html body #chtl-chat-iframe {
       border: 1px solid var(--color-line-strong) !important;
       border-radius: var(--radius-surface) !important;
       box-shadow: var(--shadow-pop) !important;
       overflow: hidden !important;
+    }
+  }
+
+  /* Phones: the whole visible screen. The embed sizes the panel in % of the
+     layout viewport, which mobile browser toolbars and zoom can shrink or
+     shift; dvh follows the screen actually visible. */
+  @media (max-width: 640px) {
+    html body #chtl-chat-iframe {
+      inset: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      transform-origin: center bottom !important;
     }
   }
 

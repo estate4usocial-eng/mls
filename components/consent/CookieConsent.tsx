@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "homeatlas.cookie-consent";
 type Choice = "accepted" | "essential";
@@ -74,6 +74,7 @@ export function CookieConsent({
   const adsId = safeTagId(googleAdsId || process.env.NEXT_PUBLIC_GOOGLE_ADS_ID || "");
   const [choice, setChoice] = useState<Choice | null>(null);
   const [ready, setReady] = useState(false);
+  const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const stored = readChoice();
@@ -81,6 +82,24 @@ export function CookieConsent({
     setReady(true);
     if (stored === "accepted") loadTags(gaId, pixelId, adsId);
   }, [gaId, pixelId, adsId]);
+
+  const showing = ready && !choice;
+
+  // Publish the banner's height while it shows, so floating buttons (the
+  // chat bubble) sit above it instead of covering its buttons.
+  useEffect(() => {
+    const banner = bannerRef.current;
+    if (!showing || !banner) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--cookie-banner-height", `${banner.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--cookie-banner-height");
+    };
+  }, [showing]);
 
   function choose(next: Choice) {
     try {
@@ -92,10 +111,11 @@ export function CookieConsent({
     if (next === "accepted") loadTags(gaId, pixelId, adsId);
   }
 
-  if (!ready || choice) return null;
+  if (!showing) return null;
 
   return (
     <div
+      ref={bannerRef}
       role="dialog"
       aria-label="Cookie choices"
       className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface px-3 py-2.5 shadow-card sm:px-6 sm:py-3"
