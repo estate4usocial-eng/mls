@@ -24,7 +24,8 @@ export type SubmissionStatus =
   | "needs_changes"
   | "approved"
   | "rejected"
-  | "withdrawn";
+  | "withdrawn"
+  | "archived";
 export type SubmissionMediaType =
   | "photo"
   | "floor_plan"
@@ -113,10 +114,14 @@ export const EDITABLE_STATUSES: ReadonlySet<SubmissionStatus> = new Set([
   "needs_changes",
 ]);
 
-/** Statuses the backend refuses to withdraw from. */
+/**
+ * Statuses the backend refuses to withdraw from. Archived listings are already
+ * off the site, and the Studio does not act on withdrawal requests for them.
+ */
 export const FINAL_STATUSES: ReadonlySet<SubmissionStatus> = new Set([
   "rejected",
   "withdrawn",
+  "archived",
 ]);
 
 export function isEditable(status: SubmissionStatus): boolean {
@@ -185,6 +190,11 @@ export function withdrawSubmission(token: string, id: number, reason = "") {
     token,
     body: reason ? { reason } : {},
   });
+}
+
+/** Take back a pending withdrawal request (the team is told). */
+export function cancelWithdrawalRequest(token: string, id: number) {
+  return apiFetch<ListingSubmission>(`${BASE}/${id}/withdraw/cancel/`, { method: "POST", token });
 }
 
 /* -------------------------------------------------------------------------- */

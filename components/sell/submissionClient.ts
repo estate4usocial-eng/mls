@@ -38,6 +38,7 @@ export const submissionsApi = {
   submit: (id: number) => request<ListingSubmission>(`/${id}/submit`, { method: "POST" }),
   withdraw: (id: number, reason = "") =>
     request<ListingSubmission>(`/${id}/withdraw`, { method: "POST", body: { reason } }),
+  cancelWithdrawal: (id: number) => request<ListingSubmission>(`/${id}/withdraw/cancel`, { method: "POST" }),
 };
 
 /**

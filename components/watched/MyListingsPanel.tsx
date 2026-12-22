@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArchiveX, Clock } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -16,6 +17,7 @@ import {
 import { formatDate, formatLeasePrice, formatPrice, toNumber } from "@/lib/utils/format";
 import { submissionsApi } from "@/components/sell/submissionClient";
 import { useUserKeys } from "@/components/providers/AuthProvider";
+import { toast } from "@/lib/ui/toast";
 import { useMySubmissions } from "@/lib/queries/submissions";
 
 const STATUS_TONES: Record<SubmissionStatus, BadgeTone> = {
@@ -26,6 +28,7 @@ const STATUS_TONES: Record<SubmissionStatus, BadgeTone> = {
   approved: "positive",
   rejected: "negative",
   withdrawn: "neutral",
+  archived: "neutral",
 };
 
 /**
@@ -42,19 +45,32 @@ export function MyListingsPanel() {
   // A draft is withdrawn at once; anything submitted becomes a request our team acts on.
   const isDraft = confirming?.status === "draft";
 
+  // Patch the row in place, then revalidate in the background.
+  function applyUpdate(updated: ListingSubmission) {
+    if (!keys) return;
+    queryClient.setQueryData<ListingSubmission[]>(keys.submissions, (current) =>
+      current?.map((item) => (item.id === updated.id ? updated : item)),
+    );
+    queryClient.setQueryData(keys.submission(updated.id), updated);
+    void queryClient.invalidateQueries({ queryKey: keys.submissions });
+  }
+
   const withdraw = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) => submissionsApi.withdraw(id, reason),
     onSuccess: (updated) => {
-      // Patch the row in place, then revalidate in the background.
-      if (keys) {
-        queryClient.setQueryData<ListingSubmission[]>(keys.submissions, (current) =>
-          current?.map((item) => (item.id === updated.id ? updated : item)),
-        );
-        queryClient.setQueryData(keys.submission(updated.id), updated);
-        void queryClient.invalidateQueries({ queryKey: keys.submissions });
-      }
+      applyUpdate(updated);
       setConfirming(null);
     },
+  });
+
+  // Take back a pending request before our team acts on it.
+  const cancelRequest = useMutation({
+    mutationFn: (id: number) => submissionsApi.cancelWithdrawal(id),
+    onSuccess: (updated) => {
+      applyUpdate(updated);
+      toast.success("Withdrawal request cancelled.");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not cancel the request."),
   });
 
   if (query.isPending) {
@@ -108,6 +124,8 @@ export function MyListingsPanel() {
               setReason("");
               setConfirming(submission);
             }}
+            onCancelRequest={() => cancelRequest.mutate(submission.id)}
+            cancelling={cancelRequest.isPending && cancelRequest.variables === submission.id}
           />
         ))}
       </ul>
@@ -148,7 +166,8 @@ export function MyListingsPanel() {
               {confirming?.status === "approved"
                 ? "it stays on the site until we deactivate it"
                 : "it stays with us until we deactivate it"}
-              , within 24 hours. If we have any concerns, we&rsquo;ll contact you first.
+              , within 24 hours. If we have any concerns, we&rsquo;ll contact you first. We&rsquo;ll email you a
+              confirmation, and you can cancel the request until we act on it.
             </p>
             <div>
               <label htmlFor="withdraw-reason" className="text-caption font-medium text-ink">
@@ -179,9 +198,13 @@ export function MyListingsPanel() {
 function SubmissionRow({
   submission,
   onWithdraw,
+  onCancelRequest,
+  cancelling,
 }: {
   submission: ListingSubmission;
   onWithdraw: () => void;
+  onCancelRequest: () => void;
+  cancelling: boolean;
 }) {
   const price = toNumber(submission.asking_price);
   const photo = submission.media.find((media) => media.media_type === "photo")?.file_url;
@@ -229,24 +252,47 @@ function SubmissionRow({
           </p>
         )}
         {requested && (
-          <p role="status" className="mt-2 rounded-control bg-navy-soft px-3 py-2 text-caption text-ink">
-            <span className="font-semibold">
-              Withdrawal requested
-              {submission.withdrawal_requested_at ? ` ${formatDate(submission.withdrawal_requested_at)}` : ""}.
-            </span>{" "}
-            We&rsquo;ll deactivate this listing within 24 hours, or contact you if there are any concerns.
-          </p>
+          <div
+            role="status"
+            className="mt-3 flex items-start gap-2.5 rounded-control border border-navy/15 bg-navy-tint px-3.5 py-2.5"
+          >
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-navy" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-small text-ink-soft">
+                <span className="font-semibold text-navy">
+                  Withdrawal requested
+                  {submission.withdrawal_requested_at ? ` ${formatDate(submission.withdrawal_requested_at)}` : ""}.
+                </span>{" "}
+                We&rsquo;ll deactivate this listing within 24 hours, or contact you if there are any concerns.
+              </p>
+              <button
+                type="button"
+                onClick={onCancelRequest}
+                disabled={cancelling}
+                className="mt-1.5 text-caption font-semibold text-navy underline underline-offset-2 hover:text-gold disabled:opacity-50"
+              >
+                {cancelling ? "Cancelling…" : "Changed your mind? Cancel request"}
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
       <div className="flex shrink-0 gap-2 sm:flex-col sm:items-stretch">
-        {editable && (
+        {/* Resubmitting is blocked while a withdrawal is pending: cancel it first. */}
+        {editable && !requested && (
           <LinkButton href={`/sell/list?id=${submission.id}`} variant="primary" size="sm">
             Continue editing
           </LinkButton>
         )}
         {canWithdraw(submission.status) && !requested && (
-          <Button variant="ghost" size="sm" onClick={onWithdraw}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onWithdraw}
+            className="border-negative/40 text-negative hover:border-negative hover:bg-negative-soft hover:text-negative"
+          >
+            <ArchiveX className="h-4 w-4" aria-hidden />
             {submission.status === "draft" ? "Withdraw" : "Request withdrawal"}
           </Button>
         )}

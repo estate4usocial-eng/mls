@@ -60,7 +60,8 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     if (decision === "withdrawn") {
       const accepted = await feedback.confirm({
         title: "Deactivate this listing?",
-        message: `“${submission.title || "This listing"}” will be marked withdrawn and leave the public site. ${notify ? "The owner will be emailed." : "The owner will not be emailed."}`,
+        // The owner asked for this, so they are always told it is done.
+        message: `“${submission.title || "This listing"}” will be marked withdrawn and leave the public site. ${notify || hasPendingWithdrawal(submission) ? "The owner will be emailed." : "The owner will not be emailed."}`,
         destructive: true,
         confirmLabel: "Deactivate",
       });
@@ -70,7 +71,7 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     if (decision === "archived") {
       const accepted = await feedback.confirm({
         title: "Archive this listing?",
-        message: `“${submission.title || "This listing"}” will leave the public site and move to Archived. Nothing is deleted and you can restore it later. The owner is not emailed.`,
+        message: `“${submission.title || "This listing"}” will leave the public site and move to Archived. Nothing is deleted and you can restore it later. ${hasPendingWithdrawal(submission) ? "The owner asked to withdraw it, so this settles their request and they will be emailed." : "The owner is not emailed."}`,
         confirmLabel: "Archive",
       });
       if (!accepted) return;
@@ -213,7 +214,7 @@ function WithdrawalRequest({
   async function onDismiss() {
     const accepted = await feedback.confirm({
       title: "Dismiss this withdrawal request?",
-      message: "The listing stays as it is and the request leaves the queue. Contact the owner first: they were told we would deactivate it within 24 hours.",
+      message: "The listing stays as it is and the request leaves the queue. The owner will be emailed that their listing is staying up, so contact them first: they were told we would deactivate it within 24 hours.",
       confirmLabel: "Dismiss request",
     });
     if (!accepted) return;
