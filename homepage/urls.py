@@ -61,4 +61,9 @@ urlpatterns = [
     path("studio/resources/<int:pk>/", resources.StudioResourceDetailView.as_view(), name="studio-resource"),
     path("studio/news/", studio_editorial.StudioNewsListView.as_view(), name="studio-news"),
     path("studio/news/<int:pk>/", studio_editorial.StudioNewsDetailView.as_view(), name="studio-news-item"),
+    path(
+        "studio/news-sources/<int:pk>/",
+        studio_editorial.StudioNewsSourceDetailView.as_view(),
+        name="studio-news-source",
+    ),
 ]

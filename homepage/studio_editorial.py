@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
@@ -9,12 +10,13 @@ from rest_framework.views import APIView
 
 from vlog.permissions import IsStaffUser
 
-from .models import BuyerIncentive, CommunityImage, NewsArticle, Partner
+from .models import BuyerIncentive, CommunityImage, NewsArticle, NewsSource, Partner
 from .serializers import (
     BuyerIncentiveSerializer,
     CommunityImageSerializer,
-    NewsArticleSerializer,
     PartnerSerializer,
+    StudioNewsArticleSerializer,
+    StudioNewsSourceSerializer,
 )
 
 
@@ -107,7 +109,13 @@ class StudioNewsListView(_Staff):
     def get(self, request):
         # Feed stories only: hand-entered ones no longer appear on the site.
         rows = NewsArticle.objects.filter(source__feed_url__startswith="http").select_related("source")[:100]
-        return Response({"results": NewsArticleSerializer(rows, many=True).data})
+        sources = NewsSource.objects.filter(feed_url__startswith="http").annotate(story_count=Count("articles"))
+        return Response(
+            {
+                "results": StudioNewsArticleSerializer(rows, many=True).data,
+                "sources": StudioNewsSourceSerializer(sources, many=True).data,
+            }
+        )
 
     def post(self, request):
         # News comes from the RSS feeds (homepage.services.news); Studio only
@@ -135,4 +143,18 @@ class StudioNewsDetailView(_Staff):
             return Response({"detail": "Nothing to update."}, status=status.HTTP_400_BAD_REQUEST)
 
         row.save(update_fields=update_fields)
-        return Response(NewsArticleSerializer(row).data)
+        return Response(StudioNewsArticleSerializer(row).data)
+
+
+class StudioNewsSourceDetailView(_Staff):
+    """Hide or show every story from one news source at once."""
+
+    def patch(self, request, pk: int):
+        source = get_object_or_404(NewsSource, pk=pk, feed_url__startswith="http")
+        hidden = request.data.get("is_hidden") if hasattr(request.data, "get") else None
+        if not isinstance(hidden, bool):
+            return Response({"detail": "Set is_hidden to true or false."}, status=status.HTTP_400_BAD_REQUEST)
+        source.is_hidden = hidden
+        source.save(update_fields=["is_hidden"])
+        source.story_count = source.articles.count()
+        return Response(StudioNewsSourceSerializer(source).data)

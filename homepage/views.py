@@ -109,8 +109,11 @@ class NewsListView(PublicView):
         limit = _int_param(request, "limit", 3, 1, 48)
         # Feed news only (no hand-entered items), with a picture, newest first:
         # the section refreshes itself as the hourly ingest brings in new stories.
+        # Stories hidden one by one, or with their whole source, stay out.
         rows = (
-            NewsArticle.objects.filter(is_hidden=False, source__feed_url__startswith="http")
+            NewsArticle.objects.filter(
+                is_hidden=False, source__is_hidden=False, source__feed_url__startswith="http"
+            )
             .exclude(image_url="")
             .select_related("source")[:limit]
         )

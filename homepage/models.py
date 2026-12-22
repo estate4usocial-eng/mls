@@ -212,6 +212,11 @@ class NewsSource(models.Model):
     feed_url = models.URLField(unique=True)
     tag = models.CharField(max_length=60, blank=True, help_text="Default tag, e.g. 'Mortgage Rates'.")
     is_active = models.BooleanField(default=True)
+    # Studio → News "Hide source": its stories stay out of the site, old and
+    # new. The feed is still read, so showing it again brings back its latest.
+    is_hidden = models.BooleanField(
+        default=False, help_text="Hide every story from this source on the site (it is still fetched)."
+    )
     last_fetched_at = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True)
 

@@ -205,7 +205,9 @@ def summarize_pending(limit: int = 25) -> dict[str, int]:
     from homepage.models import NewsArticle
 
     rows = (
-        NewsArticle.objects.filter(is_hidden=False, full_summary="", full_summary_attempted_at__isnull=True)
+        NewsArticle.objects.filter(
+            is_hidden=False, source__is_hidden=False, full_summary="", full_summary_attempted_at__isnull=True
+        )
         .order_by("-published_at")[:limit]
     )
     done = skipped = 0

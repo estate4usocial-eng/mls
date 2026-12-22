@@ -64,9 +64,9 @@ class CommunityImageAdmin(admin.ModelAdmin):
 
 @admin.register(NewsSource)
 class NewsSourceAdmin(admin.ModelAdmin):
-    list_display = ("name", "feed_url", "tag", "is_active", "last_fetched_at")
-    list_filter = ("is_active", "tag", "last_fetched_at")
-    list_editable = ("is_active",)
+    list_display = ("name", "feed_url", "tag", "is_active", "is_hidden", "last_fetched_at")
+    list_filter = ("is_active", "is_hidden", "tag", "last_fetched_at")
+    list_editable = ("is_active", "is_hidden")
     search_fields = ("name", "feed_url", "tag")
     readonly_fields = ("last_fetched_at", "last_error")
     ordering = ("name",)

@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from rest_framework import serializers
 
 from .icons import is_library_icon
-from .models import BuyerIncentive, CommunityImage, NearbyAlert, NewsArticle, Partner
+from .models import BuyerIncentive, CommunityImage, NearbyAlert, NewsArticle, NewsSource, Partner
 from .services.subscriptions import MAX_RADIUS_KM
 
 
@@ -48,6 +48,26 @@ class NewsArticleSerializer(serializers.ModelSerializer):
             "id", "title", "url", "summary", "full_summary",
             "image_url", "tag", "source", "published_at", "is_hidden",
         ]
+
+
+class StudioNewsArticleSerializer(NewsArticleSerializer):
+    """Studio's view of a story: which source it came from and whether that
+    whole source is hidden."""
+
+    source_id = serializers.IntegerField(source="source.pk", read_only=True)
+    source_hidden = serializers.BooleanField(source="source.is_hidden", read_only=True)
+
+    class Meta(NewsArticleSerializer.Meta):
+        fields = [*NewsArticleSerializer.Meta.fields, "source_id", "source_hidden"]
+
+
+class StudioNewsSourceSerializer(serializers.ModelSerializer):
+    story_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = NewsSource
+        fields = ["id", "name", "feed_url", "is_hidden", "is_active", "last_fetched_at", "last_error", "story_count"]
+        read_only_fields = fields
 
 
 class ConsentField(serializers.BooleanField):
