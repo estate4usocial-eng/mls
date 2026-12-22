@@ -7,9 +7,9 @@ import { UnavailableNote } from "@/components/ui/States";
 import type { ZonedSchool, ZonedSchools } from "@/lib/api/schoolBoundaries";
 import { schoolHomesHref, type OfficialSchool } from "@/lib/api/schools";
 import {
+  AMENITY_CATEGORIES,
   AMENITY_LABELS,
   type AmenitiesByCategory,
-  type AmenityCategory,
 } from "@/lib/api/neighbourhood";
 import { EMPTY } from "@/lib/utils/format";
 
@@ -177,18 +177,24 @@ function AssignedSchools({
   );
 }
 
+function formatDistance(metres: number | null): string | null {
+  if (metres === null) return null;
+  if (metres < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
+  return `${(metres / 1000).toFixed(1)} km`;
+}
+
 /** Groceries, cafés, parks and transit for the Community tab. */
 export function AmenitiesSection({ amenities }: { amenities: AmenitiesByCategory }) {
-  const groups = (Object.keys(AMENITY_LABELS) as AmenityCategory[]).filter(
-    (key) => amenities[key].length > 0,
-  );
+  const groups = AMENITY_CATEGORIES.filter((key) => amenities[key].length > 0);
 
   if (groups.length === 0) {
     return (
       <section>
         <h2 className="text-[18px] font-semibold text-ink">What&rsquo;s nearby</h2>
         <UnavailableNote className="mt-3">
-          No nearby places are available for this location.
+          {amenities.pending
+            ? "We’re still gathering nearby places for this area. Check back in a few minutes."
+            : "No named groceries, cafés, parks or transit stops are mapped within 1.5 km."}
         </UnavailableNote>
       </section>
     );
@@ -197,7 +203,9 @@ export function AmenitiesSection({ amenities }: { amenities: AmenitiesByCategory
   return (
     <section>
       <h2 className="text-h2 text-ink">What&rsquo;s nearby</h2>
-      <p className="mt-1 text-caption text-ink-muted">Within 1.5 km, from OpenStreetMap.</p>
+      <p className="mt-1 text-caption text-ink-muted">
+        Within 1.5 km as the crow flies, nearest first (train and subway stations lead the transit list). Source: OpenStreetMap contributors.
+      </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {groups.map((key) => (
@@ -208,8 +216,16 @@ export function AmenitiesSection({ amenities }: { amenities: AmenitiesByCategory
             </h3>
             <ul className="mt-3 space-y-1.5">
               {amenities[key].map((item, index) => (
-                <li key={`${item.name}-${index}`} className="truncate text-caption text-ink-muted">
-                  {item.name}
+                <li
+                  key={`${item.name}-${index}`}
+                  className="flex items-baseline justify-between gap-3 text-caption text-ink-muted"
+                >
+                  <span className="truncate">{item.name}</span>
+                  {formatDistance(item.distanceM) ? (
+                    <span className="shrink-0 tabular-nums text-ink-subtle">
+                      {formatDistance(item.distanceM)}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>

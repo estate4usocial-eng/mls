@@ -2,14 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  getCatalogStats,
+  getAskingPrices,
   getHomeTypeDistribution,
   getListingActivity,
-  getMarketTrends,
   getSoldTrends,
   HOME_TYPE_DISTRIBUTION,
-  type CatalogStats,
-  type MarketTrends,
+  type AskingPrices,
   type SoldTrends,
 } from "@/lib/api/market";
 import {
@@ -38,8 +36,13 @@ import { extractPostalFromText, normalizePostal } from "@/lib/utils/postal";
 
 /**
  * Community tab for every listing type (sale, rent, assignment, precon).
- * Neighbourhood Insights use StatCan census by FSA — never a shared demo
- * profile (that made every listing look identical when FSA was missing).
+ *
+ * Every figure comes from a public source the backend keeps in sync:
+ * - Neighbourhood Insights: StatCan 2021 Census Profile by FSA (imported).
+ * - Asking prices, new listings, for-sale count: the whole TRREB board via
+ *   AMPRE (for sale only), never this site's catalogue alone.
+ * - Sold activity: AMPRE closed sales, after sign-in.
+ * - What's nearby: OpenStreetMap places stored per map cell.
  * Fetches are split so sections paint independently with skeletons while loading.
  */
 
@@ -83,20 +86,30 @@ function isQueryLoading(query: { isPending: boolean; isFetching: boolean; data: 
   return query.isPending || (query.isFetching && query.data === undefined);
 }
 
-function useCommunityStats(city: string | null) {
-  return useQuery({
-    queryKey: ["property", "community", "stats", city ?? ""] as const,
-    queryFn: () =>
-      city ? getCatalogStats({ city }).catch(() => null) : Promise.resolve(null),
-    staleTime: STALE_MS,
-  });
-}
+/** Fewer active listings than this and a neighbourhood median is noise. */
+const MIN_COMMUNITY_ACTIVE = 10;
 
-function useCommunityTrends(city: string | null) {
+type ScopedAskingPrices = AskingPrices & { scope: "community" | "city" };
+
+/**
+ * Board-wide asking prices for the listing's neighbourhood, or for the whole
+ * city when the neighbourhood is too small (or unknown to TRREB) for a
+ * median to mean anything. `scope` says which, so the copy can name it.
+ */
+function useCommunityAskingPrices(city: string | null, neighbourhood?: string | null) {
   return useQuery({
-    queryKey: ["property", "community", "trends", city ?? ""] as const,
-    queryFn: () =>
-      city ? getMarketTrends({ city }, 12).catch(() => null) : Promise.resolve(null),
+    queryKey: ["property", "community", "asking-prices", city ?? "", neighbourhood ?? ""] as const,
+    queryFn: async (): Promise<ScopedAskingPrices | null> => {
+      if (!city) return null;
+      if (neighbourhood?.trim()) {
+        const local = await getAskingPrices(city, 12, { community: neighbourhood });
+        if (local && (local.activeCount ?? 0) >= MIN_COMMUNITY_ACTIVE && local.months.length > 1) {
+          return { ...local, scope: "community" };
+        }
+      }
+      const wide = await getAskingPrices(city, 12);
+      return wide ? { ...wide, scope: "city" } : null;
+    },
     staleTime: STALE_MS,
   });
 }
@@ -141,14 +154,15 @@ function useCommunityWp(city: string | null, neighbourhood?: string | null) {
 }
 
 function useCommunityAmenities(latitude: number | null, longitude: number | null) {
-  const hasCoords = latitude !== null && longitude !== null;
   return useQuery({
     queryKey: ["property", "community", "amenities", latitude, longitude] as const,
     queryFn: () =>
-      hasCoords
-        ? getNearbyAmenities(latitude!, longitude!).catch(() => emptyAmenities())
+      latitude !== null && longitude !== null
+        ? getNearbyAmenities(latitude, longitude).catch(() => emptyAmenities())
         : Promise.resolve(null),
     staleTime: STALE_MS,
+    // An area the backend is still collecting fills in on its own.
+    refetchInterval: (query) => (query.state.data?.pending ? 60_000 : false),
   });
 }
 
@@ -191,8 +205,7 @@ function useCommunityHomeTypes(city: string | null, neighbourhood?: string | nul
 /** Warm community caches as soon as the listing page mounts. */
 export function PrefetchPropertyCommunity(args: CommunityArgs) {
   const fsa = fsaOf(args.postalCode);
-  useCommunityStats(args.city);
-  useCommunityTrends(args.city);
+  useCommunityAskingPrices(args.city, args.neighbourhood);
   useCommunityCensus(fsa);
   useCommunityWp(args.city, args.neighbourhood);
   useCommunityAmenities(args.latitude, args.longitude);
@@ -220,8 +233,7 @@ export function CommunityPanel({
   });
   const { fsa, loading: fsaLoading } = useResolvedFsa(postalCode, address, city);
 
-  const statsQuery = useCommunityStats(city);
-  const trendsQuery = useCommunityTrends(city);
+  const askingQuery = useCommunityAskingPrices(city, neighbourhood);
   const censusQuery = useCommunityCensus(fsa, !fsaLoading);
   const wpQuery = useCommunityWp(city, neighbourhood);
   const amenitiesQuery = useCommunityAmenities(latitude, longitude);
@@ -229,8 +241,7 @@ export function CommunityPanel({
   const activityQuery = useCommunityActivity(city, neighbourhood);
   const homeTypesQuery = useCommunityHomeTypes(city, neighbourhood);
 
-  const statsLoading = isQueryLoading(statsQuery);
-  const trendsLoading = isQueryLoading(trendsQuery);
+  const askingLoading = isQueryLoading(askingQuery);
   const censusLoading = fsaLoading || isQueryLoading(censusQuery);
   const wpLoading = isQueryLoading(wpQuery);
   const amenitiesLoading = isQueryLoading(amenitiesQuery);
@@ -238,8 +249,7 @@ export function CommunityPanel({
   const activityQueryLoading = isQueryLoading(activityQuery);
   const homeTypesLoading = isQueryLoading(homeTypesQuery);
 
-  const stats = (statsQuery.data ?? null) as CatalogStats | null;
-  const trends = (trendsQuery.data ?? null) as MarketTrends | null;
+  const asking = askingQuery.data ?? null;
   const census = (censusQuery.data ?? null) as CensusProfile | null;
   const wpCommunity = wpQuery.data ?? null;
   const amenities = amenitiesQuery.data ?? null;
@@ -266,7 +276,7 @@ export function CommunityPanel({
     .filter(Boolean)
     .join(" ");
 
-  const series = (trends?.series ?? []).filter((point) => point.medianListPrice !== null);
+  const series = asking?.months ?? [];
   const countsByName = new Map(homeTypes.map((row) => [row.name, row.count]));
   const typeSlices = [
     ...HOME_TYPE_DISTRIBUTION.map((slice) => ({
@@ -280,7 +290,7 @@ export function CommunityPanel({
   // Last whole month on the board; the catalogue only holds live listings, so
   // its per-month count was far too low.
   const latestNew = activity?.months.at(-1)?.newListings ?? null;
-  const forSaleNow = activity?.activeNow ?? trends?.activeCurrent ?? null;
+  const forSaleNow = activity?.activeNow ?? asking?.activeCount ?? null;
   const placeLabel =
     [neighbourhood, city].filter((part): part is string => Boolean(part?.trim())).join(", ") ||
     city ||
@@ -292,9 +302,10 @@ export function CommunityPanel({
     ? { metrics: [] as InsightMetric[], distributions: {}, source: "" }
     : insightsFromCensus(census, censusSettled);
 
+  const askingPlace = asking?.scope === "community" ? placeLabel : city;
+
   const anyLoading =
-    statsLoading ||
-    trendsLoading ||
+    askingLoading ||
     censusLoading ||
     amenitiesLoading ||
     soldTrendsLoading ||
@@ -322,17 +333,17 @@ export function CommunityPanel({
       <div>
         <h2 className="mb-1 text-[20px] font-semibold text-ink">Community Statistics</h2>
         <p className="mb-5 text-[13px] text-ink-muted">
-          {statsLoading || trendsLoading
-            ? "Loading active listing figures for this area…"
+          {askingLoading
+            ? "Loading figures for this area…"
             : city
-              ? `Active listings in ${city}. These are asking prices, not sold prices.`
+              ? `For-sale homes on the TRREB board in ${askingPlace}. Prices are asking prices, not sold prices.`
               : "This listing has no city, so community figures are unavailable."}
         </p>
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <Stat
-            label="Median Price"
-            value={stats?.medianListPrice ? formatPrice(stats.medianListPrice) : null}
-            loading={statsLoading}
+            label="Median asking price"
+            value={asking?.activeMedian ? formatPrice(asking.activeMedian) : null}
+            loading={askingLoading}
           />
           <Stat
             label="New listings last month"
@@ -342,30 +353,35 @@ export function CommunityPanel({
           <Stat
             label="For sale now"
             value={forSaleNow != null ? formatNumber(forSaleNow) : null}
-            loading={activityQueryLoading && trendsLoading}
+            loading={activityQueryLoading && askingLoading}
           />
         </div>
-        {!trendsLoading && yearChange(series) ? (
-          <p className="mb-2 text-[12px] font-medium text-ink">12 months: {yearChange(series)}</p>
+        {!askingLoading && yearChange(series) ? (
+          <p className="mb-2 text-[12px] font-medium text-ink">
+            Median asking price of new listings, {series[0].month} to {series[series.length - 1].month}:{" "}
+            {yearChange(series)}
+          </p>
         ) : null}
-        {!statsLoading && stats?.disclaimer ? (
-          <p className="mt-3 text-[11px] text-ink-subtle">{stats.disclaimer}</p>
+        {!askingLoading && asking ? (
+          <p className="mt-3 text-[11px] text-ink-subtle">
+            Source: TRREB via AMPRE, for-sale listings priced $10,000 and up.
+            {asking.stale ? " Showing the last available figures." : ""}
+          </p>
         ) : null}
       </div>
 
-      {trendsLoading ? (
-        <ChartSkeleton
-          title="Community Median Price"
-          subtitle="Loading asking-price trend…"
-        />
+      {askingLoading ? (
+        <ChartSkeleton title="Median asking price" subtitle="Loading asking-price trend…" />
       ) : series.length > 1 ? (
         <TrendChart
           points={series.map((point) => ({
             month: point.month,
-            median: point.medianListPrice!,
-            mean: point.meanListPrice,
+            median: point.medianListPrice,
+            mean: null,
           }))}
-          city={city}
+          city={askingPlace}
+          title="Median asking price"
+          note="Homes newly listed for sale each month, across the TRREB board."
         />
       ) : null}
 
@@ -492,7 +508,7 @@ function insightsFromCensus(
     census.population > 0
       ? { label: "Population", value: census.population.toLocaleString("en-CA") }
       : null,
-    census.medianAge > 0 ? { label: "Avg. Age", value: String(census.medianAge) } : null,
+    census.medianAge > 0 ? { label: "Median Age", value: String(census.medianAge) } : null,
     census.averageHouseholdIncome
       ? { label: "Avg. HH Income", value: census.averageHouseholdIncome }
       : null,
@@ -501,7 +517,7 @@ function insightsFromCensus(
     census.avgHomeValue ? { label: "Avg. Home Value", value: census.avgHomeValue } : null,
     census.condosPct ? { label: "Condos", value: census.condosPct } : null,
     census.householdsWithChildrenPct
-      ? { label: "Households w/ Children", value: census.householdsWithChildrenPct }
+      ? { label: "Families w/ Children", value: census.householdsWithChildrenPct }
       : null,
     census.notInLabourForcePct
       ? { label: "Not in Labour Force", value: census.notInLabourForcePct }
@@ -547,7 +563,7 @@ function Stat({
   );
 }
 
-function yearChange(points: Array<{ medianListPrice: number | null }>): string | null {
+function yearChange(points: Array<{ medianListPrice: number }>): string | null {
   const values = points
     .map((point) => point.medianListPrice)
     .filter((value): value is number => value !== null);

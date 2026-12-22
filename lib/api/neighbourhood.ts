@@ -69,9 +69,16 @@ export type AmenityCategory = "groceries" | "cafes" | "parks" | "transit";
 export interface Amenity {
   name: string;
   address: string | null;
+  /** Straight-line distance from the listing, in metres. */
+  distanceM: number | null;
 }
 
-export type AmenitiesByCategory = Record<AmenityCategory, Amenity[]>;
+export type AmenitiesByCategory = Record<AmenityCategory, Amenity[]> & {
+  /** The backend is still collecting places for this area (OpenStreetMap was busy). */
+  pending?: boolean;
+};
+
+export const AMENITY_CATEGORIES: AmenityCategory[] = ["groceries", "cafes", "parks", "transit"];
 
 export const AMENITY_LABELS: Record<AmenityCategory, string> = {
   groceries: "Groceries",
@@ -87,9 +94,14 @@ export async function getNearbyAmenities(
 ): Promise<AmenitiesByCategory> {
   const { radius = 1500, ...rest } = options;
   const data = await apiFetch<{
-    categories?: Partial<Record<AmenityCategory, Array<{ name?: string; address?: string }>>>;
+    categories?: Partial<
+      Record<AmenityCategory, Array<{ name?: string; address?: string; distance_m?: number }>>
+    >;
+    pending?: boolean;
   }>(`${MLS}/nearby-amenities/`, {
-    revalidate: 86_400,
+    // Places come from the backend's stored OpenStreetMap cells; an area
+    // still being collected answers `pending`, so do not cache that for a day.
+    revalidate: 3600,
     ...rest,
     params: { lat, lon, radius },
   });
@@ -101,15 +113,17 @@ export async function getNearbyAmenities(
     transit: [],
   };
 
-  for (const key of Object.keys(empty) as AmenityCategory[]) {
+  for (const key of AMENITY_CATEGORIES) {
     empty[key] = (data.categories?.[key] ?? [])
       .map((item) => ({
         name: item.name?.trim() || "",
         address: item.address?.trim() || null,
+        distanceM: typeof item.distance_m === "number" ? item.distance_m : null,
       }))
       .filter((item) => item.name.length > 0 && item.name !== "Unnamed")
       .slice(0, 6);
   }
+  if (data.pending === true) empty.pending = true;
 
   return empty;
 }

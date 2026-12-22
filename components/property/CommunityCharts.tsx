@@ -51,9 +51,14 @@ function compactMoney(value: number): string {
 export function TrendChart({
   points,
   city,
+  title = "Community Median Price",
+  note,
 }: {
   points: Array<{ month: string; median: number; mean: number | null }>;
   city: string | null;
+  title?: string;
+  /** One line under the title, e.g. where the figures come from. */
+  note?: string;
 }) {
   const gradId = useId().replace(/:/g, "");
   const [tip, setTip] = useState<Tip | null>(null);
@@ -97,8 +102,9 @@ export function TrendChart({
   return (
     <div className="rounded-2xl border border-line p-4 sm:p-5">
       <h3 className="mb-1 text-[15px] font-semibold text-ink">
-        Community Median Price{city ? ` — ${city}` : ""}
+        {title}{city ? ` — ${city}` : ""}
       </h3>
+      {note ? <p className="mb-2 text-[12px] text-ink-muted">{note}</p> : null}
       <div className="mb-3 flex flex-wrap gap-4 text-[12px] text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -107,19 +113,21 @@ export function TrendChart({
           />{" "}
           Median
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="inline-block h-0.5 w-5 rounded-full border-t-2 border-dashed"
-            style={{ borderColor: AVERAGE_COLOR }}
-          />{" "}
-          Average
-        </span>
+        {meanCoords.length > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-0.5 w-5 rounded-full border-t-2 border-dashed"
+              style={{ borderColor: AVERAGE_COLOR }}
+            />{" "}
+            Average
+          </span>
+        ) : null}
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="h-56 w-full"
         role="img"
-        aria-label="Median and average asking price"
+        aria-label={meanCoords.length > 0 ? "Median and average asking price" : "Median asking price"}
         onMouseLeave={() => {
           setTip(null);
           setActive(null);

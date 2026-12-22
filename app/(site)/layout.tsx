@@ -5,7 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { getChromeDocument } from "@/lib/site/load";
 import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
-import { AiAssistantLazy } from "@/components/assistant/AiAssistantLazy";
+import { ChatlingWidget } from "@/components/assistant/ChatlingWidget";
 import { CompareTray } from "@/components/property/CompareTray";
 
 /** Chrome-wrapped pages. The map search route uses its own full-bleed layout. */
@@ -22,7 +22,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <LazyAuthModals />
       {/* Mounted at layout level so a compare selection survives navigation. */}
       <CompareTray />
-      <AiAssistantLazy />
+      <ChatlingWidget />
       <ScrollToTop />
     </>
   );

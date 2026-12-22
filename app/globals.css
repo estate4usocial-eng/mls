@@ -1084,3 +1084,28 @@ input[type="week"]::-webkit-date-and-time-value {
     display: none !important;
   }
 }
+
+/* Chatling chat widget (components/assistant/ChatlingWidget.tsx). Its bubble
+   and panel are added to <body> by the embed script, outside React. */
+@media not print {
+  /* Lift the bubble above the listing page's mobile action bar and the
+     compare tray, as the old assistant button did. */
+  #chtl-chat-icon-container {
+    margin-bottom: calc(var(--mobile-cta-height, 0px) + var(--compare-tray-height, 0px));
+  }
+}
+
+/* Hidden on pages outside the site and map layouts (Studio, previews). */
+html[data-chat-hidden] #chtl-chat-icon-container,
+html[data-chat-hidden] #chtl-chat-iframe,
+html[data-chat-hidden] #chtl-hovering-message-container {
+  display: none !important;
+}
+
+@media print {
+  #chtl-chat-icon-container,
+  #chtl-chat-iframe,
+  #chtl-hovering-message-container {
+    display: none !important;
+  }
+}

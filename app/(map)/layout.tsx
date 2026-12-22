@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { getChromeDocument } from "@/lib/site/load";
 import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
-import { AiAssistant } from "@/components/assistant/AiAssistant";
+import { ChatlingWidget } from "@/components/assistant/ChatlingWidget";
 import { CompareTray } from "@/components/property/CompareTray";
 
 /**
@@ -21,7 +21,7 @@ export default async function MapLayout({ children }: { children: ReactNode }) {
       </main>
       <CompareTray />
       <LazyAuthModals />
-      <AiAssistant />
+      <ChatlingWidget />
     </div>
   );
 }

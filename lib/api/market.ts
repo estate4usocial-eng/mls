@@ -689,6 +689,62 @@ export async function getListingActivity(
   }
 }
 
+export interface AskingPrices {
+  /** Median asking price of each whole month's new for-sale listings. */
+  months: Array<{ month: string; medianListPrice: number; newListings: number }>;
+  /** Median asking price of for-sale listings active on the board today. */
+  activeMedian: number | null;
+  activeCount: number | null;
+  generatedAt: string | null;
+  stale: boolean;
+}
+
+/**
+ * `market/asking-prices/` — exact median asking prices across the whole TRREB
+ * board (for sale only, placeholder prices excluded). Public. Returns null
+ * when the backend cannot answer, so the panel hides the figures rather than
+ * fall back to catalogue-only medians.
+ */
+export async function getAskingPrices(
+  city: string,
+  windowMonths = 12,
+  filters: { community?: string } = {},
+  options: RequestOptions = {},
+): Promise<AskingPrices | null> {
+  if (!city.trim()) return null;
+  try {
+    const data = await apiFetch<{
+      months?: Array<{ month?: string; median_list_price?: number | null; new_listings?: number }>;
+      active?: { count?: number; median_list_price?: number | null };
+      generated_at?: string;
+      stale?: boolean;
+    }>(`${MLS}/market/asking-prices/`, {
+      revalidate: 3600,
+      // A cold build makes two small requests per month (~8s for Toronto).
+      timeoutMs: 25_000,
+      ...options,
+      params: { city, window: `${windowMonths}m`, community: filters.community },
+    });
+    const months = (data.months ?? []).flatMap((row) => {
+      const median = num(row.median_list_price);
+      return typeof row.month === "string" && median !== null
+        ? [{ month: row.month, medianListPrice: median, newListings: num(row.new_listings) ?? 0 }]
+        : [];
+    });
+    const activeMedian = num(data.active?.median_list_price);
+    if (months.length === 0 && activeMedian === null) return null;
+    return {
+      months,
+      activeMedian,
+      activeCount: num(data.active?.count),
+      generatedAt: data.generated_at ?? null,
+      stale: data.stale === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 const NON_RESIDENTIAL_SUBTYPE =
   /business|retail|office|industrial|institutional|commercial|parking|vacant land|land|farm|hotel|store|warehouse/i;
 

@@ -29,14 +29,15 @@ const CATEGORIES: InsightCategory[] = [
   "Occupation",
 ];
 
+// Titles name exactly what the StatCan 2021 Census Profile measures.
 const CATEGORY_TITLES: Record<InsightCategory, string> = {
-  "Household Income": "Household Income Distribution",
-  Age: "Age Distribution",
-  Education: "Education Distribution",
-  Ethnicity: "Ethnicity Distribution",
-  Language: "Language Distribution",
-  Construction: "Construction Period Distribution",
-  Occupation: "Occupation Distribution",
+  "Household Income": "Household total income in 2020 (% of households)",
+  Age: "Age groups (% of residents)",
+  Education: "Highest certificate, diploma or degree (% aged 15+)",
+  Ethnicity: "Visible minority groups (% of residents)",
+  Language: "Language spoken most often at home (% of residents)",
+  Construction: "Period of construction (% of occupied homes)",
+  Occupation: "Occupation (% of labour force)",
 };
 
 /**
