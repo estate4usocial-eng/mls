@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { Field, PasswordInput } from "@/components/ui/Field";
@@ -8,6 +9,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { resetPasswordRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
 import { PASSWORD_MIN_LENGTH, validateNewPassword } from "@/lib/utils/validation";
+import { cn } from "@/lib/utils/cn";
 
 type Outcome = { kind: "done"; message: string } | { kind: "expired"; message: string } | null;
 
@@ -63,7 +65,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (outcome) {
     const done = outcome.kind === "done";
     return (
-      <div className="mt-6 space-y-4 text-center">
+      <div className="mt-8 space-y-4 text-center">
         <div
           role={done ? "status" : "alert"}
           className={
@@ -87,7 +89,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+    <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
       {error && (
         <div role="alert" className="rounded-control border border-negative/30 bg-negative-soft px-4 py-3">
           <p className="text-small text-negative">{error}</p>
@@ -97,7 +99,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
         label="New password"
         htmlFor="reset-password"
         required
-        hint={errors.password ? undefined : `At least ${PASSWORD_MIN_LENGTH} characters.`}
         error={errors.password}
       >
         <PasswordInput
@@ -127,9 +128,44 @@ export function ResetPasswordForm({ token }: { token: string }) {
           aria-describedby={errors.confirm ? "reset-confirm-error" : undefined}
         />
       </Field>
+      <ul className="grid gap-2 rounded-control bg-surface-alt px-4 py-3 sm:grid-cols-2" aria-label="Password requirements">
+        <Rule met={password.length >= PASSWORD_MIN_LENGTH}>At least {PASSWORD_MIN_LENGTH} characters</Rule>
+        <Rule met={/[^0-9]/.test(password)}>Not only numbers</Rule>
+        <Rule met={confirm.length > 0 && confirm === password}>Passwords match</Rule>
+      </ul>
       <Button type="submit" variant="primary" block loading={reset.isPending}>
         Save new password
       </Button>
+      <p className="text-center text-small text-ink-muted">
+        Remembered it?{" "}
+        <button
+          type="button"
+          onClick={() => openAuth("login")}
+          className="font-semibold text-navy underline underline-offset-2 hover:text-gold"
+        >
+          Sign in
+        </button>
+      </p>
     </form>
+  );
+}
+
+/** One live requirement under the password fields: grey until met, then green. */
+function Rule({ met, children }: { met: boolean; children: ReactNode }) {
+  return (
+    <li className={cn("flex items-center gap-2 text-caption", met ? "text-positive" : "text-ink-muted")}>
+      <span
+        className={cn(
+          "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+          met ? "border-positive bg-positive text-white" : "border-line-strong bg-surface",
+        )}
+      >
+        {met && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}
+      </span>
+      <span>
+        {children}
+        <span className="sr-only">{met ? " (met)" : " (not met yet)"}</span>
+      </span>
+    </li>
   );
 }
