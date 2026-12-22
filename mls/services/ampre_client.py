@@ -60,6 +60,7 @@ def fetch_property_page(
     max_rows: int | None = None,
     timeout: float | None = None,
     progress_callback=None,
+    skip: int | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch AMPRE Property rows and return the combined ``value`` arrays.
 
@@ -78,6 +79,8 @@ def fetch_property_page(
         params["$select"] = ",".join(select_fields)
     if orderby:
         params["$orderby"] = orderby
+    if skip:
+        params["$skip"] = int(skip)
 
     # AMPRE's OData parser does not decode "+" as a space, which is how
     # requests encodes spaces when it builds a query string from `params`.

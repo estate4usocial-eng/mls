@@ -1053,6 +1053,43 @@ class CensusFSA(models.Model):
         return self.fsa
 
 
+class NearbyPlaceCell(models.Model):
+    """One map cell (about 1.6 km square) of OpenStreetMap places, fetched.
+
+    Coverage only: the places themselves are ``NearbyPlace`` rows. A listing
+    reads its own cell and the 8 around it (mls/services/nearby_amenities.py),
+    so Overpass, whose public servers are too often busy to call while a page
+    loads, is never on the page path once a cell is in. Filled on first view
+    and by the hourly ``refresh_nearby_place_cells`` task, which also
+    refreshes cells older than a month.
+    """
+
+    cell = models.CharField(max_length=24, primary_key=True)
+    fetched_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    place_count = models.PositiveIntegerField(default=0)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_error = models.CharField(max_length=255, blank=True)
+
+    def __str__(self):
+        return self.cell
+
+
+class NearbyPlace(models.Model):
+    """A named grocery, cafe/restaurant, park or transit stop from OpenStreetMap."""
+
+    osm_id = models.CharField(max_length=24, primary_key=True)  # n123 / w123 / r123
+    cell = models.CharField(max_length=24, db_index=True)
+    category = models.CharField(max_length=16)
+    name = models.CharField(max_length=120)
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    address = models.CharField(max_length=160, blank=True)
+    is_station = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.name} ({self.category})"
+
+
 class PropertySoldProxy(models.Model):
     """
     Internal sold-comp proxy: last list_price when listing left Active,

@@ -71,6 +71,8 @@ from .serializers import (
     PublicListingSubmissionSerializer,
 )
 from mls.services.map_aggregates import get_resolution_for_zoom
+from mls.services.nearby_amenities import nearby_amenities_payload
+from mls.services.overpass import OverpassUnavailable, run_query as run_overpass_query
 from mls.services.query_helpers import (
     bbox_q,
     HOME_TYPE_Q,
@@ -3247,7 +3249,6 @@ class NearestSchoolAPIView(APIView):
     """
     
     def get(self, request):
-        OVERPASS_URL = "https://overpass-api.de/api/interpreter"
         lat = request.query_params.get('lat')
         lon = request.query_params.get('lon')
         radius = request.query_params.get('radius', '5000')  # default 5 km
@@ -3285,20 +3286,9 @@ class NearestSchoolAPIView(APIView):
             f");"
             f"out geom;"
         )
-        overpass_headers = {
-            "User-Agent": "mls-v2-backend/1.0 (nearest-schools; +https://vsell4u.ca)",
-            "Accept": "application/json",
-        }
-
         try:
-            response = requests.post(
-                OVERPASS_URL,
-                data={"data": overpass_query},
-                headers=overpass_headers,
-                timeout=10,
-            )
-            response.raise_for_status()  # Raise an exception for HTTP errors
-        except requests.exceptions.RequestException:
+            elements = run_overpass_query(overpass_query)
+        except OverpassUnavailable:
             empty = {
                 "user_location": {"lat": lat, "lon": lon},
                 "nearest_schools": [],
@@ -3308,7 +3298,7 @@ class NearestSchoolAPIView(APIView):
             }
             return Response(empty, status=status.HTTP_200_OK)
 
-        data = response.json()
+        data = {"elements": elements}
 
         # Step 2: Parse the Overpass data and format the result
         schools = []
@@ -3408,72 +3398,7 @@ class NearbyAmenitiesAPIView(APIView):
             return Response({"error": "lat/lon/radius must be numeric"}, status=status.HTTP_400_BAD_REQUEST)
 
         radius = max(200, min(radius, 5000))
-        cache_key = f"nearby-amenities:{round(lat, 4)}:{round(lon, 4)}:{radius}"
-        cached_payload = cache.get(cache_key)
-        if cached_payload is not None:
-            return Response(cached_payload, status=status.HTTP_200_OK)
-
-        # Short Overpass budget so free-tier Vercel does not 502 the page.
-        overpass_query = (
-            f"[out:json][timeout:8];("
-            f'node(around:{radius},{lat},{lon})["shop"="supermarket"];'
-            f'node(around:{radius},{lat},{lon})["amenity"="cafe"];'
-            f'node(around:{radius},{lat},{lon})["amenity"="restaurant"];'
-            f'node(around:{radius},{lat},{lon})["leisure"="park"];'
-            f'node(around:{radius},{lat},{lon})["highway"="bus_stop"];'
-            f'node(around:{radius},{lat},{lon})["railway"="station"];'
-            f");out body;"
-        )
-        headers = {
-            "User-Agent": "mls-v2-backend/1.0 (nearby-amenities; +https://vsell4u.ca)",
-            "Accept": "application/json",
-        }
-        try:
-            response = requests.post(
-                "https://overpass-api.de/api/interpreter",
-                data={"data": overpass_query},
-                headers=headers,
-                timeout=10,
-            )
-            response.raise_for_status()
-        except requests.exceptions.RequestException:
-            empty = {
-                "origin": {"lat": lat, "lon": lon},
-                "radius_m": radius,
-                "categories": {"groceries": [], "cafes": [], "parks": [], "transit": []},
-                "degraded": True,
-            }
-            return Response(empty, status=status.HTTP_200_OK)
-
-        grouped = {"groceries": [], "cafes": [], "parks": [], "transit": []}
-        for element in response.json().get("elements", []):
-            if element.get("type") != "node":
-                continue
-            tags = element.get("tags", {}) or {}
-            row = {
-                "name": tags.get("name", "Unnamed"),
-                "lat": element.get("lat"),
-                "lon": element.get("lon"),
-                "osm_id": element.get("id"),
-                "address": ", ".join(
-                    [v for v in [tags.get("addr:street"), tags.get("addr:city")] if v]
-                ),
-            }
-            if tags.get("shop") == "supermarket":
-                grouped["groceries"].append(row)
-            elif tags.get("amenity") in {"cafe", "restaurant"}:
-                grouped["cafes"].append(row)
-            elif tags.get("leisure") == "park":
-                grouped["parks"].append(row)
-            elif tags.get("highway") == "bus_stop" or tags.get("railway") == "station":
-                grouped["transit"].append(row)
-
-        payload = {
-            "origin": {"lat": lat, "lon": lon},
-            "radius_m": radius,
-            "categories": grouped,
-        }
-        cache.set(cache_key, payload, 86400)
+        payload = nearby_amenities_payload(lat, lon, radius)
         return Response(payload, status=status.HTTP_200_OK)
 
 
@@ -4131,20 +4056,12 @@ class CensusFSAAPIView(APIView):
         fsa = (fsa or "").strip().upper()[:3]
         if len(fsa) != 3:
             return Response({"error": "Invalid FSA"}, status=status.HTTP_400_BAD_REQUEST)
+        # Real StatCan 2021 figures only (manage.py import_census_fsa). The
+        # old seed-file fallback served two made-up profiles labelled as
+        # census data, so a missing FSA now says so instead.
         row = CensusFSA.objects.filter(pk=fsa).first()
         if row:
             return Response({"fsa": fsa, "profile": row.data})
-        seed_path = os.path.join(
-            os.path.dirname(__file__), "data", "census_fsa_seed.json"
-        )
-        try:
-            with open(seed_path, encoding="utf-8") as f:
-                blob = json.load(f)
-            block = blob.get(fsa)
-            if block:
-                return Response({"fsa": fsa, "profile": block, "source": "seed_file"})
-        except Exception:
-            pass
         return Response(
             {"fsa": fsa, "profile": None, "message": "No census profile loaded for this FSA."},
             status=status.HTTP_404_NOT_FOUND,

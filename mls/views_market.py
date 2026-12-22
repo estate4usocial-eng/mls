@@ -1539,6 +1539,128 @@ def get_listing_activity(
     return payload
 
 
+# --------------------------------------------------------------------------
+# Asking prices across the TRREB board (AMPRE), public: the median list price
+# of each month's new for-sale listings and of today's active ones. The site
+# catalogue only holds listings live today, so its monthly medians were built
+# from a handful of rows (a $44,975 Toronto "median"). Each median is exact
+# and costs two requests: a $count, then the middle row of the listings
+# sorted by price ($orderby + $skip), so no listing rows are downloaded.
+# --------------------------------------------------------------------------
+
+ASKING_PRICE_FLOOR = 10_000  # parking spots, lockers and $1 placeholders
+
+
+def _median_list_price(scope: str) -> tuple[int, float | None]:
+    from mls.services.ampre_client import fetch_property_count, fetch_property_page
+
+    expression = f"{scope} and ListPrice ge {ASKING_PRICE_FLOOR}"
+    count = fetch_property_count(expression, timeout=20)
+    if count == 0:
+        return 0, None
+    rows = fetch_property_page(
+        filter_expression=expression,
+        select_fields=["ListPrice", "ListingKey"],
+        orderby="ListPrice asc,ListingKey asc",
+        skip=(count - 1) // 2,
+        top=2,
+        max_rows=2,
+        timeout=20,
+    )
+    prices = [float(r["ListPrice"]) for r in rows if r.get("ListPrice") is not None]
+    if not prices:
+        raise AmpreClientError("AMPRE returned no row at the median position.")
+    median = prices[0] if count % 2 == 1 or len(prices) < 2 else (prices[0] + prices[1]) / 2
+    return count, median
+
+
+def build_asking_prices(city: str, window_months: int, community: str | None = None) -> dict[str, Any]:
+    """Uncached; use get_asking_prices(). Any failure raises, so a partly
+    built series is never shown as the market."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    scope = _listing_scope_clause(city, None, community)
+    current = timezone.now().strftime("%Y-%m")
+    # Only whole months, as in build_listing_activity.
+    ranges = [
+        (start, end)
+        for start, end in _month_ranges(window_months, timezone.now())
+        if start.endswith("-01") and start[:7] != current
+    ][-window_months:]
+    scopes = [
+        f"{scope} and OriginalEntryTimestamp ge {start}T00:00:00Z and OriginalEntryTimestamp lt {end}T00:00:00Z"
+        for start, end in ranges
+    ]
+    scopes.append(f"{scope} and StandardStatus eq 'Active'")
+
+    with ThreadPoolExecutor(max_workers=min(SOLD_FETCH_WORKERS, len(scopes))) as pool:
+        results = list(pool.map(_median_list_price, scopes))
+
+    months = [
+        {"month": start[:7], "median_list_price": median, "new_listings": count}
+        for (start, _end), (count, median) in zip(ranges, results[:-1])
+    ]
+    active_count, active_median = results[-1]
+    return {
+        "city": city,
+        "community": community or None,
+        "window_months": window_months,
+        "months": months,
+        "active": {"count": active_count, "median_list_price": active_median},
+        "price_floor": ASKING_PRICE_FLOOR,
+        "generated_at": timezone.now().isoformat(),
+        "stale": False,
+        "source": "TRREB (AMPRE), for-sale listings, asking prices",
+    }
+
+
+def get_asking_prices(city: str, window_months: int, community: str | None = None) -> dict[str, Any]:
+    digest = hashlib.md5((city.lower() + "#" + (community or "").lower()).encode()).hexdigest()
+    fresh_key = f"asking-prices:v1:{digest}:{window_months}"
+    stale_key = f"{fresh_key}:last-good"
+    cached = cache.get(fresh_key)
+    if cached is not None:
+        return cached
+    try:
+        payload = build_asking_prices(city, window_months, community)
+    except AmpreClientError:
+        last_good = cache.get(stale_key)
+        if last_good is None:
+            raise
+        return {**last_good, "stale": True}
+    cache.set(fresh_key, payload, LISTING_ACTIVITY_FRESH_SECONDS)
+    cache.set(stale_key, payload, LISTING_ACTIVITY_STALE_SECONDS)
+    return payload
+
+
+class MarketAskingPricesAPIView(APIView):
+    """GET /api/mls/market/asking-prices/?city=&window=12m[&community=]
+
+    Median asking price of new for-sale listings per month, and of active
+    listings today, across the TRREB board. Asking prices only (no sold
+    prices), so it is public.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        city = (request.query_params.get("city") or "").strip()[:60]
+        if len(city) < 2:
+            return Response({"error": "Provide city."}, status=status.HTTP_400_BAD_REQUEST)
+        city = city_base_name(city)
+        window_months = _parse_window_months(request.query_params.get("window"), default=12)
+        community = (request.query_params.get("community") or "").strip()[:120]
+        try:
+            payload = get_asking_prices(city, window_months, community or None)
+        except AmpreClientError as exc:
+            logger.warning("asking-prices upstream failure for %s: %s", city, exc)
+            return Response(
+                {"error": "Asking prices are temporarily unavailable."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        return Response(payload)
+
+
 class MarketListingActivityAPIView(APIView):
     """GET /api/mls/market/listing-activity/?city=&window=12m[&property_type=&community=]
 

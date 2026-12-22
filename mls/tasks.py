@@ -190,3 +190,32 @@ def sync_ampre_inactive_listings() -> dict:
             max_rows_per_city=5000,
         ),
     )
+
+
+@shared_task(bind=True, max_retries=6)
+def fetch_nearby_place_cell(self, key: str) -> dict:
+    """Fetch one map cell of OpenStreetMap places a page view found missing.
+    Overpass outages are usually short, so retry with backoff (2, 4, 8… min)."""
+    from mls.services.nearby_amenities import fetch_cells
+    from mls.services.overpass import OverpassUnavailable
+
+    try:
+        count = fetch_cells([key])
+    except OverpassUnavailable as exc:
+        raise self.retry(exc=exc, countdown=120 * 2 ** self.request.retries)
+    return {"cell": key, "places": count}
+
+
+@shared_task
+def refresh_nearby_place_cells() -> dict:
+    """Hourly: fill OpenStreetMap place cells for active listings and refresh
+    the ones older than a month (mls/services/nearby_amenities.py)."""
+    from mls.services.nearby_amenities import refresh_cells
+
+    result: dict = {}
+
+    def run() -> None:
+        result.update(refresh_cells())
+
+    outcome = _run_exclusive("refresh_nearby_place_cells", 60 * 60, run)
+    return {**outcome, **result}

@@ -36,6 +36,7 @@ from .views_climate import ClimateRiskAPIView
 from .views_sitemap import SitemapListingKeysView
 from .views_market import (
     MarketListingActivityAPIView,
+    MarketAskingPricesAPIView,
     CatalogStatsBulkAPIView,
     MarketCitiesAPIView,
     MarketCommunitiesAPIView,
@@ -182,6 +183,7 @@ urlpatterns = [
     path('market/cities/', MarketCitiesAPIView.as_view(), name='market-cities'),
     path('market/communities/', MarketCommunitiesAPIView.as_view(), name='market-communities'),
     path('market/listing-activity/', MarketListingActivityAPIView.as_view(), name='market-listing-activity'),
+    path('market/asking-prices/', MarketAskingPricesAPIView.as_view(), name='market-asking-prices'),
     path('market/recent-sales/', RecentSalesAPIView.as_view(), name='market-recent-sales'),
     path('catalog-stats/bulk/', CatalogStatsBulkAPIView.as_view(), name='catalog-stats-bulk'),
     path('stats/platform/', PlatformStatsAPIView.as_view(), name='stats-platform'),
