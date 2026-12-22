@@ -1093,6 +1093,68 @@ input[type="week"]::-webkit-date-and-time-value {
   #chtl-chat-icon-container {
     margin-bottom: calc(var(--mobile-cta-height, 0px) + var(--compare-tray-height, 0px));
   }
+
+  /* Brand the bubble: the embed sets its colours inline from the Chatling
+     dashboard, hence !important. Navy button, gold ring, site shadow. */
+  #chtl-open-chat-icon,
+  #chtl-close-chat-icon {
+    border-radius: 9999px !important;
+    background-color: var(--color-navy) !important;
+    box-shadow:
+      0 0 0 3px var(--color-surface),
+      0 0 0 4.5px var(--color-gold),
+      var(--shadow-pop) !important;
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  #chtl-open-chat-icon > div,
+  #chtl-close-chat-icon > div {
+    border-radius: 9999px !important;
+    background-color: transparent !important;
+  }
+  #chtl-open-chat-icon:hover,
+  #chtl-close-chat-icon:hover {
+    transform: translateY(-2px);
+    background-color: var(--color-navy-soft) !important;
+  }
+  #chtl-open-chat-icon:focus-visible,
+  #chtl-close-chat-icon:focus-visible {
+    outline: 2px solid var(--color-gold) !important;
+    outline-offset: 6px !important;
+  }
+  #chtl-open-chat-icon svg path {
+    fill: var(--color-surface) !important;
+  }
+  #chtl-close-chat-icon svg path {
+    stroke: var(--color-surface) !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #chtl-open-chat-icon,
+    #chtl-close-chat-icon {
+      transition: none;
+    }
+    #chtl-open-chat-icon:hover,
+    #chtl-close-chat-icon:hover {
+      transform: none;
+    }
+  }
+
+  /* The chat panel is Chatling's iframe: its inside follows the dashboard
+     theme, its frame follows the site's cards. */
+  @media (min-width: 641px) {
+    #chtl-chat-iframe {
+      border: 1px solid var(--color-line-strong) !important;
+      border-radius: var(--radius-surface) !important;
+      box-shadow: var(--shadow-pop) !important;
+      overflow: hidden !important;
+    }
+  }
+
+  #chtl-hovering-message-container {
+    font-family: var(--font-sans) !important;
+  }
 }
 
 /* Hidden on pages outside the site and map layouts (Studio, previews). */
