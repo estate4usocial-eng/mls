@@ -460,6 +460,16 @@ export function payloadAll(form: ListingForm): Partial<ListingSubmissionInput> {
 }
 
 /** Client-side checks for the full listing form. */
+export const PHOTO_REQUIRED = "Add at least one photo of the property.";
+
+/**
+ * Assignments need at least one photo: queued in the form or already
+ * uploaded. Kept apart from validateAll because photos are not form fields.
+ */
+export function validatePhotos(form: Pick<ListingForm, "purpose">, photoCount: number): FieldErrors {
+  return form.purpose === "assignment" && photoCount === 0 ? { photos: PHOTO_REQUIRED } : {};
+}
+
 export function validateAll(form: ListingForm): FieldErrors {
   return {
     ...validateStep(0, form),

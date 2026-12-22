@@ -464,16 +464,18 @@ export function parsePreconMeta(
     postalCode: text(meta.postal_code),
     lastUpdated: lastUpdated && /^\d{4}-\d{2}-\d{2}$/.test(lastUpdated) ? lastUpdated : null,
     priceDisplay: text(meta.price_display),
-    // The detail page shows the range entered in Studio ("2–4"); cards show
-    // only the maximum (lib/api/mappers.ts).
-    bedroomRange: formatRange(rangeLow(meta.bedrooms_min, columns.bedrooms), meta.bedrooms_max),
-    bathroomRange: formatRange(rangeLow(meta.bathrooms_min, columns.bathrooms), meta.bathrooms_max),
-    areaRange: formatRange(rangeLow(meta.area_min, columns.area), meta.area_max),
+    // The detail page shows the overview exactly as typed in Studio
+    // (`*_text`, "3-5"); projects saved before that was kept rebuild it from
+    // the numbers ("3–5"). Cards show only the maximum (lib/api/mappers.ts).
+    bedroomRange:
+      text(meta.bedrooms_text) ?? formatRange(rangeLow(meta.bedrooms_min, columns.bedrooms), meta.bedrooms_max),
+    bathroomRange:
+      text(meta.bathrooms_text) ?? formatRange(rangeLow(meta.bathrooms_min, columns.bathrooms), meta.bathrooms_max),
+    areaRange: text(meta.area_text) ?? formatRange(rangeLow(meta.area_min, columns.area), meta.area_max),
     areaUnit: text(meta.area_unit) ?? "sq ft",
-    garageCount: formatRange(
-      rangeLow(text(meta.garage_count) ?? meta.garages_min, columns.garages),
-      meta.garages_max,
-    ),
+    garageCount:
+      text(meta.garages_text) ??
+      formatRange(rangeLow(text(meta.garage_count) ?? meta.garages_min, columns.garages), meta.garages_max),
     lotSizeText: text(meta.lot_size_text),
     propertyTypes: splitList(meta.property_types, ","),
     propertyStyle: text(meta.property_style),

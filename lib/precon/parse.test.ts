@@ -293,3 +293,27 @@ describe("client form fields on the public page", () => {
     expect(parsePreconMeta({ occupancy_year: "Spring 2028" }).occupancy).toBe("Spring 2028");
   });
 });
+
+describe("overview shown as typed", () => {
+  it("prefers the Studio text over the rebuilt range", () => {
+    const fields = parsePreconMeta(
+      {
+        bedrooms_text: "3-5",
+        bathrooms_text: "2 - 3.5",
+        area_text: "2,060 - 2,689 sq ft",
+        garages_text: "1-2",
+        bedrooms_max: "5",
+      },
+      { bedrooms: 2, bathrooms: 2, area: 2060, garages: 1 },
+    );
+    expect(fields.bedroomRange).toBe("3-5");
+    expect(fields.bathroomRange).toBe("2 - 3.5");
+    expect(fields.areaRange).toBe("2,060 - 2,689 sq ft");
+    expect(fields.garageCount).toBe("1-2");
+  });
+
+  it("falls back to the numbers for projects saved before the text was kept", () => {
+    const fields = parsePreconMeta({ bedrooms_max: "5" }, { bedrooms: 3 });
+    expect(fields.bedroomRange).toBe("3–5");
+  });
+});

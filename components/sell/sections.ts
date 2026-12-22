@@ -5,7 +5,8 @@ export type SectionId = "basics" | "address" | "size" | "contract" | "highlights
 export interface ListingSection {
   id: SectionId;
   title: string;
-  fields: FieldKey[];
+  /** Form fields, plus "photos" (the media rule, not a form field). */
+  fields: Array<FieldKey | "photos">;
 }
 
 const ALL: ListingSection[] = [
@@ -34,7 +35,7 @@ const ALL: ListingSection[] = [
   },
   { id: "pricing", title: "Pricing", fields: ["asking_price", "available_from", "description"] },
   { id: "contact", title: "Contact", fields: ["contact_name", "contact_email", "contact_phone"] },
-  { id: "photos", title: "Photos & declarations", fields: ["consent_to_advertise", "ownership_confirmed", "publication_consent"] },
+  { id: "photos", title: "Photos & declarations", fields: ["photos", "consent_to_advertise", "ownership_confirmed", "publication_consent"] },
 ];
 
 /** The form's sections in page order; the contract section is for assignments only. */

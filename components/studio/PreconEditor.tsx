@@ -129,6 +129,13 @@ const RANGE_MAX_META: Record<RangeKey, string> = {
   garages: "garages_max",
 };
 const RANGE_KEYS = Object.keys(RANGE_MAX_META) as RangeKey[];
+/** The overview box exactly as typed, shown verbatim on the public page. */
+const RANGE_TEXT_META: Record<RangeKey, string> = {
+  bedrooms: "bedrooms_text",
+  bathrooms: "bathrooms_text",
+  area: "area_text",
+  garages: "garages_text",
+};
 
 /** Meta keys edited through their own structured sections (never in "Other details"). */
 const STRUCTURED_META_KEYS = new Set<string>([HOME_TYPES_META_KEY, DEPOSIT_PLANS_META_KEY, DOCUMENTS_META_KEY]);
@@ -163,8 +170,10 @@ function formMeta(meta: Record<string, string>): Record<string, string> {
 function overviewOf(columns: Partial<Record<RangeKey, number | string | null | undefined>>, meta: Record<string, string>) {
   const out = {} as Record<RangeKey, string>;
   for (const key of RANGE_KEYS) {
+    // What was typed wins; older projects saved before it was kept rebuild "3-4".
+    const typed = (meta[RANGE_TEXT_META[key]] ?? "").trim();
     const low = columns[key];
-    out[key] = joinRange(low === null || low === undefined ? "" : String(low), meta[RANGE_MAX_META[key]] ?? "");
+    out[key] = typed || joinRange(low === null || low === undefined ? "" : String(low), meta[RANGE_MAX_META[key]] ?? "");
   }
   return out;
 }
@@ -288,7 +297,10 @@ export function buildPreconPayload(form: FormState, original: Record<string, str
     [string, string]
   >;
   const named: Record<string, string> = { ...form.meta };
-  for (const key of RANGE_KEYS) named[RANGE_MAX_META[key]] = ranges[key][1];
+  for (const key of RANGE_KEYS) {
+    named[RANGE_MAX_META[key]] = ranges[key][1];
+    named[RANGE_TEXT_META[key]] = form.overview[key].trim();
+  }
   // Closing: "Minimum / Maximum closing" also feed the Closing text the page shows,
   // but only when they were changed (so "Spring 2028" typed elsewhere survives).
   const [origMin, origMax] = closingRange(original);

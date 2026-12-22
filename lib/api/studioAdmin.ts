@@ -106,6 +106,12 @@ export const PRECON_FORM_META_KEYS = [
   "seo_description",
   // Project-wide lot size as typed ("40 x 110 ft"); the lot_size column only holds a number.
   "lot_size_text",
+  // The overview boxes exactly as typed ("3-5", "2,060 - 2,689 sq ft"). The
+  // detail page shows these verbatim; the backend reads the numbers from them.
+  "bedrooms_text",
+  "bathrooms_text",
+  "area_text",
+  "garages_text",
 ] as const;
 
 /** Every meta key the editor shows as a named field (location sits in its own panel). */

@@ -12,6 +12,7 @@ import {
   formFromSubmission,
   payloadAll,
   validateAll,
+  validatePhotos,
   type FieldErrors,
   type FieldKey,
   type ListingForm,
@@ -95,10 +96,15 @@ export function ListingWizardForm({
     focusFirst(fieldErrors);
   }
 
+  // Photos count whether queued here or uploaded on an earlier save.
+  const photoCount =
+    (submission?.media ?? []).filter((media) => media.media_type === "photo").length +
+    queue.items.filter((item) => (item.kind ?? "photo") === "photo").length;
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const fieldErrors = validateAll(form);
+    const fieldErrors = { ...validateAll(form), ...validatePhotos(form, photoCount) };
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       toastFormErrors(fieldErrors);
@@ -138,7 +144,7 @@ export function ListingWizardForm({
 
   // Live checklist for the progress panel; the same checks run on submit.
   const sections = listingSections(form);
-  const pending = validateAll(form);
+  const pending = { ...validateAll(form), ...validatePhotos(form, photoCount) };
   const completed = sections.filter((section) => sectionComplete(section, pending)).length;
 
   if (done) return <ListingSuccess submission={done} />;
@@ -178,6 +184,7 @@ export function ListingWizardForm({
             queue={queue}
             existing={submission?.media ?? []}
             uploading={busy}
+            photoError={photoCount === 0 ? errors.photos : undefined}
           />
         </ListCard>
       </form>

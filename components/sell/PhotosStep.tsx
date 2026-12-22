@@ -26,11 +26,15 @@ export function PhotosStep({
   queue,
   existing,
   uploading,
+  photoError,
 }: StepProps & {
   queue: MediaQueue;
   existing: SubmissionMedia[];
   uploading: boolean;
+  /** Set when an assignment is submitted without a photo. */
+  photoError?: string;
 }) {
+  const photoRequired = form.purpose === "assignment";
   const room = Math.max(0, MAX_SUBMISSION_FILES - existing.length);
 
   return (
@@ -57,8 +61,14 @@ export function PhotosStep({
         </div>
       )}
 
+      <div
+        id="listing-photos"
+        tabIndex={-1}
+        className={photoError ? "rounded-surface ring-2 ring-negative ring-offset-2 outline-none" : "outline-none"}
+        aria-describedby={photoError ? "listing-photos-error" : undefined}
+      >
       <FileDropzone
-        label="Add photos, floor plans and documents"
+        label={photoRequired ? "Add photos, floor plans and documents (at least one photo)" : "Add photos, floor plans and documents"}
         hint="JPEG, PNG, WebP or PDF. Choose what each file is: buyers can request floor plans, features & finishes and the site plan; other documents stay private to our team. Large photos are resized automatically; PDFs up to 4 MB."
         accept={ACCEPTED_TYPES}
         maxBytes={RAW_MAX_BYTES}
@@ -71,6 +81,12 @@ export function PhotosStep({
           <KindSelect item={item} disabled={uploading} onChange={(kind) => queue.setKind(item.id, kind)} />
         )}
       />
+      </div>
+      {photoError && (
+        <p id="listing-photos-error" className="-mt-4 text-caption text-negative" role="alert">
+          {photoError}
+        </p>
+      )}
 
       {queue.rejections.length > 0 && (
         <ul className="space-y-1 rounded-control bg-negative-soft px-4 py-3 text-caption text-negative" role="alert">
