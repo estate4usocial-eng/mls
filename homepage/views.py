@@ -13,6 +13,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+
+from backend.email_layout import button, details, paragraph, quote, render_email, site_url
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -294,14 +296,30 @@ class NewsletterSubscribeView(APIView):
             user=user,
         )
         if created:
+            unsubscribe = unsubscribe_url("newsletter", subscriber.token)
             _send_quietly(
                 subject="You're subscribed to the HomeAtlas newsletter",
                 body=(
                     "Thanks for subscribing. You'll get GTA market updates and new-listing highlights.\n\n"
                     "If you didn't sign up, or change your mind, unsubscribe here:\n"
-                    f"{unsubscribe_url('newsletter', subscriber.token)}\n"
+                    f"{unsubscribe}\n"
                 ),
                 to=subscriber.email,
+                html=render_email(
+                    eyebrow="Newsletter",
+                    heading="You're subscribed",
+                    greeting="Hi there,",
+                    preheader="GTA market updates and new-listing highlights, straight to your inbox.",
+                    blocks=[
+                        paragraph(
+                            "Thanks for subscribing to the HomeAtlas newsletter. You'll get GTA market "
+                            "updates and new-listing highlights."
+                        ),
+                        button("Explore homes", f"{site_url()}/listings"),
+                    ],
+                    footer_reason="Didn't sign up, or changed your mind?",
+                    unsubscribe_url=unsubscribe,
+                ),
             )
             from mls.services.lead_ghl import push_lead_to_ghl
 
@@ -445,13 +463,26 @@ class FeedbackCreateView(APIView):
                     f"Page: {feedback.page_url or 'unknown'}\n"
                 ),
                 to=inbox,
+                html=render_email(
+                    eyebrow="Team notice",
+                    heading="New website feedback",
+                    preheader=feedback.message[:120],
+                    blocks=[
+                        quote(feedback.message, "Message"),
+                        details([
+                            ("Reply to", feedback.email or "not given"),
+                            ("Signed in", user.email if user else "no"),
+                            ("Page", feedback.page_url or "unknown", feedback.page_url or ""),
+                        ]),
+                    ],
+                ),
             )
         return Response({"received": True}, status=status.HTTP_201_CREATED)
 
 
-def _send_quietly(*, subject: str, body: str, to: str) -> None:
+def _send_quietly(*, subject: str, body: str, to: str, html: str | None = None) -> None:
     """A failed welcome email must not fail the sign-up that triggered it."""
     try:
-        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to], fail_silently=False)
+        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to], fail_silently=False, html_message=html)
     except Exception:  # noqa: BLE001
         logger.exception("Homepage email to %s failed", to)

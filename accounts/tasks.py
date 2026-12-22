@@ -8,12 +8,12 @@ same pattern as the Twilio OTP flow.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives
-from django.template.loader import render_to_string
+
+from backend.email_layout import button, callout, divider, greeting_for, paragraph, render_email, small
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -38,14 +38,41 @@ def _send_now(user_id: int, token: str, to_email: str | None = None) -> dict:
     ).rstrip("/")
     verification_url = f"{frontend_url}/verify-email?token={token}"
 
-    context = {
-        "first_name": user.first_name or "",
-        "verification_url": verification_url,
-        "year": datetime.now().year,
-    }
-
-    html_body = render_to_string("emails/verify_email.html", context)
     recipient = to_email or user.email
+    if to_email:
+        html_body = render_email(
+            eyebrow="Account",
+            heading="Confirm your new email",
+            greeting=greeting_for(user.first_name),
+            preheader="Confirm this address to use it for your HomeAtlas account.",
+            blocks=[
+                paragraph(
+                    "You asked to change the email on your HomeAtlas account to this address. "
+                    "Confirm it below; until then your current email stays in use."
+                ),
+                button("Confirm email", verification_url, fallback=True),
+                callout("This link expires in 24 hours."),
+                divider(),
+                small("Didn't ask for this? Ignore this email and nothing will change."),
+            ],
+        )
+    else:
+        html_body = render_email(
+            eyebrow="Welcome to HomeAtlas",
+            heading="Verify your email address",
+            greeting=greeting_for(user.first_name),
+            preheader="One click to activate your HomeAtlas account.",
+            blocks=[
+                paragraph(
+                    "Thanks for joining HomeAtlas. Verify your email to activate your account "
+                    "and start saving homes, searches and alerts."
+                ),
+                button("Verify email", verification_url, fallback=True),
+                callout("This link expires in 24 hours."),
+                divider(),
+                small("Didn't create an account? You can safely ignore this email."),
+            ],
+        )
     if to_email:
         text_body = (
             f"Hi {user.first_name or 'there'},\n\n"
@@ -66,8 +93,8 @@ def _send_now(user_id: int, token: str, to_email: str | None = None) -> dict:
 
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca")
     subject = (
-        "Confirm your new VSell4U email address" if to_email
-        else "Verify your VSell4U email address"
+        "Confirm your new HomeAtlas email address" if to_email
+        else "Verify your HomeAtlas email address"
     )
 
     try:
@@ -93,10 +120,6 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
     """
     Send the password-reset link. Mirrors `_send_now`: rendered inline and
     called synchronously from the view, no Celery involved.
-
-    The HTML template is optional — a deployment that has not added
-    `emails/reset_password.html` still gets a correct plain-text email rather
-    than a 500 swallowing the whole request.
     """
     try:
         user = User.objects.get(pk=user_id)
@@ -109,12 +132,6 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
     ).rstrip("/")
     reset_url = f"{frontend_url}/reset-password?token={token}"
 
-    context = {
-        "first_name": user.first_name or "",
-        "reset_url": reset_url,
-        "site_url": frontend_url,
-        "year": datetime.now().year,
-    }
 
     text_body = (
         f"Hi {user.first_name or 'there'},\n\n"
@@ -125,12 +142,25 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
         f"password will not change."
     )
 
-    html_body = None
-    try:
-        html_body = render_to_string("emails/reset_password.html", context)
-    except Exception:
-        # No template deployed: plain text is a complete email on its own.
-        logger.info("reset_password.html not found; sending text-only reset email")
+    html_body = render_email(
+        eyebrow="Account security",
+        heading="Reset your password",
+        greeting=greeting_for(user.first_name),
+        preheader="Choose a new password for your HomeAtlas account. This link expires in 1 hour.",
+        blocks=[
+            paragraph(
+                "We received a request to reset the password for your HomeAtlas account. "
+                "Click the button below to choose a new one."
+            ),
+            button("Reset password", reset_url, fallback=True),
+            callout("This link expires in 1 hour and can only be used once."),
+            divider(),
+            small(
+                "Didn't ask to reset your password? You can safely ignore this email. "
+                "Your password won't change unless you use the link above."
+            ),
+        ],
+    )
 
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca")
 
@@ -141,8 +171,7 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
             from_email=from_email,
             to=[user.email],
         )
-        if html_body:
-            msg.attach_alternative(html_body, "text/html")
+        msg.attach_alternative(html_body, "text/html")
         msg.send(fail_silently=False)
         logger.info("Password reset email sent to %s (user_id=%s)", user.email, user_id)
         return {"sent": True}

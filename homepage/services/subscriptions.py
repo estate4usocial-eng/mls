@@ -14,6 +14,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.mail import send_mail
+
+from backend.email_layout import button, listing, listings, money, paragraph, render_email
 from django.db import transaction
 from django.utils import timezone
 
@@ -155,6 +157,32 @@ def _alert_email(alert, listings: list[NearbyListing]) -> tuple[str, str]:
     return subject, "\n".join(lines)
 
 
+def _alert_email_html(alert, listings_found: list[NearbyListing]) -> str:
+    base = settings.FRONTEND_URL.rstrip("/")
+    count = len(listings_found)
+    return render_email(
+        eyebrow="Nearby alert",
+        heading=f"New {'home' if count == 1 else 'homes'} near {alert.label}",
+        preheader=f"{count} new {'home' if count == 1 else 'homes'} listed near {alert.label}.",
+        blocks=[
+            paragraph(f"{count} new {'home was' if count == 1 else 'homes were'} listed near {alert.label}."),
+            listings([
+                listing(
+                    item.address,
+                    subtitle=f"{item.city} · {item.distance_km} km away",
+                    value=money(item.list_price),
+                    url=f"{base}/property/{item.listing_key}",
+                )
+                for item in listings_found
+            ]),
+            button("Search homes on the map", f"{base}/map-search"),
+        ],
+        footer_reason="You're receiving this because you asked to be told when homes near this location are listed.",
+        unsubscribe_url=unsubscribe_url("nearby", alert.token),
+        unsubscribe_label="Stop these alerts",
+    )
+
+
 def send_nearby_alerts(now=None) -> dict[str, int]:
     """Email each active alert the listings added since its last run."""
     from homepage.models import NearbyAlert
@@ -176,7 +204,10 @@ def send_nearby_alerts(now=None) -> dict[str, int]:
             continue
         subject, body = _alert_email(alert, listings)
         try:
-            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [alert.email], fail_silently=False)
+            send_mail(
+                subject, body, settings.DEFAULT_FROM_EMAIL, [alert.email], fail_silently=False,
+                html_message=_alert_email_html(alert, listings),
+            )
         except Exception:  # noqa: BLE001 — one bad address must not stop the batch
             logger.exception("Nearby alert %s failed", alert.pk)
             failed += 1

@@ -834,6 +834,12 @@ class ListingSubmissionSubmitAPIView(APIView):
             return Response({"detail": "Verify your phone number before submitting a listing."}, status=status.HTTP_400_BAD_REQUEST)
         if not submission.ownership_confirmed or not submission.publication_consent:
             return Response({"detail": "Confirm ownership/authorization and publication consent before submitting."}, status=status.HTTP_400_BAD_REQUEST)
+        if (
+            submission.purpose == ListingSubmission.Purpose.ASSIGNMENT
+            and not submission.media.filter(media_type="photo").exists()
+        ):
+            message = "Add at least one photo of the property."
+            return Response({"detail": message, "photos": [message]}, status=status.HTTP_400_BAD_REQUEST)
         submission.status = ListingSubmission.Status.SUBMITTED
         submission.submitted_at = timezone.now()
         submission.submitted_ip = client_ip(request)

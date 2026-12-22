@@ -328,6 +328,42 @@ def encode_home_types(keys: Iterable[str]) -> str:
     return f",{','.join(ordered)}," if ordered else ""
 
 
+# The Studio overview boxes, kept exactly as typed ("3-5", "2,060 - 2,689 sq ft").
+OVERVIEW_TEXT_KEYS = {
+    "bedrooms": "bedrooms_text",
+    "bathrooms": "bathrooms_text",
+    "area": "area_text",
+}
+
+
+def overview_ranges(meta: Mapping[str, str]) -> dict[str, tuple[Decimal, Decimal]]:
+    """Low and high of each overview box the team filled in, as typed in Studio.
+
+    The overview is the project's own summary, so where it is filled in it wins
+    over the range derived from the home type cards.
+    """
+    out: dict[str, tuple[Decimal, Decimal]] = {}
+    for column, key in OVERVIEW_TEXT_KEYS.items():
+        numbers = []
+        for number in _NUM_RE.findall(meta.get(key) or ""):
+            try:
+                numbers.append(Decimal(number.replace(",", "")))
+            except InvalidOperation:
+                pass
+        if numbers:
+            out[column] = (min(numbers), max(numbers))
+    return out
+
+
+def _overview_column(column: str, value: Decimal):
+    """An overview number in the shape its column stores."""
+    if column == "bedrooms":
+        return int(value)
+    if column == "bathrooms":
+        return min(value, Decimal("999.9")).quantize(Decimal("0.1"))
+    return min(value, Decimal("9999999999.99")).quantize(Decimal("0.01"))
+
+
 def _clamp_max(low, parsed_high):
     """The upper bound must never be below the stored lower bound."""
     if parsed_high is None:
@@ -351,6 +387,11 @@ def build_search_fields(
     so every filter reads one consistent set of numbers.
     """
     derived = derive_from_home_types(home_collections(meta))
+    # A filled-in overview box replaces the home types' range for that column.
+    overview = overview_ranges(meta)
+    for column in overview:
+        derived.pop(column, None)
+        derived.pop(f"{column}_max", None)
     type_labels = list(property_type_names)
     type_labels.extend(
         part.strip() for part in _meta_value(meta, "property_types").split(",") if part.strip()
@@ -369,6 +410,8 @@ def build_search_fields(
     for column in ("bedrooms", "bathrooms", "area"):
         if column in derived:
             setattr(precon, column, derived[column])
+        elif column in overview:
+            setattr(precon, column, _overview_column(column, overview[column][0]))
 
     bedrooms_max = _clamp_max(precon.bedrooms, parse_int(_meta_value(meta, "bedrooms_max")))
     if bedrooms_max is None:
@@ -431,6 +474,12 @@ def build_search_fields(
         bathrooms_max = min(derived["bathrooms_max"], Decimal("999.9")).quantize(Decimal("0.1"))
     if "area_max" in derived:
         area_max = derived["area_max"]
+    if "bedrooms" in overview:
+        bedrooms_max = _overview_column("bedrooms", overview["bedrooms"][1])
+    if "bathrooms" in overview:
+        bathrooms_max = _overview_column("bathrooms", overview["bathrooms"][1])
+    if "area" in overview:
+        area_max = _overview_column("area", overview["area"][1])
     fields = {
         "city": city[:120],
         "neighbourhood": neighbourhood[:160],
@@ -460,6 +509,8 @@ def build_search_fields(
     for column in ("bedrooms", "bathrooms", "area"):
         if column in derived:
             fields[column] = derived[column]
+        elif column in overview:
+            fields[column] = _overview_column(column, overview[column][0])
     return fields
 
 

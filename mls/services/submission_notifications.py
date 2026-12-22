@@ -6,6 +6,8 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 
+from backend.email_layout import button, details, greeting_for, paragraph, quote, render_email, small
+
 from mls.models import ListingSubmission
 
 logger = logging.getLogger(__name__)
@@ -75,6 +77,37 @@ def build_decision_email(submission: ListingSubmission) -> tuple[str, str] | Non
     return f"{subject}: {title}", "\n".join(lines)
 
 
+# Button wording per decision, when there is a page to open.
+DECISION_BUTTON = {
+    Status.APPROVED: "View your listing",
+    Status.NEEDS_CHANGES: "Make the changes",
+}
+
+
+def build_decision_email_html(submission: ListingSubmission) -> str | None:
+    """The decision email in the shared HomeAtlas layout (same content as the text)."""
+    copy = DECISION_COPY.get(submission.status)
+    if not copy:
+        return None
+    subject, opening = copy
+    title = submission.project_name or submission.address_line_1
+    url = _public_url(submission)
+    note = (submission.review_note or "").strip()
+    return render_email(
+        eyebrow="Your listing",
+        heading=subject,
+        greeting=greeting_for(submission.contact_name),
+        preheader=opening,
+        blocks=[
+            paragraph(opening),
+            details([("Listing", f"{title}, {submission.city}")]),
+            quote(note, "Note from our team") if note else None,
+            button(DECISION_BUTTON.get(submission.status, "Open my listings"), url) if url else None,
+            small("Questions? Just reply to this email."),
+        ],
+    )
+
+
 def send_submission_decision_email(submission: ListingSubmission) -> bool:
     """Best-effort email to the submitter. Never raises; returns whether it sent."""
     message = build_decision_email(submission)
@@ -89,6 +122,7 @@ def send_submission_decision_email(submission: ListingSubmission) -> bool:
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient],
             fail_silently=False,
+            html_message=build_decision_email_html(submission),
         )
         return True
     except Exception:
@@ -121,6 +155,35 @@ def build_withdrawal_request_email(submission: ListingSubmission) -> tuple[str, 
     return f"Withdrawal request: {title}", "\n".join(lines)
 
 
+def build_withdrawal_request_email_html(submission: ListingSubmission) -> str:
+    """The team notice in the shared HomeAtlas layout (same content as the text)."""
+    title = submission.project_name or submission.address_line_1
+    base = str(getattr(settings, "FRONTEND_URL", "") or "").rstrip("/")
+    reason = (submission.withdrawal_reason or "").strip()
+    return render_email(
+        eyebrow="Team notice",
+        heading="Withdrawal request",
+        preheader=f"{submission.contact_name or 'An owner'} asked us to withdraw {title}.",
+        blocks=[
+            paragraph(f"{submission.contact_name or 'An owner'} asked us to withdraw their listing."),
+            details([
+                ("Listing", f"{title}, {submission.city}"),
+                ("Type", submission.get_purpose_display()),
+                ("Status", submission.get_status_display()),
+                ("Submission ID", str(submission.pk)),
+                ("Email", submission.contact_email, f"mailto:{submission.contact_email}" if submission.contact_email else ""),
+                ("Phone", submission.contact_phone),
+            ]),
+            quote(reason, "Their reason") if reason else None,
+            paragraph(
+                "Nothing has changed yet: the listing stays as it is until you act. Deactivate it "
+                "within 24 hours (Withdraw in the Studio), or contact the owner if there are concerns."
+            ),
+            button("Open in the Studio", f"{base}/studio/assignments/{submission.pk}") if base else None,
+        ],
+    )
+
+
 def notify_withdrawal_request(submission: ListingSubmission, *, user=None) -> bool:
     """Best-effort: email the team inbox and note it in the CRM. Never raises."""
     sent = False
@@ -134,6 +197,7 @@ def notify_withdrawal_request(submission: ListingSubmission, *, user=None) -> bo
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[to],
                 fail_silently=False,
+                html_message=build_withdrawal_request_email_html(submission),
             )
             sent = True
         except Exception:

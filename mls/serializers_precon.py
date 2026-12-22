@@ -337,6 +337,11 @@ class PreComPropertySerializer(serializers.ModelSerializer):
             "bathrooms",
             "garages",
             "area",
+            # Upper ends of the ranges: cards show the most bedrooms/bathrooms
+            # and the size range.
+            "bedrooms_max",
+            "bathrooms_max",
+            "area_max",
             "lot_size",
             "latitude",
             "longitude",

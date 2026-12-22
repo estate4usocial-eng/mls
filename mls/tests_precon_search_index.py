@@ -1,5 +1,6 @@
 """Denormalized precon search columns, dynamic filters and non-MLS facets."""
 
+import json
 from datetime import date
 from decimal import Decimal
 from io import StringIO
@@ -12,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from mls.models import Content, ContentMeta, ListingSubmission, PreComProperty, Taxonomy
+from mls.serializers_precon import PreComPropertySerializer
 from mls.services.precon_search_index import (
     encode_home_types,
     home_type_keys_for,
@@ -134,6 +136,39 @@ class PreconSyncTests(TestCase):
         precon.save()
         precon.refresh_from_db()
         self.assertEqual(precon.bedrooms_max, 3)
+
+    def test_typed_overview_wins_over_home_types(self):
+        home_types = json.dumps([
+            {"name": "Towns", "bedrooms_min": "2", "bedrooms_max": "4",
+             "bathrooms_min": "2", "bathrooms_max": "3", "area_min": "1500", "area_max": "1900"},
+        ])
+        _, precon = _make_project(
+            910005,
+            "Overview Heights",
+            {
+                "home_collections_json": home_types,
+                "bedrooms_text": "3-5",
+                "bathrooms_text": "2 - 3.5",
+                "area_text": "2,060 - 2,689 sq ft",
+            },
+            bedrooms=3,
+        )
+        self.assertEqual((precon.bedrooms, precon.bedrooms_max), (3, 5))
+        self.assertEqual((precon.bathrooms, precon.bathrooms_max), (Decimal("2.0"), Decimal("3.5")))
+        self.assertEqual((precon.area, precon.area_max), (Decimal("2060.00"), Decimal("2689.00")))
+
+        # The list payload the cards read carries the upper ends.
+        row = PreComPropertySerializer(precon).data
+        self.assertEqual(row["bedrooms_max"], 5)
+        self.assertEqual(Decimal(str(row["bathrooms_max"])), Decimal("3.5"))
+        self.assertEqual(Decimal(str(row["area_max"])), Decimal("2689"))
+
+    def test_home_types_still_fill_an_empty_overview(self):
+        home_types = json.dumps([
+            {"name": "Towns", "bedrooms_min": "2", "bedrooms_max": "4"},
+        ])
+        _, precon = _make_project(910006, "Types Only", {"home_collections_json": home_types})
+        self.assertEqual((precon.bedrooms, precon.bedrooms_max), (2, 4))
 
     def test_max_never_below_min(self):
         _, precon = _make_project(

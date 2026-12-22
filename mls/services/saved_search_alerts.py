@@ -20,6 +20,8 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.mail import send_mail
+
+from backend.email_layout import button, greeting_for, listing, listings, money, paragraph, render_email
 from django.http import QueryDict
 from django.test.client import RequestFactory
 from django.utils import timezone
@@ -219,6 +221,40 @@ def compose_alert(search: SavedSearch, matches: list[dict]) -> tuple[str, str]:
     return subject, "\n".join(lines)
 
 
+def compose_alert_html(search: SavedSearch, matches: list[dict]) -> str:
+    """The alert in the shared HomeAtlas email layout (same content as the text)."""
+    site = DEFAULT_INTERNAL_SITE_URL.rstrip("/") + "/"
+    count = len(matches)
+    kind = inventory_kind_from_filters(search.filters_json)
+    noun = {"precon": "preconstruction project", "assignment": "assignment", "mls": "home"}.get(kind, "listing")
+    plural = f"{noun}s" if count != 1 else noun
+    items = [
+        listing(
+            _match_label(row),
+            subtitle=str(row.get("city") or ""),
+            value=money(row.get("list_price")),
+            url=_match_link(row, site),
+        )
+        for row in matches[:MAX_LISTINGS_PER_EMAIL]
+    ]
+    more = f"…and {count - MAX_LISTINGS_PER_EMAIL} more." if count > MAX_LISTINGS_PER_EMAIL else ""
+    manage = urljoin(site, "watched?tab=saved-search")
+    return render_email(
+        eyebrow="Saved search",
+        heading=f"{count} new {plural} for you",
+        greeting=greeting_for(getattr(search.user, "full_name", "")),
+        preheader=f'New listings matching "{search.name}".',
+        blocks=[
+            paragraph(f'New listings matching your saved search "{search.name}":'),
+            listings(items, more=more),
+            button("See this search", manage),
+        ],
+        footer_reason="To stop these emails, set the saved search's alerts to Off.",
+        unsubscribe_url=manage,
+        unsubscribe_label="Manage saved searches",
+    )
+
+
 def send_saved_search_alerts(*, dry_run: bool = False, now: datetime | None = None) -> dict:
     now = now or timezone.now()
     report = {"checked": 0, "sent": 0, "no_matches": 0, "failed": 0}
@@ -245,6 +281,7 @@ def send_saved_search_alerts(*, dry_run: bool = False, now: datetime | None = No
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[email],
                     fail_silently=False,
+                    html_message=compose_alert_html(search, matches),
                 )
                 search.last_alert_sent_at = now
                 report["sent"] += 1

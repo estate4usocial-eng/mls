@@ -234,3 +234,53 @@ class AssignmentPinTests(TestCase):
         sub = approved()
         with mock.patch.object(assignment_geocode, "geocode_address", return_value=(51.5, -0.1)):
             self.assertFalse(assignment_geocode.ensure_assignment_coordinates(sub))
+
+
+_SUBMIT_MEDIA = tempfile.mkdtemp(prefix="assignment-submit-")
+
+
+@override_settings(
+    MEDIA_ROOT=_SUBMIT_MEDIA,
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+)
+@mock.patch("mls.services.lead_ghl.push_lead_to_ghl")
+class AssignmentSubmitPhotoTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_SUBMIT_MEDIA, ignore_errors=True)
+
+    def draft(self):
+        sub = approved(status="draft", ownership_confirmed=True)
+        sub.submitted_by.phone_verified = True
+        sub.submitted_by.save(update_fields=["phone_verified"])
+        client = APIClient()
+        client.force_authenticate(sub.submitted_by)
+        return sub, client
+
+    def submit(self, client, sub):
+        return client.post(f"/api/mls/listing-submissions/{sub.pk}/submit/")
+
+    def test_assignment_without_a_photo_is_refused(self, _ghl):
+        sub, client = self.draft()
+        ListingSubmissionMedia.objects.create(
+            submission=sub, media_type="floor_plan", file=ContentFile(b"%PDF", name="plan.pdf")
+        )
+        response = self.submit(client, sub)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("photos", response.data)
+        sub.refresh_from_db()
+        self.assertEqual(sub.status, "draft")
+
+    def test_assignment_with_a_photo_is_submitted(self, _ghl):
+        sub, client = self.draft()
+        ListingSubmissionMedia.objects.create(
+            submission=sub, media_type="photo", file=ContentFile(b"jpg", name="front.jpg")
+        )
+        response = self.submit(client, sub)
+        self.assertEqual(response.status_code, 200, response.data)
+        sub.refresh_from_db()
+        self.assertEqual(sub.status, "submitted")

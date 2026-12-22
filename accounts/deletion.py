@@ -26,6 +26,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+
+from backend.email_layout import button, callout, divider, greeting_for, paragraph, render_email, site_url, small
 from django.utils import timezone
 
 from .models import EmailChangeRequest, EmailVerificationToken, PasswordResetToken
@@ -129,6 +131,23 @@ def _send_deletion_scheduled_email(user, erase_on) -> None:
         + (f": {frontend_url}" if frontend_url else ".")
         + "\n\nIf you did not ask for this, sign in now and change your password."
     )
+    html = render_email(
+        eyebrow="Account",
+        heading="Your account will be deleted",
+        greeting=greeting_for(user.first_name),
+        preheader=f"Sign in before {day} to keep your HomeAtlas account.",
+        blocks=[
+            paragraph(
+                f"Your HomeAtlas account has been closed and will be permanently deleted on {day}. "
+                "Your saved homes, saved searches and alerts will be erased then, and you won't "
+                "get any more alert emails."
+            ),
+            callout(f"Changed your mind? Sign in before {day} and your account will be restored as it was."),
+            button("Sign in to keep my account", frontend_url or site_url()),
+            divider(),
+            small("Didn't ask for this? Sign in now and change your password."),
+        ],
+    )
     try:
         send_mail(
             "Your HomeAtlas account will be deleted",
@@ -136,6 +155,7 @@ def _send_deletion_scheduled_email(user, erase_on) -> None:
             getattr(settings, "DEFAULT_FROM_EMAIL", "info@homeatlas.ca"),
             [user.email],
             fail_silently=False,
+            html_message=html,
         )
     except Exception:  # the deletion stands even if the email does not go out
         logger.exception("Deletion email for user id=%s failed", user.pk)

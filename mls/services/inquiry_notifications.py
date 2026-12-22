@@ -6,6 +6,8 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.mail import send_mail
+
+from backend.email_layout import button, details, paragraph, quote, render_email
 from django.utils import timezone
 
 from mls.models import PropertyInquiry
@@ -48,6 +50,31 @@ def send_inquiry_email_to_realtor(inquiry: PropertyInquiry) -> None:
             f"Django admin: {_admin_change_url(inquiry.pk)}",
         ]
         body = "\n".join(body_lines)
+        html = render_email(
+            eyebrow="New lead",
+            heading=f"Inquiry from {name or inquiry.email}",
+            preheader=(inquiry.message or "")[:120],
+            blocks=[
+                paragraph("A visitor submitted a Find My Home / property inquiry."),
+                details([
+                    ("Name", name),
+                    ("Email", inquiry.email, f"mailto:{inquiry.email}"),
+                    ("Phone", inquiry.phone or "—", f"tel:{inquiry.phone}" if inquiry.phone else ""),
+                    ("Intent", inquiry.get_intent_display()),
+                ]),
+                quote(inquiry.message, "Message") if (inquiry.message or "").strip() else None,
+                details(
+                    [
+                        (label, value, value if value.startswith("http") else "")
+                        for label, value in (
+                            line.split(": ", 1) for line in inquiry_detail_lines(inquiry) if ": " in line
+                        )
+                    ],
+                    heading="Details",
+                ),
+                button("Open in admin", _admin_change_url(inquiry.pk)),
+            ],
+        )
 
         send_mail(
             subject=subject,
@@ -55,6 +82,7 @@ def send_inquiry_email_to_realtor(inquiry: PropertyInquiry) -> None:
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[to.strip()],
             fail_silently=False,
+            html_message=html,
         )
         inquiry.email_sent_at = timezone.now()
         inquiry.save(update_fields=["email_sent_at", "updated_at"])

@@ -10,6 +10,8 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.mail import send_mail
+
+from backend.email_layout import button, greeting_for, listing, listings, money, paragraph, render_email, site_url
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
@@ -400,6 +402,72 @@ def _compose_email(
     return subject, "\n".join(lines)
 
 
+def _compose_email_html(
+    user_display_name: str,
+    sections: dict[str, list[Property]],
+    digest_date: date,
+    changes: dict[str, list[dict]] | None = None,
+) -> str:
+    """The digest in the shared HomeAtlas email layout (same content as the text)."""
+    label_map = {
+        "recommend": "Recommended for you",
+        "watched_property": "Your watched homes",
+        "watched_community": "Your watched communities",
+        "watched_area": "Your watched areas",
+    }
+    blocks = [paragraph("Here are today's listing updates based on your watch settings.")]
+    for key in ("recommend", "watched_property", "watched_community", "watched_area"):
+        props = sections.get(key, [])
+        if not props:
+            continue
+        items = []
+        for prop in props:
+            card = _property_card(prop)
+            items.append(listing(
+                card["address"] or card["city"] or card["listing_key"],
+                subtitle=" · ".join(part for part in (card["city"], card["property_sub_type"], card["status"]) if part),
+                value=money(card["price"]),
+                url=_internal_listing_url(prop),
+            ))
+        blocks.append(listings(items, heading=f"{label_map[key]} ({len(props)})"))
+
+    change_labels = {
+        "price_changes": "Price changes on your saved homes",
+        "status_updates": "Status changes on your saved homes",
+    }
+    for key, label in change_labels.items():
+        rows = (changes or {}).get(key, [])
+        if not rows:
+            continue
+        items = []
+        for row in rows:
+            prop = row.get("property")
+            title = row["listing_key"]
+            link = ""
+            if prop is not None:
+                card = _property_card(prop)
+                title = card["address"] or card["city"] or row["listing_key"]
+                link = _internal_listing_url(prop)
+            what = (
+                f"{money(row['old'])} → {money(row['new'])}" if key == "price_changes"
+                else f"{row['old']} → {row['new']}"
+            )
+            items.append(listing(title, subtitle=what, url=link))
+        blocks.append(listings(items, heading=f"{label} ({len(rows)})"))
+
+    blocks.append(button("Open my watched homes", f"{site_url()}/watched"))
+    return render_email(
+        eyebrow=f"Daily update · {digest_date:%B} {digest_date.day}",
+        heading="Your home updates",
+        greeting=greeting_for(user_display_name),
+        preheader="New listings and changes on the homes you watch.",
+        blocks=blocks,
+        footer_reason="You get this email because of your HomeAtlas alert settings.",
+        unsubscribe_url=f"{site_url()}/watched?tab=alerts",
+        unsubscribe_label="Manage alerts",
+    )
+
+
 def send_daily_listing_newsletters(
     *,
     digest_date: date | None = None,
@@ -480,6 +548,9 @@ def send_daily_listing_newsletters(
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[email],
                     fail_silently=False,
+                    html_message=_compose_email_html(
+                        getattr(user, "full_name", "") or "", sections, target_date, changes
+                    ),
                 )
 
             status_value = NewsletterDelivery.STATUS_SENT if not dry_run else NewsletterDelivery.STATUS_SKIPPED
