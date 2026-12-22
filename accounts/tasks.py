@@ -112,6 +112,7 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
     context = {
         "first_name": user.first_name or "",
         "reset_url": reset_url,
+        "site_url": frontend_url,
         "year": datetime.now().year,
     }
 
@@ -135,7 +136,7 @@ def _send_password_reset_now(user_id: int, token: str) -> dict:
 
     try:
         msg = EmailMultiAlternatives(
-            subject="Reset your VSell4U password",
+            subject="Reset your HomeAtlas password",
             body=text_body,
             from_email=from_email,
             to=[user.email],

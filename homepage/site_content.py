@@ -71,6 +71,7 @@ SECTION_IDS = (
     "thinkingOfSelling",
     "whyHomeAtlas",
     "research",
+    "blog",
     "partners",
     "howItWorks",
     "dailyNews",
@@ -295,6 +296,7 @@ def _default_sections() -> list[dict]:
                 ],
             },
         },
+        {"id": "blog", "visible": True, "content": {"eyebrow": "From the blog", "title": "Latest from the Blog", "description": "Market updates, buying and selling guides, and news from our team.", "actionLabel": "All articles", "actionHref": "/blog"}},
         {"id": "partners", "visible": True, "content": {"eyebrow": "Your real estate network", "title": "Trusted Connections for\nYour Journey", "description": "We connect you with top-tier professionals to ensure every aspect of your real estate experience is seamless, secure, and exceptional."}},
         {
             "id": "howItWorks",
@@ -680,6 +682,8 @@ def _section_content(section_id: str, content: dict, path: str, errors: dict) ->
     if section_id == "soldBelow":
         return _rail(content, path, errors, description=True)
     if section_id == "profitableInvestments":
+        return _rail(content, path, errors, description=True)
+    if section_id == "blog":
         return _rail(content, path, errors, description=True)
     if section_id == "schools":
         items = _items(content.get("items"), f"{path}.items", errors, 1, 6)
