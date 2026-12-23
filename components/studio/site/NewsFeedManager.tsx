@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Eye, EyeOff, ExternalLink, ImageOff } from "lucide-react";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
-import { Card } from "@/components/studio/ui/Card";
+import { StatusBadge } from "@/components/studio/ui/Badge";
+import { Card, CardHeader } from "@/components/studio/ui/Card";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { cn } from "@/lib/utils/cn";
 
@@ -16,6 +17,20 @@ export interface NewsStory {
   source: string;
   publishedAt: string;
   isHidden: boolean;
+  sourceId: number | null;
+  /** The whole source is hidden, so the story is off the site whatever its own flag says. */
+  sourceHidden: boolean;
+}
+
+export interface NewsSource {
+  id: number;
+  name: string;
+  isHidden: boolean;
+  /** Still fetched every hour (switched off in Django admin otherwise). */
+  isActive: boolean;
+  storyCount: number;
+  lastFetchedAt: string;
+  lastError: string;
 }
 
 type Filter = "all" | "shown" | "hidden";
@@ -33,16 +48,54 @@ function when(iso: string) {
     : date.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** Off the site: hidden itself, or hidden with its whole source. */
+function offSite(story: NewsStory) {
+  return story.isHidden || story.sourceHidden;
+}
+
 /**
  * News comes in automatically, every hour, from free real estate and finance
- * news feeds. The only decision left to the team is whether a story appears:
- * Show / Hide. Stories without a picture never appear on the site.
+ * news feeds. The team decides what appears: Show / Hide one story, or hide a
+ * whole source (every story from it, including ones that arrive later).
+ * Stories without a picture never appear on the site.
  */
-export function NewsFeedManager({ initial }: { initial: NewsStory[] }) {
+export function NewsFeedManager({
+  initial,
+  initialSources = [],
+}: {
+  initial: NewsStory[];
+  initialSources?: NewsSource[];
+}) {
   const { toast } = useStudioFeedback();
   const [stories, setStories] = useState(initial);
+  const [sources, setSources] = useState(initialSources);
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState<number | null>(null);
+  const [busySource, setBusySource] = useState<number | null>(null);
+
+  async function setSourceHidden(source: NewsSource, hidden: boolean) {
+    setBusySource(source.id);
+    try {
+      await fetchJson<unknown>(`/api/studio/editorial/news-sources/${source.id}`, {
+        method: "PATCH",
+        body: { is_hidden: hidden },
+        fallback: "Could not update that source.",
+      });
+      setSources((current) => current.map((item) => (item.id === source.id ? { ...item, isHidden: hidden } : item)));
+      setStories((current) =>
+        current.map((story) => (story.sourceId === source.id ? { ...story, sourceHidden: hidden } : story)),
+      );
+      toast(
+        hidden
+          ? `Every story from ${source.name} is now hidden from the site.`
+          : `Stories from ${source.name} are showing again.`,
+      );
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : "Could not update that source.", { error: true });
+    } finally {
+      setBusySource(null);
+    }
+  }
 
   async function setHidden(story: NewsStory, hidden: boolean) {
     setBusy(story.id);
@@ -62,11 +115,51 @@ export function NewsFeedManager({ initial }: { initial: NewsStory[] }) {
   }
 
   const visible = stories.filter((story) =>
-    filter === "all" ? true : filter === "hidden" ? story.isHidden : !story.isHidden,
+    filter === "all" ? true : filter === "hidden" ? offSite(story) : !offSite(story),
   );
 
   return (
     <div className="space-y-4">
+      {sources.length > 0 ? (
+        <Card>
+          <CardHeader
+            title="Sources"
+            description="Hide a source to take every story from it off the site, including new ones as they arrive. It keeps being checked every hour, so showing it again brings its latest stories straight back."
+          />
+          <ul className="mt-4 divide-y divide-studio-line rounded-lg border border-studio-line">
+            {sources.map((source) => (
+              <li key={source.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-small font-semibold text-studio-ink">
+                    {source.name}
+                    {source.isHidden ? (
+                      <StatusBadge tone="warning">Hidden from the site</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="success">On the site</StatusBadge>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-caption text-studio-muted">
+                    {source.storyCount} {source.storyCount === 1 ? "story" : "stories"}
+                    {source.lastFetchedAt ? ` · checked ${when(source.lastFetchedAt)}` : ""}
+                    {!source.isActive ? " · not being checked" : source.lastError ? " · last check failed" : ""}
+                  </p>
+                </div>
+                <StudioButton
+                  variant={source.isHidden ? "secondary" : "ghost"}
+                  size="sm"
+                  disabled={busySource === source.id}
+                  onClick={() => void setSourceHidden(source, !source.isHidden)}
+                  aria-label={`${source.isHidden ? "Show" : "Hide"} every story from ${source.name}`}
+                >
+                  {source.isHidden ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
+                  {source.isHidden ? "Show source" : "Hide source"}
+                </StudioButton>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       <div className="inline-flex rounded-lg border border-studio-input bg-white p-0.5" role="tablist" aria-label="Filter stories">
         {FILTERS.map((item) => (
           <button
@@ -117,7 +210,7 @@ export function NewsFeedManager({ initial }: { initial: NewsStory[] }) {
                       rel="noopener noreferrer"
                       className={cn(
                         "line-clamp-2 text-small font-semibold hover:underline",
-                        story.isHidden ? "text-studio-muted" : "text-studio-ink",
+                        offSite(story) ? "text-studio-muted" : "text-studio-ink",
                       )}
                     >
                       {story.title}
@@ -125,19 +218,30 @@ export function NewsFeedManager({ initial }: { initial: NewsStory[] }) {
                     </a>
                     <p className="mt-0.5 text-caption text-studio-muted">
                       {story.source} · {when(story.publishedAt)}
-                      {story.isHidden ? " · Hidden" : noPicture ? " · Not shown (no picture)" : ""}
+                      {story.sourceHidden
+                        ? " · Hidden with its source"
+                        : story.isHidden
+                          ? " · Hidden"
+                          : noPicture
+                            ? " · Not shown (no picture)"
+                            : ""}
                     </p>
                   </div>
-                  <StudioButton
-                    variant={story.isHidden ? "secondary" : "ghost"}
-                    size="sm"
-                    disabled={busy === story.id}
-                    onClick={() => void setHidden(story, !story.isHidden)}
-                    aria-label={`${story.isHidden ? "Show" : "Hide"} “${story.title}”`}
-                  >
-                    {story.isHidden ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
-                    {story.isHidden ? "Show" : "Hide"}
-                  </StudioButton>
+                  {story.sourceHidden ? (
+                    // The source decides while it is hidden; "Show source" above brings it back.
+                    <span className="shrink-0 text-caption text-studio-subtle">Source hidden</span>
+                  ) : (
+                    <StudioButton
+                      variant={story.isHidden ? "secondary" : "ghost"}
+                      size="sm"
+                      disabled={busy === story.id}
+                      onClick={() => void setHidden(story, !story.isHidden)}
+                      aria-label={`${story.isHidden ? "Show" : "Hide"} “${story.title}”`}
+                    >
+                      {story.isHidden ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
+                      {story.isHidden ? "Show" : "Hide"}
+                    </StudioButton>
+                  )}
                 </li>
               );
             })}

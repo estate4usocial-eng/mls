@@ -3,7 +3,8 @@ import { guardStaff, isGuardFailure } from "@/app/api/studio/_guard";
 import { revalidateSite, siteError } from "@/app/api/studio/site/_shared";
 import { apiFetch } from "@/lib/api/client";
 
-const RESOURCES = new Set(["incentives", "partners", "community-images", "news", "resources"]);
+// "news-sources": Studio → News hides or shows every story from one source.
+const RESOURCES = new Set(["incentives", "partners", "community-images", "news", "news-sources", "resources"]);
 
 type Params = { params: Promise<{ resource: string; id: string }> };
 
