@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { CategoryManager } from "@/components/studio/CategoryManager";
+import { PageHeader } from "@/components/studio/ui/PageHeader";
+import { getBlogCategories } from "@/lib/api/blog";
+import { requireStudioAccess } from "@/lib/auth/session";
+
+export const metadata: Metadata = { title: "Blog categories" };
+export const dynamic = "force-dynamic";
+
+export default async function StudioCategoriesPage() {
+  const session = await requireStudioAccess();
+  if (!session) notFound();
+
+  const categories = await getBlogCategories({ cache: "no-store" });
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Editorial"
+        title="Blog categories"
+        description="Fix a category's name and every post and link updates with it. Old category links keep working: they redirect to the corrected one."
+      />
+      <CategoryManager initial={categories} />
+    </div>
+  );
+}

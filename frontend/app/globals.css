@@ -1,0 +1,1196 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ==========================================================================
+   HomeAtlas design tokens
+   Extracted from HomeAtlasUI and normalized into one semantic system.
+   The reference mixed #1B2E4B and #1e3a5f for the same role; we use one navy.
+   ========================================================================== */
+
+@theme {
+  /* Brand */
+  --color-navy: #1b2e4b;
+  --color-navy-deep: #152338;
+  --color-navy-soft: #2a4570;
+  --color-gold: #c7a45a;
+  --color-gold-deep: #b8944a;
+  --color-gold-soft: #f2ebdd;
+  /* Gold for small text on light/cream backgrounds (~5:1 on surface-alt). */
+  --color-gold-ink: #7d5f24;
+  /* Selected-option tint (HomeAtlasUI #f0f4f9) — option cards, active chips. */
+  --color-navy-tint: #f0f4f9;
+  /* WhatsApp brand green — the WhatsApp icon only. White text on it is ~2:1
+     contrast, so the action stays a bordered button like its neighbours. */
+  --color-whatsapp: #25d366;
+
+  /* Neutrals */
+  --color-ink: #151515;
+  --color-ink-soft: #3d4148;
+  --color-ink-muted: #6f7682;
+  --color-ink-subtle: #9fa3aa;
+  --color-line: #ececec;
+  --color-line-soft: #f5f5f4;
+  /* Card edge on cream (surface-alt) backgrounds, where line disappears. */
+  --color-line-strong: #dedad2;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f6f5f2;
+
+  /* Status */
+  --color-positive: #15803d;
+  --color-positive-soft: #f0fdf4;
+  --color-negative: #b91c1c;
+  --color-negative-soft: #fef2f2;
+
+  /* Typography */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* ------------------------------------------------------------------
+     Type scale — fluid between a 375px phone and a 1280px desktop.
+
+     Headings shrink on small screens; reading text does not. At 375px a
+     44px display heading eats the viewport and forces three-line titles,
+     so the display/h1/h2/h3 steps scale down 32%/25%/21%/11%. Body, small
+     and caption are already compact (15/13/12px) and are held fixed —
+     shrinking them would cost legibility for no layout gain, and 12px is
+     the floor for anything a user has to read.
+
+     clamp() keeps the ramp continuous (no jumps at a breakpoint) and the
+     rem term means the sizes still respond to the browser's font-size
+     setting, which a pure-vw scale would ignore.
+
+     Ratios at both ends stay a clear hierarchy:
+       mobile  30 / 24 / 19 / 16 / 15 / 13 / 12
+       desktop 44 / 32 / 24 / 18 / 15 / 13 / 12
+     ------------------------------------------------------------------ */
+
+  --text-display: clamp(1.875rem, 1.5124rem + 1.547vw, 2.75rem);
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+
+  --text-h1: clamp(1.5rem, 1.2928rem + 0.884vw, 2rem);
+  --text-h1--line-height: 1.18;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h1--font-weight: 600;
+
+  --text-h2: clamp(1.1875rem, 1.058rem + 0.552vw, 1.5rem);
+  --text-h2--line-height: 1.27;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 600;
+
+  --text-h3: clamp(1rem, 0.9482rem + 0.221vw, 1.125rem);
+  --text-h3--line-height: 1.4;
+  --text-h3--font-weight: 600;
+
+  /* Reading text — deliberately fixed at every width. */
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.5;
+
+  /* Form controls — must stay ≥16px. iOS Safari zooms the page when a
+     focused input/textarea/select computes below that threshold. */
+  --text-control: 1rem;
+  --text-control--line-height: 1.5;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.45;
+
+  /* Eyebrow — the gold tracked label used across the reference */
+  --text-eyebrow: 0.625rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.22em;
+  --text-eyebrow--font-weight: 600;
+
+  /* Radii — reference uses 12px controls, 16px surfaces */
+  --radius-control: 0.75rem;
+  --radius-surface: 1rem;
+
+  /* Elevation */
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.08);
+  /* Two tight layers instead of one 28px blur — reads as a lift off the page
+     rather than a heavy drop shadow under the card. */
+  --shadow-card-hover:
+    0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.16);
+
+  /* Layout */
+  /* --spacing-container: 1320px; */
+  /* new spacing container */
+  --spacing-container: 1400px;
+
+  /* Admin console (Studio) palette — warm paper, ink, gold accent.
+     Global so portalled overlays (modals, sheets, toasts) can use them too. */
+  --color-studio-paper: #f7f7f5;
+  --color-studio-surface: #ffffff;
+  --color-studio-soft: #fbfaf8;
+  --color-studio-hover: #f7f6f3;
+  --color-studio-ink: #171717;
+  --color-studio-ink-soft: #3d3d3d;
+  --color-studio-muted: #737373;
+  --color-studio-subtle: #929292;
+  --color-studio-line: #e8e6e2;
+  --color-studio-line-soft: #f1f1ef;
+  --color-studio-input: #dededb;
+  --color-studio-accent: #c9a96a;
+  --color-studio-accent-dark: #a8874d;
+  --color-studio-accent-soft: #f5f1e9;
+  --color-studio-chip: #f3f1ed;
+  --color-studio-danger: #b44c42;
+  --color-studio-danger-line: #e6c4c0;
+  --color-studio-danger-soft: #fbefed;
+  --color-studio-success: #287a58;
+  --color-studio-success-soft: #eaf4ef;
+  --color-studio-warning: #9a6b12;
+  --color-studio-warning-soft: #fbf4e4;
+  --radius-studio-card: 14px;
+  --radius-studio-control: 9px;
+  --shadow-studio: 0 8px 28px #1919190d;
+  --shadow-studio-pop: 0 18px 48px #19191924;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    @apply font-sans;
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    @apply bg-background text-foreground;
+  }
+
+  /* Clickable controls get the hand cursor. Tailwind v4's preflight dropped
+     `cursor: pointer` on buttons, so every tab, chip and toggle showed the
+     arrow. Set once here rather than per component; disabled controls say so. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  select:not(:disabled),
+  summary,
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> input[type="radio"]:not(:disabled)),
+  ::file-selector-button {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Focus ring.
+     Kept for WCAG 2.4.7, but kept subtle: a soft navy edge so keyboard users
+     can still see focus without a heavy dark outline.
+
+     Text inputs are excluded: browsers treat a clicked text field as
+     :focus-visible, so the global ring fired on every click. Fields use their
+     own soft border/ring in Field.tsx instead. */
+  :focus-visible {
+    outline: 1.5px solid color-mix(in srgb, var(--color-navy) 40%, transparent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+  }
+
+  /* Windows High Contrast Mode ignores colours; keep a system-drawn ring. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+
+  /* WebKit draws its own clear "×" inside every input[type="search"]. Our
+     search fields render a styled clear button of their own, so the native one
+     showed up as a second, mismatched cross beside it. Hide it everywhere and
+     let the component own the affordance. */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  /* Slim scrollbars — thin track, quiet thumb, still easy to grab. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in srgb,
+        var(--color-ink-subtle) 70%,
+        transparent
+      )
+      transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-ink-subtle) 55%, transparent);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-muted);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-gold) 30%, transparent);
+  }
+
+  /* Clip rather than scroll when a wide child misbehaves — property tabs,
+     marquees and long fact values used to shove the whole page sideways. */
+  html {
+    overflow-x: clip;
+  }
+  body {
+    overflow-x: clip;
+  }
+
+  /* Space for the fixed compare strip, so it never covers the footer or the
+     last row of listings. Toggled by <CompareTray> while a selection exists. */
+  body.has-compare-tray {
+    padding-bottom: calc(var(--compare-tray-height, 5.5rem) + 1rem);
+  }
+
+  /* Keeps sticky-header offsets correct when jumping to an anchor. */
+  :target {
+    scroll-margin-top: 6rem;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/* ==========================================================================
+   iOS Safari form zoom
+   --------------------------------------------------------------------------
+   Safari on iPhone auto-zooms the viewport when focusing an input, textarea,
+   or select whose computed font-size is under 16px. Our text-small / text-body
+   tokens are 13px / 15px, so every field triggered it.
+
+   Keep this rule unlayered so it wins over Tailwind utilities like text-small
+   that components still apply on controls. Non-text input types are excluded.
+   ========================================================================== */
+input:not(
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  [type="checkbox"],
+  [type="radio"],
+  [type="range"],
+  [type="file"],
+  [type="image"],
+  [type="hidden"],
+  [type="color"]
+),
+textarea,
+select {
+  font-family: inherit;
+  font-size: var(--text-control);
+  font-weight: 400;
+  line-height: var(--text-control--line-height);
+}
+
+/* ==========================================================================
+   iOS Safari date inputs
+   --------------------------------------------------------------------------
+   On iOS, WebKit paints date/time inputs as MenulistButton controls. After the
+   cascade it forces a locale-based min-width (widest date string at the field
+   font) and content-box sizing, so width:100% + padding overflows the card.
+
+   appearance: none opts out of that theme adjustment; the native picker still
+   opens on tap. Left-align the value because iOS defaults it to center.
+   ========================================================================== */
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"],
+input[type="week"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  /* Flex + align-items: appearance:none drops the MenulistButton paint that
+     vertically centered the value; without this the text sits high/low. */
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+  vertical-align: top;
+  line-height: var(--text-control--line-height);
+}
+
+/* Desktop WebKit/Blink: segmented month/day/year edit. */
+input[type="date"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit,
+input[type="month"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit,
+input[type="week"]::-webkit-datetime-edit {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  height: 100%;
+  line-height: inherit;
+}
+
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper,
+input[type="month"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+input[type="week"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+/* iOS: one value box instead of segments. WebKit centers it and gives it its
+   own margins and intrinsic width, which is what made the text sit off-center
+   and push past the field's right edge. Let it fill the field instead, left
+   aligned, and keep its height when the field is empty so empty and filled
+   fields line up with the inputs next to them. */
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="week"]::-webkit-date-and-time-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 1.5em;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  line-height: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Utilities
+   ========================================================================== */
+
+@utility container-page {
+  width: 100%;
+  max-width: var(--spacing-container);
+  margin-inline: auto;
+  padding-inline: 1rem;
+
+  @media (width >= 640px) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Truncate to N lines */
+@utility line-clamp-* {
+  display: -webkit-box;
+  -webkit-line-clamp: --value(integer);
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Motion — every animation is gated on prefers-reduced-motion
+   ========================================================================== */
+
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 45s linear infinite;
+}
+/* Hover only — focus-within stayed true after clicking a CTA (layout persists
+   across Next navigations), so the strip stayed frozen until a blur click. */
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-sheet-in {
+  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @media (width >= 640px) {
+    animation-name: sheet-in;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-line-soft) 25%,
+    var(--color-line) 37%,
+    var(--color-line-soft) 63%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes nav-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(-20%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.nav-progress-bar {
+  animation: nav-progress 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .marquee-track {
+    animation: none;
+    width: 100%;
+  }
+  .skeleton {
+    animation: none;
+  }
+  .nav-progress-bar {
+    animation: none;
+    transform: none;
+  }
+}
+
+/* Article body rendered from CMS HTML (`vlog` content).
+   The markup is sanitized server-side and arrives WITHOUT class attributes, so
+   it can only be styled by element — hence descendant selectors rather than
+   utility classes. Scoped under .prose-article so nothing here leaks into the
+   rest of the app. */
+.prose-article {
+  color: var(--color-ink-soft);
+  font-size: var(--text-body);
+  line-height: 1.75;
+}
+.prose-article > * + * {
+  margin-top: 1.1em;
+}
+.prose-article h1,
+.prose-article h2,
+.prose-article h3,
+.prose-article h4 {
+  color: var(--color-ink);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.8em;
+}
+.prose-article h1 {
+  font-size: var(--text-h2);
+}
+.prose-article h2 {
+  font-size: var(--text-h2);
+}
+.prose-article h3 {
+  font-size: var(--text-h3);
+}
+.prose-article h4 {
+  font-size: var(--text-body);
+}
+.prose-article a {
+  color: var(--color-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-article strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.prose-article ul,
+.prose-article ol {
+  padding-left: 1.4em;
+}
+.prose-article ul {
+  list-style: disc;
+}
+.prose-article ol {
+  list-style: decimal;
+}
+.prose-article li + li {
+  margin-top: 0.4em;
+}
+.prose-article blockquote {
+  border-left: 3px solid var(--color-gold);
+  padding-left: 1em;
+  color: var(--color-ink-muted);
+  font-style: italic;
+}
+.prose-article img {
+  border-radius: var(--radius-surface, 0.75rem);
+  border: 1px solid var(--color-line);
+  max-width: 100%;
+  height: auto;
+}
+.prose-article pre {
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  padding: 1em;
+  overflow-x: auto;
+}
+.prose-article code {
+  font-size: 0.9em;
+}
+.prose-article hr {
+  border-color: var(--color-line);
+}
+/* A wide table must scroll itself rather than widening the page. */
+.prose-article table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  width: 100%;
+}
+.prose-article th,
+.prose-article td {
+  border: 1px solid var(--color-line);
+  padding: 0.5em 0.75em;
+  text-align: left;
+}
+.prose-article th {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Leaflet needs explicit sizing; imported per-page where the map renders. */
+.leaflet-container {
+  font: inherit;
+  background: var(--color-surface-alt);
+}
+
+/* ── Map price tags & clusters (components/map/MapSearch.tsx) ───────────── */
+.map-pin-host {
+  background: none;
+  border: 0;
+}
+/*
+ * A pill with a pointer whose tip sits on the home's coordinate. The white
+ * outline is a real 2px border on the pill plus a white triangle behind the
+ * coloured one, so pill and pointer read as one shape with an unbroken edge.
+ * drop-shadow (not box-shadow) so the pointer is shadowed too.
+ */
+.map-pin {
+  --pin-bg: var(--color-navy);
+  --pin-fg: #fff;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--pin-bg);
+  background-clip: padding-box;
+  color: var(--pin-fg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgb(21 35 56 / 0.3));
+  /* Pointer tip = 7px below the pill's outer edge. */
+  transform: translate(-50%, calc(-100% - 7px));
+  transform-origin: 50% calc(100% + 7px);
+  transition:
+    transform 140ms ease,
+    filter 140ms ease;
+}
+.map-pin::before,
+.map-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-color: transparent;
+  transform: translateX(-50%);
+}
+/* White outline of the pointer (starts on the border, ends at the tip). */
+.map-pin::before {
+  top: calc(100% + 1px);
+  border-width: 8px 7px 0;
+  border-top-color: #fff;
+}
+/* Coloured pointer; overlaps the bottom border so the seam disappears. */
+.map-pin::after {
+  top: calc(100% - 1px);
+  border-width: 6px 5px 0;
+  border-top-color: var(--pin-bg);
+}
+.map-pin-host:hover .map-pin,
+.map-pin.is-active {
+  transform: translate(-50%, calc(-100% - 7px)) scale(1.1);
+  filter: drop-shadow(0 5px 8px rgb(21 35 56 / 0.35));
+}
+.map-cluster {
+  --cluster-bg: var(--color-navy-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--cluster-bg);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 7px rgb(199 164 90 / 0.35),
+    0 4px 12px rgb(21 35 56 / 0.25);
+  transition: transform 140ms ease;
+}
+.map-pin-host:hover .map-cluster {
+  transform: scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-pin,
+  .map-cluster {
+    transition: none;
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* ==========================================================================
+   Admin console (Studio)
+   Warm paper canvas, ink actions, gold accent. While the console is mounted
+   we re-point the site's shared tokens at the studio palette, so every
+   `text-ink` / `border-line` / `bg-navy` utility (and shared components/ui
+   primitives, including portalled modals) adopts the admin look without
+   per-file edits. Scoped with :has() so the public site is untouched.
+   ========================================================================== */
+:root:has(.studio-console) {
+  --color-navy: var(--color-studio-ink);
+  --color-navy-deep: #000000;
+  --color-navy-soft: var(--color-studio-ink-soft);
+  --color-navy-tint: var(--color-studio-accent-soft);
+  --color-gold: var(--color-studio-accent);
+  --color-gold-deep: var(--color-studio-accent-dark);
+  --color-gold-soft: var(--color-studio-accent-soft);
+  --color-ink: var(--color-studio-ink);
+  --color-ink-soft: var(--color-studio-ink-soft);
+  --color-ink-muted: var(--color-studio-muted);
+  --color-ink-subtle: var(--color-studio-subtle);
+  --color-line: var(--color-studio-line);
+  --color-line-soft: var(--color-studio-line-soft);
+  --color-surface-alt: var(--color-studio-paper);
+  --color-positive: var(--color-studio-success);
+  --color-positive-soft: var(--color-studio-success-soft);
+  --color-negative: var(--color-studio-danger);
+  --color-negative-soft: var(--color-studio-danger-soft);
+  --radius-control: var(--radius-studio-control);
+  --radius-surface: var(--radius-studio-card);
+  --shadow-card: var(--shadow-studio);
+  --shadow-pop: var(--shadow-studio-pop);
+
+  /* Admin type is fixed and denser than the public marketing scale. */
+  --text-display: 1.6875rem;
+  --text-display--line-height: 1.2;
+  --text-display--letter-spacing: -0.04em;
+  --text-display--font-weight: 650;
+  --text-h1: 1.6875rem;
+  --text-h1--line-height: 1.2;
+  --text-h1--letter-spacing: -0.04em;
+  --text-h1--font-weight: 650;
+  --text-h2: 1.125rem;
+  --text-h2--line-height: 1.35;
+  --text-h2--letter-spacing: -0.025em;
+  --text-h2--font-weight: 650;
+  --text-h3: 0.9375rem;
+  --text-h3--line-height: 1.4;
+  --text-h3--font-weight: 650;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow--line-height: 1.3;
+  --text-eyebrow--letter-spacing: 0.14em;
+  --text-eyebrow--font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  :root:has(.studio-console) {
+    --text-h1: 1.4375rem;
+    --text-display: 1.4375rem;
+  }
+}
+
+.studio-console {
+  font-family:
+    var(--font-inter),
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background: var(--color-studio-paper);
+  color: var(--color-studio-ink);
+}
+
+.studio-console,
+.studio-console * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(0 0 0 / 0.2) transparent;
+}
+
+.studio-console ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-console ::-webkit-scrollbar-track,
+.studio-console ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.studio-console ::-webkit-scrollbar-thumb {
+  background: rgb(0 0 0 / 0.16);
+  border-radius: 999px;
+}
+
+.studio-console ::-webkit-scrollbar-thumb:hover {
+  background: rgb(0 0 0 / 0.3);
+}
+
+.studio-console :focus-visible {
+  outline: 2px solid var(--color-studio-accent-dark);
+  outline-offset: 2px;
+}
+
+/* Text entry: focus is shown by the border colour alone — no halo, no
+   outline. Covers fields outside <main> (top-bar search), portalled dialogs and the rich-text
+   writing area, whose outline was clipped by the sticky toolbar. */
+:root:has(.studio-console)
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="color"]
+    ),
+    select,
+    textarea,
+    [contenteditable="true"]
+  ):focus,
+:root:has(.studio-console)
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="color"]
+    ),
+    select,
+    textarea,
+    [contenteditable="true"]
+  ):focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+:root:has(.studio-console)
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="color"]
+    ),
+    select,
+    textarea
+  ):focus {
+  border-color: var(--color-studio-accent-dark);
+}
+
+.studio-console main :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-studio-ink);
+}
+
+.studio-console main table thead tr {
+  background-color: transparent;
+}
+
+.studio-console main table th,
+.studio-console main table td {
+  vertical-align: middle;
+}
+
+.studio-console main table tbody tr {
+  transition: background-color 100ms ease;
+}
+
+.studio-console main table tbody tr:hover {
+  background-color: var(--color-studio-hover);
+}
+
+.studio-console main table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+
+.studio-console .studio-cell-title {
+  font-weight: 600;
+  color: var(--color-studio-ink);
+  line-height: 1.3;
+}
+
+.studio-console .studio-cell-meta {
+  margin-top: 0.1rem;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-studio-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-console *,
+  .studio-console *::before,
+  .studio-console *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .studio-console {
+    position: static !important;
+    overflow: visible !important;
+  }
+  .studio-console aside,
+  .studio-console > div > header,
+  .studio-no-print {
+    display: none !important;
+  }
+  /* Research & guide documents are read on the site, not printed. */
+  .read-only-document {
+    display: none !important;
+  }
+}
+
+/* Chatling chat widget (components/assistant/ChatlingWidget.tsx). Its bubble
+   and panel are added to <body> by the embed script, outside React. */
+@media not print {
+  /* Lift the bubble above the listing page's mobile action bar and the
+     compare tray, as the old assistant button did. */
+  #chtl-chat-icon-container {
+    margin-bottom: calc(
+      var(--mobile-cta-height, 0px) + var(--compare-tray-height, 0px) + var(--cookie-banner-height, 0px)
+    );
+  }
+
+  /* Brand the bubble. The embed's own stylesheet, injected after ours,
+     forces `background: transparent !important; box-shadow: none !important`
+     on the buttons with one id, so these rules carry two ids to win. The
+     navy goes on the inner circle, which that stylesheet leaves alone. */
+  #chtl-chat-icon-container #chtl-open-chat-icon,
+  #chtl-chat-icon-container #chtl-close-chat-icon {
+    border-radius: 9999px !important;
+    box-shadow:
+      0 0 0 3px var(--color-surface),
+      0 0 0 4.5px var(--color-gold),
+      var(--shadow-pop) !important;
+    scale: 1;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon > div,
+  #chtl-chat-icon-container #chtl-close-chat-icon > div {
+    border-radius: 9999px !important;
+    background-color: var(--color-navy) !important;
+    transition: background-color 160ms ease;
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon:hover,
+  #chtl-chat-icon-container #chtl-close-chat-icon:hover {
+    scale: 1;
+    transform: translateY(-2px);
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon:hover > div,
+  #chtl-chat-icon-container #chtl-close-chat-icon:hover > div {
+    background-color: var(--color-navy-soft) !important;
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon:focus-visible,
+  #chtl-chat-icon-container #chtl-close-chat-icon:focus-visible {
+    outline: 2px solid var(--color-gold) !important;
+    outline-offset: 6px !important;
+  }
+  #chtl-chat-icon-container #chtl-open-chat-icon svg path {
+    fill: var(--color-surface) !important;
+  }
+  #chtl-chat-icon-container #chtl-close-chat-icon svg path {
+    stroke: var(--color-surface) !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #chtl-chat-icon-container #chtl-open-chat-icon,
+    #chtl-chat-icon-container #chtl-close-chat-icon {
+      transition: none;
+    }
+    #chtl-chat-icon-container #chtl-open-chat-icon:hover,
+    #chtl-chat-icon-container #chtl-close-chat-icon:hover {
+      transform: none;
+    }
+  }
+
+  /* The chat panel is Chatling's iframe: its inside follows the dashboard
+     theme, its frame follows the site's cards. */
+  @media (min-width: 641px) {
+    html body #chtl-chat-iframe {
+      border: 1px solid var(--color-line-strong) !important;
+      border-radius: var(--radius-surface) !important;
+      box-shadow: var(--shadow-pop) !important;
+      overflow: hidden !important;
+    }
+  }
+
+  /* Phones: the whole visible screen. The embed sizes the panel in % of the
+     layout viewport, which mobile browser toolbars and zoom can shrink or
+     shift; dvh follows the screen actually visible. */
+  @media (max-width: 640px) {
+    html body #chtl-chat-iframe {
+      inset: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      transform-origin: center bottom !important;
+    }
+  }
+
+  #chtl-hovering-message-container {
+    font-family: var(--font-sans) !important;
+  }
+}
+
+/* Hidden on pages outside the site and map layouts (Studio, previews). */
+html[data-chat-hidden] #chtl-chat-icon-container,
+html[data-chat-hidden] #chtl-chat-iframe,
+html[data-chat-hidden] #chtl-hovering-message-container {
+  display: none !important;
+}
+
+@media print {
+  #chtl-chat-icon-container,
+  #chtl-chat-iframe,
+  #chtl-hovering-message-container {
+    display: none !important;
+  }
+}
