@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useUserKeys } from "@/components/providers/AuthProvider";
+import { qk } from "@/lib/queries/keys";
 import {
   getRecentSales,
   normalizeRecentSalesPropertyType,
@@ -12,7 +13,7 @@ import {
 export type { RecentSalesFilters };
 
 /**
- * Recently sold homes. Disabled while signed out.
+ * Recently sold homes. Signed out, the rows are locked (no sale figures).
  * Hits mls-backend `GET /api/mls/market/recent-sales/` via the same-origin
  * proxy (session cookie attached server-side).
  */
@@ -22,7 +23,9 @@ export function useRecentSales(
   page: number,
   filters: RecentSalesFilters = {},
 ) {
-  const keys = useUserKeys();
+  // Signed out (user 0) the rows come back locked; signing in changes the key,
+  // so the full figures load then.
+  const keys = useUserKeys() ?? qk.me(0);
   const propertyType =
     normalizeRecentSalesPropertyType(filters.propertyType) ||
     filters.propertyType?.trim() ||
@@ -34,15 +37,14 @@ export function useRecentSales(
   const lotWidthMin = filters.lotWidthMin;
 
   return useQuery({
-    queryKey:
-      keys?.recentSales(city, days, page, {
-        propertyType: propertyType || undefined,
-        bedsMin,
-        bathsMin,
-        garagesMin,
-        garagesMax,
-        lotWidthMin,
-      }) ?? ["me", "anonymous", "recent-sales"],
+    queryKey: keys.recentSales(city, days, page, {
+      propertyType: propertyType || undefined,
+      bedsMin,
+      bathsMin,
+      garagesMin,
+      garagesMax,
+      lotWidthMin,
+    }),
     queryFn: () =>
       getRecentSales("", {
         city,
@@ -55,7 +57,7 @@ export function useRecentSales(
         garagesMax,
         lotWidthMin,
       }),
-    enabled: Boolean(keys && city),
+    enabled: Boolean(city),
     placeholderData: keepPreviousData,
     staleTime: 10 * 60_000,
   });

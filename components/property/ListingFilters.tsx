@@ -423,7 +423,8 @@ export function ListingFilters({
               )}
             </FilterChipMenu>
 
-            {hasPriceFilter(transaction) ? (
+            {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
+            {hasPriceFilter(transaction) && !(transaction === "sold" && !user) ? (
               <PriceRangeChip
                 id="bar-price"
                 priceLabel={priceLabelForTransaction(schema, transaction)}

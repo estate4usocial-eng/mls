@@ -523,7 +523,8 @@ export function ListingFilterForm({
             </Select>
           </Field>
 
-          {hasPriceFilter(draft.transaction) ? (
+          {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
+          {hasPriceFilter(draft.transaction) && !(draft.transaction === "sold" && !user) ? (
             <>
               <PanelPriceField
                 id={id("sheet-price-min")}

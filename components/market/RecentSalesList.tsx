@@ -11,23 +11,15 @@ import { recentSalePath } from "@/lib/seo/urls";
 import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format";
 
 /**
- * The Recently Sold list (scope #7). Rendered in the browser because it is
- * sign-in gated and signing in does not re-render server components; the
- * query key is per-user, so signing out drops the cached sold prices.
+ * The Recently Sold list (scope #7). Rendered in the browser because sale
+ * figures are sign-in gated and signing in does not re-render server
+ * components; the query key is per-user, so signing out drops the cached sold
+ * prices. Signed out, the rows still show, locked: no price, date or days on
+ * market.
  */
 export function RecentSalesList({ city, days, page }: { city: string; days: number; page: number }) {
   const { user, openAuth } = useAuth();
   const query = useRecentSales(city, days, page);
-
-  if (!user) {
-    return (
-      <EmptyState
-        title="Sign in to see sold prices"
-        description="MLS® rules require a free account before sold prices can be shown. It takes a few seconds."
-        action={{ label: "Sign in", onClick: () => openAuth("login") }}
-      />
-    );
-  }
 
   if (query.isPending) return <RecentSalesSkeleton />;
   if (query.isError) {
@@ -71,6 +63,33 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
 
   return (
     <div className={query.isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
+      {data.soldLocked && !user ? (
+        <div
+          role="status"
+          className="mb-6 flex flex-col gap-3 rounded-control border border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-caption text-ink">
+            <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free
+            account before sold prices, dates and days on market can be shown.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => openAuth("login")}
+              className="rounded-control bg-navy px-3.5 py-1.5 text-caption font-semibold text-white transition hover:bg-navy-deep"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuth("signup")}
+              className="rounded-control border border-line px-3.5 py-1.5 text-caption font-semibold text-ink transition hover:bg-surface"
+            >
+              Register
+            </button>
+          </div>
+        </div>
+      ) : null}
       <SummaryTiles summary={data.summary} count={data.count} truncated={data.truncated} />
 
       <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
@@ -112,10 +131,12 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
                 </td>
                 <td className="px-4 py-3 text-ink-muted">{sale.propertyType ?? EMPTY}</td>
                 <td className="px-4 py-3 text-ink-muted">{bedsBaths(sale)}</td>
-                <td className="px-4 py-3 text-right font-semibold text-ink">{formatPrice(sale.closePrice)}</td>
+                <td className="px-4 py-3 text-right font-semibold text-ink">
+                  {sale.soldLocked ? <LockedValue /> : formatPrice(sale.closePrice)}
+                </td>
                 <td className="px-4 py-3 text-right"><AskingDelta sale={sale} /></td>
-                <td className="px-4 py-3 text-right text-ink-muted">{sale.daysOnMarket ?? EMPTY}</td>
-                <td className="px-4 py-3 text-right text-ink-muted">{formatDate(sale.closeDate)}</td>
+                <td className="px-4 py-3 text-right text-ink-muted">{sale.soldLocked ? EMPTY : (sale.daysOnMarket ?? EMPTY)}</td>
+                <td className="px-4 py-3 text-right text-ink-muted">{sale.soldLocked ? EMPTY : formatDate(sale.closeDate)}</td>
               </tr>
             ))}
           </tbody>
@@ -130,9 +151,11 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
                 <p className="text-small font-medium text-ink">{shortAddress(sale)}</p>
                 <AskingDelta sale={sale} />
               </div>
-              <p className="mt-1 text-h3 text-ink">{formatPrice(sale.closePrice)}</p>
+              <p className="mt-1 text-h3 text-ink">
+                {sale.soldLocked ? <LockedValue /> : formatPrice(sale.closePrice)}
+              </p>
               <p className="mt-1 text-caption text-ink-muted">
-                {[sale.propertyType, bedsBaths(sale), `Sold ${formatDate(sale.closeDate)}`]
+                {[sale.propertyType, bedsBaths(sale), sale.soldLocked ? null : `Sold ${formatDate(sale.closeDate)}`]
                   .filter((part) => part && part !== EMPTY)
                   .join(" · ")}
               </p>
@@ -175,6 +198,19 @@ function shortAddress(sale: RecentSale): string {
 function bedsBaths(sale: RecentSale): string {
   if (sale.beds === null && sale.baths === null) return EMPTY;
   return `${sale.beds ?? EMPTY} bd / ${sale.baths ?? EMPTY} ba`;
+}
+
+/** In place of a sale figure the viewer must sign in to see. */
+function LockedValue() {
+  return (
+    <span className="inline-flex items-center gap-1 text-small font-medium text-ink-muted">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" strokeWidth="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      Sign in to see
+    </span>
+  );
 }
 
 function AskingDelta({ sale }: { sale: RecentSale }) {
