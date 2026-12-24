@@ -18,6 +18,11 @@ import {
 } from "@/lib/utils/searchParams";
 
 const PAGE_META: Record<ListingTransaction, { title: string; description: string }> = {
+  all: {
+    title: "Homes for sale and rent",
+    description:
+      "Every active MLS® listing across the Greater Toronto Area, for sale and for rent, in one search.",
+  },
   sale: {
     title: "Homes for sale",
     description:

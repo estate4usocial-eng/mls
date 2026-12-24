@@ -324,6 +324,7 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
   const query: Partial<ListingQuery> = {};
   if (typeof queryRaw.status === "string" && queryRaw.status.trim()) query.status = queryRaw.status.trim();
   if (
+    queryRaw.transaction === "all" ||
     queryRaw.transaction === "sale" ||
     queryRaw.transaction === "rent" ||
     queryRaw.transaction === "sold" ||

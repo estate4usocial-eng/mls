@@ -13,6 +13,7 @@ export function parseTransactionParam(params: URLSearchParams): ListingTransacti
   const raw = (params.get("transaction_type") || params.get("tx") || "").toLowerCase();
   if (raw === "rent" || params.get("type") === "Rental") return "rent";
   if (raw === "sold") return "sold";
+  if (raw === "all") return "all";
   if (raw === "precon") return "precon";
   if (raw === "assignment") return "assignment";
   return "sale";

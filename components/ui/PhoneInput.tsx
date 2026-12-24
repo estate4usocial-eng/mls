@@ -29,6 +29,7 @@ export function PhoneInput({
   autoFocus,
   placeholder = "416 555 0123",
   className,
+  countries,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
 }: {
@@ -44,6 +45,8 @@ export function PhoneInput({
   autoFocus?: boolean;
   placeholder?: string;
   className?: string;
+  /** Limit the country picker to these codes (e.g. ["CA", "US"]); all by default. */
+  countries?: string[];
 } & Pick<ComponentPropsWithoutRef<"input">, "aria-invalid" | "aria-describedby">) {
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
@@ -98,7 +101,7 @@ export function PhoneInput({
             selectHeight,
           )}
         >
-          {DIAL_COUNTRIES.map((c) => (
+          {DIAL_COUNTRIES.filter((c) => !countries || countries.includes(c.code)).map((c) => (
             <option key={c.code} value={c.code}>
               {c.code} {c.dial}
             </option>

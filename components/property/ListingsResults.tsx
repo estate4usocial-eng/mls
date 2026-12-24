@@ -157,6 +157,21 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
     const place = citiesLabel(splitCities(query.city)) || query.search;
     const activeEmpty = backendStatusGroup(query.status) === "active" && Boolean(place);
     const hasFilters = hasActiveFilters(query);
+    const both = query.transaction === "all";
+    // A typed address / MLS® number may be the other kind (a rental while
+    // For sale is on): offer the same search across sale and rent.
+    const tx = query.transaction ?? "sale";
+    const searchAllHref =
+      query.search && (tx === "sale" || tx === "rent")
+        ? buildListingHref({
+            ...query,
+            transaction: "all",
+            priceMin: undefined,
+            priceMax: undefined,
+            page: undefined,
+            view: undefined,
+          })
+        : null;
 
     const widenHref =
       query.priceMin || query.priceMax
@@ -191,9 +206,11 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
       <EmptyState
         title={
           activeEmpty
-            ? rent
-              ? `No homes for lease${place ? ` matching “${place}”` : ""}`
-              : `No homes for sale${place ? ` matching “${place}”` : ""}`
+            ? both
+              ? `No homes for sale or rent${place ? ` matching “${place}”` : ""}`
+              : rent
+                ? `No homes for lease${place ? ` matching “${place}”` : ""}`
+                : `No homes for sale${place ? ` matching “${place}”` : ""}`
             : "No homes match these filters"
         }
         description={
@@ -206,12 +223,14 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
               : "There are no listings in the catalogue right now."
         }
         action={
-          hasFilters
-            ? {
-                label: "Clear filters",
-                href: rent ? "/listings?transaction_type=rent" : "/listings?transaction_type=sale",
-              }
-            : undefined
+          searchAllHref
+            ? { label: "Search for sale & rent", href: searchAllHref }
+            : hasFilters
+              ? {
+                  label: "Clear filters",
+                  href: `/listings?transaction_type=${both ? "all" : rent ? "rent" : "sale"}`,
+                }
+              : undefined
         }
         secondaryAction={
           widenHref

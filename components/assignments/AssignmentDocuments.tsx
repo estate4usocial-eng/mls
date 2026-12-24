@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DocumentViewerModal, type ViewedDocument } from "@/components/documents/DocumentViewerModal";
 import { SectionCard } from "@/components/ui/SectionCard";
 import {
   ASSIGNMENT_DOCUMENT_LABELS,
@@ -24,8 +25,8 @@ const DESCRIPTIONS: Record<AssignmentDocumentType, string> = {
 
 /**
  * Floor plans, features & finishes and site plan for an assignment. Like
- * pre-con documents, they open after a one-time phone verification; each
- * card then lists its files as ordinary links.
+ * pre-con documents, they unlock after a one-time phone verification and
+ * open view-only on the page (no download or print).
  */
 export function AssignmentDocuments({
   listingId,
@@ -42,7 +43,7 @@ export function AssignmentDocuments({
     <SectionCard
       id="documents"
       title="Floor plans & documents"
-      description="Unlocks after a one-time phone verification."
+      description="Unlocks after a one-time phone verification. Documents open view-only on this page."
     >
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {types.map((type) => (
@@ -56,6 +57,10 @@ export function AssignmentDocuments({
 function DocumentCard({ listingId, type, count }: { listingId: number; type: AssignmentDocumentType; count: number }) {
   const { gate } = usePhoneGate();
   const [state, setState] = useState<DocState>({ status: "idle" });
+  const [viewing, setViewing] = useState<ViewedDocument | null>(null);
+  const label = ASSIGNMENT_DOCUMENT_LABELS[type];
+  const fileTitle = (files: FileLink[], index: number) =>
+    files.length > 1 ? `${label} ${index + 1}` : label;
 
   function request() {
     gate(async () => {
@@ -68,13 +73,14 @@ function DocumentCard({ listingId, type, count }: { listingId: number; type: Ass
         });
         const files = (body?.files ?? []).filter((file) => file.url);
         setState(files.length ? { status: "ready", files } : { status: "error", message: "This document is not available yet." });
+        // One file: show it straight away.
+        if (files.length === 1) setViewing({ url: files[0].url, title: label });
       } catch (error) {
         setState({ status: "error", message: error instanceof Error ? error.message : "Could not open the document." });
       }
     });
   }
 
-  const label = ASSIGNMENT_DOCUMENT_LABELS[type];
   return (
     <li className="flex flex-col rounded-control border border-line bg-surface p-4">
       <div className="flex items-start gap-3">
@@ -95,14 +101,13 @@ function DocumentCard({ listingId, type, count }: { listingId: number; type: Ass
         <ul className="mt-3 space-y-1.5">
           {state.files.map((file, index) => (
             <li key={file.url}>
-              <a
-                href={file.url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => setViewing({ url: file.url, title: fileTitle(state.files, index) })}
                 className="text-small font-semibold text-navy underline underline-offset-2"
               >
-                Open {state.files.length > 1 ? `${label.toLowerCase()} ${index + 1}` : label.toLowerCase()}
-              </a>
+                View {fileTitle(state.files, index).toLowerCase()}
+              </button>
             </li>
           ))}
         </ul>
@@ -113,7 +118,7 @@ function DocumentCard({ listingId, type, count }: { listingId: number; type: Ass
           disabled={state.status === "loading"}
           className="mt-3 inline-flex h-10 items-center justify-center rounded-control bg-navy px-4 text-small font-semibold text-white transition-colors hover:bg-navy-deep disabled:opacity-60"
         >
-          {state.status === "loading" ? "Opening…" : `Get ${label.toLowerCase()}`}
+          {state.status === "loading" ? "Opening…" : `View ${label.toLowerCase()}`}
         </button>
       )}
       {state.status === "error" ? (
@@ -121,6 +126,7 @@ function DocumentCard({ listingId, type, count }: { listingId: number; type: Ass
           {state.message}
         </p>
       ) : null}
+      <DocumentViewerModal doc={viewing} onClose={() => setViewing(null)} />
     </li>
   );
 }

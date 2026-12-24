@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { DocumentViewerModal, type ViewedDocument } from "@/components/documents/DocumentViewerModal";
 import { usePreconDocument } from "@/components/precon/usePreconDocument";
 import { SectionCard } from "@/components/ui/SectionCard";
 import type { PreconDocumentType } from "@/lib/api/preconstruction";
@@ -15,9 +16,10 @@ const GATED: Array<{ type: PreconDocumentType; key: keyof PreconDocuments; title
 ];
 
 /**
- * "Download project documents": the developer's price list, floor plans and
- * brochure (behind the same phone gate as the sidebar buttons — the backend
- * enforces it too), then any public files attached to the project in Studio.
+ * "Project documents": the developer's price list, floor plans and brochure
+ * (behind the same phone gate as the sidebar buttons — the backend enforces
+ * it too), then any public files attached to the project in Studio. Every
+ * file opens view-only on the page (see usePreconDocument), never as a download.
  */
 export function PreconDocumentCards({
   projectId,
@@ -52,7 +54,7 @@ const GROUPS: ReadonlyArray<{ group: PreconDocumentEntry["group"]; title: string
   {
     group: "finishes",
     title: "Features, finishes & site plan",
-    note: "Download the relevant documents for each home type.",
+    note: "View the relevant documents for each home type.",
   },
 ];
 
@@ -69,17 +71,21 @@ function LabelledDocuments({
   entries: PreconDocumentEntry[];
   homeTypes: string[];
 }) {
-  const { open, state, reset } = usePreconDocument(projectId);
+  const { open, state, reset, viewer } = usePreconDocument(projectId);
 
-  function download(entry: PreconDocumentEntry) {
+  function view(entry: PreconDocumentEntry) {
     const label = entry.label.toLowerCase();
     if (/floor/.test(label)) trackPreconActivity(projectId, "floor_plans");
     else if (/price/.test(label)) trackPreconActivity(projectId, "pricing");
-    open("document", undefined, entry.index);
+    open("document", undefined, entry.index, entry.label);
   }
 
   return (
-    <SectionCard id="documents" title="Download project documents" description="Documents unlock after a one-time phone verification.">
+    <SectionCard
+      id="documents"
+      title="Project documents"
+      description="Documents unlock after a one-time phone verification and open view-only on this page."
+    >
       <div className="space-y-8">
         {GROUPS.map((spec) => {
           const rows = entries.filter((entry) => entry.group === spec.group);
@@ -92,8 +98,7 @@ function LabelledDocuments({
               rows={rows}
               homeTypes={homeTypes}
               state={state}
-              onDownload={download}
-              onReset={reset}
+              onView={view}
             />
           );
         })}
@@ -106,6 +111,7 @@ function LabelledDocuments({
           </p>
         ) : null}
       </div>
+      {viewer}
     </SectionCard>
   );
 }
@@ -118,16 +124,14 @@ function DocumentGroup({
   rows,
   homeTypes,
   state,
-  onDownload,
-  onReset,
+  onView,
 }: {
   title: string;
   note: string;
   rows: PreconDocumentEntry[];
   homeTypes: string[];
   state: ReturnType<typeof usePreconDocument>["state"];
-  onDownload: (entry: PreconDocumentEntry) => void;
-  onReset: () => void;
+  onView: (entry: PreconDocumentEntry) => void;
 }) {
   // Home types that have their own files here, in the project's order.
   const typed = [...new Set(rows.map((row) => row.homeType).filter((t): t is string => Boolean(t)))];
@@ -162,7 +166,6 @@ function DocumentGroup({
         {shown.map((entry) => {
           const mine = state.status !== "idle" && state.type === "document" && state.index === entry.index;
           const loading = mine && state.status === "loading";
-          const ready = mine && state.status === "ready" ? state.url : null;
           return (
             <DocCard
               key={entry.index}
@@ -170,15 +173,9 @@ function DocumentGroup({
               subtitle={`${entry.homeType ?? "All home types"} · ${entry.kind === "pdf" ? "PDF" : entry.kind === "image" ? "Image" : "File"}`}
               badge={entry.kind === "image" ? "IMG" : entry.kind === "pdf" ? "PDF" : "FILE"}
             >
-              {ready ? (
-                <a href={ready} target="_blank" rel="noopener noreferrer" onClick={onReset} className={buttonClass("ready")}>
-                  Open ↗
-                </a>
-              ) : (
-                <button type="button" onClick={() => onDownload(entry)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
-                  {loading ? "Opening…" : "Download ↓"}
-                </button>
-              )}
+              <button type="button" onClick={() => onView(entry)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
+                {loading ? "Opening…" : "View"}
+              </button>
             </DocCard>
           );
         })}
@@ -199,7 +196,8 @@ function LegacyDocumentCards({
   files: PreconAttachment[];
   typePlans: Array<{ name: string; plan: string }>;
 }) {
-  const { open, state, reset } = usePreconDocument(projectId);
+  const { open, state, reset, viewer } = usePreconDocument(projectId);
+  const [viewing, setViewing] = useState<ViewedDocument | null>(null);
   // With per-type floor plans, one card per type replaces the single "Floor plans" card.
   const cards: Array<{ type: PreconDocumentType; homeType?: string; title: string; subtitle: string }> = GATED.filter(
     (doc) => documents[doc.key] && !(doc.type === "floor_plan" && typePlans.length > 0),
@@ -216,15 +214,19 @@ function LegacyDocumentCards({
   const anyGated = cards.length > 0;
   if (!anyGated && files.length === 0) return null;
 
-  function download(type: PreconDocumentType, homeType?: string) {
+  function view(type: PreconDocumentType, title: string, homeType?: string) {
     if (type !== "brochure") trackPreconActivity(projectId, type === "floor_plan" ? "floor_plans" : "pricing");
-    open(type, homeType);
+    open(type, homeType, undefined, title);
   }
   const isFor = (doc: { type: PreconDocumentType; homeType?: string }) =>
     state.status !== "idle" && state.type === doc.type && (state.homeType ?? "") === (doc.homeType ?? "");
 
   return (
-    <SectionCard id="documents" title="Download project documents" description="Price lists and floor plans unlock after a one-time phone verification.">
+    <SectionCard
+      id="documents"
+      title="Project documents"
+      description="Price lists and floor plans unlock after a one-time phone verification. Documents open view-only on this page."
+    >
       <div className="space-y-6">
         {anyGated ? (
           <div>
@@ -233,18 +235,11 @@ function LegacyDocumentCards({
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {cards.map((doc) => {
                 const loading = state.status === "loading" && isFor(doc);
-                const ready = state.status === "ready" && isFor(doc) ? state.url : null;
                 return (
                   <DocCard key={`${doc.type}-${doc.homeType ?? ""}`} title={doc.title} subtitle={doc.subtitle}>
-                    {ready ? (
-                      <a href={ready} target="_blank" rel="noopener noreferrer" onClick={reset} className={buttonClass("ready")}>
-                        Open {doc.title.toLowerCase()} ↗
-                      </a>
-                    ) : (
-                      <button type="button" onClick={() => download(doc.type, doc.homeType)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
-                        {loading ? "Opening…" : "Download ↓"}
-                      </button>
-                    )}
+                    <button type="button" onClick={() => view(doc.type, doc.title, doc.homeType)} disabled={loading} aria-busy={loading} className={buttonClass("primary")}>
+                      {loading ? "Opening…" : "View"}
+                    </button>
                   </DocCard>
                 );
               })}
@@ -263,7 +258,7 @@ function LegacyDocumentCards({
         {files.length ? (
           <div>
             <h3 className="text-small font-semibold text-ink">Features, finishes &amp; site plan</h3>
-            <p className="mt-0.5 text-caption text-ink-muted">Other project files — free to download.</p>
+            <p className="mt-0.5 text-caption text-ink-muted">Other project files, free to view.</p>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {files.map((file, index) => (
                 <DocCard
@@ -271,15 +266,21 @@ function LegacyDocumentCards({
                   title={file.title || fileName(file.url)}
                   subtitle={`${kindOf(file)} document`}
                 >
-                  <a href={file.url} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary")}>
-                    Download ↓
-                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setViewing({ url: file.url, title: file.title || fileName(file.url) })}
+                    className={buttonClass("secondary")}
+                  >
+                    View
+                  </button>
                 </DocCard>
               ))}
             </ul>
           </div>
         ) : null}
       </div>
+      {viewer}
+      <DocumentViewerModal doc={viewing} onClose={() => setViewing(null)} />
     </SectionCard>
   );
 }
@@ -303,12 +304,11 @@ function DocCard({ title, subtitle, badge = "PDF", children }: { title: string; 
   );
 }
 
-function buttonClass(variant: "primary" | "secondary" | "ready") {
+function buttonClass(variant: "primary" | "secondary") {
   return cn(
     "inline-flex h-10 w-full items-center justify-center rounded-control text-caption font-semibold uppercase tracking-wide transition-colors disabled:opacity-60",
     variant === "primary" && "bg-navy text-white hover:bg-navy-deep",
     variant === "secondary" && "border border-line bg-surface text-ink hover:border-navy",
-    variant === "ready" && "bg-positive-soft text-positive",
   );
 }
 

@@ -33,7 +33,7 @@ export function ListingActionBar({
   title: string;
   documents: PreconDocuments;
 }) {
-  const { open, state, reset } = usePreconDocument(projectId);
+  const { open, state, reset, viewer } = usePreconDocument(projectId);
   const [contactOpen, setContactOpen] = useState(false);
 
   function openDocument(type: PreconDocumentType) {
@@ -99,6 +99,8 @@ export function ListingActionBar({
         <div className="grid grid-cols-3 gap-2">{buttons(true)}</div>
       </MobileBar>
 
+      {viewer}
+
       <Modal
         open={contactOpen}
         onClose={() => setContactOpen(false)}
@@ -161,14 +163,7 @@ function DocButton({
   );
 }
 
-const DOC_NAMES: Record<PreconDocumentType, string> = {
-  floor_plan: "floor plans",
-  price_list: "price list",
-  brochure: "brochure",
-  document: "document",
-};
-
-/** Inline error, or the fallback link when the tab could not be opened in the click. */
+/** Inline error when a document could not be opened. */
 function StatusLine({
   state,
   onDismiss,
@@ -189,28 +184,6 @@ function StatusLine({
       >
         {state.message}
         <DismissButton onClick={onDismiss} />
-      </p>
-    );
-  }
-  if (state.status === "ready") {
-    return (
-      <p
-        role="status"
-        className={cn(
-          "flex items-center justify-between gap-2 rounded-control bg-positive-soft px-3 py-2 text-caption text-positive",
-          className,
-        )}
-      >
-        <a
-          href={state.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={onDismiss}
-          className="font-semibold underline underline-offset-2"
-        >
-          Open {DOC_NAMES[state.type]}
-        </a>
-        <span className="text-ink-muted">Opens in a new tab</span>
       </p>
     );
   }

@@ -128,6 +128,7 @@ const INTENT_LABEL: Partial<Record<HeroIntentValue, string>> = {
 };
 
 const INTENT_HINT: Record<ListingTransaction, string> = {
+  all: "Search every active MLS® listing, for sale and for rent",
   sale: "Filter live MLS® data by location, price, beds and baths",
   rent: "Filter live MLS® rentals by location, rent, beds and baths",
   sold: "Recent MLS® sales by location, price, beds and baths",

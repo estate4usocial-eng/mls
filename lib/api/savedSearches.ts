@@ -133,6 +133,7 @@ function parseTransactionType(
 ): ListingTransaction {
   const txn = (raw ?? "").trim().toLowerCase();
   if (txn === "sold") return "sold";
+  if (txn === "all") return "all";
   if (txn === "rent" || legacyRent) return "rent";
   if (txn === "precon") return "precon";
   if (txn === "assignment") return "assignment";
@@ -279,7 +280,7 @@ export function fromBackendParams(
     status: isNonMls
       ? undefined
       : filters.status_group === "active" &&
-          (transaction === "sale" || transaction === "rent")
+          (transaction === "all" || transaction === "sale" || transaction === "rent")
         ? undefined
         : statusParamForGroup(filters.status_group) ?? (filters.status || undefined),
     type: isNonMls
@@ -422,6 +423,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   if (area) chips.push(area.label);
   chips.push(...splitCities(query.city));
   if (query.neighbourhood) chips.push(query.neighbourhood);
+  if (query.transaction === "all") chips.push("For sale & rent");
   if (query.transaction === "rent") chips.push("For rent");
   if (query.transaction === "sold") chips.push("Sold");
   if (query.transaction === "precon") chips.push("Preconstruction");

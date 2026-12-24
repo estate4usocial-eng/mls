@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { getChromeDocument } from "@/lib/site/load";
 import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
-import { ChatlingWidget } from "@/components/assistant/ChatlingWidget";
 import { CompareTray } from "@/components/property/CompareTray";
+import { PdfLinkViewer } from "@/components/documents/PdfLinkViewer";
 
 /**
  * Full-bleed layout for the map: no announcement bar and no footer.
@@ -21,7 +21,8 @@ export default async function MapLayout({ children }: { children: ReactNode }) {
       </main>
       <CompareTray />
       <LazyAuthModals />
-      <ChatlingWidget />
+      {/* Any link to a PDF opens view-only on the page. */}
+      <PdfLinkViewer />
     </div>
   );
 }
