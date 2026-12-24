@@ -224,7 +224,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
         }
         action={
           searchAllHref
-            ? { label: "Search for sale & rent", href: searchAllHref }
+            ? { label: "Search all listings", href: searchAllHref }
             : hasFilters
               ? {
                   label: "Clear filters",

@@ -7,6 +7,7 @@ import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import {
   ALL_HOME_TYPES,
   DEFAULT_FILTER_SCHEMA,
+  hasPriceFilter,
   isMlsTransaction,
   isPropertyTypeApplicable,
   priceLabelForTransaction,
@@ -45,6 +46,7 @@ const DEFAULT_TRY_PROMPTS = [
 ];
 
 const DEFAULT_INTENTS: HeroOption[] = [
+  { value: "all", label: "All" },
   { value: "buy", label: "For Sale" },
   { value: "rent", label: "Rent" },
   { value: "sold", label: "Sold" },
@@ -96,6 +98,7 @@ const DEFAULT_BATH_OPTIONS: HeroOption[] = [
 
 /** `transaction_type` per intent; For Sale is the /listings default. */
 const INTENT_QUERY: Record<HeroIntentValue, { tx?: string }> = {
+  all: { tx: "all" },
   buy: { tx: "sale" },
   rent: { tx: "rent" },
   sold: { tx: "sold" },
@@ -105,6 +108,7 @@ const INTENT_QUERY: Record<HeroIntentValue, { tx?: string }> = {
 
 /** Hero intent -> the /listings transaction whose filter rules apply. */
 const INTENT_TRANSACTION: Record<HeroIntentValue, ListingTransaction> = {
+  all: "all",
   buy: "sale",
   rent: "rent",
   sold: "sold",
@@ -122,13 +126,14 @@ const HOME_TYPE_FOR: Record<string, HomeTypeKey> = {
 
 /** Built-in labels win for MLS intents (older Studio saves used "Buy"). */
 const INTENT_LABEL: Partial<Record<HeroIntentValue, string>> = {
+  all: "All",
   buy: "For Sale",
   rent: "Rent",
   sold: "Sold",
 };
 
 const INTENT_HINT: Record<ListingTransaction, string> = {
-  all: "Search every active MLS® listing, for sale and for rent",
+  all: "Search everything: for sale, for rent, sold, preconstruction and assignments",
   sale: "Filter live MLS® data by location, price, beds and baths",
   rent: "Filter live MLS® rentals by location, rent, beds and baths",
   sold: "Recent MLS® sales by location, price, beds and baths",
@@ -139,10 +144,14 @@ const INTENT_HINT: Record<ListingTransaction, string> = {
 /**
  * Studio's saved intents (its order and labels), then any built-in intent the
  * save predates, so Preconstruction / Assignments show up without a re-save.
+ * "All" always leads (it is the default) unless Studio saved it somewhere.
  */
 function withAllIntents(saved: HeroOption[]): HeroOption[] {
   const seen = new Set(saved.map((row) => row.value));
-  return [...saved, ...DEFAULT_INTENTS.filter((row) => !seen.has(row.value))];
+  const missing = DEFAULT_INTENTS.filter((row) => !seen.has(row.value));
+  const lead = missing.filter((row) => row.value === "all");
+  const rest = missing.filter((row) => row.value !== "all");
+  return [...lead, ...saved, ...rest];
 }
 
 /**
@@ -252,9 +261,10 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const bedOptions = readHeroOptions(content, "bedOptions", DEFAULT_BED_OPTIONS, isHeroCountValue);
   const bathOptions = readHeroOptions(content, "bathOptions", DEFAULT_BATH_OPTIONS, isHeroCountValue);
 
-  const defaultIntent = (intents.find((row) => row.value === "buy")?.value ??
+  const defaultIntent = (intents.find((row) => row.value === "all")?.value ??
+    intents.find((row) => row.value === "buy")?.value ??
     intents[0]?.value ??
-    "buy") as HeroIntentValue;
+    "all") as HeroIntentValue;
 
   const [intent, setIntent] = useState<HeroIntentValue>(defaultIntent);
   const [query, setQuery] = useState("");
@@ -263,14 +273,19 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const [beds, setBeds] = useState("");
   const [baths, setBaths] = useState("");
 
-  const transaction = INTENT_TRANSACTION[intent] ?? "sale";
+  const transaction = INTENT_TRANSACTION[intent] ?? "all";
   const typeOptions = typeOptionsFor(schema, transaction, propertyTypes);
   const priceKey = priceOptionsKeyForTransaction(schema, transaction);
   const prices = priceKey === "price_rent" ? rentPrices : salePrices;
   const priceLabel = priceLabelForTransaction(schema, transaction);
   // Stale picks (e.g. a type the new transaction doesn't support) never reach the URL.
   const activeType = typeOptions.some((row) => row.value === type) ? type : "";
-  const activePrice = prices.some((row) => row.value === price) ? price : "";
+  // "All" mixes sale prices and monthly rents, so it has no price filter.
+  const showPrice = hasPriceFilter(transaction);
+  const activePrice = showPrice && prices.some((row) => row.value === price) ? price : "";
+  // Transaction, type, price, beds, baths and "More filters": an odd count
+  // lets "More filters" take the full last row.
+  const controlCount = 4 + (typeOptions.length > 0 ? 1 : 0) + (showPrice ? 1 : 0);
 
   function changeIntent(value: string) {
     if (!isHeroIntentValue(value)) return;
@@ -284,7 +299,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
 
   function buildHref({ openFilters = false }: { openFilters?: boolean } = {}) {
     const params = new URLSearchParams();
-    const active = INTENT_QUERY[intent] ?? INTENT_QUERY.buy;
+    const active = INTENT_QUERY[intent] ?? INTENT_QUERY.all;
 
     const term = query.trim();
     if (term && looksLikePostal(term)) {
@@ -340,16 +355,20 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
       <SearchInput
         size="md"
         label={
-          isMlsTransaction(transaction)
-            ? "Search by city, neighbourhood, postal code or MLS® number"
-            : "Search by city, neighbourhood, postal code or project"
+          transaction === "all"
+            ? "Search by address, city, neighbourhood, project or MLS® number"
+            : isMlsTransaction(transaction)
+              ? "Search by city, neighbourhood, postal code or MLS® number"
+              : "Search by city, neighbourhood, postal code or project"
         }
         value={query}
         onValueChange={setQuery}
         placeholder={
-          isMlsTransaction(transaction)
-            ? "City, neighbourhood, postal code or MLS®"
-            : "City, neighbourhood, postal code or project"
+          transaction === "all"
+            ? "Address, city, project or MLS®"
+            : isMlsTransaction(transaction)
+              ? "City, neighbourhood, postal code or MLS®"
+              : "City, neighbourhood, postal code or project"
         }
       />
 
@@ -373,13 +392,15 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
           </HeroSelect>
         )}
 
-        <HeroSelect label={priceLabel} value={activePrice} onChange={setPrice}>
-          {prices.map((item) => (
-            <option key={`${item.value}-${item.label}`} value={item.value}>
-              {item.value === "" ? priceLabel : item.label}
-            </option>
-          ))}
-        </HeroSelect>
+        {showPrice && (
+          <HeroSelect label={priceLabel} value={activePrice} onChange={setPrice}>
+            {prices.map((item) => (
+              <option key={`${item.value}-${item.label}`} value={item.value}>
+                {item.value === "" ? priceLabel : item.label}
+              </option>
+            ))}
+          </HeroSelect>
+        )}
 
         <HeroSelect label="Bedrooms" value={beds} onChange={setBeds}>
           {bedOptions.map((item) => (
@@ -397,7 +418,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
           ))}
         </HeroSelect>
 
-        <div className="relative">
+        <div className={controlCount % 2 === 1 ? "relative col-span-2" : "relative"}>
           <button
             type="button"
             onClick={() => {

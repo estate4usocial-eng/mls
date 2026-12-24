@@ -336,6 +336,20 @@ const LISTINGS_TIMEOUT_MS = 25_000;
 type FilterParams = ReturnType<typeof toBackendParams>;
 
 /**
+ * Params for one results page. "All" with no status picked leaves the status
+ * to the backend, which mixes active listings, sold ones (signed-in viewers
+ * only), preconstruction projects and assignments. Facets, counts and the map
+ * keep toBackendParams' explicit "active".
+ */
+export function listPageParams(query: ListingQuery, limit?: number, offset?: number): FilterParams {
+  const params = toBackendParams(query, limit, offset);
+  if ((query.transaction ?? "sale") === "all" && !query.status) {
+    return { ...params, status_group: undefined };
+  }
+  return params;
+}
+
+/**
  * Fetch one filter page. On timeout / empty active+orderby responses, retry
  * once without orderby so the For Sale tab still renders.
  */
@@ -390,7 +404,7 @@ export async function searchProperties(
   const opts: RequestOptions = { revalidate: 60, ...options };
 
   if (!needsClientFiltering(query)) {
-    const params = toBackendParams(query, pageSize, offset);
+    const params = listPageParams(query, pageSize, offset);
     const data = await fetchListingsPage(params, opts);
     const soldLocked =
       data.sold_locked === true || data.sold_login_required === true;
@@ -407,7 +421,7 @@ export async function searchProperties(
 
   // Type filter only: every OTHER filter still narrows the query server-side
   // first, so the window we scan is already as small as the backend can make it.
-  const data = await fetchListingsPage(toBackendParams(query, MAX_PAGE_SIZE, 0), opts);
+  const data = await fetchListingsPage(listPageParams(query, MAX_PAGE_SIZE, 0), opts);
 
   const first = (data.results ?? []).map(mapPropertySummary);
   const available = Math.min(data.count ?? 0, CLIENT_FILTER_WINDOW);

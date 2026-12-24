@@ -423,7 +423,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   if (area) chips.push(area.label);
   chips.push(...splitCities(query.city));
   if (query.neighbourhood) chips.push(query.neighbourhood);
-  if (query.transaction === "all") chips.push("For sale & rent");
+  if (query.transaction === "all") chips.push("All listings");
   if (query.transaction === "rent") chips.push("For rent");
   if (query.transaction === "sold") chips.push("Sold");
   if (query.transaction === "precon") chips.push("Preconstruction");

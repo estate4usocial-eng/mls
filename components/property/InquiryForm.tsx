@@ -6,6 +6,7 @@ import { Field, Input, Textarea } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useSubmitInquiry } from "@/lib/queries/inquiries";
+import { validatePhone } from "@/lib/utils/validation";
 
 /**
  * Showing request / listing enquiry.
@@ -79,6 +80,7 @@ export function InquiryForm({
   const submit = useSubmitInquiry();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,6 +88,11 @@ export function InquiryForm({
 
     const data = new FormData(event.currentTarget);
     const fullName = String(data.get("name") ?? "").trim();
+    // Phone is optional here, but one that is given must be Canadian or US.
+    const phone = String(data.get("phone") ?? "").trim();
+    const phoneProblem = phone ? validatePhone(phone) : null;
+    setPhoneError(phoneProblem);
+    if (phoneProblem) return;
     const [firstName, ...rest] = fullName.split(" ");
 
     try {
@@ -93,7 +100,7 @@ export function InquiryForm({
         first_name: firstName,
         last_name: rest.join(" "),
         email: String(data.get("email") ?? "").trim(),
-        phone: String(data.get("phone") ?? "").trim(),
+        phone,
         intent: copy.intent,
         message: String(data.get("message") ?? "").trim(),
         // Buyer-search criteria. A showing already names the listing in the
@@ -161,8 +168,15 @@ export function InquiryForm({
         />
       </Field>
 
-      <Field label="Phone" htmlFor="inquiry-phone">
-        <PhoneInput id="inquiry-phone" name="phone" defaultValue={user?.phone ?? ""} />
+      <Field label="Phone" htmlFor="inquiry-phone" error={phoneError ?? undefined}>
+        <PhoneInput
+          id="inquiry-phone"
+          name="phone"
+          defaultValue={user?.phone ?? ""}
+          onValueChange={() => setPhoneError(null)}
+          aria-invalid={phoneError ? true : undefined}
+          aria-describedby={phoneError ? "inquiry-phone-error" : undefined}
+        />
       </Field>
 
       <Field

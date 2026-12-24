@@ -522,7 +522,7 @@ export const TRANSACTION_OPTIONS: ReadonlyArray<{
   value: ListingTransaction;
   label: string;
 }> = [
-  { value: "all", label: "All (sale & rent)" },
+  { value: "all", label: "All" },
   { value: "sale", label: "For sale" },
   { value: "rent", label: "For rent" },
   { value: "sold", label: "Sold" },

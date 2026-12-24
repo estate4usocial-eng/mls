@@ -107,6 +107,32 @@ export function otpPhoneError(e164: string): string | null {
   return null;
 }
 
+/** Every phone field on the site takes Canadian and US numbers only. */
+export const PHONE_COUNTRIES = OTP_COUNTRIES;
+/** The note shown under every phone field. */
+export const PHONE_COUNTRIES_NOTE = "Canadian and US numbers only.";
+export const ONLY_CANADA_US_PHONE = "Only Canadian and US phone numbers are accepted.";
+
+/** True for a +1 area code that belongs to another country (e.g. 876 Jamaica). */
+export function isNonCanadaUsAreaCode(areaCode: string): boolean {
+  return NON_CANADA_US_AREA_CODES.has(areaCode);
+}
+
+/**
+ * ONLY_CANADA_US_PHONE when a phone value is clearly from another country (a
+ * non-+1 code, or a +1 Caribbean area code), otherwise null. Incomplete or
+ * malformed numbers are left to validatePhone.
+ */
+export function phoneCountryError(value: string): string | null {
+  const phone = (value || "").trim();
+  if (!phone) return null;
+  if (phone.startsWith("+") && !phone.startsWith("+1")) return ONLY_CANADA_US_PHONE;
+  const digits = phone.replace(/\D/g, "");
+  const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  if (national.length === 10 && isNonCanadaUsAreaCode(national.slice(0, 3))) return ONLY_CANADA_US_PHONE;
+  return null;
+}
+
 /** "+14165550123" → "+1 (416) 555-0123"; other countries are grouped loosely. */
 export function formatPhone(e164: string): string {
   const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);

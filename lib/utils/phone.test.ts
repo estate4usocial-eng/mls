@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { joinPhone, otpPhoneError, splitPhone, toE164 } from "./phone";
+import {
+  ONLY_CANADA_US_PHONE,
+  PHONE_COUNTRIES,
+  joinPhone,
+  otpPhoneError,
+  phoneCountryError,
+  splitPhone,
+  toE164,
+} from "./phone";
 import { validatePhone } from "./validation";
 
 describe("splitPhone", () => {
@@ -43,13 +51,32 @@ describe("validatePhone with country codes", () => {
     expect(validatePhone("+14165550123")).toBeNull();
     expect(validatePhone("+141655501234")).not.toBeNull();
   });
-  it("accepts other countries by E.164 length", () => {
-    expect(validatePhone("+919876543210")).toBeNull();
-    expect(validatePhone("+91 9876")).not.toBeNull();
+  it("refuses numbers from outside Canada and the US", () => {
+    for (const phone of ["+919876543210", "+91 9876", "+447911123456", "+18765551234", "876-555-1234"]) {
+      expect(validatePhone(phone), phone).toBe(ONLY_CANADA_US_PHONE);
+    }
   });
   it("still accepts legacy numbers without a code", () => {
     expect(validatePhone("416-555-0123")).toBeNull();
+    expect(validatePhone("1 416 555 0123")).toBeNull();
+    expect(validatePhone("416 555")).not.toBeNull();
     expect(validatePhone("")).not.toBeNull();
+  });
+});
+
+describe("phoneCountryError", () => {
+  it("passes Canadian and US numbers, finished or not", () => {
+    for (const phone of ["", "+14165550123", "+1 416 555", "416 555 0123", "+12125550123", "+17875550123"]) {
+      expect(phoneCountryError(phone), phone).toBeNull();
+    }
+  });
+  it("flags other country codes and +1 Caribbean area codes", () => {
+    for (const phone of ["+91 98765", "+447911123456", "+18765551234", "18095551234", "242 555 1234"]) {
+      expect(phoneCountryError(phone), phone).toBe(ONLY_CANADA_US_PHONE);
+    }
+  });
+  it("offers Canada and the US only", () => {
+    expect(PHONE_COUNTRIES).toEqual(["CA", "US"]);
   });
 });
 

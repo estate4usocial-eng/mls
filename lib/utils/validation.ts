@@ -14,6 +14,8 @@
  * list, which we cannot replicate client-side).
  */
 
+import { phoneCountryError } from "@/lib/utils/phone";
+
 export const PASSWORD_MIN_LENGTH = 8;
 
 /** Matches Django's NumericPasswordValidator. */
@@ -62,28 +64,26 @@ export function validateName(value: string): string | null {
 }
 
 /**
- * Phone is required by the backend but stored as free text, so we only check
- * that it could plausibly be a number — digit count, ignoring formatting.
- * A stricter NANP check would reject valid international numbers.
+ * Phone numbers are Canadian or US only, across the site (the phone picker
+ * offers just CA and US). Formatting is ignored; only the digits count.
  */
 export function validatePhone(value: string): string | null {
   const phone = value.trim();
   if (!phone) return "Enter a phone number.";
+  const country = phoneCountryError(phone);
+  if (country) return country;
   const digits = phone.replace(/\D/g, "");
-  // With a country code (the phone picker always adds one): +1 numbers are
-  // exactly 1 + 10 digits; other countries 8–15 digits in total (E.164).
+  // With the picker's +1: exactly 1 + 10 digits.
   if (phone.startsWith("+1")) {
     if (digits.length < 11) return "Enter the full 10-digit number including the area code.";
     if (digits.length > 11) return "That phone number looks too long.";
     return null;
   }
-  if (phone.startsWith("+")) {
-    if (digits.length < 8) return "Enter the full phone number.";
-    if (digits.length > 15) return "That phone number looks too long.";
-    return null;
-  }
+  // Typed without a code: 10 digits, or 11 starting with the country's 1.
   if (digits.length < 10) return "Enter a phone number including the area code.";
-  if (digits.length > 15) return "That phone number looks too long.";
+  if (digits.length > 11 || (digits.length === 11 && !digits.startsWith("1"))) {
+    return "That phone number looks too long.";
+  }
   return null;
 }
 
