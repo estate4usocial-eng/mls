@@ -17,6 +17,7 @@ import {
   withTransactionSectionLinks,
   withUnifiedListingsLink,
 } from "@/lib/site/navLinks";
+import { ASSIGNMENTS_PATH, PRECON_PATH } from "@/lib/utils/searchParams";
 
 interface NavLinkItem {
   label: string;
@@ -44,6 +45,8 @@ const CONTACT_HREF = "/contact";
 /** Always visible in the desktop rail — keeps one clean line. */
 const PRIMARY_PATHS = new Set([
   "/listings",
+  PRECON_PATH,
+  ASSIGNMENTS_PATH,
   "/map-search",
   "/sell",
 ]);
@@ -61,6 +64,13 @@ function isLinkActive(
   params: URLSearchParams | null,
 ): boolean {
   const base = link.href.split("?")[0];
+  // Preconstruction / Assignments pages, and their detail pages.
+  const projectSection = TRANSACTION_NAV_SECTIONS.find(
+    (row) => base === (row.transaction === "precon" ? PRECON_PATH : ASSIGNMENTS_PATH),
+  );
+  if (projectSection) {
+    return pathname.startsWith(base) || pathname.toLowerCase().startsWith(projectSection.detailPrefix);
+  }
   if (base === "/listings") {
     // Homes / Preconstruction / Assignments share /listings: the selected
     // Transaction type decides which one is lit.
@@ -158,6 +168,15 @@ function withBlogLink(links: Array<{ label: string; href: string }>) {
   return hasBlog ? links : [...links, BLOG_LINK];
 }
 
+/** Preconstruction and Assignments always sit in the bar (their own pages), even when CMS nav omits them. */
+function withProjectLinks(links: NavLinkItem[]): NavLinkItem[] {
+  const has = (path: string) => links.some((link) => link.href.split("?")[0] === path);
+  const out = [...links];
+  if (!has(PRECON_PATH)) out.push({ label: "Preconstruction", href: listingsHrefForTransaction("precon") });
+  if (!has(ASSIGNMENTS_PATH)) out.push({ label: "Assignments", href: listingsHrefForTransaction("assignment") });
+  return out;
+}
+
 /** Always expose Map Search even when CMS nav omits it. */
 function withMapSearchLink(links: Array<{ label: string; href: string }>) {
   const hasMap = links.some((link) => {
@@ -203,6 +222,8 @@ function splitNavLinks(links: NavLinkItem[]) {
       const tx = navLinkTransaction(link.href);
       return tx === "precon" ? 1 : tx === "assignment" ? 2 : 0;
     }
+    if (path === PRECON_PATH) return 1;
+    if (path === ASSIGNMENTS_PATH) return 2;
     if (path === "/map-search") return 3;
     if (path === "/sell") return 4;
     return 5;
@@ -223,7 +244,9 @@ export function Navbar({
   const navLinks = withoutContactLink(
     withMapSearchLink(
       withBlogLink(
-        withTransactionSectionLinks(withUnifiedListingsLink(links?.length ? links : NAV_LINKS)),
+        withProjectLinks(
+          withTransactionSectionLinks(withUnifiedListingsLink(links?.length ? links : NAV_LINKS)),
+        ),
       ),
     ),
   );

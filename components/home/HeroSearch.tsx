@@ -50,9 +50,10 @@ const DEFAULT_INTENTS: HeroOption[] = [
   { value: "buy", label: "For Sale" },
   { value: "rent", label: "Rent" },
   { value: "sold", label: "Sold" },
-  { value: "precon", label: "Preconstruction" },
-  { value: "assignment", label: "Assignments" },
 ];
+
+/** Preconstruction and Assignments have their own pages (nav bar), not hero intents. */
+const PROJECT_INTENTS = new Set(["precon", "assignment"]);
 
 const DEFAULT_PROPERTY_TYPES: HeroOption[] = [
   { value: "Detached", label: "Detached" },
@@ -133,7 +134,7 @@ const INTENT_LABEL: Partial<Record<HeroIntentValue, string>> = {
 };
 
 const INTENT_HINT: Record<ListingTransaction, string> = {
-  all: "Search everything: for sale, for rent, sold, preconstruction and assignments",
+  all: "Search everything: for sale, for rent and sold",
   sale: "Filter live MLS® data by location, price, beds and baths",
   rent: "Filter live MLS® rentals by location, rent, beds and baths",
   sold: "Recent MLS® sales by location, price, beds and baths",
@@ -143,10 +144,11 @@ const INTENT_HINT: Record<ListingTransaction, string> = {
 
 /**
  * Studio's saved intents (its order and labels), then any built-in intent the
- * save predates, so Preconstruction / Assignments show up without a re-save.
- * "All" always leads (it is the default) unless Studio saved it somewhere.
+ * save predates. "All" always leads (it is the default) unless Studio saved it
+ * somewhere. Preconstruction / Assignments are dropped even when saved.
  */
-function withAllIntents(saved: HeroOption[]): HeroOption[] {
+function withAllIntents(allSaved: HeroOption[]): HeroOption[] {
+  const saved = allSaved.filter((row) => !PROJECT_INTENTS.has(row.value));
   const seen = new Set(saved.map((row) => row.value));
   const missing = DEFAULT_INTENTS.filter((row) => !seen.has(row.value));
   const lead = missing.filter((row) => row.value === "all");
