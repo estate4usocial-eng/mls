@@ -40,7 +40,7 @@ export function SecurityTabs({ viewer, active }: { viewer: PermissionSubject; ac
   const items = SECTIONS.filter((section) => section.allowed(viewer));
   if (items.length < 2) return null;
   return (
-    <nav aria-label="Security sections" className="-mb-px flex gap-1 overflow-x-auto border-b border-studio-line">
+    <nav aria-label="Security sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-studio-line">
       {items.map((item) => {
         const current = item.href === active;
         return (
