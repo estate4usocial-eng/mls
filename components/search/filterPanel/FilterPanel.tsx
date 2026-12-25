@@ -1669,14 +1669,10 @@ export function withTabCount(
   }
   if (!facets) return label;
   // "All" = for sale + for rent + sold (null, so left out, when sold is locked
-  // for this viewer) + preconstruction + assignments.
+  // for this viewer). Preconstruction and assignments have their own pages.
   const count =
     transaction === "all"
-      ? facets.tabs.sale +
-        facets.tabs.rent +
-        (facets.tabs.sold ?? 0) +
-        (nonMlsTotals?.precon ?? 0) +
-        (nonMlsTotals?.assignment ?? 0)
+      ? facets.tabs.sale + facets.tabs.rent + (facets.tabs.sold ?? 0)
       : facets.tabs[transaction];
   return typeof count === "number"
     ? `${label} (${formatNumber(count)})`

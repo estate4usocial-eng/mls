@@ -15,7 +15,7 @@ const PAGE_META: Record<ListingTransaction, { title: string; description: string
   all: {
     title: "All listings",
     description:
-      "Every listing across the Greater Toronto Area in one search: for sale, for rent, sold, preconstruction and assignments.",
+      "Every MLS® listing across the Greater Toronto Area in one search: for sale, for rent and sold.",
   },
   sale: {
     title: "Homes for sale",
