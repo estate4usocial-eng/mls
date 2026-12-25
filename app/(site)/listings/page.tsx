@@ -141,5 +141,9 @@ function listingQuery(params: Record<string, string | string[] | undefined>): Li
   const query = cityFromSearch
     ? { ...parsed, city: cityFromSearch, search: undefined }
     : parsed;
-  return query.status || query.openHouse ? query : { ...query, status: "Active" };
+  // "All" mixes every inventory (active, sold, pre-con, assignments): a default
+  // Active status would narrow it back to active MLS homes only.
+  return query.status || query.openHouse || query.transaction === "all"
+    ? query
+    : { ...query, status: "Active" };
 }

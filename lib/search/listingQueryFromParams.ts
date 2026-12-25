@@ -14,7 +14,9 @@ export function listingQueryFromParams(params: URLSearchParams | string): Listin
   const query = cityFromSearch
     ? { ...parsed, city: cityFromSearch, search: undefined }
     : parsed;
-  return query.status || query.openHouse || query.livestream
+  // "All" mixes every inventory (active, sold, pre-con, assignments): a default
+  // Active status would narrow it back to active MLS homes only.
+  return query.status || query.openHouse || query.livestream || query.transaction === "all"
     ? query
     : { ...query, status: "Active" };
 }
