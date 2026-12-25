@@ -42,7 +42,7 @@ export const SEARCH_PROPERTY_TYPES = UI_PROPERTY_TYPES.filter(
  * Backend `transaction_type` for unified listings search.
  * `precon` / `assignment` switch inventory_kind away from MLS.
  */
-/** "all" = every active MLS listing, for sale and for rent. */
+/** "all" = every MLS listing: for sale, for rent and sold (signed in). */
 export type ListingTransaction = "all" | "sale" | "rent" | "sold" | "precon" | "assignment";
 
 /** Which catalogue a filter/card row belongs to. */

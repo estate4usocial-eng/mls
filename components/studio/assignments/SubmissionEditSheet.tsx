@@ -16,6 +16,7 @@ import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { DEFAULT_FILTER_SCHEMA, type FilterSchema } from "@/lib/search/filterSchema";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useUpdateSubmission } from "@/lib/queries/studioAdmin";
+import { validatePhone } from "@/lib/utils/validation";
 
 type Kind = "text" | "textarea" | "lines" | "money" | "int" | "decimal" | "coordinate" | "date" | "email" | "tel" | "select";
 
@@ -322,11 +323,17 @@ export function SubmissionEditSheet({ submission }: { submission: ReviewSubmissi
       if (field.layout && !layoutTouched) continue;
       if (field.required && !values[field.key].trim()) nextErrors[field.key] = `${field.label} is required.`;
     }
+    // A changed phone must be Canadian or US; an older one left alone still saves.
+    for (const field of changed) {
+      if (field.kind !== "tel" || nextErrors[field.key] || !values[field.key].trim()) continue;
+      const problem = validatePhone(values[field.key]);
+      if (problem) nextErrors[field.key] = problem;
+    }
     const pinTouched = changed.some((field) => field.kind === "coordinate");
     const pinProblems = pinTouched ? pinErrors(values) : {};
     if (Object.keys(nextErrors).length || Object.keys(pinProblems).length) {
       setErrors({ ...nextErrors, ...pinProblems });
-      setFormError(Object.keys(nextErrors).length ? "Fill in the required fields." : "Check the map pin.");
+      setFormError(Object.keys(nextErrors).length ? "Check the highlighted fields." : "Check the map pin.");
       return;
     }
     if (!changed.length) {

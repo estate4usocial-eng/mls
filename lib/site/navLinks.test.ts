@@ -16,7 +16,7 @@ import {
 import type { SectionId } from "@/lib/site/types";
 
 describe("nav links", () => {
-  it("points Preconstruction / Assignments at /listings with the transaction", () => {
+  it("points Preconstruction / Assignments at their own pages", () => {
     const links = withTransactionSectionLinks(
       withUnifiedListingsLink([
         { label: "Listings", href: "/listings" },
@@ -27,8 +27,8 @@ describe("nav links", () => {
     );
     expect(links).toEqual([
       { label: "Homes", href: "/listings?transaction_type=sale" },
-      { label: "Preconstruction", href: "/listings?transaction_type=precon" },
-      { label: "Assignments", href: "/listings?transaction_type=assignment" },
+      { label: "Preconstruction", href: "/pre-construction?transaction_type=precon" },
+      { label: "Assignments", href: "/assignments?transaction_type=assignment" },
       { label: "Sell", href: "/sell" },
     ]);
   });
@@ -41,8 +41,8 @@ describe("nav links", () => {
 
   it("reads which transaction a nav href selects", () => {
     expect(navLinkTransaction("/listings")).toBeNull();
-    expect(navLinkTransaction("/listings?transaction_type=precon")).toBe("precon");
-    expect(navLinkTransaction("/listings?transaction_type=assignment")).toBe("assignment");
+    expect(navLinkTransaction("/pre-construction?transaction_type=precon")).toBe("precon");
+    expect(navLinkTransaction("/assignments?transaction_type=assignment")).toBe("assignment");
     expect(navLinkTransaction("/listings?transaction_type=rent")).toBeNull();
   });
 });
@@ -78,18 +78,18 @@ describe("sold URLs use transaction_type only", () => {
 
 describe("homepage rail View all links", () => {
   it("maps empty and legacy index links to Homes with the transaction", () => {
-    expect(transactionActionHref("", "precon")).toBe("/listings?transaction_type=precon");
+    expect(transactionActionHref("", "precon")).toBe("/pre-construction?transaction_type=precon");
     expect(transactionActionHref("/preconstruction", "precon")).toBe(
-      "/listings?transaction_type=precon",
+      "/pre-construction?transaction_type=precon",
     );
     expect(transactionActionHref("/assignments", "assignment")).toBe(
-      "/listings?transaction_type=assignment",
+      "/assignments?transaction_type=assignment",
     );
   });
 
   it("keeps a custom Studio link", () => {
-    expect(transactionActionHref("/listings?transaction_type=precon&city=Toronto", "precon")).toBe(
-      "/listings?transaction_type=precon&city=Toronto",
+    expect(transactionActionHref("/pre-construction?transaction_type=precon&city=Toronto", "precon")).toBe(
+      "/pre-construction?transaction_type=precon&city=Toronto",
     );
   });
 });
@@ -111,8 +111,8 @@ describe("withMissingSections", () => {
 
 describe("Studio shows current links", () => {
   it("rewrites legacy hrefs", () => {
-    expect(currentHref("/preconstruction")).toBe("/listings?transaction_type=precon");
-    expect(currentHref("/assignments/")).toBe("/listings?transaction_type=assignment");
+    expect(currentHref("/preconstruction")).toBe("/pre-construction?transaction_type=precon");
+    expect(currentHref("/assignments/")).toBe("/assignments?transaction_type=assignment");
     expect(currentHref("/listings?status=Active")).toBe("/listings?transaction_type=sale");
     expect(currentHref("/listings")).toBe("/listings?transaction_type=sale");
     expect(currentHref("/listings?tx=rent")).toBe("/listings?transaction_type=rent");
@@ -133,8 +133,8 @@ describe("Studio shows current links", () => {
     });
     expect(doc.nav.links.map((link) => link.href)).toEqual([
       "/listings?transaction_type=sale",
-      "/listings?transaction_type=precon",
-      "/listings?transaction_type=assignment",
+      "/pre-construction?transaction_type=precon",
+      "/assignments?transaction_type=assignment",
     ]);
   });
 });

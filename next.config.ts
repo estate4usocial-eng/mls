@@ -45,9 +45,9 @@ const nextConfig: NextConfig = {
       { source: "/assignments/:id(\\d+.*)", destination: "/property/assignment-:id", permanent: true },
       // The pre-con and assignment index pages were removed: Homes with the
       // matching Transaction type is the one place to browse them.
-      { source: "/preconstruction", destination: "/listings?transaction_type=precon", permanent: true },
+      { source: "/preconstruction", destination: "/pre-construction?transaction_type=precon", permanent: true },
       { source: "/preconstruction/map", destination: "/map-search?transaction_type=precon", permanent: true },
-      { source: "/assignments", destination: "/listings?transaction_type=assignment", permanent: true },
+      // /assignments is the Assignments page itself (app/(site)/assignments).
       // Brokerage listings became Sponsored listings (Studio → Sponsored listings).
       { source: "/brokerage-listings", destination: "/sponsored-listings", permanent: true },
       // The team's own (non-MLS®) brokerage listings were retired.

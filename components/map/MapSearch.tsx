@@ -407,8 +407,10 @@ export function MapSearch() {
     listRef.current?.scrollTo({ top: 0 });
   }, [viewKey]);
 
-  const soldNeedsAuth = query.transaction === "sold" && !user;
-  const aggregatesEnabled = view !== null && !soldNeedsAuth && !polyKey && !filtered;
+  // Signed out, sold listings still load as locked pins and cards (no prices).
+  // Area aggregates stay off for them: those can carry sold price figures.
+  const soldLockedView = query.transaction === "sold" && !user;
+  const aggregatesEnabled = view !== null && !soldLockedView && !polyKey && !filtered;
   const aggregates = useQuery({
     ...mapAggregatesQuery(view ?? EMPTY_VIEW),
     enabled: aggregatesEnabled,
@@ -419,9 +421,7 @@ export function MapSearch() {
     aggregatesEnabled && !aggregates.isError && isClusterReply(aggregates.data);
 
   const listingsEnabled =
-    view !== null &&
-    !soldNeedsAuth &&
-    (!aggregatesEnabled || (aggregatesSettled && !clusterMode));
+    view !== null && (!aggregatesEnabled || (aggregatesSettled && !clusterMode));
   const listings = useInfiniteQuery({
     ...mapListingsQuery(view ?? EMPTY_VIEW),
     enabled: listingsEnabled,
@@ -633,14 +633,12 @@ export function MapSearch() {
 
   const mappable = useMemo(
     () =>
-      soldNeedsAuth
-        ? []
-        : properties.filter((p) => {
-            if (p.latitude === null || p.longitude === null) return false;
-            const outline = p.community ? boundaryIndex?.[p.community.toLowerCase()] : undefined;
-            return !outline || isWithinBoundary(p.latitude, p.longitude, outline);
-          }),
-    [properties, soldNeedsAuth, boundaryIndex],
+      properties.filter((p) => {
+        if (p.latitude === null || p.longitude === null) return false;
+        const outline = p.community ? boundaryIndex?.[p.community.toLowerCase()] : undefined;
+        return !outline || isWithinBoundary(p.latitude, p.longitude, outline);
+      }),
+    [properties, boundaryIndex],
   );
 
   const selected = selectedId ? (mappable.find((p) => p.id === selectedId) ?? null) : null;
@@ -727,16 +725,16 @@ export function MapSearch() {
       query={query}
       onChange={pushQuery}
       countLabel={countLabel}
-      properties={soldNeedsAuth ? [] : properties}
-      clustered={soldNeedsAuth ? false : clustered}
-      loading={soldNeedsAuth ? false : loading}
+      properties={properties}
+      clustered={clustered}
+      loading={loading}
       refreshing={refreshing}
       error={error}
-      soldAuthRequired={soldNeedsAuth}
+      soldAuthRequired={soldLockedView}
       polygon={Boolean(polygon)}
       filtered={filtered}
-      total={soldNeedsAuth ? null : total}
-      hasMore={!soldNeedsAuth && Boolean(listings.hasNextPage)}
+      total={total}
+      hasMore={Boolean(listings.hasNextPage)}
       loadingMore={listings.isFetchingNextPage}
       failedMore={listings.isFetchNextPageError}
       paused={listings.isPlaceholderData}

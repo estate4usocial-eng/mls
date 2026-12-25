@@ -69,6 +69,9 @@ export function listingQueryFromSearch(params: URLSearchParams | string): Listin
     };
   }
   if (query.status || query.openHouse || query.livestream) return { ...query, transaction };
+  // "All" mixes every inventory (active, sold, pre-con, assignments): a default
+  // Active status would narrow it back to active MLS homes only.
+  if (transaction === "all") return { ...query, transaction };
   return { ...query, transaction, status: "Active" };
 }
 

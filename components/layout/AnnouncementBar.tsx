@@ -13,7 +13,7 @@ import { currentHref } from "@/lib/site/navLinks";
 const ITEMS: Array<{ text: string; cta?: { label: string; href: string } }> = [
   {
     text: "New pre-construction projects released this week",
-    cta: { label: "View projects", href: "/listings?transaction_type=precon" },
+    cta: { label: "View projects", href: "/pre-construction?transaction_type=precon" },
   },
   {
     text: "MLS® listings updated daily across the GTA",
@@ -29,7 +29,7 @@ const ITEMS: Array<{ text: string; cta?: { label: string; href: string } }> = [
   },
   {
     text: "VIP pre-construction access before public launch",
-    cta: { label: "Get VIP access", href: "/listings?transaction_type=precon" },
+    cta: { label: "Get VIP access", href: "/pre-construction?transaction_type=precon" },
   },
 ];
 

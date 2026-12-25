@@ -223,7 +223,7 @@ export function ClosingCta() {
       </h2>
       <p className="mx-auto mt-1 max-w-lg text-small text-ink-muted">Browse every pre-construction project we represent, or talk to our team about what&rsquo;s coming next.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <CtaLink href="/listings?transaction_type=precon" variant="navy">
+        <CtaLink href="/pre-construction?transaction_type=precon" variant="navy">
           Browse pre-construction
         </CtaLink>
         <WhatsappLink

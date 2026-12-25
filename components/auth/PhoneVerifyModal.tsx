@@ -10,7 +10,7 @@ import { OtpInput } from "@/components/ui/OtpInput";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { sendOtpRequest, verifyOtpRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
-import { OTP_COUNTRIES, maskPhone, otpPhoneError, toE164 } from "@/lib/utils/phone";
+import { maskPhone, otpPhoneError, toE164 } from "@/lib/utils/phone";
 
 /**
  * Phone verification by SMS code (mls-v2 `send-otp/` → `verify-otp/`, Twilio
@@ -146,7 +146,7 @@ export function PhoneVerifyModal() {
               id="otp-phone"
               value={phoneInput}
               onValueChange={setPhoneInput}
-              countries={OTP_COUNTRIES}
+              showNote={false}
               autoFocus
             />
           </Field>

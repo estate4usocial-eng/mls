@@ -46,7 +46,7 @@ export function ProjectAssignments({
           Assignments in {projectTitle}
         </h2>
         {data.count > results.length && (
-          <Link href="/listings?transaction_type=assignment" className="text-small font-medium text-navy hover:underline">
+          <Link href="/assignments?transaction_type=assignment" className="text-small font-medium text-navy hover:underline">
             See all {data.count}
           </Link>
         )}

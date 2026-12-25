@@ -15,7 +15,7 @@ import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
 import { fetchJson, HttpError } from "@/lib/queries/fetcher";
 import type { ListingQuery } from "@/lib/types/domain";
-import { buildListingQueryString, hasActiveFilters } from "@/lib/utils/searchParams";
+import { buildListingQueryString, hasActiveFilters, listingsPathFor } from "@/lib/utils/searchParams";
 import { cn } from "@/lib/utils/cn";
 
 /** Inline AI search starts collapsed on phones so listings stay above the fold. */
@@ -122,10 +122,16 @@ export function AiSearchBox({
       view: current?.view,
     };
     // Prefer map when the search is school-anchored.
+    // Pre-construction and assignments open their own pages.
+    const nonMlsPath =
+      next.transaction === "precon" || next.transaction === "assignment"
+        ? listingsPathFor(next.transaction)
+        : null;
     const path =
-      basePath === "/listings" && next.schoolLabel && next.polygon?.length
+      nonMlsPath ??
+      (basePath === "/listings" && next.schoolLabel && next.polygon?.length
         ? "/map-search"
-        : basePath;
+        : basePath);
     const qs = buildListingQueryString(next);
     saveAiSearchNotice({
       qs,

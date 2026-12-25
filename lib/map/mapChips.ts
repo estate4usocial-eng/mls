@@ -23,7 +23,7 @@ export function mapSearchChips(query: ListingQuery): MapChip[] {
   if (area) chips.push({ key: "area", label: area.label });
   // One chip per chosen city, each removable on its own.
   for (const name of splitCities(query.city)) chips.push({ key: `city:${name}`, label: name });
-  if (query.transaction === "all") chips.push({ key: "transaction", label: "For sale & rent" });
+  if (query.transaction === "all") chips.push({ key: "transaction", label: "All listings" });
   if (query.transaction === "rent") chips.push({ key: "transaction", label: "For rent" });
   for (const code of query.postalCodes ?? []) {
     chips.push({ key: `postal:${code}`, label: formatPostal(code) });

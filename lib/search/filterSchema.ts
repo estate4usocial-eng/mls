@@ -522,13 +522,24 @@ export const TRANSACTION_OPTIONS: ReadonlyArray<{
   value: ListingTransaction;
   label: string;
 }> = [
-  { value: "all", label: "All (sale & rent)" },
+  { value: "all", label: "All" },
   { value: "sale", label: "For sale" },
   { value: "rent", label: "For rent" },
   { value: "sold", label: "Sold" },
   { value: "precon", label: "Preconstruction" },
   { value: "assignment", label: "Assignments" },
 ];
+
+const PROJECT_TRANSACTIONS: ReadonlySet<ListingTransaction> = new Set(["precon", "assignment"]);
+
+/**
+ * Transaction choices shown on a results page: pre-construction and
+ * assignments have their own pages, so each page offers only its own group.
+ */
+export function transactionOptionsFor(current: ListingTransaction | undefined) {
+  const project = PROJECT_TRANSACTIONS.has(current ?? "sale");
+  return TRANSACTION_OPTIONS.filter((option) => PROJECT_TRANSACTIONS.has(option.value) === project);
+}
 
 export const SALES_STAGE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = PRECON_SALES_STAGES;
 

@@ -37,7 +37,7 @@ export const RAILS: RailConfig[] = [
     label: "New assignments",
     href: "/studio/pins/new-assignments",
     fallback: "the newest approved assignments",
-    publicHref: "/listings?transaction_type=assignment",
+    publicHref: "/assignments?transaction_type=assignment",
     searchPlaceholder: "Address, city, project, or submission #",
     noun: "assignment",
   },

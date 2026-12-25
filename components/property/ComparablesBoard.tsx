@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { MortgageCalculator } from "@/components/property/MortgageCalculator";
-import { SoldLockedEmptyState, SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
+import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import type { ListingEngagement } from "@/lib/api/neighbourhood";
 import type { PropertyDetail, PropertySummary } from "@/lib/types/domain";
@@ -115,12 +115,8 @@ export function ComparablesBoard({
           ))}
         </div>
 
-        {tab === "sold" && soldTabLocked ? (
-          <SoldLockedEmptyState
-            title="Sign in to view sold comparables"
-            description="Sold comparable prices are available after you sign in."
-          />
-        ) : items.length === 0 ? (
+        {/* Locked sold comps still show, as cards with their prices hidden. */}
+        {items.length === 0 ? (
           <p className="text-[13px] text-ink-muted">No listings in this group right now.</p>
         ) : (
           <>

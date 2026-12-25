@@ -88,7 +88,7 @@ export function preconJsonLd(project: PreconProjectDetail) {
     ...(offer ? [offer] : []),
     breadcrumbJsonLd([
       { name: "Home", path: "/" },
-      { name: "Preconstruction", path: "/listings?transaction_type=precon" },
+      { name: "Preconstruction", path: "/pre-construction?transaction_type=precon" },
       { name: project.title, path: preconCanonical(project) },
     ]),
   ];

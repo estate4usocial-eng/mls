@@ -14,7 +14,7 @@ import {
   MapListingSkeletons,
 } from "@/components/map/MapListingCard";
 import { MapFilters } from "@/components/map/MapFilters";
-import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { clearListingFilters } from "@/lib/map/mapChips";
 import { DEFAULT_SCHOOL_RADIUS_KM } from "@/lib/api/schools";
@@ -129,7 +129,7 @@ export function MapResultsPanel({
   loading: boolean;
   refreshing: boolean;
   error: string | null;
-  /** Logged-out sold map search — show sign-in gate, no pins/results. */
+  /** Logged-out sold map search: results are locked cards; show a sign-in note above them. */
   soldAuthRequired?: boolean;
   polygon: boolean;
   filtered: boolean;
@@ -410,19 +410,16 @@ export function MapResultsPanel({
         onMouseLeave={() => onActivate(null)}
       >
         {soldAuthRequired && (
-          <li className="list-none px-4 py-6 sm:px-5">
-            <SoldLockedEmptyState
-              title="Sign in to search sold homes"
-              description="MLS® rules require a free account before sold map results and prices can be shown."
-            />
+          <li className="list-none px-4 pt-4 sm:px-5">
+            <SoldSignInNote />
           </li>
         )}
 
-        {!soldAuthRequired && properties.length === 0 && loading && (
+        {properties.length === 0 && loading && (
           <MapListingSkeletons count={8} />
         )}
 
-        {!soldAuthRequired && properties.length === 0 && !loading && (
+        {properties.length === 0 && !loading && (
           <MapEmptyState
             clustered={clustered}
             query={query}
@@ -782,5 +779,34 @@ function CollapseIcon({ collapsed }: { collapsed: boolean }) {
         <path d="M10 3.5 6 8l4 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       )}
     </svg>
+  );
+}
+
+/** Above locked sold results for signed-out viewers: why prices are hidden. */
+function SoldSignInNote() {
+  const { openAuth } = useAuth();
+  return (
+    <div role="status" className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
+      <p className="text-caption text-ink">
+        <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free account
+        before sold prices, dates and details can be shown.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={() => openAuth("login")}
+          className="rounded-control bg-navy px-3 py-1 text-caption font-semibold text-white transition hover:bg-navy-deep"
+        >
+          Sign in
+        </button>
+        <button
+          type="button"
+          onClick={() => openAuth("signup")}
+          className="rounded-control border border-line px-3 py-1 text-caption font-semibold text-ink transition hover:bg-surface"
+        >
+          Register
+        </button>
+      </div>
+    </div>
   );
 }

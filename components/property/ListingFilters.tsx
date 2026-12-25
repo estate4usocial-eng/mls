@@ -30,6 +30,7 @@ import {
   DEFAULT_FILTER_SCHEMA,
   SALES_STAGE_OPTIONS,
   TRANSACTION_OPTIONS,
+  transactionOptionsFor,
   allowedHomeTypes,
   isMlsTransaction,
   hasPriceFilter,
@@ -63,6 +64,7 @@ import { areaByKey, joinCities, splitCities } from "@/lib/constants/areas";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { rememberPlace } from "@/lib/personalize/places";
 import {
+  listingsPathFor,
   parseListingSearch,
 } from "@/lib/utils/searchParams";
 import { STATUS_TABS } from "@/lib/utils/status";
@@ -149,8 +151,9 @@ export function ListingFilters({
 
   const update = (changes: Record<string, string | string[] | null>) => {
     const next = stageListingParams(params, changes);
-    rememberLastSearch(parseListingSearch(next));
-    navigate(`/listings?${next.toString()}`);
+    const nextQuery = parseListingSearch(next);
+    rememberLastSearch(nextQuery);
+    navigate(`${listingsPathFor(nextQuery.transaction)}?${next.toString()}`);
   };
 
   // Live search: apply after pause (skip while the sheet owns focus).
@@ -208,9 +211,10 @@ export function ListingFilters({
 
   const applyPanel = (next: URLSearchParams, draft: Draft) => {
     rememberPlace(draft.city.trim() || null);
-    rememberLastSearch(parseListingSearch(next));
+    const nextQuery = parseListingSearch(next);
+    rememberLastSearch(nextQuery);
     setSheetOpen(false);
-    navigate(`/listings?${next.toString()}`);
+    navigate(`${listingsPathFor(nextQuery.transaction)}?${next.toString()}`);
   };
 
   // Counts for the transaction dropdown: MLS tabs + precon/assignment totals.
@@ -402,7 +406,7 @@ export function ListingFilters({
             >
               {(close) => (
                 <FilterMenuPanel title="Transaction">
-                  {TRANSACTION_OPTIONS.map((option) => (
+                  {transactionOptionsFor(transaction).map((option) => (
                     <FilterChipOption
                       key={option.value}
                       selected={transaction === option.value}
@@ -423,7 +427,8 @@ export function ListingFilters({
               )}
             </FilterChipMenu>
 
-            {hasPriceFilter(transaction) ? (
+            {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
+            {hasPriceFilter(transaction) && !(transaction === "sold" && !user) ? (
               <PriceRangeChip
                 id="bar-price"
                 priceLabel={priceLabelForTransaction(schema, transaction)}
@@ -671,7 +676,7 @@ export function ListingFilters({
             type="button"
             onClick={() =>
               navigate(
-                `/listings?transaction_type=${transaction}`,
+                `${listingsPathFor(transaction)}?transaction_type=${transaction}`,
               )
             }
             className="text-caption font-medium text-ink-muted underline underline-offset-2 transition-colors hover:text-ink"

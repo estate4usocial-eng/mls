@@ -39,7 +39,7 @@ import {
 import {
   DEFAULT_FILTER_SCHEMA,
   SALES_STAGE_OPTIONS,
-  TRANSACTION_OPTIONS,
+  transactionOptionsFor,
   isMlsTransaction,
   isPriceAllowed,
   isPropertyTypeApplicable,
@@ -494,7 +494,7 @@ export function ListingFilterForm({
                 setDraftTransaction(event.target.value as ListingTransaction)
               }
             >
-            {TRANSACTION_OPTIONS.map((option) => (
+            {transactionOptionsFor(draft.transaction).map((option) => (
               <option key={option.value} value={option.value}>
                 {withTabCount(
                   option.label,
@@ -523,7 +523,8 @@ export function ListingFilterForm({
             </Select>
           </Field>
 
-          {hasPriceFilter(draft.transaction) ? (
+          {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
+          {hasPriceFilter(draft.transaction) && !(draft.transaction === "sold" && !user) ? (
             <>
               <PanelPriceField
                 id={id("sheet-price-min")}
@@ -1667,8 +1668,12 @@ export function withTabCount(
       : label;
   }
   if (!facets) return label;
+  // "All" = for sale + for rent + sold (null, so left out, when sold is locked
+  // for this viewer). Preconstruction and assignments have their own pages.
   const count =
-    transaction === "all" ? facets.tabs.sale + facets.tabs.rent : facets.tabs[transaction];
+    transaction === "all"
+      ? facets.tabs.sale + facets.tabs.rent + (facets.tabs.sold ?? 0)
+      : facets.tabs[transaction];
   return typeof count === "number"
     ? `${label} (${formatNumber(count)})`
     : label;

@@ -379,9 +379,19 @@ export function buildListingQueryString(
 }
 
 /** Serializes a query back into a URL. Keeps `view` so pagination and tabs don't reset it. */
+/** Pre-construction and assignments have their own pages; MLS stays on /listings. */
+export const PRECON_PATH = "/pre-construction";
+export const ASSIGNMENTS_PATH = "/assignments";
+
+export function listingsPathFor(transaction?: ListingTransaction | null): string {
+  if (transaction === "precon") return PRECON_PATH;
+  if (transaction === "assignment") return ASSIGNMENTS_PATH;
+  return "/listings";
+}
+
 export function buildListingHref(
   query: Partial<ListingQuery> & { page?: number },
-  base = "/listings",
+  base = listingsPathFor(query.transaction),
 ): string {
   const qs = buildListingQueryString(query);
   return qs ? `${base}?${qs}` : base;

@@ -1025,6 +1025,8 @@ export interface RecentSale {
   daysOnMarket: number | null;
   /** Signed percent: 4.8 = sold 4.8% over asking, -3 = under. */
   overUnderAskingPct: number | null;
+  /** Signed out: the row is shown, but its price, date and days on market are withheld. */
+  soldLocked?: boolean;
 }
 
 export interface RecentSalesPage {
@@ -1038,6 +1040,8 @@ export interface RecentSalesPage {
   /** Headline figures for the whole list (all pages); null on older backends. */
   summary: RecentSalesSummary | null;
   results: RecentSale[];
+  /** Signed out: every row is locked and the summary is withheld. */
+  soldLocked?: boolean;
 }
 
 export interface RecentSalesSummary {
@@ -1051,8 +1055,9 @@ export interface RecentSalesSummary {
 }
 
 /**
- * `market/recent-sales/` — closed sales from the TRREB feed. Signed-in only
- * (TRREB VOW rules), so it always needs the user's token.
+ * `market/recent-sales/` — closed sales from the TRREB feed. TRREB VOW rules
+ * keep sale figures for signed-in users: signed out, the rows come back
+ * locked (no price, date or days on market) and the summary is null.
  */
 export interface RecentSalesQuery extends RecentSalesFilters {
   city: string;
@@ -1073,6 +1078,7 @@ export async function getRecentSales(
     truncated?: boolean;
     summary?: Record<string, unknown> | null;
     results?: Array<Record<string, unknown>>;
+    sold_locked?: boolean;
   }>(`${MLS}/market/recent-sales/`, {
     token,
     timeoutMs: 25_000,
@@ -1105,6 +1111,7 @@ export async function getRecentSales(
     closeDate: String(row.close_date ?? row.CloseDate ?? ""),
     daysOnMarket: num(row.days_on_market),
     overUnderAskingPct: num(row.over_under_asking_pct),
+    soldLocked: row.sold_locked === true,
   }));
   // Defense in depth: older backends may ignore newer filter query params.
   const filtered = filterRecentSalesClient(results, query);
@@ -1128,5 +1135,6 @@ export async function getRecentSales(
           }
         : null,
     results: filtered,
+    soldLocked: data.sold_locked === true,
   };
 }

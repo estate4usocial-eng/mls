@@ -8,7 +8,6 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { PropertyRow } from "@/components/property/PropertyRow";
 import { ViewToggle } from "@/components/property/ViewToggle";
-import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, PropertyGridSkeleton } from "@/components/ui/States";
 import { useListingView } from "@/lib/hooks/useListingView";
@@ -21,7 +20,6 @@ import {
 } from "@/lib/queries/properties";
 import { isMlsTransaction } from "@/lib/search/filterSchema";
 import { FILTER_GROUP_REMOVAL, queryWithoutGroup } from "@/lib/search/mlsFilters";
-import { requireAuthForSold } from "@/lib/sold/gate";
 import {
   PAGE_SIZE,
   buildListingHref,
@@ -67,21 +65,14 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
   const effectiveView = listAllowed ? view : "grid";
   const group = backendStatusGroup(query.status);
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, openAuth } = useAuth();
 
   const [dismissTruncation, setDismissTruncation] = useState(false);
   const [dismissSoldNote, setDismissSoldNote] = useState(false);
 
-  const soldNeedsAuth = requireAuthForSold({
-    isAuthenticated: Boolean(user),
-    transaction: query.transaction,
-    status: query.status,
-  });
-
-  const { data: result, isPending, isError, error, isFetching, refetch } = useListingsSearch(
-    search,
-    !soldNeedsAuth,
-  );
+  // Sold listings always load. Signed out, they come back as locked cards
+  // (no prices, dates or details) and a note below explains how to unlock them.
+  const { data: result, isPending, isError, error, isFetching, refetch } = useListingsSearch(search);
 
   // On an empty MLS result, facets name the filter whose removal helps most.
   const emptyMls =
@@ -104,16 +95,6 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
     setDismissSoldNote(false);
   }, [search]);
 
-  if (soldNeedsAuth) {
-    return (
-      <SoldLockedEmptyState
-        title="Sign in to view sold listings"
-        description="MLS® rules require a free account before sold prices and historical listings can be shown."
-        onUnlocked={() => void refetch()}
-      />
-    );
-  }
-
   if (isPending && !result) {
     return <PropertyGridSkeleton />;
   }
@@ -123,16 +104,6 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
       <ErrorState
         title="Listings unavailable"
         description={`${error?.message ?? "We couldn't load listings right now."} Please try again in a moment.`}
-      />
-    );
-  }
-
-  if (result.soldLocked && !user) {
-    return (
-      <SoldLockedEmptyState
-        title="Sign in to view sold listings"
-        description="MLS® rules require a free account before sold prices and historical listings can be shown."
-        onUnlocked={() => void refetch()}
       />
     );
   }
@@ -224,7 +195,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
         }
         action={
           searchAllHref
-            ? { label: "Search for sale & rent", href: searchAllHref }
+            ? { label: "Search all listings", href: searchAllHref }
             : hasFilters
               ? {
                   label: "Clear filters",
@@ -285,6 +256,34 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
         </div>
         <ViewToggle view={effectiveView} onChange={changeView} />
       </div>
+
+      {result.soldLocked && !user && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-control border border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-caption text-ink">
+            <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free
+            account before sold prices, dates and details can be shown.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => openAuth("login", () => void refetch())}
+              className="rounded-control bg-navy px-3.5 py-1.5 text-caption font-semibold text-white transition hover:bg-navy-deep"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuth("signup", () => void refetch())}
+              className="rounded-control border border-line px-3.5 py-1.5 text-caption font-semibold text-ink transition hover:bg-surface"
+            >
+              Register
+            </button>
+          </div>
+        </div>
+      )}
 
       {result.truncated && !dismissTruncation && (
         <NoticeBanner onDismiss={() => setDismissTruncation(true)}>
