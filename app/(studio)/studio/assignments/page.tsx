@@ -24,7 +24,7 @@ import {
   type ReviewQueue,
   type ReviewSubmissionSummary,
 } from "@/lib/api/studioAdmin";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatPrice, formatRelativeTime } from "@/lib/utils/format";
 
@@ -84,8 +84,8 @@ function sortItems(items: ReviewSubmissionSummary[], sort: string) {
 }
 
 export default async function StudioAssignmentsPage({ searchParams }: PageProps<"/studio/assignments">) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("submissions.view");
+  if (!session) notFound();
 
   const params = await searchParams;
   const queue = REVIEW_QUEUES.find((entry) => entry.key === first(params.queue))?.key ?? "open";

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { EditorialManager } from "@/components/studio/site/EditorialManager";
 import { EDITORIAL_RESOURCES } from "@/components/studio/site/editorialConfig";
 import { apiFetch } from "@/lib/api/client";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Partners" };
 export const dynamic = "force-dynamic";
@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 type PageProps = { searchParams: Promise<{ created?: string; create?: string }> };
 
 export default async function PartnersPage({ searchParams }: PageProps) {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("promotions.view");
+  if (!session) notFound();
   const params = await searchParams;
   const config = EDITORIAL_RESOURCES.partners;
   const body = await apiFetch<{ results: Array<Record<string, unknown>> }>("/api/home/studio/partners/", {

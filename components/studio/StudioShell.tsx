@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from "lucide-react";
-import { currentNavLink, navMatches, STUDIO_CREATE_LINKS, visibleNav } from "@/components/studio/nav";
+import { currentNavLink, navMatches, visibleCreateLinks, visibleNav } from "@/components/studio/nav";
+import type { PermissionSubject } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils/cn";
 
 const SIDEBAR_KEY = "studio-sidebar";
@@ -48,11 +49,15 @@ const iconButton =
   "grid h-9 w-9 shrink-0 place-items-center rounded-studio-control border border-studio-line bg-white text-studio-ink-soft transition-colors hover:bg-studio-hover hover:text-studio-ink";
 
 export function StudioShell({
-  isStaff,
+  access,
+  roleName,
   email,
   children,
 }: {
-  isStaff: boolean;
+  /** What the signed-in user may open; filters the sidebar and Create menu. */
+  access: PermissionSubject;
+  /** Their Studio role ("Owner", "Customer Support"…), shown under the email. */
+  roleName: string;
   email: string;
   children: ReactNode;
 }) {
@@ -130,11 +135,11 @@ export function StudioShell({
     window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }
 
-  const groups = visibleNav(isStaff);
+  const groups = visibleNav(access);
   const links = groups.flatMap((group) => group.links.map((link) => ({ ...link, group: group.label })));
   const current = currentNavLink(pathname, groups);
   const initial = (email.trim()[0] || "A").toUpperCase();
-  const createLinks = STUDIO_CREATE_LINKS.filter((link) => isStaff || !link.staff);
+  const createLinks = visibleCreateLinks(access);
   const collapsed = rail && !narrow;
 
   const term = navQuery.trim().toLowerCase();
@@ -238,7 +243,7 @@ export function StudioShell({
                           )}
                           aria-hidden
                         />
-                        <span className={cn("min-w-0 truncate", collapsed && "lg:sr-only")}>{link.label}</span>
+                        <span className={cn("min-w-0 flex-1 truncate", collapsed && "lg:sr-only")}>{link.label}</span>
                       </Link>
                     </li>
                   );
@@ -260,7 +265,9 @@ export function StudioShell({
               <span className="block truncate text-caption font-semibold text-studio-ink" title={email}>
                 {email}
               </span>
-              <span className="block text-[0.6875rem] text-studio-muted">{isStaff ? "Staff" : "Writer"}</span>
+              <span className="block truncate text-[0.6875rem] text-studio-muted" title={roleName}>
+                {roleName}
+              </span>
             </span>
             <button
               type="button"
@@ -404,39 +411,41 @@ export function StudioShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative" ref={createRef}>
-              <button
-                type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-studio-control border border-studio-ink bg-studio-ink px-2.5 text-caption font-semibold text-white hover:bg-black sm:px-3.5"
-                aria-expanded={createOpen}
-                aria-haspopup="menu"
-                aria-label="Create"
-                onClick={() => setCreateOpen((value) => !value)}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Create</span>
-                <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 sm:block" aria-hidden />
-              </button>
-              {createOpen ? (
-                <ul
-                  role="menu"
-                  className="absolute right-0 top-[calc(100%+0.4rem)] z-40 min-w-[14rem] rounded-studio-card border border-studio-line bg-white p-1.5 shadow-studio-pop"
+            {createLinks.length > 0 ? (
+              <div className="relative" ref={createRef}>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-studio-control border border-studio-ink bg-studio-ink px-2.5 text-caption font-semibold text-white hover:bg-black sm:px-3.5"
+                  aria-expanded={createOpen}
+                  aria-haspopup="menu"
+                  aria-label="Create"
+                  onClick={() => setCreateOpen((value) => !value)}
                 >
-                  {createLinks.map((link) => (
-                    <li key={link.href} role="none">
-                      <Link
-                        role="menuitem"
-                        href={link.href}
-                        className="block rounded-lg px-2.5 py-2 text-small font-medium text-studio-ink hover:bg-studio-accent-soft"
-                        onClick={() => setCreateOpen(false)}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  <span className="hidden sm:inline">Create</span>
+                  <ChevronDown className="hidden h-3.5 w-3.5 opacity-70 sm:block" aria-hidden />
+                </button>
+                {createOpen ? (
+                  <ul
+                    role="menu"
+                    className="absolute right-0 top-[calc(100%+0.4rem)] z-40 min-w-[14rem] rounded-studio-card border border-studio-line bg-white p-1.5 shadow-studio-pop"
+                  >
+                    {createLinks.map((link) => (
+                      <li key={link.href} role="none">
+                        <Link
+                          role="menuitem"
+                          href={link.href}
+                          className="block rounded-lg px-2.5 py-2 text-small font-medium text-studio-ink hover:bg-studio-accent-soft"
+                          onClick={() => setCreateOpen(false)}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
 
             <Link
               href="/"

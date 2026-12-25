@@ -1,9 +1,8 @@
-// Server-only: imports lib/auth/session, which depends on `next/headers`.
+// Server-only: imports lib/auth/signIn, which depends on `next/headers`.
 import { apiFetch } from "@/lib/api/client";
-import { mapUser } from "@/lib/api/mappers";
-import { setSessionCookies } from "@/lib/auth/session";
-import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
-import type { AuthUser } from "@/lib/types/domain";
+import type { MfaChallenge } from "@/lib/auth/mfa";
+import { toSignInOutcome, type SignInOutcome } from "@/lib/auth/signIn";
+import type { BackendTokenPair } from "@/lib/types/backend";
 
 export type SocialProvider = "google" | "facebook";
 
@@ -15,31 +14,21 @@ export type SocialProvider = "google" | "facebook";
  * the user through the same `mapUser` that `/api/auth/me` uses — the rest of the
  * app never learns which route signed someone in.
  *
+ * A staff account gets `{kind: "mfa"}` instead, with no cookies set: the
+ * session starts only after two-step verification (see lib/auth/signIn.ts).
+ *
  * Throws `ApiError` from the backend unchanged; callers decide whether that
  * becomes JSON or a redirect.
  */
 export async function completeSocialSignIn(
   provider: SocialProvider,
   payload: Record<string, string | undefined>,
-): Promise<{ user: AuthUser | null; accountRestored: boolean }> {
-  const tokens = await apiFetch<BackendTokenPair>(`/api/auth/${provider}/`, {
+  headers?: Record<string, string>,
+): Promise<SignInOutcome> {
+  const answer = await apiFetch<BackendTokenPair | MfaChallenge>(`/api/auth/${provider}/`, {
     method: "POST",
     body: payload,
+    headers,
   });
-
-  await setSessionCookies(tokens);
-  // Signing in to an account closed in the last 30 days restores it.
-  const accountRestored = Boolean(tokens.account_restored);
-
-  if (tokens.user) return { user: mapUser(tokens.user), accountRestored };
-
-  // The social views include the profile today; fall back in case that changes.
-  try {
-    const profile = await apiFetch<BackendUserProfile>("/api/auth/profile/", {
-      token: tokens.access,
-    });
-    return { user: mapUser(profile), accountRestored };
-  } catch {
-    return { user: null, accountRestored };
-  }
+  return toSignInOutcome(answer);
 }

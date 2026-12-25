@@ -14,7 +14,8 @@ import { formatDay, recencyTone, timeAgo } from "@/components/studio/users/forma
 import { Pagination } from "@/components/ui/Pagination";
 import { ApiError } from "@/lib/api/client";
 import { listStudioUsers, type StudioUserDirectory, type UserSegment, type UserSort } from "@/lib/api/studioUsers";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -37,8 +38,8 @@ const SORTS: Array<{ value: UserSort; label: string }> = [
 type Search = { q?: string; sort?: string; segment?: string; page?: string };
 
 export default async function StudioUsersPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("customers.view");
+  if (!session) notFound();
 
   const params = await searchParams;
   const q = (params.q || "").trim().slice(0, 120);
@@ -72,7 +73,7 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
         title="Users"
         description="Everyone with an account: when they were last on the site, what they looked at, and the leads they sent."
         actions={
-          data && data.count > 0 ? (
+          data && data.count > 0 && can(session.user, "customers.export") ? (
             <ExportUsersButton href={exportHref} filtered={Boolean(q || segment)} />
           ) : undefined
         }

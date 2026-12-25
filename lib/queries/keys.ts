@@ -80,6 +80,8 @@ export const qk = {
   },
   auth: {
     me: ["auth", "me"] as const,
+    /** One authenticator setup per sign-in challenge ("parked": the token is in a cookie). */
+    mfaEnroll: (challenge: string) => ["auth", "mfa-enroll", challenge] as const,
   },
   /** Root of every per-user key; see rule 1 above. */
   meRoot: ["me"] as const,
@@ -99,6 +101,22 @@ export const qk = {
     highReturn: (q: string) => ["me", userId, "studio", "high-return", normText(q)] as const,
     highReturnAll: ["me", userId, "studio", "high-return"] as const,
     editorial: (resource: string) => ["me", userId, "studio", "editorial", resource] as const,
+    /** Security section (RBAC). `accessAll` invalidates every entry below. */
+    accessAll: ["me", userId, "studio", "access"] as const,
+    accessOverview: ["me", userId, "studio", "access", "overview"] as const,
+    accessVerify: ["me", userId, "studio", "access", "verify"] as const,
+    accessCatalogue: ["me", userId, "studio", "access", "catalogue"] as const,
+    accessRoles: ["me", userId, "studio", "access", "roles"] as const,
+    accessStaffAll: ["me", userId, "studio", "access", "staff"] as const,
+    accessStaff: (q: string, role: string, status: string) =>
+      ["me", userId, "studio", "access", "staff", "list", normText(q), role, status] as const,
+    accessMember: (memberId: number) => ["me", userId, "studio", "access", "staff", "one", memberId] as const,
+    accessAudit: (query: string) => ["me", userId, "studio", "access", "audit", query] as const,
+    /** Phase 2: the viewer's own two-step status and sign-ins, and a member's sign-ins. */
+    accessMfaStatus: ["me", userId, "studio", "access", "mfa"] as const,
+    accessMyLogins: (page: number) => ["me", userId, "studio", "access", "logins", "self", page] as const,
+    accessStaffLogins: (memberId: number, page: number) =>
+      ["me", userId, "studio", "access", "logins", "staff", memberId, page] as const,
     /** Under "me" only because sold data is sign-in gated: sign-out drops it. */
     recentSales: (
       city: string,

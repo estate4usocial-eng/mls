@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { NewsFeedManager, type NewsSource, type NewsStory } from "@/components/studio/site/NewsFeedManager";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { apiFetch } from "@/lib/api/client";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "News" };
 export const dynamic = "force-dynamic";
@@ -43,8 +43,8 @@ function toSource(row: RawStory): NewsSource | null {
 
 /** Studio News: stories arrive from news feeds; staff show or hide stories, or whole sources. */
 export default async function NewsPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("news.view");
+  if (!session) notFound();
 
   const body = await apiFetch<{ results?: RawStory[]; sources?: RawStory[] }>("/api/home/studio/news/", {
     token: session.token,

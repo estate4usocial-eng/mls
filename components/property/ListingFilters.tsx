@@ -32,6 +32,7 @@ import {
   TRANSACTION_OPTIONS,
   allowedHomeTypes,
   isMlsTransaction,
+  hasPriceFilter,
   isPriceAllowed,
   priceLabelForTransaction,
   priceOptionsForTransaction,
@@ -238,7 +239,7 @@ export function ListingFilters({
     if (key === "status") {
       const status = (params.get("status") ?? "").toLowerCase();
       if (transaction === "sold" && status === "sold") return false;
-      if ((transaction === "sale" || transaction === "rent") && status === "active") {
+      if ((transaction === "all" || transaction === "sale" || transaction === "rent") && status === "active") {
         return false;
       }
     }
@@ -269,7 +270,11 @@ export function ListingFilters({
   const bedOptions = schema.option_sets.bedrooms;
   const bathOptions = schema.option_sets.bathrooms;
   const hasSemantic = Boolean(paramGet(params, "semantic", "ai"));
-  const sortOptions = hasSemantic ? [RELEVANCE_SORT, ...LISTING_SORTS] : LISTING_SORTS;
+  // "All" mixes sale prices and monthly rents, so it has no price sorts.
+  const transactionSorts = hasPriceFilter(transaction)
+    ? LISTING_SORTS
+    : LISTING_SORTS.filter((option) => !option.value.startsWith("price"));
+  const sortOptions = hasSemantic ? [RELEVANCE_SORT, ...transactionSorts] : transactionSorts;
   const sortValue =
     params.get("sort") ?? (hasSemantic ? RELEVANCE_SORT.value : "newest");
 
@@ -290,6 +295,7 @@ export function ListingFilters({
       })(),
       price_min: keepMin ? priceMin || null : null,
       price_max: keepMax ? priceMax || null : null,
+      ...(!hasPriceFilter(next) && (params.get("sort") ?? "").startsWith("price") ? { sort: null } : {}),
       status: null,
       has_open_house:
         !isMlsTransaction(next) || next === "sold" || paramGet(params, "has_livestream")
@@ -417,16 +423,18 @@ export function ListingFilters({
               )}
             </FilterChipMenu>
 
-            <PriceRangeChip
-              id="bar-price"
-              priceLabel={priceLabelForTransaction(schema, transaction)}
-              min={priceMin}
-              max={priceMax}
-              options={priceOptions}
-              onChange={({ min, max }) =>
-                update({ price_min: min, price_max: max })
-              }
-            />
+            {hasPriceFilter(transaction) ? (
+              <PriceRangeChip
+                id="bar-price"
+                priceLabel={priceLabelForTransaction(schema, transaction)}
+                min={priceMin}
+                max={priceMax}
+                options={priceOptions}
+                onChange={({ min, max }) =>
+                  update({ price_min: min, price_max: max })
+                }
+              />
+            ) : null}
 
             <FilterChipMenu
               id="bar-beds"

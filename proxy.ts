@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_EXPIRED } from "@/lib/auth/errorCodes";
 import { cookieMaxAge, isTokenExpiring } from "@/lib/auth/jwt";
+import {
+  SESSION_NOTICE_COOKIE,
+  refreshRefusedAsExpired,
+  sessionNoticeCookieOptions,
+} from "@/lib/auth/sessionExpiry";
 
 /**
  * Keeps the visitor's access token fresh BEFORE any page or API route runs.
@@ -18,6 +24,12 @@ import { cookieMaxAge, isTokenExpiring } from "@/lib/auth/jwt";
  * still verifies every token.
  *
  * Requests with no session cookie (every anonymous visitor) return at once.
+ *
+ * Staff sessions have an absolute lifetime (RBAC Phase 2). When the backend
+ * refuses the refresh with `session_expired`, the session is cleared the same
+ * way and a short-lived readable notice cookie is added, on the response for
+ * the browser (which then says "Your Studio session expired" and opens the
+ * sign-in dialog) and on this request for the Studio layout.
  */
 
 const ACCESS_COOKIE = "ha_access";
@@ -49,8 +61,12 @@ export async function proxy(request: NextRequest) {
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
     });
-    // 400/401: the backend refused this refresh token (revoked, rotated away).
-    if (response.status === 400 || response.status === 401) return signedOut(request);
+    // 400/401: the backend refused this refresh token (revoked, rotated away,
+    // or a staff session past its absolute lifetime).
+    if (response.status === 400 || response.status === 401) {
+      const body: unknown = await response.json().catch(() => null);
+      return signedOut(request, refreshRefusedAsExpired(response.status, body));
+    }
     if (response.ok) tokens = (await response.json()) as { access?: string; refresh?: string };
   } catch {
     tokens = null;
@@ -76,18 +92,26 @@ export async function proxy(request: NextRequest) {
       maxAge: cookieMaxAge(tokens.refresh, REFRESH_MAX_AGE),
     });
   }
+  // A live session again: drop any leftover "session expired" notice.
+  if (request.cookies.has(SESSION_NOTICE_COOKIE)) response.cookies.delete(SESSION_NOTICE_COOKIE);
   return response;
 }
 
-/** Drop a dead session so this request and every later one run signed out. */
-function signedOut(request: NextRequest) {
+/**
+ * Drop a dead session so this request and every later one run signed out.
+ * `expired`: the refusal was a staff session's absolute lifetime running out,
+ * so the browser is told why (see lib/auth/sessionExpiry.ts).
+ */
+function signedOut(request: NextRequest, expired = false) {
   request.cookies.delete(ACCESS_COOKIE);
   request.cookies.delete(REFRESH_COOKIE);
+  if (expired) request.cookies.set(SESSION_NOTICE_COOKIE, SESSION_EXPIRED);
   const headers = new Headers(request.headers);
   headers.set("cookie", request.cookies.toString());
   const response = NextResponse.next({ request: { headers } });
   response.cookies.delete(ACCESS_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);
+  if (expired) response.cookies.set(SESSION_NOTICE_COOKIE, SESSION_EXPIRED, sessionNoticeCookieOptions());
   return response;
 }
 

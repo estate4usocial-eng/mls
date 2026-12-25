@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils/cn";
 const GROUPS: ReadonlyArray<{ group: DocumentGroup; eyebrow?: string; title: string; note: string; add: string }> = [
   {
     group: "plans",
-    eyebrow: "Download project documents",
+    eyebrow: "Project documents",
     title: "Price list & floor plans",
     note: "Select the relevant home type to access its latest price list and floor plans.",
     add: "Add price list / floor plan row",
@@ -28,7 +28,7 @@ const GROUPS: ReadonlyArray<{ group: DocumentGroup; eyebrow?: string; title: str
   {
     group: "finishes",
     title: "Features, finishes & site plan",
-    note: "Download the relevant documents for each home type.",
+    note: "View the relevant documents for each home type.",
     add: "Add features / site plan row",
   },
 ];

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/client";
+import { clientHeaders } from "@/lib/auth/signIn";
 import { completeSocialSignIn } from "@/lib/auth/social";
 
 /**
@@ -12,6 +13,9 @@ import { completeSocialSignIn } from "@/lib/auth/social";
  *
  * The modal's Facebook button does not use this route — it runs the redirect
  * flow in /api/auth/facebook/* — but a popup-based client could.
+ *
+ * A staff account answers with `{mfa_required, mfa_token, enrolled, email}`
+ * and no cookies; the modal continues with two-step verification.
  */
 export async function POST(request: Request) {
   let body: {
@@ -46,8 +50,9 @@ export async function POST(request: Request) {
       : { code: body.code, redirect_uri: body.redirect_uri };
 
   try {
-    const { user, accountRestored } = await completeSocialSignIn(provider, payload);
-    return NextResponse.json({ user, accountRestored });
+    const outcome = await completeSocialSignIn(provider, payload, clientHeaders(request));
+    if (outcome.kind === "mfa") return NextResponse.json(outcome.challenge);
+    return NextResponse.json({ user: outcome.user, accountRestored: outcome.accountRestored });
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json({ error: error.message }, { status: error.status || 500 });

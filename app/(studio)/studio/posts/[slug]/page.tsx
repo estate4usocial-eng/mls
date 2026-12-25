@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PostEditor } from "@/components/studio/PostEditor";
 import { getBlogCategories } from "@/lib/api/blog";
 import { getStudioPost } from "@/lib/api/studio";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function generateMetadata({
 }
 
 export default async function EditPostPage({ params }: PageProps<"/studio/posts/[slug]">) {
-  const session = await requireStudioAccess();
+  const session = await requireStudioPermission("blog.view");
   if (!session) notFound();
 
   const { slug } = await params;

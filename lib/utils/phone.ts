@@ -76,6 +76,37 @@ export function toE164(input: string, dial = "+1"): string | null {
   return full.length >= 8 && full.length <= 15 ? `+${full}` : null;
 }
 
+/** Countries a verification code can be texted to. */
+export const OTP_COUNTRIES = ["CA", "US"];
+
+/**
+ * +1 area codes that belong to other countries (Jamaica, the Bahamas, the
+ * Dominican Republic…). Mirrors mls-backend accounts/phone.py, which enforces it.
+ */
+const NON_CANADA_US_AREA_CODES = new Set([
+  "242", "246", "264", "268", "284", "345", "441", "473", "649", "658", "664",
+  "721", "758", "767", "784", "809", "829", "849", "868", "869", "876",
+]);
+/** Toll-free and premium-rate: they can't receive texts. */
+const NON_MOBILE_AREA_CODES = new Set(["800", "833", "844", "855", "866", "877", "888", "900"]);
+
+/**
+ * Why an E.164 number can't get a verification code, or null when it can.
+ * Codes go to Canadian and US numbers only (US territories count as US).
+ */
+export function otpPhoneError(e164: string): string | null {
+  const onlyCanadaUs = "Verification codes can only be sent to Canadian or US mobile numbers.";
+  const invalid = "Enter a valid mobile number including the area code.";
+  if (!e164.startsWith("+1")) return onlyCanadaUs;
+  const match = /^\+1([2-9]\d{2})([2-9]\d{2})\d{4}$/.exec(e164);
+  if (!match) return invalid;
+  const [, area, exchange] = match;
+  if (area.endsWith("11") || exchange.endsWith("11")) return invalid;
+  if (NON_CANADA_US_AREA_CODES.has(area)) return onlyCanadaUs;
+  if (NON_MOBILE_AREA_CODES.has(area)) return invalid;
+  return null;
+}
+
 /** "+14165550123" → "+1 (416) 555-0123"; other countries are grouped loosely. */
 export function formatPhone(e164: string): string {
   const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);

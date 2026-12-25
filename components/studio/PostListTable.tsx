@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarClock, CheckCircle2, ExternalLink, Eye, FilePen, FileText, Pencil, Plus } from "lucide-react";
 import { ClientPager, FilterTabs, ListEmpty, ListSearch, Thumb } from "@/components/studio/editorial/ListParts";
+import { useCan } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioRowMenu, type StudioRowAction } from "@/components/studio/StudioRowMenu";
 import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
@@ -49,6 +50,8 @@ const FILTER_LABEL: Record<StatusFilter, string> = {
 export function PostListTable({ posts }: { posts: StudioPost[] }) {
   const feedback = useStudioFeedback();
   const deletePost = useDeletePost();
+  // Without blog.delete the row menus drop Delete.
+  const canDelete = useCan("blog.delete");
   // Captured once so render stays pure; good enough for "is this scheduled?".
   const [now] = useState(() => Date.now());
   const [filter, setFilter] = useState<StatusFilter>("all");
@@ -140,7 +143,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
       { type: "link", label: "Edit", href: editHref(post) },
       { type: "link", label: "Preview", href: `${editHref(post)}/preview` },
       ...(live ? [{ type: "link" as const, label: "View live", href: liveHref(post) }] : []),
-      { type: "button", label: "Delete", tone: "danger", onClick: () => setPendingDelete(post) },
+      ...(canDelete ? [{ type: "button" as const, label: "Delete", tone: "danger" as const, onClick: () => setPendingDelete(post) }] : []),
     ];
   }
 

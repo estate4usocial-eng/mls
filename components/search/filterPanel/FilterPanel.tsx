@@ -43,6 +43,7 @@ import {
   isMlsTransaction,
   isPriceAllowed,
   isPropertyTypeApplicable,
+  hasPriceFilter,
   priceLabelForTransaction,
   priceOptionsForTransaction,
   supportedPropertyTypesFor,
@@ -385,6 +386,8 @@ export function ListingFilterForm({
           transaction: next,
           priceMin: keepMin ? current.priceMin : "",
           priceMax: keepMax ? current.priceMax : "",
+          // "All" has no price sorts (sale prices and rents don't compare).
+          sort: !hasPriceFilter(next) && current.sort.startsWith("price") ? "newest" : current.sort,
           status: next === "sold" ? "Sold" : "Active",
           event:
             next === "sold" || !isMlsTransaction(next) ? "" : current.event,
@@ -455,10 +458,13 @@ export function ListingFilterForm({
     draft.transaction,
   ).toLowerCase();
   const hasSemantic = Boolean(params.get("semantic") || params.get("ai"));
+  const transactionSorts = hasPriceFilter(draft.transaction)
+    ? LISTING_SORTS
+    : LISTING_SORTS.filter((option) => !option.value.startsWith("price"));
   const sortOptions =
     hasSemantic || draft.sort === RELEVANCE_SORT.value
-      ? [RELEVANCE_SORT, ...LISTING_SORTS]
-      : LISTING_SORTS;
+      ? [RELEVANCE_SORT, ...transactionSorts]
+      : transactionSorts;
   const id = (suffix: string) => `${idBase}-${suffix}`;
 
   return (
@@ -517,22 +523,30 @@ export function ListingFilterForm({
             </Select>
           </Field>
 
-          <PanelPriceField
-            id={id("sheet-price-min")}
-            label={`Min ${priceLabel}`}
-            placeholder="No min"
-            value={draft.priceMin}
-            options={priceOptions}
-            onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
-          />
-          <PanelPriceField
-            id={id("sheet-price-max")}
-            label={`Max ${priceLabel}`}
-            placeholder="No max"
-            value={draft.priceMax}
-            options={priceOptions}
-            onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
-          />
+          {hasPriceFilter(draft.transaction) ? (
+            <>
+              <PanelPriceField
+                id={id("sheet-price-min")}
+                label={`Min ${priceLabel}`}
+                placeholder="No min"
+                value={draft.priceMin}
+                options={priceOptions}
+                onChange={(next) => setDraft((d) => ({ ...d, priceMin: next }))}
+              />
+              <PanelPriceField
+                id={id("sheet-price-max")}
+                label={`Max ${priceLabel}`}
+                placeholder="No max"
+                value={draft.priceMax}
+                options={priceOptions}
+                onChange={(next) => setDraft((d) => ({ ...d, priceMax: next }))}
+              />
+            </>
+          ) : (
+            <p className="text-caption text-ink-muted sm:col-span-2">
+              Choose For sale or For rent to filter by price.
+            </p>
+          )}
 
           <CountSelect
             id={id("sheet-beds")}
@@ -1653,7 +1667,8 @@ export function withTabCount(
       : label;
   }
   if (!facets) return label;
-  const count = facets.tabs[transaction];
+  const count =
+    transaction === "all" ? facets.tabs.sale + facets.tabs.rent : facets.tabs[transaction];
   return typeof count === "number"
     ? `${label} (${formatNumber(count)})`
     : label;

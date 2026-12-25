@@ -25,6 +25,7 @@ type Option = { name: string; count: number | null; group: string };
 /** Live count per city for the listing type the panel is set to. */
 function countOf(row: CityCatalogStat | undefined, transaction: ListingTransaction): number | null {
   if (!row) return null;
+  if (transaction === "all") return row.rentCount == null ? row.activeCount : row.activeCount + row.rentCount;
   if (transaction === "sale") return row.activeCount;
   if (transaction === "rent") return row.rentCount ?? null;
   if (transaction === "sold") return row.soldCount90d ?? null;
@@ -68,7 +69,7 @@ export function AreaCityFields({
   const { user } = useAuth();
   const ids = useId();
   const [filter, setFilter] = useState("");
-  const mls = transaction === "sale" || transaction === "rent" || transaction === "sold";
+  const mls = transaction === "all" || transaction === "sale" || transaction === "rent" || transaction === "sold";
   // Same query key as the Cities page, so the two share one request.
   const report = useQuery({
     queryKey: ["communities", "site-report", user?.id ?? "anon"],
@@ -93,7 +94,14 @@ export function AreaCityFields({
     const out = new Map<string, number | null>();
     if (mls) {
       for (const row of allCities.data ?? []) {
-        const value = transaction === "sale" ? row.sale : transaction === "rent" ? row.rent : row.sold;
+        const value =
+          transaction === "all"
+            ? row.sale + row.rent
+            : transaction === "sale"
+              ? row.sale
+              : transaction === "rent"
+                ? row.rent
+                : row.sold;
         out.set(row.city.toLowerCase(), value);
       }
       for (const row of report.data?.rows ?? []) out.set(row.city.toLowerCase(), countOf(row, transaction));

@@ -22,6 +22,7 @@ import {
   DEFAULT_FILTER_SCHEMA,
   PRECON_HOME_TYPES,
   allowedHomeTypes,
+  hasPriceFilter,
   isHomeTypeKey,
   normalizeFilterSchema,
   visibleFieldsFor,
@@ -261,9 +262,10 @@ export function toBackendParams(
     has_lease: query.hasLease ? "true" : undefined,
     orderby,
     semantic: query.semantic,
-    // Server-side since G1 — exact counts, no window cap.
-    price_min: query.priceMin,
-    price_max: query.priceMax,
+    // Server-side since G1 — exact counts, no window cap. "All" has no price
+    // filter: sale prices and monthly rents don't share a range.
+    price_min: hasPriceFilter(transaction) ? query.priceMin : undefined,
+    price_max: hasPriceFilter(transaction) ? query.priceMax : undefined,
     bedrooms: query.bedsMin,
     beds_plus: query.bedsPlusMin,
     bathrooms: query.bathsMin,

@@ -19,6 +19,7 @@ import type {
   BackendWashroomInfo,
 } from "@/lib/types/backend";
 import { salesStageLabel, type PreconSalesStage } from "@/lib/api/preconstruction";
+import { legacyPermissions } from "@/lib/auth/permissions";
 import { assignmentPublicId, preconPublicId } from "@/lib/precon/publicId";
 import {
   UI_PROPERTY_TYPES,
@@ -1502,6 +1503,21 @@ export function displayNameFromProfile(
 }
 
 export function mapUser(raw: BackendUserProfile): AuthUser {
+  const isStaff = Boolean(raw.is_staff);
+  const isSuspended = raw.is_suspended === true;
+  // A backend from before RBAC sends no `studio_permissions`: derive them from
+  // the old flags so the Studio keeps working until the backend catches up.
+  const granted = Array.isArray(raw.studio_permissions) ? raw.studio_permissions : null;
+  const rbac = granted !== null;
+  const legacyStudio = Boolean(raw.can_use_studio ?? (raw.is_staff || raw.can_author));
+  // Legacy Studio access meant staff (everything) or a writer (the blog).
+  const permissions = isSuspended
+    ? []
+    : granted
+      ? granted.filter((code): code is string => typeof code === "string")
+      : legacyStudio
+        ? legacyPermissions({ isStaff, canAuthor: true })
+        : [];
   return {
     id: raw.id,
     name: displayNameFromProfile(raw),
@@ -1510,8 +1526,15 @@ export function mapUser(raw: BackendUserProfile): AuthUser {
     phoneVerified: raw.phone_verified,
     avatar: raw.avatar,
     // Default to false: an unknown flag must never open a privileged door.
-    canUseStudio: Boolean(raw.can_use_studio ?? (raw.is_staff || raw.can_author)),
-    isStaff: Boolean(raw.is_staff),
+    canUseStudio: rbac ? permissions.length > 0 && !isSuspended : legacyStudio && !isSuspended,
+    isStaff,
+    studioRole:
+      raw.studio_role && typeof raw.studio_role.key === "string"
+        ? { key: raw.studio_role.key, name: raw.studio_role.name || raw.studio_role.key }
+        : null,
+    permissions,
+    isOwner: raw.is_owner === true && !isSuspended,
+    isSuspended,
     pendingEmail: raw.pending_email ?? null,
     // An older backend omits it; assume a password so the form asks for it.
     hasPassword: raw.has_password ?? true,

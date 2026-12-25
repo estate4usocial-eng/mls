@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Eyebrow } from "@/components/ui/Badge";
 import { ReadOnlyImage } from "@/components/resources/ReadOnlyImage";
-import { ReadOnlyPdf } from "@/components/resources/ReadOnlyPdf";
+import { ReadOnlyDocument } from "@/components/documents/ReadOnlyDocument";
 import {
   fileTypeOf,
   formatFileSize,
@@ -44,7 +44,7 @@ function Viewer({ resource }: { resource: SiteResource }) {
   const frameClass = "h-[75vh] min-h-[32rem] w-full rounded-surface border border-line bg-surface";
   const fileSrc = `/api/resources/${encodeURIComponent(resource.slug)}/file`;
   if (type === "pdf") {
-    return <ReadOnlyPdf src={fileSrc} title={resource.title} />;
+    return <ReadOnlyDocument src={fileSrc} title={resource.title} />;
   }
   if (type === "image") {
     return <ReadOnlyImage src={fileSrc} alt={resource.title} />;

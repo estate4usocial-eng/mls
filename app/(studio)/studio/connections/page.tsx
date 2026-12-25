@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { Banner, PageHeader } from "@/components/studio/ui";
 import { ConnectionsEditor } from "@/components/studio/ConnectionsEditor";
 import { getStudioConnections } from "@/lib/api/integrations";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Connections" };
 export const dynamic = "force-dynamic";
 
 export default async function StudioConnectionsPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("integrations.view");
+  if (!session) notFound();
 
   let error = "";
   let initial = null;

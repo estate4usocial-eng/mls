@@ -331,6 +331,45 @@ export const DEFAULT_FILTER_SCHEMA: FilterSchema = {
       price_label: "Rent",
       inventory_kind: "mls",
     },
+    // Every active MLS listing: the filters that apply to both sale and rent
+    // (rent's list, which leaves out land and tax). No price filter.
+    all: {
+      property_type_applicable: true,
+      supported_property_types: ["detached", "semi", "townhouse", "condo"],
+      show: [
+        "property_type",
+        "sqft",
+        "listed_since",
+        "building_type",
+        "storeys",
+        "ownership",
+        "maintenance",
+        "year_built",
+        "open_houses",
+        "keywords",
+        "basement",
+        "garages",
+        "city",
+        "postal_code",
+      ],
+      hide: [
+        "sold_within_days",
+        "sold_date",
+        "tax",
+        "land",
+        "sales_stage",
+        "developer_name",
+        "builder_name",
+        "precon_property",
+        "neighbourhood",
+        "occupancy_year",
+        "has_parking",
+        "has_locker",
+      ],
+      price_options: "price_sale",
+      price_label: "Price",
+      inventory_kind: "mls",
+    },
     sold: {
       property_type_applicable: true,
       supported_property_types: ["detached", "semi", "townhouse", "condo"],
@@ -483,6 +522,7 @@ export const TRANSACTION_OPTIONS: ReadonlyArray<{
   value: ListingTransaction;
   label: string;
 }> = [
+  { value: "all", label: "All (sale & rent)" },
   { value: "sale", label: "For sale" },
   { value: "rent", label: "For rent" },
   { value: "sold", label: "Sold" },
@@ -738,7 +778,16 @@ export function panelVisibleFields(
 }
 
 export function isMlsTransaction(transaction: ListingTransaction): boolean {
-  return transaction === "sale" || transaction === "rent" || transaction === "sold";
+  return transaction === "all" || transaction === "sale" || transaction === "rent" || transaction === "sold";
+}
+
+/**
+ * False for "all": sale prices and monthly rents can't share one price range,
+ * so the price filter (and price sorting) is offered only once For sale or
+ * For rent is chosen.
+ */
+export function hasPriceFilter(transaction: ListingTransaction): boolean {
+  return transaction !== "all";
 }
 
 export function priceOptionsKeyForTransaction(
@@ -781,6 +830,7 @@ export function isPriceAllowed(
   value: number | undefined,
 ): boolean {
   if (value == null || !Number.isFinite(value) || value <= 0) return true;
+  if (!hasPriceFilter(transaction)) return false;
   const options = priceOptionsForTransaction(schema, transaction);
   if (options.length === 0) return true;
   if (options.some((option) => option.value === value)) return true;
@@ -1068,7 +1118,7 @@ function readPrimaryPriceOptionsByTransaction(
   const map = priceMin?.options_by_transaction;
   if (!map || typeof map !== "object") return {};
   const out: Partial<Record<ListingTransaction, string>> = {};
-  for (const key of ["sale", "rent", "sold", "precon", "assignment"] as ListingTransaction[]) {
+  for (const key of ["all", "sale", "rent", "sold", "precon", "assignment"] as ListingTransaction[]) {
     if (typeof map[key] === "string") out[key] = map[key];
   }
   return out;
@@ -1158,6 +1208,15 @@ export function normalizeFilterSchema(raw: unknown): FilterSchema {
           : DEFAULT_FILTER_SCHEMA.ui?.sold_login_required,
     },
     sheet_visibility_by_transaction: {
+      // "all" follows the live rent rules (fields valid for sale and rent)
+      // unless the API sends its own.
+      all: vis.all
+        ? asVisibility(vis.all, DEFAULT_FILTER_SCHEMA.sheet_visibility_by_transaction.all, true)
+        : {
+            ...asVisibility(vis.rent, DEFAULT_FILTER_SCHEMA.sheet_visibility_by_transaction.rent, true),
+            price_options: "price_sale",
+            price_label: "Price",
+          },
       sale: withPriceKey(
         asVisibility(
           vis.sale,

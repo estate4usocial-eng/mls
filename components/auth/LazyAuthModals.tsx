@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { AUTH_ERROR_PARAM } from "@/lib/auth/redirect-errors";
+import { AUTH_ERROR_PARAM, MFA_REDIRECT_PARAM } from "@/lib/auth/redirect-errors";
 
 const loadAuthModal = () => import("@/components/auth/AuthModal");
 const loadPhoneVerifyModal = () => import("@/components/auth/PhoneVerifyModal");
@@ -18,7 +18,11 @@ const PhoneVerifyModal = dynamic(
 );
 
 const noSubscribe = () => () => {};
-const hasRedirectError = () => new URLSearchParams(window.location.search).has(AUTH_ERROR_PARAM);
+/** An OAuth redirect error to show, or a staff sign-in to finish with two-step verification. */
+const hasRedirectError = () => {
+  const params = new URLSearchParams(window.location.search);
+  return params.has(AUTH_ERROR_PARAM) || params.has(MFA_REDIRECT_PARAM);
+};
 // Server and hydration render: no dialog, so the markup matches.
 const noRedirectError = () => false;
 

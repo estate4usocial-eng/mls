@@ -440,8 +440,14 @@ export interface BackendUserProfile {
      rather than breaking the profile call. */
   is_staff?: boolean;
   can_author?: boolean;
-  /** Server-computed `is_staff || can_author` — the flag to branch on. */
+  /** Server-computed Studio access. Superseded by `studio_permissions` (RBAC). */
   can_use_studio?: boolean;
+  /* RBAC (access app). Absent on a backend from before roles shipped. */
+  studio_role?: { key: string; name: string } | null;
+  /** Effective permission codes, sorted. Empty for customers and suspended accounts. */
+  studio_permissions?: string[];
+  is_owner?: boolean;
+  is_suspended?: boolean;
   /** A requested new email waiting for its confirmation link. */
   pending_email?: string | null;
   /** False for social sign-ups that never set a password. */

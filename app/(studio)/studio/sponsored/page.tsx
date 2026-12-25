@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { SponsoredManager } from "@/components/studio/sponsored/SponsoredManager";
 import { apiFetch } from "@/lib/api/client";
 import type { SponsoredStudioBody } from "@/lib/api/sponsored";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Sponsored listings" };
 export const dynamic = "force-dynamic";
 
 export default async function SponsoredPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("promotions.view");
+  if (!session) notFound();
   let initial: SponsoredStudioBody | null = null;
   let loadError: string | null = null;
   try {

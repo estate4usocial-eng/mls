@@ -72,10 +72,12 @@ export interface FetchJsonOptions {
   /** Message used when the server gives none. */
   fallback?: string;
   cache?: RequestCache;
+  /** Extra request headers (e.g. `X-Reauth-Token` for a confirmed sensitive action). */
+  headers?: Record<string, string>;
 }
 
 export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}): Promise<T> {
-  const { method = "GET", body, signal, fallback, cache } = options;
+  const { method = "GET", body, signal, fallback, cache, headers: extraHeaders } = options;
   // FormData (uploads) goes as-is so fetch sets its own multipart boundary.
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   let res: Response;
@@ -84,7 +86,12 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
       method,
       signal,
       cache,
-      headers: body !== undefined && !isForm ? { "Content-Type": "application/json" } : undefined,
+      headers:
+        body !== undefined && !isForm
+          ? { ...extraHeaders, "Content-Type": "application/json" }
+          : extraHeaders && Object.keys(extraHeaders).length > 0
+            ? extraHeaders
+            : undefined,
       body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (error) {

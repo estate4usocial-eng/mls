@@ -6,24 +6,10 @@ import { usePreconDocument } from "@/components/precon/usePreconDocument";
 
 /**
  * Compact gated floor-plan trigger for a home-collection table row. Same gate
- * and popup handling as the action bar (see usePreconDocument).
+ * and view-only viewer as the action bar (see usePreconDocument).
  */
 export function FloorPlanLink({ projectId, label }: { projectId: number; label: string }) {
-  const { open, state, reset } = usePreconDocument(projectId);
-
-  if (state.status === "ready") {
-    return (
-      <a
-        href={state.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={reset}
-        className="text-caption font-semibold text-navy underline underline-offset-2"
-      >
-        Open floor plan
-      </a>
-    );
-  }
+  const { open, state, viewer } = usePreconDocument(projectId);
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
@@ -31,7 +17,7 @@ export function FloorPlanLink({ projectId, label }: { projectId: number; label: 
         type="button"
         onClick={() => {
           trackPreconActivity(projectId, "floor_plans");
-          open("floor_plan");
+          open("floor_plan", undefined, undefined, "Floor plans");
         }}
         aria-label={label}
         disabled={state.status === "loading"}
@@ -45,6 +31,7 @@ export function FloorPlanLink({ projectId, label }: { projectId: number; label: 
           {state.message}
         </span>
       )}
+      {viewer}
     </span>
   );
 }

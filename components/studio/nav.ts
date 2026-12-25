@@ -5,6 +5,7 @@ import {
   Building2,
   ChartLine,
   ClipboardCheck,
+  FileClock,
   Handshake,
   Images,
   KeyRound,
@@ -20,6 +21,8 @@ import {
   Search,
   MessageSquareQuote,
   Share2,
+  ShieldCheck,
+  SlidersHorizontal,
   Star,
   TrendingDown,
   TrendingUp,
@@ -28,98 +31,129 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { canAny, toCodeList, type PermissionCode, type PermissionSubject } from "@/lib/auth/permissions";
 
-export type StudioNavLink = { href: string; label: string; icon: LucideIcon; staff?: boolean; exact?: boolean };
-export type StudioNavGroup = { id: string; label: string; staff: boolean; links: StudioNavLink[] };
+/**
+ * Any-of permission gate: the entry shows when the user holds at least one of
+ * these codes (owners hold all). Omit it for entries every Studio member sees.
+ */
+export type NavPermission = PermissionCode | PermissionCode[];
 
-/** Sidebar structure. `staff` hides a group or link from non-staff writers. */
+export type StudioNavLink = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  permission?: NavPermission;
+  exact?: boolean;
+};
+export type StudioNavGroup = { id: string; label: string; links: StudioNavLink[] };
+
+/** Sidebar structure. Each link names the permission that opens its screen. */
 export const STUDIO_NAV: StudioNavGroup[] = [
   {
     id: "home",
     label: "Console",
-    staff: false,
-    links: [{ href: "/studio", label: "Overview", icon: LayoutDashboard, staff: false, exact: true }],
+    links: [{ href: "/studio", label: "Overview", icon: LayoutDashboard, exact: true }],
   },
   {
     id: "listings",
     label: "Listings",
-    staff: true,
     links: [
-      { href: "/studio/precon", label: "Pre-construction", icon: Building2 },
-      { href: "/studio/sponsored", label: "Sponsored listings", icon: Megaphone },
-      { href: "/studio/assignments", label: "Review queue", icon: ClipboardCheck },
-      { href: "/studio/keywords", label: "Keyword searches", icon: Search },
+      { href: "/studio/precon", label: "Pre-construction", icon: Building2, permission: "precon.view" },
+      { href: "/studio/sponsored", label: "Sponsored listings", icon: Megaphone, permission: "promotions.view" },
+      { href: "/studio/assignments", label: "Review queue", icon: ClipboardCheck, permission: "submissions.view" },
+      { href: "/studio/keywords", label: "Keyword searches", icon: Search, permission: "site_content.view" },
     ],
   },
   {
     id: "pins",
     label: "Homepage pins",
-    staff: true,
     links: [
-      { href: "/studio/featured", label: "Featured homes", icon: Star },
-      { href: "/studio/pins/new-assignments", label: "New assignments", icon: Repeat },
-      { href: "/studio/high-return", label: "High return", icon: TrendingUp },
-      { href: "/studio/pins/sold-below", label: "Sold below purchase", icon: TrendingDown },
-      { href: "/studio/pins/profitable", label: "Profitable investments", icon: BadgeDollarSign },
-      { href: "/studio/pins/sponsored", label: "Sponsored listings", icon: Megaphone },
+      { href: "/studio/featured", label: "Featured homes", icon: Star, permission: "listings.view" },
+      { href: "/studio/pins/new-assignments", label: "New assignments", icon: Repeat, permission: "listings.view" },
+      { href: "/studio/high-return", label: "High return", icon: TrendingUp, permission: "listings.view" },
+      { href: "/studio/pins/sold-below", label: "Sold below purchase", icon: TrendingDown, permission: "listings.view" },
+      { href: "/studio/pins/profitable", label: "Profitable investments", icon: BadgeDollarSign, permission: "listings.view" },
+      { href: "/studio/pins/sponsored", label: "Sponsored listings", icon: Megaphone, permission: "listings.view" },
     ],
   },
   {
     id: "editorial",
     label: "Editorial",
-    staff: false,
     links: [
-      { href: "/studio/posts", label: "Blog posts", icon: PenLine, staff: false },
-      { href: "/studio/posts/categories", label: "Blog categories", icon: Tags, staff: false },
-      { href: "/studio/news", label: "News", icon: Newspaper, staff: true },
-      { href: "/studio/research", label: "Research cards", icon: ChartLine, staff: true },
-      { href: "/studio/resources", label: "Resources", icon: LibraryBig, staff: true },
-      { href: "/studio/incentives", label: "Buyer incentives", icon: BadgePercent, staff: true },
-      { href: "/studio/partners", label: "Partners", icon: Handshake, staff: true },
-      { href: "/studio/communities", label: "City photos", icon: Images, staff: true },
+      { href: "/studio/posts", label: "Blog posts", icon: PenLine, permission: "blog.view" },
+      { href: "/studio/posts/categories", label: "Blog categories", icon: Tags, permission: "blog.view" },
+      { href: "/studio/news", label: "News", icon: Newspaper, permission: "news.view" },
+      { href: "/studio/research", label: "Research cards", icon: ChartLine, permission: "resources.view" },
+      { href: "/studio/resources", label: "Resources", icon: LibraryBig, permission: "resources.view" },
+      { href: "/studio/incentives", label: "Buyer incentives", icon: BadgePercent, permission: "promotions.view" },
+      { href: "/studio/partners", label: "Partners", icon: Handshake, permission: "promotions.view" },
+      { href: "/studio/communities", label: "City photos", icon: Images, permission: "media.view" },
     ],
   },
   {
     id: "site",
     label: "Public site",
-    staff: true,
     links: [
-      { href: "/studio/site", label: "Homepage", icon: LayoutTemplate, exact: true },
-      { href: "/studio/site/header", label: "Header and menu", icon: PanelTop },
-      { href: "/studio/site/footer", label: "Footer", icon: PanelBottom },
-      { href: "/studio/site/contact", label: "Socials and contact", icon: Share2 },
-      { href: "/studio/site/testimonials", label: "Testimonials", icon: MessageSquareQuote },
-      { href: "/studio/site/seo", label: "Search and sharing", icon: Search },
+      { href: "/studio/site", label: "Homepage", icon: LayoutTemplate, exact: true, permission: "site_content.view" },
+      { href: "/studio/site/header", label: "Header and menu", icon: PanelTop, permission: "site_content.view" },
+      { href: "/studio/site/footer", label: "Footer", icon: PanelBottom, permission: "site_content.view" },
+      { href: "/studio/site/contact", label: "Socials and contact", icon: Share2, permission: "site_content.view" },
+      { href: "/studio/site/testimonials", label: "Testimonials", icon: MessageSquareQuote, permission: "site_content.view" },
+      { href: "/studio/site/seo", label: "Search and sharing", icon: Search, permission: "site_content.view" },
     ],
   },
   {
     id: "workspace",
     label: "Workspace",
-    staff: true,
     links: [
-      { href: "/studio/activity", label: "Activity", icon: Activity },
-      { href: "/studio/users", label: "Users", icon: UserSearch },
-      { href: "/studio/team", label: "Team", icon: Users },
-      { href: "/studio/connections", label: "Connections", icon: KeyRound },
+      { href: "/studio/activity", label: "Activity", icon: Activity, permission: "dashboard.view" },
+      { href: "/studio/users", label: "Users", icon: UserSearch, permission: "customers.view" },
+      { href: "/studio/connections", label: "Connections", icon: KeyRound, permission: "integrations.view" },
+    ],
+  },
+  {
+    id: "security",
+    label: "Security",
+    links: [
+      // Every Studio member: "My security" (two-step verification, backup
+      // codes, own sign-ins) lives here; the overview needs team.view or audit.view.
+      { href: "/studio/security", label: "Security overview", icon: ShieldCheck, exact: true },
+      { href: "/studio/security/team", label: "Team", icon: Users, permission: "team.view" },
+      { href: "/studio/security/roles", label: "Roles and permissions", icon: SlidersHorizontal, permission: "team.view" },
+      { href: "/studio/security/audit", label: "Audit log", icon: FileClock, permission: "audit.view" },
     ],
   },
 ];
 
-export const STUDIO_CREATE_LINKS: Array<{ href: string; label: string; staff?: boolean }> = [
-  { href: "/studio/precon/new", label: "New pre-con project", staff: true },
-  { href: "/studio/listings/new", label: "New listing", staff: true },
-  { href: "/studio/posts/new", label: "New blog post" },
-  { href: "/studio/incentives/new", label: "New incentive", staff: true },
-  { href: "/studio/partners/new", label: "New partner", staff: true },
-  { href: "/studio/keywords/new", label: "New keyword search", staff: true },
-  { href: "/studio/team/new", label: "Invite teammate", staff: true },
+export type StudioCreateLink = { href: string; label: string; permission?: NavPermission };
+
+export const STUDIO_CREATE_LINKS: StudioCreateLink[] = [
+  { href: "/studio/precon/new", label: "New pre-con project", permission: "precon.add" },
+  { href: "/studio/listings/new", label: "New listing", permission: "submissions.add" },
+  { href: "/studio/posts/new", label: "New blog post", permission: "blog.add" },
+  { href: "/studio/incentives/new", label: "New incentive", permission: "promotions.add" },
+  { href: "/studio/partners/new", label: "New partner", permission: "promotions.add" },
+  { href: "/studio/keywords/new", label: "New keyword search", permission: "site_content.edit" },
+  { href: "/studio/security/team?add=1", label: "Add team member", permission: "team.add" },
 ];
 
-/** Groups and links the current user may see. */
-export function visibleNav(isStaff: boolean): StudioNavGroup[] {
-  return STUDIO_NAV.filter((group) => !group.staff || isStaff)
-    .map((group) => ({ ...group, links: group.links.filter((link) => isStaff || !link.staff) }))
-    .filter((group) => group.links.length > 0);
+/** True when `user` passes an entry's any-of gate (no gate: everyone). */
+export function allowedBy(user: PermissionSubject, permission: NavPermission | undefined): boolean {
+  const codes = toCodeList(permission);
+  return codes.length === 0 || canAny(user, codes);
+}
+
+/** Groups and links the current user may see; empty groups are dropped. */
+export function visibleNav(user: PermissionSubject): StudioNavGroup[] {
+  return STUDIO_NAV.map((group) => ({ ...group, links: group.links.filter((link) => allowedBy(user, link.permission)) })).filter(
+    (group) => group.links.length > 0,
+  );
+}
+
+/** "Create" menu entries the current user may use. */
+export function visibleCreateLinks(user: PermissionSubject): StudioCreateLink[] {
+  return STUDIO_CREATE_LINKS.filter((link) => allowedBy(user, link.permission));
 }
 
 export function navMatches(path: string, link: Pick<StudioNavLink, "href" | "exact">) {

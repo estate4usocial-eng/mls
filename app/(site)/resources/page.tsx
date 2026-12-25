@@ -38,7 +38,7 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
           <Eyebrow>Learn more</Eyebrow>
           <h1 className="mt-3 text-h1 text-ink">Resources &amp; guides</h1>
           <p className="mt-2 max-w-2xl text-small text-ink-muted">
-            Guides, checklists and reports to read online or download — for buying, selling and investing in the GTA.
+            Guides, checklists and reports to read online — for buying, selling and investing in the GTA.
           </p>
         </div>
       </header>

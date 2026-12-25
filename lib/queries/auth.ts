@@ -1,6 +1,7 @@
 "use client";
 
 import { queryOptions } from "@tanstack/react-query";
+import type { MfaChallenge, MfaEnrollment } from "@/lib/auth/mfa";
 import type { AuthUser } from "@/lib/types/domain";
 import { fetchJson } from "@/lib/queries/fetcher";
 import { qk } from "@/lib/queries/keys";
@@ -28,8 +29,11 @@ export const authMeQuery = queryOptions({
   gcTime: Infinity,
 });
 
+/** A session, or (staff accounts) the two-step verification challenge. */
+export type SignInResponse = { user?: AuthUser | null; accountRestored?: boolean } | MfaChallenge;
+
 export function loginRequest(input: { email: string; password: string }) {
-  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean }>("/api/auth/login", {
+  return fetchJson<SignInResponse>("/api/auth/login", {
     method: "POST",
     body: input,
     fallback: "Sign in failed.",
@@ -124,7 +128,7 @@ export function socialSignInRequest(body: {
   id_token?: string;
   redirect_uri?: string;
 }) {
-  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean }>("/api/auth/social", {
+  return fetchJson<SignInResponse>("/api/auth/social", {
     method: "POST",
     body,
     fallback: "Sign-in failed. Please try again.",
@@ -147,4 +151,43 @@ export function resetPasswordRequest(input: { token: string; password: string })
     body: input,
     fallback: "We couldn't reset your password right now. Please try again shortly.",
   });
+}
+
+/* ------------------------------------------------ Two-step verification (staff) */
+
+/**
+ * The challenge token, when the browser holds it. After a Facebook redirect it
+ * waits in an httpOnly cookie instead, and `null` lets the route use that.
+ */
+type MfaTokenInput = { mfaToken: string | null };
+
+const withToken = (mfaToken: string | null) => (mfaToken ? { mfa_token: mfaToken } : {});
+
+/** Starts setting up an authenticator: the QR code and the key to type in. */
+export function mfaEnrollStartRequest({ mfaToken }: MfaTokenInput) {
+  return fetchJson<MfaEnrollment>("/api/auth/mfa/enroll-start", {
+    method: "POST",
+    body: withToken(mfaToken),
+    fallback: "Couldn't start setting up two-step verification.",
+  });
+}
+
+/** Confirms the new authenticator with its first code. Starts the session. */
+export function mfaEnrollConfirmRequest({ mfaToken, code }: MfaTokenInput & { code: string }) {
+  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean; backup_codes?: string[] }>(
+    "/api/auth/mfa/enroll-confirm",
+    { method: "POST", body: { ...withToken(mfaToken), code }, fallback: "That code didn't work. Please try again." },
+  );
+}
+
+/** The second sign-in step: a 6-digit code or a backup code. Starts the session. */
+export function mfaVerifyRequest({ mfaToken, code, backupCode }: MfaTokenInput & { code?: string; backupCode?: string }) {
+  return fetchJson<{ user?: AuthUser | null; accountRestored?: boolean; backupCodesRemaining?: number }>(
+    "/api/auth/mfa/verify",
+    {
+      method: "POST",
+      body: { ...withToken(mfaToken), ...(backupCode ? { backup_code: backupCode } : { code }) },
+      fallback: "That code didn't work. Please try again.",
+    },
+  );
 }

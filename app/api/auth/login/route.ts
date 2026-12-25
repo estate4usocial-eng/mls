@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api/client";
-import { mapUser } from "@/lib/api/mappers";
-import { setSessionCookies } from "@/lib/auth/session";
-import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
+import { ACCOUNT_SUSPENDED, apiErrorCode } from "@/lib/auth/errorCodes";
+import type { MfaChallenge } from "@/lib/auth/mfa";
+import { clientHeaders, toSignInOutcome } from "@/lib/auth/signIn";
+import type { BackendTokenPair } from "@/lib/types/backend";
 
 /**
  * POST /api/auth/login
@@ -11,6 +12,11 @@ import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
  * cookies. The backend answers 401 for bad credentials and 403 when the email
  * has not been verified — we pass that distinction through so the UI can offer
  * to resend the verification email.
+ *
+ * Staff accounts (RBAC Phase 2) answer with `{mfa_required, mfa_token,
+ * enrolled, email}` instead of tokens. That is passed to the browser as-is and
+ * NO cookie is set; the session starts at /api/auth/mfa/verify or
+ * /api/auth/mfa/enroll-confirm.
  */
 export async function POST(request: Request) {
   let body: { email?: string; password?: string };
@@ -28,35 +34,26 @@ export async function POST(request: Request) {
   }
 
   try {
-    const tokens = await apiFetch<BackendTokenPair>("/api/auth/login/", {
+    const answer = await apiFetch<BackendTokenPair | MfaChallenge>("/api/auth/login/", {
       method: "POST",
       body: { email: body.email, password: body.password },
+      headers: clientHeaders(request),
     });
 
-    await setSessionCookies(tokens);
-
-    // The login payload may omit the profile; fetch it so the client has a user.
-    let user = tokens.user ? mapUser(tokens.user) : null;
-    if (!user) {
-      try {
-        const profile = await apiFetch<BackendUserProfile>("/api/auth/profile/", {
-          token: tokens.access,
-        });
-        user = mapUser(profile);
-      } catch {
-        user = null;
-      }
-    }
+    const outcome = await toSignInOutcome(answer);
+    if (outcome.kind === "mfa") return NextResponse.json(outcome.challenge);
 
     // Signing in to an account closed in the last 30 days restores it.
-    return NextResponse.json({ user, accountRestored: Boolean(tokens.account_restored) });
+    return NextResponse.json({ user: outcome.user, accountRestored: outcome.accountRestored });
   } catch (error) {
     if (error instanceof ApiError) {
       return NextResponse.json(
         {
           error: error.message,
-          // Lets the UI surface a "resend verification email" action.
-          needsVerification: error.status === 403,
+          // Lets the UI surface a "resend verification email" action. A
+          // suspended account is also refused with 403, but verifying won't help.
+          needsVerification:
+            error.status === 403 && apiErrorCode(error.payload) !== ACCOUNT_SUSPENDED,
         },
         { status: error.status || 500 },
       );

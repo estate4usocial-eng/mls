@@ -6,7 +6,7 @@ import { studioCanvasBleed } from "@/components/studio/chrome";
 import { VideoEmbed } from "@/components/media/VideoEmbed";
 import { getVideoEmbed } from "@/lib/utils/video";
 import { getStudioPost } from "@/lib/api/studio";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { formatDate } from "@/lib/utils/format";
 import { toPlainText } from "@/lib/utils/markdown";
 
@@ -31,7 +31,7 @@ function resolveIsLive(status: string, publishDate: string | null): boolean {
 }
 
 export default async function PreviewPage({ params }: PageProps<"/studio/posts/[slug]/preview">) {
-  const session = await requireStudioAccess();
+  const session = await requireStudioPermission("blog.view");
   if (!session) notFound();
 
   const { slug } = await params;

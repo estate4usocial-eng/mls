@@ -23,7 +23,7 @@ import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { RankList, SearchForm, SegmentedLinks, hrefWith } from "@/components/studio/ui/ListToolbar";
 import { ApiError } from "@/lib/api/client";
 import { getStudioActivity, type StudioActivity } from "@/lib/api/studioActivity";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { EMPTY } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "Activity" };
@@ -38,8 +38,8 @@ export default async function StudioActivityPage({
 }: {
   searchParams: Promise<{ user?: string; days?: string; kind?: string }>;
 }) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("dashboard.view");
+  if (!session) notFound();
 
   const params = await searchParams;
   // Keep email / username / id as typed — stripping non-digits made email

@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { ApiError } from "@/lib/api/client";
 import { isCondoApartment } from "@/components/sell/form";
 import { getReviewSubmission, type ReviewSubmission } from "@/lib/api/studioAdmin";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { formatDate, formatPrice } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "Review submission" };
@@ -25,8 +25,8 @@ const money = (value: number | null) => (value === null ? "—" : formatPrice(va
 const dateOrDash = (value: string | null) => (value ? formatDate(value) : "—");
 
 export default async function ReviewSubmissionPage({ params }: PageProps<"/studio/assignments/[id]">) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("submissions.view");
+  if (!session) notFound();
 
   const id = Number.parseInt((await params).id, 10);
   if (!Number.isFinite(id) || id <= 0) notFound();

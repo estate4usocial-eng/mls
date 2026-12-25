@@ -15,7 +15,7 @@ import { SearchForm, StatusTabs, ViewToggle, hrefWith } from "@/components/studi
 import { Pagination } from "@/components/ui/Pagination";
 import { salesStageLabel } from "@/lib/api/preconstruction";
 import { listStudioPrecon, PRECON_STATUSES, type StudioPreconSummary } from "@/lib/api/studioAdmin";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { preconPath } from "@/lib/seo/urls";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatPrice, formatRelativeTime } from "@/lib/utils/format";
@@ -77,8 +77,8 @@ function sortProjects(items: StudioPreconSummary[], sort: string) {
 
 /** Staff list of every pre-con project, any status. */
 export default async function StudioPreconPage({ searchParams }: PageProps<"/studio/precon">) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("precon.view");
+  if (!session) notFound();
 
   const params = await searchParams;
   const q = first(params.q)?.trim().slice(0, 120) ?? "";

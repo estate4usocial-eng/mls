@@ -20,8 +20,9 @@ function postsLabel(count: number | null) {
  * Rename or delete blog categories. A rename fixes the category everywhere at
  * once: posts point at the category, not its name, and the backend rewrites
  * the URL slug from the new name while old /blog?category= links redirect.
+ * Delete shows only with `blog.delete`.
  */
-export function CategoryManager({ initial }: { initial: BlogCategory[] }) {
+export function CategoryManager({ initial, canDelete = true }: { initial: BlogCategory[]; canDelete?: boolean }) {
   const { toast, confirm } = useStudioFeedback();
   const [rows, setRows] = useState(initial);
   const [editing, setEditing] = useState<number | null>(null);
@@ -162,15 +163,17 @@ export function CategoryManager({ initial }: { initial: BlogCategory[] }) {
                     <Pencil className="h-4 w-4" aria-hidden />
                     Rename
                   </StudioButton>
-                  <StudioButton
-                    variant="danger-outline"
-                    size="sm"
-                    onClick={() => void remove(row)}
-                    disabled={busy !== null}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    Delete
-                  </StudioButton>
+                  {canDelete ? (
+                    <StudioButton
+                      variant="danger-outline"
+                      size="sm"
+                      onClick={() => void remove(row)}
+                      disabled={busy !== null}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                      Delete
+                    </StudioButton>
+                  ) : null}
                 </div>
               )}
             </li>

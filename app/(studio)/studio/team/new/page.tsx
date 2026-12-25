@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Invite now opens as a dialog on the team list. */
+/** Adding a teammate is a dialog on Security → Team. */
 export default function NewTeamMemberRedirect() {
-  redirect("/studio/team?invite=1");
+  redirect("/studio/security/team?add=1");
 }

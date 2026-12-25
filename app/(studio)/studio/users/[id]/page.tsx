@@ -26,7 +26,8 @@ import {
   type StudioUserProfile,
   type UserTimelinePage,
 } from "@/lib/api/studioUsers";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { formatPrice, formatPriceCompact } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "User activity" };
@@ -42,8 +43,8 @@ export default async function StudioUserPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ days?: string }>;
 }) {
-  const session = await requireStudioAccess();
-  if (!session || !session.user.isStaff) notFound();
+  const session = await requireStudioPermission("customers.view");
+  if (!session) notFound();
 
   const id = Number.parseInt((await params).id, 10);
   if (!Number.isFinite(id) || id <= 0) notFound();
@@ -129,7 +130,9 @@ export default async function StudioUserPage({
                 Call
               </StudioLinkButton>
             ) : null}
-            {deletion?.canDelete ? <DeleteUserButton id={account.id} preview={deletion} /> : null}
+            {deletion?.canDelete && can(session.user, "customers.delete") ? (
+              <DeleteUserButton id={account.id} preview={deletion} />
+            ) : null}
           </div>
         </div>
       </section>

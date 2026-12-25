@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Link2, Plus, Printer, Trash2 } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
+import { useCan } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
@@ -445,6 +446,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const feedback = useStudioFeedback();
   const save = useSavePrecon();
   const remove = useDeletePrecon();
+  // The danger zone shows only with precon.delete.
+  const canDelete = useCan("precon.delete");
   const [form, setForm] = useState<FormState>(() => initialState(project));
   const [saved, setSaved] = useState<StudioPrecon | null>(project);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1305,7 +1308,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             </p>
           ) : null}
 
-          {saved ? (
+          {saved && canDelete ? (
             <div className="flex flex-col gap-3 rounded-[10px] border border-studio-danger-line bg-studio-danger-soft/50 p-[13px] sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-small font-semibold text-studio-danger">Delete this project</p>

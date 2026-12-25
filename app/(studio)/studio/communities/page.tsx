@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { CommunityPhotosManager } from "@/components/studio/site/CommunityPhotosManager";
 import { Banner, PageHeader } from "@/components/studio/ui";
 import { apiFetch } from "@/lib/api/client";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "City photos" };
 export const dynamic = "force-dynamic";
 
 export default async function CommunitiesPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("media.view");
+  if (!session) notFound();
 
   let rows: Array<Record<string, unknown>> = [];
   try {

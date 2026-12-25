@@ -27,6 +27,7 @@ import {
   requiredCreateFields,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
+import { useCan } from "@/components/studio/StudioAccessProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
@@ -140,6 +141,10 @@ export function EditorialManager({
   const keys = useUserKeys();
   const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
+  // Removing an incentive or partner needs promotions.delete.
+  const isPromotion = resource === "incentives" || resource === "partners";
+  const canDeletePromotions = useCan("promotions.delete");
+  const canRemove = !isPromotion || canDeletePromotions;
   const list = useEditorialList(resource, rows);
   const serverRows = list.data?.results ?? rows;
   const config =
@@ -669,7 +674,7 @@ export function EditorialManager({
                   setDialogError(null);
                   setOpenId(item.saveId);
                 }}
-                onRemove={() => confirmRemove(item, editorialHeading(item.data))}
+                onRemove={canRemove ? () => confirmRemove(item, editorialHeading(item.data)) : undefined}
               />
             ))}
           </ul>
@@ -713,23 +718,12 @@ export function EditorialManager({
         onPrimary={() => {
           if (openItem) void save(openItem);
         }}
-        secondaryLabel="Remove"
+        secondaryLabel={canRemove ? "Remove" : undefined}
         secondaryTone="danger"
         secondaryDisabled={busy}
         onSecondary={
-          openItem
-            ? () => {
-                void feedback
-                  .confirm({
-                    title: "Remove this item?",
-                    message: `Remove “${openHeading}”? It will leave the public page.`,
-                    destructive: true,
-                    confirmLabel: "Remove",
-                  })
-                  .then((accepted) => {
-                    if (accepted) void remove(openItem);
-                  });
-              }
+          openItem && canRemove
+            ? () => confirmRemove(openItem, openHeading)
             : undefined
         }
         error={dialogError}

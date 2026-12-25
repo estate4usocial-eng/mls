@@ -4,15 +4,15 @@ import { ResourcesManager } from "@/components/studio/site/ResourcesManager";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { apiFetch } from "@/lib/api/client";
 import { mapResource } from "@/lib/api/resources";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Resources" };
 export const dynamic = "force-dynamic";
 
 /** Studio → Resources: the files and links behind Resources & Guides. */
 export default async function StudioResourcesPage() {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("resources.view");
+  if (!session) notFound();
 
   const body = await apiFetch<{ results?: Array<Record<string, unknown>> }>("/api/home/studio/resources/", {
     token: session.token,

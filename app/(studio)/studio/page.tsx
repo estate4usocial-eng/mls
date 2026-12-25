@@ -26,6 +26,7 @@ import type { SponsoredStudioBody } from "@/lib/api/sponsored";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
 import { getStudioActivity, type StudioActivity } from "@/lib/api/studioActivity";
 import { listReviewQueue, listStudioPrecon } from "@/lib/api/studioAdmin";
+import { can } from "@/lib/auth/permissions";
 import { requireStudioAccess } from "@/lib/auth/session";
 import { formatNumber } from "@/lib/utils/format";
 
@@ -85,18 +86,29 @@ const SITE_SHORTCUTS = [
 export default async function StudioOverviewPage() {
   const session = await requireStudioAccess();
   if (!session) notFound();
-  const { token } = session;
-  const staff = session.user.isStaff;
+  const { token, user } = session;
+  // Each panel shows only for the permission behind its screen, and its data
+  // is only fetched then (the backend would refuse the rest anyway).
+  const show = {
+    posts: can(user, "blog.view"),
+    precon: can(user, "precon.view"),
+    sponsored: can(user, "promotions.view"),
+    queue: can(user, "submissions.view"),
+    activity: can(user, "dashboard.view"),
+    pins: can(user, "listings.view"),
+    site: can(user, "site_content.view"),
+  };
 
   const none = Promise.resolve(null);
   const [postsR, preconPubR, preconDraftR, listingsR, queueR, activityR] = await Promise.allSettled([
-    listStudioPosts(token),
-    staff ? listStudioPrecon(token, { status: "publish", pageSize: 1 }) : none,
-    staff ? listStudioPrecon(token, { status: "draft", pageSize: 1 }) : none,
-    staff ? apiFetch<SponsoredStudioBody>("/api/home/studio/sponsored/", { token }) : none,
-    staff ? listReviewQueue(token, { queue: "open" }) : none,
-    staff ? getStudioActivity(token, { days: 7 }) : none,
+    show.posts ? listStudioPosts(token) : Promise.resolve([] as StudioPost[]),
+    show.precon ? listStudioPrecon(token, { status: "publish", pageSize: 1 }) : none,
+    show.precon ? listStudioPrecon(token, { status: "draft", pageSize: 1 }) : none,
+    show.sponsored ? apiFetch<SponsoredStudioBody>("/api/home/studio/sponsored/", { token }) : none,
+    show.queue ? listReviewQueue(token, { queue: "open" }) : none,
+    show.activity ? getStudioActivity(token, { days: 7 }) : none,
   ]);
+  const showTiles = show.precon || show.sponsored || show.queue || show.activity;
 
   const posts: StudioPost[] = settled(postsR) ?? [];
   const drafts = posts.filter((post) => post.status === "draft");
@@ -110,7 +122,15 @@ export default async function StudioOverviewPage() {
     ? activity.leads.inquiries + activity.leads.assignmentSubmissions + activity.leads.neighbourAlerts
     : null;
 
-  const name = session.user.email.split("@")[0] || "there";
+  const name = user.email.split("@")[0] || "there";
+  const quickActions = [
+    can(user, "precon.add") && { href: "/studio/precon/new", label: "New pre-con project" },
+    can(user, "promotions.edit") && { href: "/studio/sponsored", label: "Choose sponsored listings" },
+    can(user, "blog.add") && { href: "/studio/posts/new", label: "Write a blog post" },
+    can(user, "listings.edit") && { href: "/studio/featured", label: "Pin homepage cards" },
+    can(user, "team.add") && { href: "/studio/security/team?add=1", label: "Add a team member" },
+    can(user, "audit.view") && { href: "/studio/security/audit", label: "Review the audit log" },
+  ].filter((item): item is { href: string; label: string } => Boolean(item));
 
   return (
     <div className="space-y-6">
@@ -120,101 +140,113 @@ export default async function StudioOverviewPage() {
         description="Here's what needs your attention across listings, content, and the public site."
         actions={
           <>
-            {staff ? (
+            {can(user, "precon.add") ? (
               <LinkButton href="/studio/precon/new" variant="primary" size="md">
                 + New pre-con project
               </LinkButton>
             ) : null}
-            <LinkButton href="/studio/posts/new" variant="secondary" size="md">
-              New blog post
-            </LinkButton>
+            {can(user, "blog.add") ? (
+              <LinkButton href="/studio/posts/new" variant="secondary" size="md">
+                New blog post
+              </LinkButton>
+            ) : null}
           </>
         }
       />
 
-      {staff ? (
+      {showTiles ? (
         <StatGrid>
-          <StatCard
-            label="Pre-construction"
-            value={count(preconPublished)}
-            hint={preconDrafts != null ? `${formatNumber(preconDrafts)} in draft` : "Published projects"}
-            icon={Building2}
-            tone="accent"
-            href="/studio/precon"
-          />
-          <StatCard
-            label="Sponsored listings"
-            value={count(sponsored)}
-            hint="Showing on the site"
-            icon={Megaphone}
-            href="/studio/sponsored"
-          />
-          <StatCard
-            label="Review queue"
-            value={count(pending)}
-            hint={pending ? "Submissions waiting" : "All caught up"}
-            icon={ClipboardCheck}
-            tone={pending ? "warning" : "default"}
-            href="/studio/assignments"
-          />
-          <StatCard
-            label="Leads · 7 days"
-            value={count(leads)}
-            hint="Inquiries, submissions, alerts"
-            icon={Inbox}
-            href="/studio/activity?days=7"
-          />
+          {show.precon ? (
+            <StatCard
+              label="Pre-construction"
+              value={count(preconPublished)}
+              hint={preconDrafts != null ? `${formatNumber(preconDrafts)} in draft` : "Published projects"}
+              icon={Building2}
+              tone="accent"
+              href="/studio/precon"
+            />
+          ) : null}
+          {show.sponsored ? (
+            <StatCard
+              label="Sponsored listings"
+              value={count(sponsored)}
+              hint="Showing on the site"
+              icon={Megaphone}
+              href="/studio/sponsored"
+            />
+          ) : null}
+          {show.queue ? (
+            <StatCard
+              label="Review queue"
+              value={count(pending)}
+              hint={pending ? "Submissions waiting" : "All caught up"}
+              icon={ClipboardCheck}
+              tone={pending ? "warning" : "default"}
+              href="/studio/assignments"
+            />
+          ) : null}
+          {show.activity ? (
+            <StatCard
+              label="Leads · 7 days"
+              value={count(leads)}
+              hint="Inquiries, submissions, alerts"
+              icon={Inbox}
+              href="/studio/activity?days=7"
+            />
+          ) : null}
         </StatGrid>
-      ) : (
+      ) : show.posts ? (
         <StatGrid className="xl:grid-cols-2">
           <StatCard label="Published posts" value={formatNumber(posts.length - drafts.length)} icon={PenLine} href="/studio/posts" />
           <StatCard label="Drafts" value={formatNumber(drafts.length)} icon={PenLine} tone="accent" href="/studio/posts" />
         </StatGrid>
-      )}
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-6">
           {/* Recent posts */}
-          <Card>
-            <CardHeader
-              title="Recent posts"
-              description={drafts.length ? `${drafts.length} draft${drafts.length === 1 ? "" : "s"} not yet published.` : "Latest edits first."}
-              actions={
-                <Link href="/studio/posts" className="inline-flex items-center gap-1 text-caption font-semibold text-studio-ink hover:underline">
-                  All posts <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              }
-            />
-            {posts.length ? (
-              <ul className="mt-4 divide-y divide-studio-line-soft">
-                {posts.slice(0, 6).map((post) => (
-                  <li key={post.id}>
-                    <Link
-                      href={`/studio/posts/${encodeURIComponent(post.slug)}`}
-                      className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-studio-hover"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-small font-semibold text-studio-ink">{post.title || "Untitled"}</span>
-                        <span className="block truncate text-caption text-studio-muted">
-                          {[post.categoryName, relativeTime(post.updatedAt)].filter(Boolean).join(" · ")}
+          {show.posts ? (
+            <Card>
+              <CardHeader
+                title="Recent posts"
+                description={drafts.length ? `${drafts.length} draft${drafts.length === 1 ? "" : "s"} not yet published.` : "Latest edits first."}
+                actions={
+                  <Link href="/studio/posts" className="inline-flex items-center gap-1 text-caption font-semibold text-studio-ink hover:underline">
+                    All posts <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  </Link>
+                }
+              />
+              {posts.length ? (
+                <ul className="mt-4 divide-y divide-studio-line-soft">
+                  {posts.slice(0, 6).map((post) => (
+                    <li key={post.id}>
+                      <Link
+                        href={`/studio/posts/${encodeURIComponent(post.slug)}`}
+                        className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-studio-hover"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-small font-semibold text-studio-ink">{post.title || "Untitled"}</span>
+                          <span className="block truncate text-caption text-studio-muted">
+                            {[post.categoryName, relativeTime(post.updatedAt)].filter(Boolean).join(" · ")}
+                          </span>
                         </span>
-                      </span>
-                      <StatusBadge tone={post.status === "published" ? "success" : "neutral"}>
-                        {post.status === "published" ? "Published" : "Draft"}
-                      </StatusBadge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-small text-studio-muted">
-                {postsR.status === "rejected" ? "We couldn't load posts." : "No posts yet."}
-              </p>
-            )}
-          </Card>
+                        <StatusBadge tone={post.status === "published" ? "success" : "neutral"}>
+                          {post.status === "published" ? "Published" : "Draft"}
+                        </StatusBadge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-small text-studio-muted">
+                  {postsR.status === "rejected" ? "We couldn't load posts." : "No posts yet."}
+                </p>
+              )}
+            </Card>
+          ) : null}
 
           {/* Recent activity */}
-          {staff ? (
+          {show.activity ? (
             <Card>
               <CardHeader
                 title="Recent activity"
@@ -258,7 +290,7 @@ export default async function StudioOverviewPage() {
         </div>
 
         <div className="min-w-0 space-y-6">
-          {staff && pending ? (
+          {show.queue && pending ? (
             <Card className="border-[#ecdcb4] bg-studio-warning-soft">
               <CardHeader
                 title={`${formatNumber(pending)} submission${pending === 1 ? "" : "s"} to review`}
@@ -270,18 +302,11 @@ export default async function StudioOverviewPage() {
             </Card>
           ) : null}
 
-          <Card>
-            <CardHeader title="Quick actions" headingLevel={3} />
-            <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 xl:grid-cols-1">
-              {[
-                staff && { href: "/studio/precon/new", label: "New pre-con project" },
-                staff && { href: "/studio/sponsored", label: "Choose sponsored listings" },
-                { href: "/studio/posts/new", label: "Write a blog post" },
-                staff && { href: "/studio/featured", label: "Pin homepage cards" },
-                staff && { href: "/studio/team/new", label: "Invite a teammate" },
-              ]
-                .filter((item): item is { href: string; label: string } => Boolean(item))
-                .map((item) => (
+          {quickActions.length ? (
+            <Card>
+              <CardHeader title="Quick actions" headingLevel={3} />
+              <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 xl:grid-cols-1">
+                {quickActions.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
@@ -291,10 +316,11 @@ export default async function StudioOverviewPage() {
                     <ArrowRight className="h-3.5 w-3.5 shrink-0 text-studio-muted" aria-hidden />
                   </Link>
                 ))}
-            </div>
-          </Card>
+              </div>
+            </Card>
+          ) : null}
 
-          {staff ? (
+          {show.pins ? (
             <Card>
               <CardHeader
                 title="Homepage pins"
@@ -317,7 +343,7 @@ export default async function StudioOverviewPage() {
             </Card>
           ) : null}
 
-          {staff ? (
+          {show.site ? (
             <Card>
               <CardHeader title="Public site" description="Edit what visitors see." headingLevel={3} />
               <ul className="mt-3 space-y-0.5">
@@ -336,7 +362,7 @@ export default async function StudioOverviewPage() {
             </Card>
           ) : null}
 
-          {staff && activity?.searches.topQueries.length ? (
+          {show.activity && activity?.searches.topQueries.length ? (
             <Card>
               <CardHeader title="Top searches" description="Last 7 days" headingLevel={3} />
               <ul className="mt-3 space-y-2">

@@ -4,7 +4,14 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { mapUser } from "@/lib/api/mappers";
+import { SESSION_EXPIRED } from "@/lib/auth/errorCodes";
 import { cookieMaxAge, isTokenExpiring, tokenExpiresAt } from "@/lib/auth/jwt";
+import { canAny, toCodeList, type PermissionCode } from "@/lib/auth/permissions";
+import {
+  SESSION_NOTICE_COOKIE,
+  refreshRefusedAsExpired,
+  sessionNoticeCookieOptions,
+} from "@/lib/auth/sessionExpiry";
 import type { BackendTokenPair, BackendUserProfile } from "@/lib/types/backend";
 import type { AuthUser } from "@/lib/types/domain";
 
@@ -66,6 +73,9 @@ export async function setSessionCookies(tokens: BackendTokenPair) {
         maxAge: cookieMaxAge(tokens.refresh, REFRESH_MAX_AGE),
       });
     }
+    // A live session again: a leftover "session expired" notice must not sign
+    // the person out in the browser later (lib/auth/sessionExpiry.ts).
+    if (store.has(SESSION_NOTICE_COOKIE)) store.delete(SESSION_NOTICE_COOKIE);
   } catch (error) {
     if (!isReadonlyCookieError(error)) throw error;
   }
@@ -104,7 +114,36 @@ export async function getRefreshToken(): Promise<string | null> {
  * re-read the old, expired value. Anything that refreshes writes the result
  * here, and reads prefer it over the cookie.
  */
-const requestToken = cache((): { value: string | null } => ({ value: null }));
+const requestToken = cache((): { value: string | null; sessionExpired: boolean } => ({
+  value: null,
+  sessionExpired: false,
+}));
+
+/**
+ * Tells the browser a staff session hit its absolute lifetime (RBAC Phase 2):
+ * a short-lived readable cookie the client turns into "Your Studio session
+ * expired" and the sign-in dialog. See lib/auth/sessionExpiry.ts.
+ */
+async function setSessionExpiredNotice() {
+  const store = await cookies();
+  try {
+    store.set(SESSION_NOTICE_COOKIE, SESSION_EXPIRED, sessionNoticeCookieOptions());
+  } catch (error) {
+    if (!isReadonlyCookieError(error)) throw error;
+  }
+}
+
+/**
+ * True when this request's refresh was refused as `session_expired`, here or
+ * in proxy.ts (which forwards the notice cookie on the request it lets
+ * through). The Studio layout uses it to send the person to sign in rather
+ * than show a 404.
+ */
+export async function sessionExpiredThisRequest(): Promise<boolean> {
+  if (requestToken().sessionExpired) return true;
+  const store = await cookies();
+  return store.get(SESSION_NOTICE_COOKIE)?.value === SESSION_EXPIRED;
+}
 
 /** Exchanges the refresh token for a new access token. Returns null on failure. */
 export async function refreshAccessToken(): Promise<string | null> {
@@ -118,9 +157,14 @@ export async function refreshAccessToken(): Promise<string | null> {
     await setSessionCookies({ ...tokens, refresh: tokens.refresh || refresh });
     requestToken().value = tokens.access;
     return tokens.access;
-  } catch {
+  } catch (error) {
     await clearSessionCookies();
     requestToken().value = null;
+    // A staff session past its absolute lifetime: signed out, and told why.
+    if (error instanceof ApiError && refreshRefusedAsExpired(error.status, error.payload)) {
+      requestToken().sessionExpired = true;
+      await setSessionExpiredNotice();
+    }
     return null;
   }
 }
@@ -243,4 +287,20 @@ export async function requireStudioAccess(): Promise<
   const session = await getStudioSession();
   if (!session) return null;
   return session.user.canUseStudio ? session : null;
+}
+
+/**
+ * `requireStudioAccess()` plus a permission check: the session when the user
+ * holds ANY of `codes` (owners hold all), otherwise null. Page guards call
+ * this and render a 404 on null, like the Studio layout does.
+ *
+ * The backend re-checks the exact permission on every API call; this only
+ * keeps people off screens they could not use anyway.
+ */
+export async function requireStudioPermission(
+  codes: PermissionCode | readonly PermissionCode[],
+): Promise<{ user: AuthUser; token: string } | null> {
+  const session = await requireStudioAccess();
+  if (!session) return null;
+  return canAny(session.user, toCodeList(codes)) ? session : null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { joinPhone, splitPhone, toE164 } from "./phone";
+import { joinPhone, otpPhoneError, splitPhone, toE164 } from "./phone";
 import { validatePhone } from "./validation";
 
 describe("splitPhone", () => {
@@ -50,5 +50,25 @@ describe("validatePhone with country codes", () => {
   it("still accepts legacy numbers without a code", () => {
     expect(validatePhone("416-555-0123")).toBeNull();
     expect(validatePhone("")).not.toBeNull();
+  });
+});
+
+describe("otpPhoneError", () => {
+  it("allows Canadian and US numbers, US territories included", () => {
+    for (const phone of ["+14165550123", "+16475550123", "+12125550123", "+17875550123"]) {
+      expect(otpPhoneError(phone), phone).toBeNull();
+    }
+  });
+
+  it("refuses other countries, including the ones that share +1", () => {
+    for (const phone of ["+919876543210", "+447911123456", "+18765551234", "+18095551234", "+12425551234"]) {
+      expect(otpPhoneError(phone), phone).toMatch(/Canadian or US/);
+    }
+  });
+
+  it("refuses toll-free, premium and malformed numbers", () => {
+    for (const phone of ["+18005550123", "+19005550123", "+14111234567", "+10165550123", "+1416555"]) {
+      expect(otpPhoneError(phone), phone).toMatch(/valid mobile number/);
+    }
   });
 });

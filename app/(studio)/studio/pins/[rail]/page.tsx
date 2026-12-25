@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RailPinBoard } from "@/components/studio/pins/RailPinBoard";
 import { apiFetch } from "@/lib/api/client";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 import { isPinRail, railConfig, type RailPinBody } from "@/lib/studio/rails";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: PageProps<"/studio/pins/[rail
 
 /** Pin board for a computed homepage rail (New assignments, Sold below, Profitable). */
 export default async function RailPinsPage({ params }: PageProps<"/studio/pins/[rail]">) {
-  const session = await requireStudioAccess();
-  if (!session?.user.isStaff) notFound();
+  const session = await requireStudioPermission("listings.view");
+  if (!session) notFound();
   const { rail } = await params;
   if (!isPinRail(rail)) notFound();
 

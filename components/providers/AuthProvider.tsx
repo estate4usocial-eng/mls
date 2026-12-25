@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type Query,
 } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -18,6 +19,9 @@ import {
   type ReactNode,
 } from "react";
 import type { AuthUser } from "@/lib/types/domain";
+import type { MfaChallenge } from "@/lib/auth/mfa";
+import { isMfaChallenge } from "@/lib/auth/mfa";
+import { CLEAR_SESSION_NOTICE, readSessionNotice, sessionNoticeMessage } from "@/lib/auth/sessionExpiry";
 import {
   authMeQuery,
   loginRequest,
@@ -30,23 +34,32 @@ import { toast } from "@/lib/ui/toast";
 
 export type AuthMode = "login" | "signup";
 
+export type SignInResult = {
+  ok: boolean;
+  error?: string;
+  needsVerification?: boolean;
+  /** Staff account: no session yet; finish with two-step verification. */
+  mfa?: MfaChallenge;
+};
+
 interface AuthContextValue {
   user: AuthUser | null;
   /** True while a sign-in / sign-up request is in flight. */
   pending: boolean;
-  /** Auth dialog state, shared by the navbar, save actions and gated forms. */
-  authDialog: { open: boolean; mode: AuthMode };
+  /**
+   * Auth dialog state, shared by the navbar, save actions and gated forms.
+   * `message` explains why it opened (an expired Studio session, a Studio
+   * call that needs two-step verification); null for an ordinary sign-in.
+   */
+  authDialog: { open: boolean; mode: AuthMode; message: string | null };
   /**
    * Opens the sign-in dialog. `afterAuth` runs once, as soon as a user is
    * signed in by any route (password, Google, Facebook) — so a gated action
    * the visitor clicked continues instead of being lost behind the dialog.
    */
-  openAuth: (mode?: AuthMode, afterAuth?: () => void) => void;
+  openAuth: (mode?: AuthMode, afterAuth?: () => void, message?: string | null) => void;
   closeAuth: () => void;
-  signIn: (
-    email: string,
-    password: string,
-  ) => Promise<{ ok: boolean; error?: string; needsVerification?: boolean }>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
   signUp: (input: {
     name: string;
     email: string;
@@ -63,6 +76,12 @@ interface AuthContextValue {
   refresh: () => Promise<AuthUser | null>;
   /** Adopts a user returned by a sign-in route handler (e.g. social sign-in). */
   setSignedInUser: (user: AuthUser) => void;
+  /**
+   * Adopts the user a two-step verification route returned. The session is a
+   * new, verified one, so every cached query is refetched with it and the
+   * server-rendered page (the Studio) is re-rendered.
+   */
+  finishMfaSignIn: (user: AuthUser, accountRestored?: boolean) => void;
   /** Phone verification dialog; resolves true once the phone is verified. */
   phoneDialogOpen: boolean;
   /** Number the dialog opens with: the one passed to verifyPhone, else the account's. */
@@ -99,6 +118,10 @@ function parseUserSnapshot(raw: string | null): AuthUser | null {
       // Not kept in the snapshot; /me fills them in.
       pendingEmail: null,
       hasPassword: true,
+      studioRole: null,
+      permissions: [],
+      isOwner: false,
+      isSuspended: false,
     };
   } catch {
     return null;
@@ -154,6 +177,8 @@ export function AuthProvider({
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const pathname = usePathname();
 
   /*
    * The user lives in the query cache (qk.auth.me), seeded from the server so
@@ -179,9 +204,10 @@ export function AuthProvider({
     [queryClient],
   );
 
-  const [authDialog, setAuthDialog] = useState<{ open: boolean; mode: AuthMode }>({
+  const [authDialog, setAuthDialog] = useState<AuthContextValue["authDialog"]>({
     open: false,
     mode: "signup",
+    message: null,
   });
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
   const [phonePrefill, setPhonePrefill] = useState<string | null>(null);
@@ -236,10 +262,13 @@ export function AuthProvider({
     next();
   }, [user]);
 
-  const openAuth = useCallback((mode: AuthMode = "signup", afterAuth?: () => void) => {
-    afterAuthRef.current = afterAuth ?? null;
-    setAuthDialog({ open: true, mode });
-  }, []);
+  const openAuth = useCallback(
+    (mode: AuthMode = "signup", afterAuth?: () => void, message: string | null = null) => {
+      afterAuthRef.current = afterAuth ?? null;
+      setAuthDialog({ open: true, mode, message });
+    },
+    [],
+  );
 
   const closeAuth = useCallback(() => {
     setAuthDialog((prev) => ({ ...prev, open: false }));
@@ -274,12 +303,67 @@ export function AuthProvider({
     });
   }, [queryClient, refresh]);
 
+  /*
+   * A staff session past its absolute lifetime (RBAC Phase 2) is cleared on
+   * the server, which leaves a short-lived notice cookie (lib/auth/
+   * sessionExpiry.ts). Whenever it shows up — on load, after a navigation,
+   * when the tab regains focus, or after any failed request — the person is
+   * signed out here too and asked to sign in again, with the reason.
+   */
+  const checkSessionNotice = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const notice = readSessionNotice(document.cookie);
+    if (!notice) return;
+    document.cookie = CLEAR_SESSION_NOTICE;
+    afterAuthRef.current = null;
+    setUser(null);
+    setAuthDialog({ open: true, mode: "login", message: sessionNoticeMessage(notice) });
+  }, [setUser]);
+
+  // The cookie is external state that arrives with a response; look for it
+  // after each navigation (a timer callback, so the check never runs mid-render).
+  useEffect(() => {
+    const timer = window.setTimeout(checkSessionNotice, 0);
+    return () => window.clearTimeout(timer);
+  }, [checkSessionNotice, pathname]);
+
+  useEffect(() => {
+    const onFocus = () => checkSessionNotice();
+    window.addEventListener("focus", onFocus);
+    const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "error") checkSessionNotice();
+    });
+    const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "error") checkSessionNotice();
+    });
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      unsubscribeQueries();
+      unsubscribeMutations();
+    };
+  }, [queryClient, checkSessionNotice]);
+
   const setSignedInUser = useCallback(
     (next: AuthUser) => {
       setUser(next);
       setAuthDialog((prev) => ({ ...prev, open: false }));
     },
     [setUser],
+  );
+
+  const finishMfaSignIn = useCallback(
+    (next: AuthUser, accountRestored = false) => {
+      setUser(next);
+      setAuthDialog((prev) => ({ ...prev, open: false, message: null }));
+      // Everything fetched with the old (unverified) session is refetched with
+      // the new one, and server-rendered screens pick up the new session.
+      void queryClient.invalidateQueries({ queryKey: qk.meRoot });
+      router.refresh();
+      if (accountRestored) {
+        toast.success("Welcome back.", "Your account has been restored and will not be deleted.");
+      }
+    },
+    [setUser, queryClient, router],
   );
 
   const login = useMutation({ mutationFn: loginRequest });
@@ -291,6 +375,8 @@ export function AuthProvider({
     async (email, password) => {
       try {
         const data = await loginAsync({ email, password });
+        // Staff: no session yet. The dialog continues with two-step verification.
+        if (isMfaChallenge(data)) return { ok: false, mfa: data };
         setUser(data?.user ?? null);
         setAuthDialog((prev) => ({ ...prev, open: false }));
         if (data?.accountRestored) {
@@ -373,6 +459,7 @@ export function AuthProvider({
       signOut,
       refresh,
       setSignedInUser,
+      finishMfaSignIn,
       phoneDialogOpen,
       phonePrefill,
       verifyPhone,
@@ -389,6 +476,7 @@ export function AuthProvider({
       signOut,
       refresh,
       setSignedInUser,
+      finishMfaSignIn,
       phoneDialogOpen,
       phonePrefill,
       verifyPhone,

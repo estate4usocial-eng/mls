@@ -10,7 +10,7 @@ import { OtpInput } from "@/components/ui/OtpInput";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { sendOtpRequest, verifyOtpRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
-import { maskPhone, toE164 } from "@/lib/utils/phone";
+import { OTP_COUNTRIES, maskPhone, otpPhoneError, toE164 } from "@/lib/utils/phone";
 
 /**
  * Phone verification by SMS code (mls-v2 `send-otp/` → `verify-otp/`, Twilio
@@ -56,7 +56,10 @@ export function PhoneVerifyModal() {
     setWasOpen(phoneDialogOpen);
     if (phoneDialogOpen) {
       setStep("phone");
-      setPhoneInput(phonePrefill ?? user?.phone ?? "");
+      // Codes go to Canadian and US (+1) numbers only, so another country's
+      // number on the account is not offered as the default.
+      const prefill = (phonePrefill ?? user?.phone ?? "").trim();
+      setPhoneInput(prefill.startsWith("+") && !prefill.startsWith("+1") ? "" : prefill);
       setPhone(null);
       setCode("");
       setError(null);
@@ -89,6 +92,11 @@ export function PhoneVerifyModal() {
     const normalized = toE164(phoneInput, "+1");
     if (!normalized) {
       setError("Enter a valid mobile number including the area code.");
+      return;
+    }
+    const refused = otpPhoneError(normalized);
+    if (refused) {
+      setError(refused);
       return;
     }
     void sendCode(normalized);
@@ -134,13 +142,19 @@ export function PhoneVerifyModal() {
       {step === "phone" ? (
         <form onSubmit={onSubmitPhone} className="space-y-4" noValidate>
           <Field label="Mobile number" htmlFor="otp-phone">
-            <PhoneInput id="otp-phone" value={phoneInput} onValueChange={setPhoneInput} autoFocus />
+            <PhoneInput
+              id="otp-phone"
+              value={phoneInput}
+              onValueChange={setPhoneInput}
+              countries={OTP_COUNTRIES}
+              autoFocus
+            />
           </Field>
           <Button type="submit" variant="primary" block loading={busy}>
             Send code
           </Button>
           <p className="text-caption text-ink-muted">
-            Standard message rates may apply. We only use your number to verify your account
+            Codes can be sent to Canadian and US mobile numbers only. Standard message rates may apply. We only use your number to verify your account
             and to follow up on requests you make.
           </p>
         </form>

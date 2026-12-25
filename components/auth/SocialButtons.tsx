@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Spinner } from "@/components/ui/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { usePublicConnections } from "@/components/providers/PublicConnections";
+import { isMfaChallenge, type MfaChallenge } from "@/lib/auth/mfa";
 import { socialSignInRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
 import { OrDivider } from "@/components/ui/SectionCard";
@@ -23,6 +24,9 @@ import { toast } from "@/lib/ui/toast";
  *
  * Each provider hides itself when its public id is not configured, so a
  * half-set-up environment never shows a button that can only fail.
+ *
+ * A staff account gets no session from Google: the route answers with a
+ * two-step verification challenge, handed to the modal through `onMfa`.
  */
 
 // Read at module level so Next inlines them into the client bundle.
@@ -84,12 +88,15 @@ type Provider = "google" | "facebook";
 export function SocialButtons({
   onError,
   onStart,
+  onMfa,
   disabled,
 }: {
   /** Shown in the modal's error banner. */
   onError: (message: string) => void;
   /** Clears any stale banner as a new attempt begins. */
   onStart?: () => void;
+  /** Staff account: continue with two-step verification. */
+  onMfa?: (challenge: MfaChallenge) => void;
   disabled?: boolean;
 }) {
   const connections = usePublicConnections();
@@ -123,6 +130,11 @@ export function SocialButtons({
     const failed = "Google sign-in failed. Please try again.";
     try {
       const data = await socialSignIn.mutateAsync({ provider: "google", code });
+      if (isMfaChallenge(data)) {
+        if (onMfa) onMfa(data);
+        else onError(failed);
+        return;
+      }
       if (!data?.user) {
         onError(failed);
         return;

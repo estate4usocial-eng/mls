@@ -6,7 +6,7 @@ import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { Banner } from "@/components/studio/ui/Banner";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
-import { requireStudioAccess } from "@/lib/auth/session";
+import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Posts" };
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Posts" };
 export const dynamic = "force-dynamic";
 
 export default async function StudioPostsPage() {
-  const session = await requireStudioAccess();
+  const session = await requireStudioPermission("blog.view");
   if (!session) notFound();
 
   let posts: StudioPost[];

@@ -42,7 +42,8 @@ export const SEARCH_PROPERTY_TYPES = UI_PROPERTY_TYPES.filter(
  * Backend `transaction_type` for unified listings search.
  * `precon` / `assignment` switch inventory_kind away from MLS.
  */
-export type ListingTransaction = "sale" | "rent" | "sold" | "precon" | "assignment";
+/** "all" = every active MLS listing, for sale and for rent. */
+export type ListingTransaction = "all" | "sale" | "rent" | "sold" | "precon" | "assignment";
 
 /** Which catalogue a filter/card row belongs to. */
 export type InventoryKind = "mls" | "precon" | "assignment";
@@ -304,6 +305,12 @@ export interface PropertyTypeFacet {
   uiType: UiPropertyType | null;
 }
 
+/** A Studio role as the profile and staff APIs reference it. */
+export interface StudioRoleRef {
+  key: string;
+  name: string;
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -311,10 +318,24 @@ export interface AuthUser {
   phone: string | null;
   phoneVerified: boolean;
   avatar: string | null;
-  /** True when this user may open the Blog Studio. */
+  /**
+   * True when this user may open the Studio: they hold at least one Studio
+   * permission and are not suspended.
+   */
   canUseStudio: boolean;
-  /** True for full admins — gates team management within the Studio. */
+  /**
+   * Legacy Django `is_staff`. Every Studio member has it once RBAC is live;
+   * gate Studio screens on `permissions` (lib/auth/permissions.ts) instead.
+   */
   isStaff: boolean;
+  /** The Studio role (`owner`, `manager`, `marketing`…), or null for customers. */
+  studioRole: StudioRoleRef | null;
+  /** Effective Studio permission codes (`"precon.publish"`), sorted. */
+  permissions: string[];
+  /** Owner: every permission, plus roles, overrides and suspensions. */
+  isOwner: boolean;
+  /** Suspended accounts hold no permissions and cannot sign in. */
+  isSuspended: boolean;
   /** New email waiting to be confirmed; `email` stays in use until then. */
   pendingEmail: string | null;
   /** False for Google / Facebook accounts that never set a password. */

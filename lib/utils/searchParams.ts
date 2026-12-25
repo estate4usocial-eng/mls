@@ -110,7 +110,7 @@ function parseHomeTypes(value: string | string[] | undefined): string[] | undefi
 }
 
 /**
- * `transaction_type=sale|rent|sold|precon|assignment` (aliases `tx=`).
+ * `transaction_type=all|sale|rent|sold|precon|assignment` (aliases `tx=`).
  * `type=Rental` is the pre-`tx` spelling and still means Rent.
  */
 /**
@@ -125,7 +125,7 @@ export function isRedundantStatus(
   if (!value) return false;
   const tx = transaction ?? "sale";
   if (tx === "sold") return value === "sold";
-  if (tx === "sale" || tx === "rent") return value === "active";
+  if (tx === "all" || tx === "sale" || tx === "rent") return value === "active";
   return false;
 }
 
@@ -149,6 +149,7 @@ function parseTransaction(params: RawParams): {
     !raw && pick(params, "status_group", "status")?.trim().toLowerCase() === "sold";
   if (raw === "sold" || legacySold) return { transaction: "sold", type };
   if (raw === "rent" || legacyRent) return { transaction: "rent", type };
+  if (raw === "all") return { transaction: "all", type };
   if (raw === "precon") return { transaction: "precon", type };
   if (raw === "assignment") return { transaction: "assignment", type };
   return { transaction: "sale", type };
@@ -398,6 +399,7 @@ export function hasActiveFilters(query: ListingQuery): boolean {
       query.neighbourhood ||
       query.type ||
       query.homeTypes?.length ||
+      query.transaction === "all" ||
       query.transaction === "rent" ||
       query.transaction === "sold" ||
       query.transaction === "precon" ||

@@ -8,11 +8,21 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Tabs } from "@/components/ui/Tabs";
+import { MfaStep, mfaDialogCopy, newMfaFlow, type MfaFlow } from "@/components/auth/MfaStep";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useAuth, type AuthMode } from "@/components/providers/AuthProvider";
-import { AUTH_ERROR_PARAM, authRedirectErrorMessage } from "@/lib/auth/redirect-errors";
+import type { MfaChallenge } from "@/lib/auth/mfa";
+import {
+  AUTH_ERROR_PARAM,
+  MFA_REDIRECT_PARAM,
+  authRedirectErrorMessage,
+  readMfaRedirectStep,
+  type MfaRedirectStep,
+} from "@/lib/auth/redirect-errors";
 import { forgotPasswordRequest, resendVerificationRequest } from "@/lib/queries/auth";
 import { HttpError, NETWORK_ERROR_STATUS } from "@/lib/queries/fetcher";
+import type { AuthUser } from "@/lib/types/domain";
+import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils/cn";
 import {
   PASSWORD_MIN_LENGTH,
@@ -41,6 +51,15 @@ import {
  * Facebook is a full-page redirect, so its failures arrive as `?auth_error=` on
  * the page it returns to; this modal picks that up on mount and reopens itself
  * with the message.
+ *
+ * Studio staff (RBAC Phase 2) get no session from the first step: the sign-in
+ * routes answer with a two-step verification challenge, and the dialog moves
+ * on to MfaStep (set up an authenticator, or enter its code). A Facebook
+ * sign-in that needs it comes back as `?auth_mfa=verify|enroll`. Customers'
+ * sign-in is unchanged.
+ *
+ * `authDialog.message` explains why the dialog was opened for someone (an
+ * expired Studio session, a Studio call that needs two-step verification).
  *
  * Validation runs client-side first (see lib/utils/validation.ts, which mirrors
  * the backend's rules) so a typo costs nothing. Fields validate on blur and clear
@@ -73,7 +92,7 @@ const MODE_TABS: Array<{ id: AuthMode; label: string }> = [
 ];
 
 export function AuthModal() {
-  const { authDialog, openAuth, closeAuth, signIn, signUp, pending } = useAuth();
+  const { authDialog, openAuth, closeAuth, signIn, signUp, pending, finishMfaSignIn, refresh } = useAuth();
   const [mode, setMode] = useState<AuthMode>(authDialog.mode);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,6 +109,10 @@ export function AuthModal() {
   // A redirect-flow error waiting for the dialog to open; the reset below would
   // otherwise wipe it in the same render that opens the dialog.
   const [redirectError, setRedirectError] = useState(readRedirectError);
+  // Same, for a Facebook sign-in that must finish with two-step verification.
+  const [redirectMfa, setRedirectMfa] = useState(readRedirectMfa);
+  // The two-step verification screen, once the first sign-in step asked for it.
+  const [mfa, setMfa] = useState<MfaFlow | null>(null);
 
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [termsError, setTermsError] = useState<string | null>(null);
@@ -103,13 +126,17 @@ export function AuthModal() {
   // Compared during render rather than in an effect so the form never paints a
   // stale error for a frame.
   const session = `${authDialog.open}:${authDialog.mode}`;
-  const [lastSession, setLastSession] = useState(session);
+  // Mounted already open (LazyAuthModals mounts on first open, and the Studio
+  // or an expired session can open it before that): reset on the first render too.
+  const [lastSession, setLastSession] = useState(authDialog.open ? "" : session);
   if (session !== lastSession) {
     setLastSession(session);
     if (authDialog.open) {
-      setMode(authDialog.mode);
+      setMode(redirectMfa ? "login" : authDialog.mode);
       setError(redirectError);
       setRedirectError(null);
+      setMfa(redirectMfa ? newMfaFlow({ token: null, enrolled: redirectMfa === "verify" }) : null);
+      setRedirectMfa(null);
       setNotice(null);
       setUnverifiedEmail(null);
       setSent(false);
@@ -130,12 +157,53 @@ export function AuthModal() {
   // not replay it.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.has(AUTH_ERROR_PARAM)) {
+    if (url.searchParams.has(AUTH_ERROR_PARAM) || url.searchParams.has(MFA_REDIRECT_PARAM)) {
       url.searchParams.delete(AUTH_ERROR_PARAM);
+      url.searchParams.delete(MFA_REDIRECT_PARAM);
       window.history.replaceState(window.history.state, "", url);
     }
-    if (redirectError) openAuth("login");
-  }, [redirectError, openAuth]);
+    // Already open (e.g. for an expired session): the reset above has applied it.
+    if ((redirectError || redirectMfa) && !authDialog.open) openAuth("login");
+  }, [redirectError, redirectMfa, openAuth, authDialog.open]);
+
+  /** The first step asked for two-step verification: show that screen. */
+  function startMfa(challenge: MfaChallenge) {
+    setError(null);
+    setUnverifiedEmail(null);
+    setValues((prev) => ({ ...prev, password: "" }));
+    setMfa(newMfaFlow({ token: challenge.mfa_token, enrolled: challenge.enrolled, email: challenge.email }));
+  }
+
+  /** Signed in after two-step verification: adopt the user and close. */
+  async function finishMfa(user: AuthUser | null, accountRestored: boolean) {
+    // The route sets the cookies even if it couldn't load the profile; /me can.
+    const signedIn = user ?? (await refresh());
+    setMfa(null);
+    if (!signedIn) {
+      setError("You're signed in, but your account didn't load. Reload the page to continue.");
+      return;
+    }
+    finishMfaSignIn(signedIn, accountRestored);
+  }
+
+  /** Leave the two-step screen for a fresh sign-in. */
+  function backToSignIn() {
+    setMfa(null);
+    setMode("login");
+    setError(null);
+    setNotice(null);
+  }
+
+  function handleClose() {
+    // After enrolment the session has already started; closing only skips the
+    // backup-code screen, so finish signing in rather than strand the person.
+    if (mfa?.stage === "codes") {
+      void finishMfa(mfa.user, mfa.accountRestored);
+      toast.info("Two-step verification is on.", "You can make new backup codes any time in Studio → Security.");
+      return;
+    }
+    closeAuth();
+  }
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -226,6 +294,10 @@ export function AuthModal() {
 
     if (!isSignup) {
       const result = await signIn(email, values.password);
+      if (result.mfa) {
+        startMfa(result.mfa);
+        return;
+      }
       if (!result.ok) {
         setError(result.error ?? "Sign in failed.");
         if (result.needsVerification) setUnverifiedEmail(email);
@@ -308,22 +380,34 @@ export function AuthModal() {
     }
   }
 
+  const mfaCopy = mfa ? mfaDialogCopy(mfa.stage) : null;
+  // Why the dialog was opened for them; not repeated when the error says the same.
+  const reason = authDialog.message && authDialog.message !== error ? authDialog.message : null;
+
   return (
     <Modal
       open={authDialog.open}
-      onClose={closeAuth}
+      onClose={handleClose}
       size="sm"
-      title={forgotOpen ? "Forgot your password?" : isSignup ? "Create your account" : "Welcome back"}
+      title={mfaCopy?.title ?? (forgotOpen ? "Forgot your password?" : isSignup ? "Create your account" : "Welcome back")}
       description={
-        forgotOpen
+        mfaCopy?.description ??
+        (forgotOpen
           ? "Enter the email you signed up with and we'll send you a link to choose a new password."
           : isSignup
             ? "Save homes, track prices and get alerts on new listings."
-            : "Sign in to see your saved homes and alerts."
+            : "Sign in to see your saved homes and alerts.")
       }
     >
-      {/* Success state replaces the form — there is nothing left to submit. */}
-      {notice && !error ? (
+      {mfa ? (
+        <MfaStep
+          flow={mfa}
+          onFlowChange={setMfa}
+          onFinish={(user, accountRestored) => void finishMfa(user, accountRestored)}
+          onBack={backToSignIn}
+        />
+      ) : /* Success state replaces the form — there is nothing left to submit. */
+      notice && !error ? (
         <div className="space-y-4">
           <div className="rounded-control border border-positive/30 bg-positive-soft px-4 py-3">
             <p className="text-small text-positive">{notice}</p>
@@ -378,6 +462,12 @@ export function AuthModal() {
             className="flex w-full *:flex-1"
           />
 
+          {reason && (
+            <div role="status" className="rounded-control border border-line bg-surface-alt px-4 py-3">
+              <p className="text-small text-ink">{reason}</p>
+            </div>
+          )}
+
           {error && (
             <div role="alert" className="rounded-control border border-negative/30 bg-negative-soft px-4 py-3">
               <p className="text-small text-negative">{error}</p>
@@ -403,6 +493,7 @@ export function AuthModal() {
               setUnverifiedEmail(null);
               setError(message);
             }}
+            onMfa={startMfa}
           />
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -644,6 +735,12 @@ export function AuthModal() {
 function readRedirectError(): string | null {
   if (typeof window === "undefined") return null;
   return authRedirectErrorMessage(new URLSearchParams(window.location.search).get(AUTH_ERROR_PARAM));
+}
+
+/** `?auth_mfa=verify|enroll` after a Facebook sign-in to a staff account; same rules as above. */
+function readRedirectMfa(): MfaRedirectStep | null {
+  if (typeof window === "undefined") return null;
+  return readMfaRedirectStep(new URLSearchParams(window.location.search).get(MFA_REDIRECT_PARAM));
 }
 
 const STRENGTH_META: Record<
