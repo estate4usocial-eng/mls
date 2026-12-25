@@ -46,7 +46,7 @@ export function SuspendDialog({
       open
       onClose={onClose}
       title={`Suspend ${memberName(member)}?`}
-      description="They're signed out everywhere at once and can't sign in until an Owner reinstates them. Their role and permissions are kept."
+      description="They'll be signed out of every device straight away and can't sign in until an Owner reinstates them. Their role and permissions are kept for when they come back."
       primaryLabel="Suspend account"
       busy={suspend.isPending}
       primaryDisabled={suspend.isPending || !reason.trim()}
@@ -55,9 +55,9 @@ export function SuspendDialog({
       size="sm"
     >
       <Field
-        label="Reason"
+        label="Reason for suspending"
         htmlFor="security-suspend-reason"
-        hint={`Kept in the audit log and shown to other Owners. ${reason.trim().length}/${SUSPENSION_REASON_MAX}`}
+        hint={`Recorded in the audit log and shown to other Owners. ${reason.trim().length}/${SUSPENSION_REASON_MAX}`}
         error={reasonError}
         required
       >

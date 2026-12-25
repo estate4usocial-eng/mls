@@ -1,5 +1,5 @@
-import { StudioTableSkeleton } from "@/components/studio/StudioSkeletons";
+import { SecurityAuditSkeleton } from "@/components/studio/security/skeletons";
 
 export default function Loading() {
-  return <StudioTableSkeleton label="Loading audit log" tabs={4} />;
+  return <SecurityAuditSkeleton />;
 }

@@ -1,5 +1,5 @@
-import { TeamSkeleton } from "@/components/studio/StudioSkeletons";
+import { SecurityTeamSkeleton } from "@/components/studio/security/skeletons";
 
 export default function Loading() {
-  return <TeamSkeleton />;
+  return <SecurityTeamSkeleton />;
 }

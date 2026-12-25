@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { StudioSelect } from "@/components/studio/StudioSelect";
 import { FormDialog } from "@/components/ui/Dialogs";
 import { Field, Input } from "@/components/ui/Field";
 import { useAddMember } from "@/lib/queries/access";
 import type { AccessMember, AccessRole } from "@/lib/studio/access";
 import { isReauthCancelled } from "@/lib/studio/reauth";
-import type { SecurityViewer } from "./shared";
+import { RolePicker, type SecurityViewer } from "./shared";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,7 +53,6 @@ export function AddMemberDialog({
   }
 
   const selectedRole = roles.some((item) => item.key === role) ? role : "";
-  const description = roles.find((item) => item.key === selectedRole)?.description;
 
   async function submit() {
     const trimmed = email.trim();
@@ -88,16 +86,16 @@ export function AddMemberDialog({
     <FormDialog
       open={open}
       onClose={onClose}
-      title="Add team member"
-      description="New emails get an account and an email to set their password. Existing accounts are added straight away."
+      title="Add a team member"
+      description="They'll be able to sign in to the Studio with the role you choose. If they don't have an account yet, we'll email them a link to set a password."
       primaryLabel="Add to team"
       busy={add.isPending}
       primaryDisabled={add.isPending || !email.trim() || !selectedRole}
       onPrimary={() => void submit()}
       error={error}
-      size="sm"
+      size="md"
     >
-      <Field label="Email" htmlFor="security-add-email" error={emailError} required>
+      <Field label="Email address" htmlFor="security-add-email" error={emailError} required>
         <Input
           id="security-add-email"
           type="email"
@@ -117,25 +115,25 @@ export function AddMemberDialog({
         />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" htmlFor="security-add-first">
+        <Field label="First name (optional)" htmlFor="security-add-first">
           <Input id="security-add-first" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={150} />
         </Field>
-        <Field label="Last name" htmlFor="security-add-last">
+        <Field label="Last name (optional)" htmlFor="security-add-last">
           <Input id="security-add-last" value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={150} />
         </Field>
       </div>
-      <Field label="Role" htmlFor="security-add-role" hint={description || undefined} required>
-        <StudioSelect id="security-add-role" value={selectedRole} onChange={(event) => setRole(event.target.value)}>
-          <option value="" disabled>
-            {roles.length === 0 ? "No roles available" : "Choose a role"}
-          </option>
-          {roles.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.name}
-            </option>
-          ))}
-        </StudioSelect>
-      </Field>
+      <RolePicker
+        name="security-add-role"
+        legend="Role"
+        hint="Decides what they can see and do. You can change it later."
+        roles={roles}
+        value={selectedRole}
+        onChange={(key) => {
+          setRole(key);
+          setError(null);
+        }}
+        required
+      />
     </FormDialog>
   );
 }

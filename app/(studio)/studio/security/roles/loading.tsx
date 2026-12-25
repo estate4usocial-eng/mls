@@ -1,5 +1,5 @@
-import { StudioTableSkeleton } from "@/components/studio/StudioSkeletons";
+import { SecurityRolesSkeleton } from "@/components/studio/security/skeletons";
 
 export default function Loading() {
-  return <StudioTableSkeleton label="Loading roles" tabs={4} />;
+  return <SecurityRolesSkeleton />;
 }

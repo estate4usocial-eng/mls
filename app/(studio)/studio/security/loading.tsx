@@ -1,5 +1,5 @@
-import { OverviewSkeleton } from "@/components/studio/StudioSkeletons";
+import { SecurityOverviewSkeleton } from "@/components/studio/security/skeletons";
 
 export default function Loading() {
-  return <OverviewSkeleton />;
+  return <SecurityOverviewSkeleton />;
 }

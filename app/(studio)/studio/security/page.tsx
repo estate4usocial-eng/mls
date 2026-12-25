@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MySecurity } from "@/components/studio/security/MySecurity";
 import { SecurityOverview } from "@/components/studio/security/SecurityOverview";
-import { SecurityTabs, toSecurityViewer } from "@/components/studio/security/shared";
+import { SectionLabel, SecurityTabs, toSecurityViewer } from "@/components/studio/security/shared";
 import { PageHeader } from "@/components/studio/ui";
 import { canAny } from "@/lib/auth/permissions";
 import { requireStudioAccess } from "@/lib/auth/session";
@@ -27,7 +27,7 @@ export default async function SecurityOverviewPage() {
         <PageHeader
           eyebrow="Security"
           title="My security"
-          description="Two-step verification, backup codes and recent sign-ins."
+          description="Your own sign-in protection: two-step verification, backup codes and where your account has signed in."
         />
         <MySecurity viewer={viewer} />
       </div>
@@ -39,11 +39,16 @@ export default async function SecurityOverviewPage() {
       <PageHeader
         eyebrow="Security"
         title="Security"
-        description="Who can reach the Studio, what they did in the last day, and whether the audit trail is intact."
+        description="A summary of who can use the Studio and anything that needs checking. Your own sign-in settings are at the bottom."
       />
       <SecurityTabs viewer={viewer} active="/studio/security" />
       <SecurityOverview viewer={viewer} />
-      <MySecurity viewer={viewer} />
+      <div className="space-y-3 border-t border-studio-line pt-6">
+        <SectionLabel description="These settings are for your own account only. Only you can see and change them.">
+          Your personal settings
+        </SectionLabel>
+        <MySecurity viewer={viewer} />
+      </div>
     </div>
   );
 }

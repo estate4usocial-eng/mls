@@ -1,14 +1,14 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { KeyRound, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Lock, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { StudioSelect } from "@/components/studio/StudioSelect";
-import { Banner, Card, CardHeader, PageHeader, StatusBadge } from "@/components/studio/ui";
+import { Banner, Card, PageHeader, StatusBadge } from "@/components/studio/ui";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Field, Input, Textarea } from "@/components/ui/Field";
-import { Skeleton } from "@/components/ui/States";
 import { useAccessCatalogue, useAccessRoles, useCreateRole, useDeleteRole, useUpdateRole } from "@/lib/queries/access";
 import { OWNER_ROLE_KEY, type AccessRole } from "@/lib/studio/access";
 import { isReauthCancelled } from "@/lib/studio/reauth";
@@ -25,7 +25,8 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
 import { useHydrated } from "./useHydrated";
-import { PermissionGrid } from "./PermissionGrid";
+import { PermissionGrid, PermissionLegend } from "./PermissionGrid";
+import { RolesBody } from "./skeletons";
 import { QueryErrorBanner, type SecurityViewer } from "./shared";
 
 function isOwnerRole(role: Pick<AccessRole, "key" | "is_owner">) {
@@ -39,23 +40,24 @@ function deleteBlocker(role: AccessRole): string | null {
   return null;
 }
 
-function MatrixSkeleton() {
+function RoleKindBadge({ role }: { role: AccessRole }) {
+  if (isOwnerRole(role)) {
+    return (
+      <StatusBadge tone="ink" dot={false}>
+        Owner · full access
+      </StatusBadge>
+    );
+  }
+  if (role.is_system) return <StatusBadge dot={false}>Built-in</StatusBadge>;
   return (
-    <div role="status" aria-label="Loading roles" className="grid items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)]">
-      <Card className="space-y-2">
-        {Array.from({ length: 7 }).map((_, index) => (
-          <Skeleton key={index} className="h-12 w-full" />
-        ))}
-      </Card>
-      <Card className="space-y-2">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-        {Array.from({ length: 9 }).map((_, index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
-      </Card>
-    </div>
+    <StatusBadge tone="info" dot={false}>
+      Custom
+    </StatusBadge>
   );
+}
+
+function members(count: number) {
+  return `${formatNumber(count)} ${count === 1 ? "member" : "members"}`;
 }
 
 export function RolesMatrix({
@@ -67,6 +69,7 @@ export function RolesMatrix({
   tabs?: ReactNode;
 }) {
   const feedback = useStudioFeedback();
+  const router = useRouter();
   const hydrated = useHydrated();
   const catalogue = useAccessCatalogue(viewer.id);
   const roles = useAccessRoles(viewer.id);
@@ -96,16 +99,59 @@ export function RolesMatrix({
 
   const matrix = useMemo(() => (catalogue.data ? buildMatrix(catalogue.data) : null), [catalogue.data]);
   const roleList = useMemo(() => roles.data ?? [], [roles.data]);
-  // Default to the first role that can actually be edited (the Owner row is locked).
+  // Default to the first role that can actually be edited (the Owner role is locked).
   const selected =
     roleList.find((role) => role.key === selectedKey) ?? roleList.find((role) => !isOwnerRole(role)) ?? roleList[0] ?? null;
+
+  const unsavedRoles = Object.keys(drafts);
+  const anyDirty = unsavedRoles.length > 0;
+
+  // Unsaved-changes guard: closing or reloading the tab, and links inside the app.
+  useEffect(() => {
+    if (!anyDirty) return;
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      // Older browsers need a value to show their prompt.
+      event.returnValue = "";
+    }
+    function onClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void feedback
+        .confirm({
+          title: "Leave without saving?",
+          message: "You have unsaved permission changes. If you leave now, they'll be lost.",
+          confirmLabel: "Leave without saving",
+          destructive: true,
+        })
+        .then((leave) => {
+          if (!leave) return;
+          setDrafts({});
+          router.push(`${url.pathname}${url.search}${url.hash}`);
+        });
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [anyDirty, feedback, router]);
 
   if (catalogue.isPending || roles.isPending) {
     return (
       <div className="space-y-5">
         <Header editable={editable} onCreate={() => undefined} creating={false} />
         {tabs}
-        <MatrixSkeleton />
+        <div role="status" aria-label="Loading roles">
+          <RolesBody />
+        </div>
       </div>
     );
   }
@@ -130,8 +176,10 @@ export function RolesMatrix({
   const saved = selected ? normalizePermissions(selected.permissions) : [];
   const current = selected ? (drafts[selected.key] ?? saved) : [];
   const diff = diffPermissions(saved, current);
+  const changeCount = diff.added.length + diff.removed.length;
   const dirty = Boolean(selected) && !ownerSelected && !samePermissions(saved, current);
   const canEditCells = editable && !ownerSelected && !updateRole.isPending;
+  const otherUnsaved = roleList.filter((role) => role.key !== selected?.key && drafts[role.key]);
 
   function setDraft(roleKey: string, next: string[], savedList: string[]) {
     setSaveError(null);
@@ -246,53 +294,65 @@ export function RolesMatrix({
       {tabs}
 
       {!editable ? (
-        <Banner tone="info" title="Read only">
-          Only the Owner can change roles and their permissions. Ask an Owner if someone needs different access.
+        <Banner tone="info" title="You can view roles, but not change them">
+          Only the Owner can change what a role allows. If someone needs different access, ask the Owner.
         </Banner>
       ) : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Role list */}
-        <Card padded={false} as="aside" className="overflow-hidden">
-          <p className="border-b border-studio-line px-4 py-3 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-studio-muted">
-            {roleList.length} {roleList.length === 1 ? "role" : "roles"}
-          </p>
+        <Card padded={false} as="aside" className="overflow-hidden lg:sticky lg:top-4">
+          <div className="border-b border-studio-line px-4 py-3">
+            <p className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-studio-muted">
+              {roleList.length} {roleList.length === 1 ? "role" : "roles"}
+            </p>
+          </div>
           {roleList.length === 0 ? (
             <p className="px-4 py-6 text-small text-studio-muted">No roles yet.</p>
           ) : (
-            <ul className="max-h-[32rem] overflow-y-auto p-1.5 xl:max-h-none" role="listbox" aria-label="Roles">
+            <ul className="max-h-[26rem] space-y-0.5 overflow-y-auto p-1.5 lg:max-h-[calc(100vh-12rem)]" aria-label="Roles">
               {roleList.map((role) => {
                 const active = role.key === selected?.key;
                 const unsaved = Boolean(drafts[role.key]);
                 return (
-                  <li key={role.key} role="option" aria-selected={active}>
+                  <li key={role.key}>
                     <button
                       type="button"
+                      aria-current={active ? "true" : undefined}
                       onClick={() => {
                         setSaveError(null);
                         setSelectedKey(role.key);
                       }}
                       className={cn(
-                        "flex w-full items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors",
+                        "flex w-full flex-col items-start gap-1 rounded-lg px-3 py-2.5 text-left transition-colors",
+                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-studio-accent-dark",
                         active ? "bg-studio-accent-soft" : "hover:bg-studio-hover",
                       )}
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 text-small font-semibold text-studio-ink">
-                          <span className="truncate">{role.name}</span>
-                          {isOwnerRole(role) ? <Lock className="h-3.5 w-3.5 shrink-0 text-studio-subtle" aria-label="Locked" /> : null}
-                          {unsaved ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-studio-warning" aria-label="Unsaved changes" /> : null}
-                        </span>
-                        <span className="mt-0.5 block text-caption text-studio-muted">
-                          {formatNumber(role.member_count)} {role.member_count === 1 ? "member" : "members"} ·{" "}
-                          {isOwnerRole(role) ? "every permission" : `${formatNumber(role.permissions.length)} permissions`}
-                        </span>
+                      <span className="flex w-full items-center gap-1.5 text-small font-semibold text-studio-ink">
+                        <span className="min-w-0 truncate">{role.name}</span>
+                        {isOwnerRole(role) ? <Lock className="h-3.5 w-3.5 shrink-0 text-studio-subtle" aria-label="Can't be changed" /> : null}
+                        {role.is_system || isOwnerRole(role) ? null : (
+                          <StatusBadge tone="info" dot={false} className="ml-auto h-5 shrink-0 px-2">
+                            Custom
+                          </StatusBadge>
+                        )}
                       </span>
-                      {role.is_system ? null : (
-                        <StatusBadge tone="info" dot={false} className="shrink-0">
-                          Custom
-                        </StatusBadge>
-                      )}
+                      {role.description ? (
+                        <span className="line-clamp-2 text-caption leading-snug text-studio-muted">{role.description}</span>
+                      ) : null}
+                      <span className="flex items-center gap-2 text-[0.6875rem] text-studio-subtle">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3 w-3" aria-hidden />
+                          {members(role.member_count)}
+                        </span>
+                        {unsaved ? (
+                          <span className="inline-flex items-center gap-1 font-semibold text-studio-warning">
+                            <span className="h-1.5 w-1.5 rounded-full bg-studio-warning" aria-hidden />
+                            Unsaved
+                          </span>
+                        ) : null}
+                      </span>
                     </button>
                   </li>
                 );
@@ -301,37 +361,34 @@ export function RolesMatrix({
           )}
         </Card>
 
-        {/* Matrix for the selected role */}
+        {/* Detail panel for the selected role */}
         {selected ? (
-          <Card padded={false} className="overflow-hidden">
-            <div className="border-b border-studio-line px-[17px] py-4 sm:px-6">
-              <CardHeader
-                title={
-                  <span className="inline-flex flex-wrap items-center gap-2">
-                    {selected.name}
-                    {ownerSelected ? (
-                      <StatusBadge tone="ink" dot={false}>
-                        Full access
-                      </StatusBadge>
-                    ) : selected.is_system ? (
-                      <StatusBadge dot={false}>Built-in</StatusBadge>
-                    ) : (
-                      <StatusBadge tone="info" dot={false}>
-                        Custom
-                      </StatusBadge>
-                    )}
-                  </span>
-                }
-                description={
-                  selected.description ||
-                  (ownerSelected ? "Full access. Manages roles, permissions, security, audit logs and backups." : undefined)
-                }
-                actions={
-                  editable ? (
-                    <>
+          <div className="min-w-0 space-y-3">
+            <Card padded={false}>
+              <div className="border-b border-studio-line px-[17px] py-4 sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 className="flex flex-wrap items-center gap-2 text-[1.125rem] font-[650] leading-snug tracking-[-0.025em] text-studio-ink">
+                      {selected.name}
+                      <RoleKindBadge role={selected} />
+                    </h2>
+                    <p className="mt-1 text-small text-studio-muted">
+                      {selected.description ||
+                        (ownerSelected ? "Full access. Manages roles, permissions, security, audit logs and backups." : "No description yet.")}
+                    </p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-caption text-studio-muted">
+                      <Users className="h-3.5 w-3.5" aria-hidden />
+                      {selected.member_count === 0
+                        ? "No one has this role yet."
+                        : `${members(selected.member_count)} ${selected.member_count === 1 ? "has" : "have"} this role.`}
+                      {ownerSelected ? null : ` ${formatNumber(current.length)} permissions allowed.`}
+                    </p>
+                  </div>
+                  {editable ? (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <StudioButton variant="secondary" size="xs" onClick={openRename}>
                         <Pencil className="h-3.5 w-3.5" aria-hidden />
-                        Rename
+                        Edit name
                       </StudioButton>
                       <span title={blocker ?? undefined}>
                         <StudioButton
@@ -344,39 +401,49 @@ export function RolesMatrix({
                           }}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                          Delete
+                          Delete role
                         </StudioButton>
                       </span>
-                    </>
-                  ) : undefined
-                }
-              />
-              <p className="mt-2 text-caption text-studio-muted">
-                {formatNumber(selected.member_count)} {selected.member_count === 1 ? "member has" : "members have"} this role.
-                {ownerSelected
-                  ? " The Owner role always holds every permission and can't be changed."
-                  : editable
-                    ? " Turning on any action also turns on View for that module; turning View off clears the row."
-                    : ""}
-              </p>
-            </div>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
 
-            <PermissionGrid
-              matrix={matrix}
-              caption={`Permissions for ${selected.name}`}
-              readOnly={!canEditCells}
-              lockedNote={ownerSelected ? "Locked: Owner" : undefined}
-              lookOf={(code) => (ownerSelected || current.includes(code) ? "on" : "off")}
-              onToggle={
-                canEditCells
-                  ? (code, row) => setDraft(selected.key, withViewRule(togglePermission(current, code), row, code), saved)
-                  : undefined
-              }
-              onRow={canEditCells ? (row, on) => setDraft(selected.key, setRow(current, row, on), saved) : undefined}
-            />
+              <div className="space-y-4 px-[17px] py-4 sm:px-6 sm:py-5">
+                {ownerSelected ? (
+                  <Banner tone="info" title="The Owner role can't be changed">
+                    It always has every permission, so the Studio can never be left without someone in charge.
+                  </Banner>
+                ) : (
+                  <PermissionLegend editable={canEditCells} />
+                )}
+                {otherUnsaved.length ? (
+                  <Banner tone="warning">
+                    You also have unsaved changes to {otherUnsaved.map((role) => role.name).join(", ")}. Open{" "}
+                    {otherUnsaved.length === 1 ? "that role" : "each role"} to save or discard them.
+                  </Banner>
+                ) : null}
+                <PermissionGrid
+                  matrix={matrix}
+                  caption={`Permissions for ${selected.name}`}
+                  readOnly={!canEditCells}
+                  lookOf={(code) => (ownerSelected || current.includes(code) ? "on" : "off")}
+                  onToggle={
+                    canEditCells
+                      ? (code, row) => setDraft(selected.key, withViewRule(togglePermission(current, code), row, code), saved)
+                      : undefined
+                  }
+                  onRow={canEditCells ? (row, on) => setDraft(selected.key, setRow(current, row, on), saved) : undefined}
+                />
+              </div>
+            </Card>
 
             {dirty || saveError ? (
-              <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-studio-line bg-white/95 px-[17px] py-3 backdrop-blur sm:px-6">
+              <div
+                className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-studio-card border border-studio-line bg-white/95 px-4 py-3 shadow-studio-pop backdrop-blur sm:px-5"
+                role="region"
+                aria-label="Unsaved changes"
+              >
                 <p className="min-w-0 flex-1 text-small text-studio-ink-soft">
                   {saveError ? (
                     <span role="alert" className="font-semibold text-studio-danger">
@@ -384,10 +451,13 @@ export function RolesMatrix({
                     </span>
                   ) : (
                     <>
-                      <strong className="text-studio-ink">Unsaved changes:</strong>{" "}
-                      <span className="text-studio-success">+{diff.added.length}</span>{" "}
-                      <span className="text-studio-danger">−{diff.removed.length}</span>
-                      {selected.member_count ? ` · affects ${formatNumber(selected.member_count)} ${selected.member_count === 1 ? "person" : "people"}` : ""}
+                      <strong className="text-studio-ink">
+                        {changeCount} unsaved {changeCount === 1 ? "change" : "changes"}
+                      </strong>{" "}
+                      to {selected.name}
+                      {selected.member_count
+                        ? ` · affects ${formatNumber(selected.member_count)} ${selected.member_count === 1 ? "person" : "people"}`
+                        : ""}
                     </>
                   )}
                 </p>
@@ -395,14 +465,14 @@ export function RolesMatrix({
                   Discard
                 </StudioButton>
                 <StudioButton variant="primary" size="sm" loading={updateRole.isPending} disabled={!dirty} onClick={() => void save()}>
-                  Save role
+                  Save changes
                 </StudioButton>
               </div>
             ) : null}
-          </Card>
+          </div>
         ) : (
           <Card>
-            <p className="text-small text-studio-muted">Choose a role to see its permissions.</p>
+            <p className="text-small text-studio-muted">Choose a role on the left to see what it allows.</p>
           </Card>
         )}
       </div>
@@ -413,7 +483,7 @@ export function RolesMatrix({
             open={createOpen}
             onClose={() => setCreateOpen(false)}
             title="New role"
-            description="Name it after the job, then pick its permissions in the grid."
+            description="Name it after the job. You'll choose its permissions next."
             primaryLabel="Create role"
             busy={createRole.isPending}
             primaryDisabled={createRole.isPending || !createName.trim()}
@@ -421,7 +491,7 @@ export function RolesMatrix({
             error={createError}
             size="sm"
           >
-            <Field label="Name" htmlFor="role-create-name" required>
+            <Field label="Role name" htmlFor="role-create-name" required>
               <Input
                 id="role-create-name"
                 value={createName}
@@ -434,18 +504,18 @@ export function RolesMatrix({
                 data-autofocus
               />
             </Field>
-            <Field label="Description" htmlFor="role-create-description">
+            <Field label="Description (optional)" htmlFor="role-create-description" hint="One line on what people with this role do.">
               <Textarea
                 id="role-create-description"
                 size="sm"
                 value={createDescription}
                 onChange={(event) => setCreateDescription(event.target.value)}
-                placeholder="What this person does"
+                placeholder="e.g. Writes and publishes blog posts"
               />
             </Field>
-            <Field label="Start from" htmlFor="role-create-from" hint="Copies that role's permissions. You can change them after.">
+            <Field label="Copy permissions from" htmlFor="role-create-from" hint="A quick start. You can change every permission afterwards.">
               <StudioSelect id="role-create-from" value={createFrom} onChange={(event) => setCreateFrom(event.target.value)}>
-                <option value="">No permissions</option>
+                <option value="">Start with no permissions</option>
                 {roleList
                   .filter((role) => !isOwnerRole(role))
                   .map((role) => (
@@ -460,7 +530,7 @@ export function RolesMatrix({
           <FormDialog
             open={renameOpen}
             onClose={() => setRenameOpen(false)}
-            title="Role details"
+            title="Edit role name and description"
             primaryLabel="Save"
             busy={updateRole.isPending}
             primaryDisabled={updateRole.isPending || !renameName.trim()}
@@ -468,7 +538,7 @@ export function RolesMatrix({
             error={renameError}
             size="sm"
           >
-            <Field label="Name" htmlFor="role-rename-name" required>
+            <Field label="Role name" htmlFor="role-rename-name" required>
               <Input
                 id="role-rename-name"
                 value={renameName}
@@ -480,7 +550,7 @@ export function RolesMatrix({
                 data-autofocus
               />
             </Field>
-            <Field label="Description" htmlFor="role-rename-description">
+            <Field label="Description (optional)" htmlFor="role-rename-description">
               <Textarea
                 id="role-rename-description"
                 size="sm"
@@ -496,16 +566,13 @@ export function RolesMatrix({
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => void submitDelete()}
-        title="Delete this role?"
+        title={`Delete the ${selected?.name ?? ""} role?`}
         confirmLabel="Delete role"
         tone="danger"
         busy={deleteRole.isPending}
         error={deleteError}
       >
-        <p>
-          <strong className="text-studio-ink">{selected?.name}</strong> has no members and will be removed. This is
-          recorded in the audit log.
-        </p>
+        <p>No one has this role, so no one loses access. This can&apos;t be undone, and it&apos;s recorded in the audit log.</p>
       </ConfirmDialog>
     </div>
   );
@@ -516,13 +583,7 @@ function Header({ editable, onCreate, creating }: { editable: boolean; onCreate:
     <PageHeader
       eyebrow="Security"
       title="Roles and permissions"
-      description="What each role can see and do in the Studio, module by module."
-      meta={
-        <span className="inline-flex items-center gap-1.5 text-caption text-studio-muted">
-          <KeyRound className="h-3.5 w-3.5" aria-hidden />
-          The backend checks every permission on every request.
-        </span>
-      }
+      description="A role is a set of permissions. Each person has one role, which decides what they can see and do. Only the Owner can change roles."
       actions={
         editable ? (
           <StudioButton variant="primary" size="sm" onClick={onCreate} loading={creating}>

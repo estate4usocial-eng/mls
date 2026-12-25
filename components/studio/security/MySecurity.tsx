@@ -5,7 +5,7 @@ import { KeyRound, LogIn, ShieldAlert, ShieldCheck } from "lucide-react";
 import { BackupCodesSheet } from "@/components/auth/BackupCodesSheet";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
-import { Banner, Card, CardHeader, StatusBadge } from "@/components/studio/ui";
+import { Banner, Card, CardHeader } from "@/components/studio/ui";
 import { formatDay } from "@/components/studio/users/format";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import { Modal } from "@/components/ui/Modal";
@@ -35,7 +35,7 @@ export function MySecurity({ viewer }: { viewer: SecurityViewer }) {
     <Card>
       <CardHeader
         title="My security"
-        description="Your two-step verification and where your account has signed in."
+        description="How you sign in, your backup codes, and where your account has been used recently."
       />
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-2">
         <MfaPanel viewer={viewer} />
@@ -107,10 +107,7 @@ function MfaPanel({ viewer }: { viewer: SecurityViewer }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-semibold text-studio-ink">
-                {status.data.enrolled ? "Authenticator app" : "Not set up"}
-                <StatusBadge tone={status.data.enrolled ? "success" : "warning"}>
-                  {status.data.enrolled ? "On" : "Off"}
-                </StatusBadge>
+                {status.data.enrolled ? "On, using an authenticator app" : "Not set up yet"}
               </p>
               <p className="mt-0.5 text-caption text-studio-muted">
                 {status.data.enrolled
@@ -138,7 +135,7 @@ function MfaPanel({ viewer }: { viewer: SecurityViewer }) {
                     setConfirmOpen(true);
                   }}
                 >
-                  Regenerate backup codes
+                  Make new backup codes
                 </StudioButton>
               </div>
               <p className="mt-2 text-caption text-studio-muted">

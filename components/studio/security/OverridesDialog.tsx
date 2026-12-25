@@ -78,8 +78,8 @@ export function OverridesDialog({
       open
       onClose={close}
       size="full"
-      title={`Individual permissions · ${memberName(member)}`}
-      description="Start from their role, then grant or revoke single permissions for this person only."
+      title={`Individual permissions for ${memberName(member)}`}
+      description="Their role gives them a standard set of permissions. Here you can add or remove single permissions for this person only. Click a permission to change it."
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2">
           <StudioButton
@@ -90,7 +90,7 @@ export function OverridesDialog({
             disabled={update.isPending || (draft.granted.length === 0 && draft.revoked.length === 0)}
             onClick={() => setDraft({ granted: [], revoked: [] })}
           >
-            Reset to role
+            Reset to role only
           </StudioButton>
           <StudioButton type="button" variant="secondary" size="sm" onClick={close} disabled={update.isPending}>
             Cancel
@@ -114,13 +114,13 @@ export function OverridesDialog({
             Role <RoleBadge role={member.role} />
           </span>
           <span>
-            <strong className="text-studio-success">+{draft.granted.length}</strong> granted
+            <strong className="text-studio-success">{draft.granted.length}</strong> added
           </span>
           <span>
-            <strong className="text-studio-danger">−{draft.revoked.length}</strong> revoked
+            <strong className="text-studio-danger">{draft.revoked.length}</strong> removed
           </span>
           <span>
-            <strong className="tabular-nums text-studio-ink">{formatNumber(effective.length)}</strong> permissions in effect
+            <strong className="tabular-nums text-studio-ink">{formatNumber(effective.length)}</strong> permissions in total
           </span>
           {dirty ? <span className="text-caption font-semibold text-studio-warning">Unsaved changes</span> : null}
         </div>
@@ -142,7 +142,7 @@ export function OverridesDialog({
         ) : catalogue.isError || !matrix ? (
           <QueryErrorBanner title="Couldn't load the permission list" error={catalogue.error} onRetry={() => void catalogue.refetch()} />
         ) : (
-          <div className="overflow-hidden rounded-studio-card border border-studio-line bg-white">
+          <div>
             <PermissionGrid
               matrix={matrix}
               caption={`Permissions for ${memberName(member)}`}
@@ -157,9 +157,9 @@ export function OverridesDialog({
         )}
 
         {error ? (
-          <p role="alert" className="rounded-control border border-negative/30 bg-negative-soft/40 px-3 py-2 text-caption text-ink">
+          <Banner tone="critical" title="Couldn't save">
             {error}
-          </p>
+          </Banner>
         ) : null}
       </div>
     </Modal>

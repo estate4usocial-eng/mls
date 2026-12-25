@@ -21,10 +21,9 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
   const menuId = useId();
 
   useLayoutEffect(() => {
-    if (!open) {
-      setCoords(null);
-      return;
-    }
+    // Closed: nothing to place. Stale coords are harmless, the menu only renders while open,
+    // and this layout effect replaces them before the next paint.
+    if (!open) return;
     function place() {
       const el = triggerRef.current;
       if (!el) return;
@@ -69,6 +68,13 @@ export function StudioRowMenu({ actions, label = "Row actions" }: { actions: Stu
       window.removeEventListener("keydown", onKey);
     };
   }, [open, menuId]);
+
+  // Keyboard users land on the highlighted item, so the arrow keys work at once.
+  useEffect(() => {
+    if (!open || !coords) return;
+    const items = document.getElementById(menuId)?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    items?.[activeIndex]?.focus();
+  }, [open, coords, activeIndex, menuId]);
 
   if (actions.length === 0) return null;
 
