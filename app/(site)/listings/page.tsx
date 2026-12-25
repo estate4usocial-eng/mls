@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { PendingContent, PendingNavigationProvider } from "@/components/navigation/PendingNavigation";
-import { ListingFiltersChrome } from "@/components/property/ListingFiltersChrome";
-import { ListingsResults } from "@/components/property/ListingsResults";
-import { ListingsScrollRestore } from "@/components/property/ListingsScrollRestore";
-import { PropertyGridSkeleton } from "@/components/ui/States";
+import { ListingsPageBody } from "@/components/property/ListingsPageBody";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getQueryClient, getServerSession, prefetchListingsSearch } from "@/lib/queries/server";
 import { matchKnownCity } from "@/lib/constants/cities";
 import type { ListingQuery, ListingTransaction } from "@/lib/types/domain";
 import { backendStatusGroup } from "@/lib/utils/status";
 import {
   buildListingHref,
+  listingsPathFor,
   parseListingParams,
 } from "@/lib/utils/searchParams";
 
@@ -65,57 +59,23 @@ export async function generateMetadata({
 
 export default async function ListingsPage({ searchParams }: PageProps<"/listings">) {
   const params = await searchParams;
+  // Pre-construction and assignments have their own pages (old links land there).
+  const { transaction } = parseListingParams(params);
+  if (transaction === "precon" || transaction === "assignment") {
+    redirect(`${listingsPathFor(transaction)}?${toSearch(params).toString()}`);
+  }
   await stripDelistedForPublic(params);
   const user = await getCurrentUser();
-  const isStaff = Boolean(user?.isStaff);
-
-  return (
-    <PendingNavigationProvider>
-      <ListingsScrollRestore />
-      <div className="container-page pb-24 pt-4 sm:pb-8 sm:py-8 md:pb-8">
-        {/* Above listing cards / sold overlays (z-10); below site navbar (z-520). */}
-        <div className="sticky top-[72px] z-40 -mx-4 border-b border-line bg-surface px-4 py-3 sm:-mx-8 sm:px-8 lg:top-20">
-          <Suspense fallback={<div className="h-12" />}>
-            <ListingFiltersChrome />
-          </Suspense>
-        </div>
-
-        <div className="relative z-0 mt-4 isolate sm:mt-6">
-          <PendingContent fallback={<PropertyGridSkeleton />}>
-            <Suspense fallback={<PropertyGridSkeleton />}>
-              <PrefetchedListingsResults params={params} isStaff={isStaff} />
-            </Suspense>
-          </PendingContent>
-        </div>
-      </div>
-    </PendingNavigationProvider>
-  );
+  return <ListingsPageBody params={params} isStaff={Boolean(user?.isStaff)} />;
 }
 
-/**
- * Fetches the first page on the server (inside the Suspense boundary, so the
- * filters and skeleton still stream first) and hands it to the client grid.
- */
-async function PrefetchedListingsResults({
-  params,
-  isStaff,
-}: {
-  params: Record<string, string | string[] | undefined>;
-  isStaff: boolean;
-}) {
+function toSearch(params: Record<string, string | string[] | undefined>): URLSearchParams {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (Array.isArray(value)) value.forEach((entry) => search.append(key, entry));
     else if (value !== undefined) search.append(key, value);
   }
-  const client = getQueryClient();
-  const session = await getServerSession();
-  await prefetchListingsSearch(client, search.toString(), session?.token ?? null);
-  return (
-    <HydrationBoundary state={dehydrate(client)}>
-      <ListingsResults isStaff={isStaff} />
-    </HydrationBoundary>
-  );
+  return search;
 }
 
 async function stripDelistedForPublic(

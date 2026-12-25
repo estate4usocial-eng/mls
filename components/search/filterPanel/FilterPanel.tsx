@@ -39,7 +39,7 @@ import {
 import {
   DEFAULT_FILTER_SCHEMA,
   SALES_STAGE_OPTIONS,
-  TRANSACTION_OPTIONS,
+  transactionOptionsFor,
   isMlsTransaction,
   isPriceAllowed,
   isPropertyTypeApplicable,
@@ -494,7 +494,7 @@ export function ListingFilterForm({
                 setDraftTransaction(event.target.value as ListingTransaction)
               }
             >
-            {TRANSACTION_OPTIONS.map((option) => (
+            {transactionOptionsFor(draft.transaction).map((option) => (
               <option key={option.value} value={option.value}>
                 {withTabCount(
                   option.label,

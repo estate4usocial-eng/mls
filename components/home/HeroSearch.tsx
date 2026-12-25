@@ -34,7 +34,7 @@ import { matchKnownCity } from "@/lib/constants/cities";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
 import { cityFromText, rememberPlace } from "@/lib/personalize/places";
 import { looksLikePostal, parsePostalList } from "@/lib/utils/postal";
-import { parseListingSearch } from "@/lib/utils/searchParams";
+import { listingsPathFor, parseListingSearch } from "@/lib/utils/searchParams";
 
 const HERO_TABS_ID = "hero-search";
 
@@ -327,7 +327,8 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
     if (openFilters) params.set("filters", "open");
 
     const qs = params.toString();
-    return `/listings?${qs}`;
+    const path = listingsPathFor(active.tx === "precon" || active.tx === "assignment" ? active.tx : null);
+    return `${path}?${qs}`;
   }
 
   function rememberHeroSearch() {

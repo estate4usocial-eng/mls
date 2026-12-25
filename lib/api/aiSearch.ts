@@ -16,7 +16,7 @@ export const AI_QUERY_MAX_CHARS = 300;
 
 /** Backend shape — every key is present, null when the sentence didn't say. */
 export interface AiSearchFilters {
-  transaction: "sale" | "rent" | null;
+  transaction: "sale" | "rent" | "precon" | "assignment" | null;
   listing_status: "active" | "sold" | null;
   property_type: string | null;
   city: string | null;
@@ -58,8 +58,26 @@ function text(value: unknown): string | undefined {
 export function aiFiltersToQuery(filters: Partial<AiSearchFilters>): ListingQuery {
   const postal = (filters.postal_codes ?? []).filter((code) => typeof code === "string" && code);
   const semantic = text(filters.semantic_text);
+  const transaction =
+    filters.transaction === "rent" || filters.transaction === "precon" || filters.transaction === "assignment"
+      ? filters.transaction
+      : "sale";
+  if (transaction === "precon" || transaction === "assignment") {
+    // Project inventory: no MLS status, structure type, sqft or year built.
+    return {
+      transaction,
+      city: text(filters.city),
+      postalCodes: postal.length ? postal : undefined,
+      priceMin: positive(filters.price_min),
+      priceMax: positive(filters.price_max),
+      bedsMin: positive(filters.beds_min),
+      bathsMin: positive(filters.baths_min),
+      search: text(filters.keywords) ?? semantic,
+      sort: filters.sort && SORTS.has(filters.sort) ? filters.sort : "newest",
+    };
+  }
   return {
-    transaction: filters.transaction === "rent" ? "rent" : "sale",
+    transaction,
     status: filters.listing_status === "sold" ? statusParamForGroup("sold") : undefined,
     type: filters.property_type && TYPES.has(filters.property_type) ? filters.property_type : undefined,
     city: text(filters.city),
@@ -87,7 +105,9 @@ export function aiFiltersToQuery(filters: Partial<AiSearchFilters>): ListingQuer
 /** ListingQuery → backend filters, sent as `current_filters` to refine a search. */
 export function queryToAiFilters(query: ListingQuery): Partial<AiSearchFilters> {
   const out: Partial<AiSearchFilters> = {};
-  if (query.transaction === "rent") out.transaction = "rent";
+  if (query.transaction === "rent" || query.transaction === "precon" || query.transaction === "assignment") {
+    out.transaction = query.transaction;
+  }
   if (backendStatusGroup(query.status) === "sold") out.listing_status = "sold";
   if (query.type) out.property_type = query.type;
   if (query.city) out.city = query.city;
@@ -171,6 +191,8 @@ export function applyLocalSearch(query: string, result: AiSearchResult): AiSearc
   const baths = low.match(/(\d+)\s*\+?\s*(?:bath(?:room)?s?|ba)\b/);
   if (baths) filters.baths_min = Number(baths[1]);
   if (/\b(rent|lease|for rent)\b/.test(low)) filters.transaction = "rent";
+  if (/\bpre[-\s]?con(?:struction)?\b|\bnew (?:construction|development)s?\b/.test(low)) filters.transaction = "precon";
+  if (/\bassignments?\b/.test(low)) filters.transaction = "assignment";
   if (/\b(sold|recently sold)\b/.test(low)) filters.listing_status = "sold";
   const ceiling = low.match(/\b(?:under|below|less than|max(?:imum)?|up to)\s+\$?([0-9][0-9,.\s]*\s*(?:k|m|million)?)/);
   const floor = low.match(/\b(?:over|above|more than|at least|min(?:imum)?)\s+\$?([0-9][0-9,.\s]*\s*(?:k|m|million)?)/);

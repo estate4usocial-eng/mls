@@ -24,7 +24,7 @@ const ACTIONS: Array<{
 }> = [
   { label: "Buy", href: "/listings?transaction_type=sale", Icon: IconBuy },
   { label: "Rent", href: "/listings?transaction_type=rent", Icon: IconRent },
-  { label: "Preconstruction", href: "/listings?transaction_type=precon", Icon: IconPrecon },
+  { label: "Preconstruction", href: "/pre-construction?transaction_type=precon", Icon: IconPrecon },
   { label: "Sell", href: "/sell", Icon: IconSell },
 ];
 

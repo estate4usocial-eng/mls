@@ -1,4 +1,4 @@
-import { buildListingHref, parseListingSearch } from "@/lib/utils/searchParams";
+import { buildListingHref, parseListingSearch, ASSIGNMENTS_PATH, PRECON_PATH } from "@/lib/utils/searchParams";
 
 export type NavLinkItem = { label: string; href: string };
 
@@ -16,7 +16,9 @@ export const TRANSACTION_NAV_SECTIONS = [
 ] as const;
 
 export function listingsHrefForTransaction(transaction: string): string {
-  return `/listings?transaction_type=${transaction}`;
+  const path =
+    transaction === "precon" ? PRECON_PATH : transaction === "assignment" ? ASSIGNMENTS_PATH : "/listings";
+  return `${path}?transaction_type=${transaction}`;
 }
 
 /**
@@ -61,7 +63,7 @@ export function currentHref(href: string): string {
 /** The transaction a nav href selects on /listings, or null for plain Homes. */
 export function navLinkTransaction(href: string): string | null {
   const [path, query = ""] = href.split("?");
-  if (path !== "/listings") return null;
+  if (path !== "/listings" && path !== PRECON_PATH && path !== ASSIGNMENTS_PATH) return null;
   const tx = new URLSearchParams(query).get("transaction_type");
   return TRANSACTION_NAV_SECTIONS.some((row) => row.transaction === tx) ? tx : null;
 }

@@ -255,7 +255,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
           },
           breadcrumbJsonLd([
             { name: "Home", path: "/" },
-            { name: "Assignments", path: "/listings?transaction_type=assignment" },
+            { name: "Assignments", path: "/assignments?transaction_type=assignment" },
             { name: title, path: canonical },
           ]),
         ]}
@@ -264,7 +264,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
       <div className="container-page pt-3 sm:pt-4">
         <nav aria-label="Breadcrumb" className="mb-1 sm:mb-2">
           <Link
-            href="/listings?transaction_type=assignment"
+            href="/assignments?transaction_type=assignment"
             className="inline-flex items-center gap-1.5 text-small text-ink-muted transition-colors hover:text-ink"
           >
             ← Back to assignments
@@ -323,7 +323,7 @@ export async function AssignmentDetail({ segment }: { segment: string }) {
                 </span>
               ) : null}
               <Link
-                href="/listings?transaction_type=assignment"
+                href="/assignments?transaction_type=assignment"
                 className="inline-flex max-w-full items-center gap-2 rounded-xl bg-gold px-3.5 py-2.5 text-[13px] font-bold text-navy hover:bg-gold-deep sm:px-5"
               >
                 <span className="sm:hidden">Similar assignments</span>

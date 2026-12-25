@@ -335,7 +335,7 @@ export default async function PropertyPage({
             </span>
           )}
           <Link
-            href="/listings?transaction_type=precon"
+            href="/pre-construction?transaction_type=precon"
             className="inline-flex max-w-full items-center gap-2 rounded-xl bg-gold px-3.5 py-2.5 text-[13px] font-bold text-navy hover:bg-gold-deep sm:px-5"
           >
             <span className="sm:hidden">Similar preconstruction</span>
