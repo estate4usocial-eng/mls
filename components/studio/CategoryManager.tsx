@@ -22,7 +22,16 @@ function postsLabel(count: number | null) {
  * the URL slug from the new name while old /blog?category= links redirect.
  * Delete shows only with `blog.delete`.
  */
-export function CategoryManager({ initial, canDelete = true }: { initial: BlogCategory[]; canDelete?: boolean }) {
+export function CategoryManager({
+  initial,
+  canEdit = true,
+  canDelete = true,
+}: {
+  initial: BlogCategory[];
+  /** blog.edit: Rename shows only with it. */
+  canEdit?: boolean;
+  canDelete?: boolean;
+}) {
   const { toast, confirm } = useStudioFeedback();
   const [rows, setRows] = useState(initial);
   const [editing, setEditing] = useState<number | null>(null);
@@ -157,12 +166,14 @@ export function CategoryManager({ initial, canDelete = true }: { initial: BlogCa
                   </p>
                 )}
               </div>
-              {!isEditing && (
+              {!isEditing && (canEdit || canDelete) && (
                 <div className="flex shrink-0 gap-2">
-                  <StudioButton variant="secondary" size="sm" onClick={() => startEdit(row)} disabled={busy !== null}>
-                    <Pencil className="h-4 w-4" aria-hidden />
-                    Rename
-                  </StudioButton>
+                  {canEdit ? (
+                    <StudioButton variant="secondary" size="sm" onClick={() => startEdit(row)} disabled={busy !== null}>
+                      <Pencil className="h-4 w-4" aria-hidden />
+                      Rename
+                    </StudioButton>
+                  ) : null}
                   {canDelete ? (
                     <StudioButton
                       variant="danger-outline"

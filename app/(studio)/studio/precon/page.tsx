@@ -15,6 +15,7 @@ import { SearchForm, StatusTabs, ViewToggle, hrefWith } from "@/components/studi
 import { Pagination } from "@/components/ui/Pagination";
 import { salesStageLabel } from "@/lib/api/preconstruction";
 import { listStudioPrecon, PRECON_STATUSES, type StudioPreconSummary } from "@/lib/api/studioAdmin";
+import { can, canAll } from "@/lib/auth/permissions";
 import { requireStudioPermission } from "@/lib/auth/session";
 import { preconPath } from "@/lib/seo/urls";
 import { cn } from "@/lib/utils/cn";
@@ -114,18 +115,29 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
   const from = count ? (page - 1) * PAGE_SIZE + 1 : 0;
   const to = Math.min(count, page * PAGE_SIZE);
   const filtered = Boolean(q || status);
+  // Readers get "Open" rows and no create or import controls.
+  const canAdd = can(session.user, "precon.add");
+  const canEdit = can(session.user, "precon.edit");
+  // The spreadsheet import adds, edits and sets any status, so it needs all of these.
+  const canBulk = canAll(session.user, ["precon.add", "precon.edit", "precon.publish", "precon.unpublish", "precon.archive"]);
 
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Listings"
         title="Pre-construction"
-        description="Projects, photos, documents and sales stage. Click a project to edit it."
+        description={
+          canEdit
+            ? "Projects, photos, documents and sales stage. Click a project to edit it."
+            : "Projects, photos, documents and sales stage. Click a project to open it."
+        }
         actions={
-          <StudioLinkButton href="/studio/precon/new" size="md">
-            <Plus className="h-4 w-4" aria-hidden />
-            New project
-          </StudioLinkButton>
+          canAdd ? (
+            <StudioLinkButton href="/studio/precon/new" size="md">
+              <Plus className="h-4 w-4" aria-hidden />
+              New project
+            </StudioLinkButton>
+          ) : undefined
         }
       />
 
@@ -192,7 +204,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
             <Banner tone="critical">{error}</Banner>
           </div>
         ) : projects.length === 0 ? (
-          <EmptyState filtered={filtered} q={q} status={status} clearHref="/studio/precon" />
+          <EmptyState filtered={filtered} q={q} status={status} clearHref="/studio/precon" canAdd={canAdd} canBulk={canBulk} />
         ) : view === "grid" ? (
           <ul className="grid grid-cols-1 gap-4 border-t border-studio-line-soft p-4 min-[560px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {projects.map((project) => (
@@ -267,7 +279,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
                         ) : null}
                       </td>
                       <td className="relative z-[1] px-4 py-3">
-                        <RowActions project={project} />
+                        <RowActions project={project} canEdit={canEdit} />
                       </td>
                     </tr>
                   ))}
@@ -313,7 +325,7 @@ export default async function StudioPreconPage({ searchParams }: PageProps<"/stu
         ) : null}
       </section>
 
-      <PreconBulkUpload />
+      {canBulk ? <PreconBulkUpload /> : null}
     </div>
   );
 }
@@ -333,8 +345,9 @@ function Thumb({ src, className }: { src: string | null; className?: string }) {
   );
 }
 
-function RowActions({ project }: { project: StudioPreconSummary }) {
+function RowActions({ project, canEdit }: { project: StudioPreconSummary; canEdit: boolean }) {
   const live = project.status === "publish";
+  const openLabel = canEdit ? "Edit" : "Open";
   return (
     <div className="flex items-center justify-end gap-1">
       <Link
@@ -342,7 +355,7 @@ function RowActions({ project }: { project: StudioPreconSummary }) {
         className="hidden h-8 items-center gap-1.5 rounded-lg border border-studio-line bg-white px-2.5 text-caption font-semibold text-studio-ink opacity-0 transition-opacity hover:bg-studio-hover focus-visible:opacity-100 group-hover:opacity-100 lg:inline-flex"
       >
         <Pencil className="h-3 w-3" aria-hidden />
-        Edit
+        {openLabel}
       </Link>
       {live ? (
         <Link
@@ -358,7 +371,7 @@ function RowActions({ project }: { project: StudioPreconSummary }) {
       <StudioRowMenu
         label={`Actions for ${project.title}`}
         actions={[
-          { type: "link", label: "Edit", href: `/studio/precon/${project.id}` },
+          { type: "link", label: openLabel, href: `/studio/precon/${project.id}` },
           ...(live ? [{ type: "link" as const, label: "View on site", href: preconPath(project.id, project.slug || project.title), external: true }] : []),
         ]}
       />
@@ -408,7 +421,21 @@ function ProjectCard({ project }: { project: StudioPreconSummary }) {
   );
 }
 
-function EmptyState({ filtered, q, status, clearHref }: { filtered: boolean; q: string; status: string; clearHref: string }) {
+function EmptyState({
+  filtered,
+  q,
+  status,
+  clearHref,
+  canAdd,
+  canBulk,
+}: {
+  filtered: boolean;
+  q: string;
+  status: string;
+  clearHref: string;
+  canAdd: boolean;
+  canBulk: boolean;
+}) {
   return (
     <div className="border-t border-studio-line-soft px-6 py-14 text-center">
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-studio-soft text-studio-subtle" aria-hidden>
@@ -418,7 +445,11 @@ function EmptyState({ filtered, q, status, clearHref }: { filtered: boolean; q: 
       <p className="mx-auto mt-1 max-w-sm text-small text-studio-muted">
         {filtered
           ? `Nothing ${status ? `${statusLabelOf(status).toLowerCase()} ` : ""}matches${q ? ` “${q}”` : ""}. Try another search or clear the filters.`
-          : "Create your first project, or import a spreadsheet below."}
+          : canAdd && canBulk
+            ? "Create your first project, or import a spreadsheet below."
+            : canAdd
+              ? "Create your first project."
+              : "No projects have been added yet."}
       </p>
       <div className="mt-4 flex justify-center gap-2">
         {filtered ? (
@@ -426,10 +457,12 @@ function EmptyState({ filtered, q, status, clearHref }: { filtered: boolean; q: 
             Clear filters
           </StudioLinkButton>
         ) : null}
-        <StudioLinkButton href="/studio/precon/new">
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          New project
-        </StudioLinkButton>
+        {canAdd ? (
+          <StudioLinkButton href="/studio/precon/new">
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            New project
+          </StudioLinkButton>
+        ) : null}
       </div>
     </div>
   );

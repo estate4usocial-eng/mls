@@ -27,7 +27,7 @@ import {
   requiredCreateFields,
   type EditorialResource,
 } from "@/components/studio/site/editorialConfig";
-import { useCan } from "@/components/studio/StudioAccessProvider";
+import { useModuleGates } from "@/components/studio/StudioAccessProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { EditorialListSkeleton } from "@/components/studio/StudioSkeletons";
@@ -119,7 +119,7 @@ export function EditorialManager({
   liveRows,
   idKey,
   fields,
-  allowCreate = false,
+  allowCreate: allowCreateProp = false,
   openCreateOnMount = false,
   justCreated = false,
 }: {
@@ -141,10 +141,14 @@ export function EditorialManager({
   const keys = useUserKeys();
   const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
-  // Removing an incentive or partner needs promotions.delete.
+  // Add needs <module>.add, Edit <module>.edit, and removing an incentive or
+  // partner <module>.delete (news "remove" hides a headline: an edit). A
+  // control the viewer can't use is not shown.
   const isPromotion = resource === "incentives" || resource === "partners";
-  const canDeletePromotions = useCan("promotions.delete");
-  const canRemove = !isPromotion || canDeletePromotions;
+  const gates = useModuleGates(resource === "news" ? "news" : "promotions");
+  const allowCreate = allowCreateProp && gates.add;
+  const canEdit = gates.edit;
+  const canRemove = isPromotion ? gates.delete : gates.edit;
   const list = useEditorialList(resource, rows);
   const serverRows = list.data?.results ?? rows;
   const config =
@@ -670,10 +674,14 @@ export function EditorialManager({
                 homepagePinned={homepagePinnedIds.has(item.saveId)}
                 dirty={dirtyIds.has(item.saveId)}
                 busy={busy}
-                onEdit={() => {
-                  setDialogError(null);
-                  setOpenId(item.saveId);
-                }}
+                onEdit={
+                  canEdit
+                    ? () => {
+                        setDialogError(null);
+                        setOpenId(item.saveId);
+                      }
+                    : undefined
+                }
                 onRemove={canRemove ? () => confirmRemove(item, editorialHeading(item.data)) : undefined}
               />
             ))}

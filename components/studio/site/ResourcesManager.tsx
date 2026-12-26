@@ -11,7 +11,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useCan } from "@/components/studio/StudioAccessProvider";
+import { useModuleGates } from "@/components/studio/StudioAccessProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { Card } from "@/components/studio/ui/Card";
@@ -157,7 +157,9 @@ export function ResourcesManager({
   const HOMEPAGE_CARDS = copy.homepage;
   const { toast } = useStudioFeedback();
   const { confirm, dialog: confirmDialog } = useStudioConfirm();
-  const canDelete = useCan("resources.delete");
+  // New / Edit / Show / Hide / Delete each need their resources.* code.
+  const gates = useModuleGates("resources");
+  const canDelete = gates.delete;
   const [rows, setRows] = useState(() => sortRows(initial));
   const [filter, setFilter] = useState<Filter>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -374,9 +376,11 @@ export function ResourcesManager({
             );
           })}
         </div>
-        <StudioButton type="button" onClick={() => openEditor(null)}>
-          <Plus className="h-4 w-4" aria-hidden /> New {copy.noun}
-        </StudioButton>
+        {gates.add ? (
+          <StudioButton type="button" onClick={() => openEditor(null)}>
+            <Plus className="h-4 w-4" aria-hidden /> New {copy.noun}
+          </StudioButton>
+        ) : null}
       </div>
 
       <Card className="overflow-hidden p-0">
@@ -441,19 +445,23 @@ export function ResourcesManager({
                         <ExternalLink className="h-4 w-4" aria-hidden />
                       </a>
                     ) : null}
-                    <StudioButton
-                      type="button"
-                      variant="secondary"
-                      size="xs"
-                      disabled={busy}
-                      onClick={() => setActive(resource, !resource.isActive)}
-                    >
-                      {resource.isActive ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
-                      {resource.isActive ? "Hide" : "Show"}
-                    </StudioButton>
-                    <StudioButton type="button" variant="secondary" size="xs" disabled={busy} onClick={() => openEditor(resource)}>
-                      <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
-                    </StudioButton>
+                    {gates.edit && (resource.isActive ? gates.unpublish : gates.publish) ? (
+                      <StudioButton
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        disabled={busy}
+                        onClick={() => setActive(resource, !resource.isActive)}
+                      >
+                        {resource.isActive ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
+                        {resource.isActive ? "Hide" : "Show"}
+                      </StudioButton>
+                    ) : null}
+                    {gates.edit ? (
+                      <StudioButton type="button" variant="secondary" size="xs" disabled={busy} onClick={() => openEditor(resource)}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                      </StudioButton>
+                    ) : null}
                     {canDelete ? (
                       <button
                         type="button"

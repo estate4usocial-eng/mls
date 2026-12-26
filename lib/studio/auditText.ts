@@ -86,6 +86,12 @@ export function describeAuditEntry(entry: EntryFacts): string {
       return target ? `Signed ${target} out everywhere` : "Signed an account out everywhere";
     case "account.reset_mfa":
       return target ? `Reset two-step verification for ${target}` : "Reset two-step verification";
+    case "customers.archive":
+      return target ? `Archived ${target}'s account` : "Archived a customer account";
+    case "customers.restore":
+      return target ? `Restored ${target}'s account` : "Restored a customer account";
+    case "customers.delete":
+      return target ? `Permanently deleted ${target}'s account` : "Permanently deleted a customer account";
     default:
       break;
   }

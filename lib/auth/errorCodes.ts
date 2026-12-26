@@ -14,6 +14,8 @@ export const REAUTH_REQUIRED = "reauth_required";
 export const SESSION_EXPIRED = "session_expired";
 /** 403 on sign-in: the account is suspended (Studio Security). */
 export const ACCOUNT_SUSPENDED = "account_suspended";
+/** 403 on sign-in (401 on a request): the account was archived from Studio -> Users. */
+export const ACCOUNT_ARCHIVED = "account_archived";
 
 export const MFA_REQUIRED_MESSAGE = "Sign in again with two-step verification to use the Studio.";
 export const SESSION_EXPIRED_MESSAGE = "Your Studio session expired. Please sign in again.";

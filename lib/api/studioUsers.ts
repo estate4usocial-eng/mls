@@ -19,6 +19,8 @@ export interface StudioUserAccount {
   crmLinked: boolean;
   /** Set when the user deleted their account; it is erased 30 days later. */
   deletionScheduledAt: string | null;
+  /** Set while archived from Studio: can't sign in, listings hidden, no alerts. */
+  archivedAt: string | null;
 }
 
 export interface StudioUserRow extends StudioUserAccount {
@@ -35,8 +37,12 @@ export interface StudioUserDirectory {
   page: number;
   pageCount: number;
   results: StudioUserRow[];
-  summary: { total: number; new7d: number; active7d: number; active30d: number; withLeads: number };
+  /** `total` counts active (not archived) accounts. */
+  summary: { total: number; archived: number; new7d: number; active7d: number; active30d: number; withLeads: number };
 }
+
+/** The list's account filter: active (default, archived hidden) or archived. */
+export type UserStatus = "active" | "archived";
 
 export type UserSort = "recent" | "login" | "joined" | "views";
 export type UserSegment = "" | "active7" | "new7" | "leads" | "dormant";
@@ -162,6 +168,7 @@ function mapAccount(r: Raw): StudioUserAccount {
     lastLogin: strOrNull(r.last_login),
     crmLinked: r.crm_linked === true,
     deletionScheduledAt: strOrNull(r.deletion_scheduled_at),
+    archivedAt: strOrNull(r.archived_at),
   };
 }
 
@@ -201,12 +208,13 @@ export function mapTimelinePage(raw: Raw): UserTimelinePage {
 
 export async function listStudioUsers(
   token: string,
-  params: { q?: string; sort?: UserSort; segment?: UserSegment; page?: number } = {},
+  params: { q?: string; sort?: UserSort; segment?: UserSegment; status?: UserStatus; page?: number } = {},
 ): Promise<StudioUserDirectory> {
   const raw = await apiFetch<Raw>("/api/mls/studio/users/", {
     token,
     cache: "no-store",
     params: {
+      status: params.status === "archived" ? "archived" : undefined,
       q: params.q || undefined,
       sort: params.sort && params.sort !== "recent" ? params.sort : undefined,
       segment: params.segment || undefined,
@@ -230,6 +238,7 @@ export async function listStudioUsers(
     })),
     summary: {
       total: num(summary.total),
+      archived: num(summary.archived),
       new7d: num(summary.new_7d),
       active7d: num(summary.active_7d),
       active30d: num(summary.active_30d),
@@ -347,8 +356,18 @@ export interface DeletionRecipient {
   role: string;
 }
 
-/** What deleting an account would do, and whether this viewer may do it. */
+/** What archiving or deleting an account would do, and whether this viewer may. */
 export interface DeletionPreview {
+  archived: boolean;
+  archivedAt: string | null;
+  canArchive: boolean;
+  archiveReason: string | null;
+  canRestore: boolean;
+  restoreReason: string | null;
+  /** May erase it for good (customers.permanent_delete; active or archived). */
+  canPermanentlyDelete: boolean;
+  permanentDeleteReason: string | null;
+  /** Same as canPermanentlyDelete (older field). */
   canDelete: boolean;
   /** Why not, in plain words, when canDelete is false. */
   reason: string | null;
@@ -366,12 +385,21 @@ export interface DeletionPreview {
   defaultRecipient: number | null;
 }
 
-export async function getDeletionPreview(token: string, id: number): Promise<DeletionPreview> {
-  const raw = await apiFetch<Raw>(`/api/mls/studio/users/${id}/delete-preview/`, { token, cache: "no-store" });
+export function mapDeletionPreview(raw: Raw): DeletionPreview {
   const recipients = Array.isArray(raw.recipients) ? (raw.recipients as Raw[]) : [];
+  const canPermanentlyDelete = (raw.can_permanently_delete ?? raw.can_delete) === true;
+  const permanentDeleteReason = strOrNull(raw.permanent_delete_reason) ?? strOrNull(raw.reason);
   return {
-    canDelete: raw.can_delete === true,
-    reason: typeof raw.reason === "string" ? raw.reason : null,
+    archived: raw.archived === true,
+    archivedAt: strOrNull(raw.archived_at),
+    canArchive: raw.can_archive === true,
+    archiveReason: strOrNull(raw.archive_reason),
+    canRestore: raw.can_restore === true,
+    restoreReason: strOrNull(raw.restore_reason),
+    canPermanentlyDelete,
+    permanentDeleteReason,
+    canDelete: canPermanentlyDelete,
+    reason: permanentDeleteReason,
     isTeam: raw.is_team === true,
     role: typeof raw.role === "string" ? raw.role : "member",
     name: typeof raw.name === "string" ? raw.name : "",
@@ -391,19 +419,38 @@ export async function getDeletionPreview(token: string, id: number): Promise<Del
   };
 }
 
+export async function getDeletionPreview(token: string, id: number): Promise<DeletionPreview> {
+  return mapDeletionPreview(await apiFetch<Raw>(`/api/mls/studio/users/${id}/delete-preview/`, { token, cache: "no-store" }));
+}
+
+/** Archive an account (reversible; needs customers.delete). */
+export async function archiveStudioUser(token: string, id: number): Promise<{ archivedAt: string | null }> {
+  const raw = await apiFetch<Raw | null>(`/api/mls/studio/users/${id}/archive/`, { method: "POST", token, body: {} });
+  return { archivedAt: strOrNull(raw?.archived_at) };
+}
+
+/** Restore an archived account (needs customers.delete). */
+export async function restoreStudioUser(token: string, id: number): Promise<void> {
+  await apiFetch<Raw | null>(`/api/mls/studio/users/${id}/restore/`, { method: "POST", token, body: {} });
+}
+
 /**
- * Erase an account now (no grace period). Their listings move to `transferTo`
- * (a team member; defaults to the admin); a team account also needs its email
- * typed out. Every deletion is recorded on the server.
+ * Permanently erase an account now (no grace period), active or archived.
+ * Their listings move to `transferTo` (a team member; defaults to the admin);
+ * a team account also needs its email typed out. Needs
+ * customers.permanent_delete and a fresh re-auth token (`reauthToken`, sent
+ * as X-Reauth-Token); without it the backend answers 403 `reauth_required`.
+ * Every deletion is recorded on the server.
  */
 export async function deleteStudioUser(
   token: string,
   id: number,
-  options: { transferTo?: number | null; confirmEmail?: string } = {},
+  options: { transferTo?: number | null; confirmEmail?: string; reauthToken?: string | null } = {},
 ): Promise<{ listingsMoved: number; movedTo: string | null }> {
   const raw = await apiFetch<Raw | null>(`/api/mls/studio/users/${id}/`, {
     method: "DELETE",
     token,
+    headers: options.reauthToken ? { "X-Reauth-Token": options.reauthToken } : undefined,
     body: {
       ...(options.transferTo ? { transfer_to: options.transferTo } : {}),
       ...(options.confirmEmail ? { confirm_email: options.confirmEmail } : {}),

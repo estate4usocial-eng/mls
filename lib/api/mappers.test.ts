@@ -17,6 +17,7 @@ import {
   collectInclusions,
   deriveWashrooms,
   deriveYearBuiltFromRemarks,
+  validYearBuilt,
   formatRoomDimensions,
   mapPropertyDetail,
   mapWashroomInfo,
@@ -459,7 +460,7 @@ describe("mapPropertyDetail listing fields", () => {
     vi.useRealTimers();
   });
 
-  it("derives year built from '4-year-new' remarks when YearBuilt is blank", () => {
+  it("never invents a year built from remarks when YearBuilt is blank", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-28T12:00:00Z"));
     expect(deriveYearBuiltFromRemarks("stunning 4-year-new executive home")).toBe(2022);
@@ -480,8 +481,13 @@ describe("mapPropertyDetail listing fields", () => {
     const facts = Object.fromEntries(
       detail.factGroups.flatMap((g) => g.facts.map((f) => [f.label, f.value])),
     );
-    expect(facts["Year built"]).toBe("2022");
-    expect(facts["Approx. age"]).toBe("4 years");
+    expect(facts).not.toHaveProperty("Year built");
+    expect(detail.yearBuilt).toBeNull();
+    expect(facts).not.toHaveProperty("Approx. age");
+    expect(validYearBuilt(2026)).toBe(2026);
+    expect(validYearBuilt(0)).toBeNull();
+    expect(validYearBuilt(9999)).toBeNull();
+    expect(validYearBuilt("1998")).toBe(1998);
     expect(facts).not.toHaveProperty("Unit #");
     expect(facts).not.toHaveProperty("Maintenance");
     vi.useRealTimers();

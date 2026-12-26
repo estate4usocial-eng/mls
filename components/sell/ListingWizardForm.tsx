@@ -64,6 +64,7 @@ export function ListingWizardForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ListingSubmission | null>(null);
+  const [removingId, setRemovingId] = useState<number | null>(null);
 
   function set<K extends FieldKey>(key: K, value: ListingForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -94,6 +95,24 @@ export function ListingWizardForm({
     setErrors(fieldErrors);
     toastFormErrors(fieldErrors, error.message);
     focusFirst(fieldErrors);
+  }
+
+  // Deletes a file uploaded on an earlier save (and its stored copy).
+  async function removeExisting(mediaId: number) {
+    if (!submission) return;
+    setRemovingId(mediaId);
+    try {
+      await submissionsApi.deleteMedia(submission.id, mediaId);
+      setSubmission((current) =>
+        current ? { ...current, media: current.media.filter((media) => media.id !== mediaId) } : current,
+      );
+      refreshMine();
+      toast.success("File removed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove that file.");
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   // Photos count whether queued here or uploaded on an earlier save.
@@ -183,6 +202,8 @@ export function ListingWizardForm({
             set={set}
             queue={queue}
             existing={submission?.media ?? []}
+            onRemoveExisting={(mediaId) => void removeExisting(mediaId)}
+            removingId={removingId}
             uploading={busy}
             photoError={photoCount === 0 ? errors.photos : undefined}
           />

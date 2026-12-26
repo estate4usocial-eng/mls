@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useStudioAccess } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton, type StudioButtonVariant } from "@/components/studio/StudioButton";
 import { SubmissionDeleteControl } from "@/components/studio/assignments/SubmissionDeleteControl";
@@ -16,6 +17,7 @@ import {
   DECISION_LABELS,
   hasPendingWithdrawal,
   NOTE_REQUIRED,
+  restoreStatusLabel,
   type ReviewDecision,
   type ReviewSubmission,
   type StudioPreconSummary,
@@ -27,8 +29,10 @@ import {
   useFeatureSubmission,
   useLinkSubmissionPrecon,
 } from "@/lib/queries/studioAdmin";
+import { submissionReviewControls, withdrawalRequestControls } from "@/lib/studio/actionGates";
 
 const DECISION_VARIANT: Record<ReviewDecision, StudioButtonVariant> = {
+  submitted: "secondary",
   approved: "primary",
   under_review: "ghost",
   needs_changes: "secondary",
@@ -37,12 +41,13 @@ const DECISION_VARIANT: Record<ReviewDecision, StudioButtonVariant> = {
   archived: "secondary",
 };
 // Most useful first. `withdrawn` has its own card (WithdrawalRequest), not a button here.
-const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "rejected", "archived"];
+const ORDER: ReviewDecision[] = ["approved", "needs_changes", "under_review", "submitted", "rejected", "archived"];
 
 /** Decision buttons, the note to the submitter, and the pre-con project link. */
 export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmission }) {
   const id = useId();
   const feedback = useStudioFeedback();
+  const access = useStudioAccess();
   const decide = useDecideSubmission(submission.id);
   const [note, setNote] = useState(submission.reviewNote);
   const [notify, setNotify] = useState(true);
@@ -52,18 +57,19 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
   async function apply(decision: ReviewDecision) {
     setResult(null);
     setNoteError(null);
-    if (NOTE_REQUIRED.has(decision) && !note.trim()) {
+    // Restoring a withdrawal-archived listing puts its old note back: none needed.
+    if (NOTE_REQUIRED.has(decision) && !note.trim() && !submission.archivedForWithdrawal) {
       setNoteError("Tell the submitter what to change or why it was declined.");
       return;
     }
 
     if (decision === "withdrawn") {
       const accepted = await feedback.confirm({
-        title: "Deactivate this listing?",
+        title: "Confirm this withdrawal?",
         // The owner asked for this, so they are always told it is done.
-        message: `“${submission.title || "This listing"}” will be marked withdrawn and leave the public site. ${notify || hasPendingWithdrawal(submission) ? "The owner will be emailed." : "The owner will not be emailed."}`,
+        message: `“${submission.title || "This listing"}” will be marked withdrawn${submission.status === "archived" ? " (it is already off the public site)" : " and leave the public site"}. ${notify || hasPendingWithdrawal(submission) ? "The owner will be emailed." : "The owner will not be emailed."}`,
         destructive: true,
-        confirmLabel: "Deactivate",
+        confirmLabel: "Confirm withdrawal",
       });
       if (!accepted) return;
     }
@@ -104,16 +110,26 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
     }
   }
 
-  const decisions = ORDER.filter((d) => submission.allowedDecisions.includes(d));
+  // A withdrawal-archived listing is confirmed or restored from its own card.
+  const withdrawalCard = hasPendingWithdrawal(submission) && submission.allowedDecisions.includes("withdrawn");
+  const available = submission.archivedForWithdrawal && withdrawalCard
+    ? []
+    : ORDER.filter((d) => submission.allowedDecisions.includes(d));
+  // Hidden, not disabled: only the moves this viewer's role may make (the server checks the same codes).
+  const controls = submissionReviewControls(access, submission.status, available);
+  const decisions = available.filter((d) => controls.decisions.includes(d));
+  const withdrawal = withdrawalRequestControls(access, submission);
 
   return (
     <div className="space-y-4">
-      {hasPendingWithdrawal(submission) && submission.allowedDecisions.includes("withdrawn") && (
+      {withdrawalCard && (
         <WithdrawalRequest
           submission={submission}
           onDeactivate={() => void apply("withdrawn")}
           deactivating={decide.isPending && decide.variables?.status === "withdrawn"}
           busy={decide.isPending}
+          canConfirm={withdrawal.confirm}
+          canRestore={withdrawal.restore}
         />
       )}
       <Card className="space-y-4">
@@ -124,7 +140,13 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
         />
         {decisions.length === 0 ? (
           <p className="rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2.5 text-small text-studio-muted">
-            No review actions are available for a {submission.statusLabel.toLowerCase()} submission.
+            {submission.archivedForWithdrawal && withdrawalCard
+              ? withdrawal.confirm || withdrawal.restore
+                ? "Confirm the withdrawal or restore the listing above. The note and email setting below still apply."
+                : "Your role can't settle this withdrawal request."
+              : available.length > 0
+                ? "Your role can't make review decisions on this submission."
+                : `No review actions are available for a ${submission.statusLabel.toLowerCase()} submission.`}
           </p>
         ) : (
           <>
@@ -165,7 +187,9 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
                       ? "Restore and publish"
                       : submission.status === "archived" && decision === "under_review"
                         ? "Restore to review"
-                        : DECISION_LABELS[decision]}
+                        : submission.status === "archived" && decision === "needs_changes"
+                          ? "Restore to needs changes"
+                          : DECISION_LABELS[decision]}
                 </StudioButton>
               ))}
             </div>
@@ -181,45 +205,59 @@ export function SubmissionReviewPanel({ submission }: { submission: ReviewSubmis
         </div>
       </Card>
 
-      {submission.purpose === "assignment" && <PreconLink submission={submission} />}
-      {submission.purpose === "assignment" && <HomepagePin submission={submission} />}
-      <SubmissionDeleteControl submission={submission} />
+      {submission.purpose === "assignment" && (controls.linkProject || submission.preconId) ? (
+        <PreconLink submission={submission} canEdit={controls.linkProject} />
+      ) : null}
+      {submission.purpose === "assignment" && controls.feature && <HomepagePin submission={submission} />}
+      {controls.delete && <SubmissionDeleteControl submission={submission} />}
     </div>
   );
 }
 
 /**
- * The owner asked to take the listing down. Nothing changes until staff act:
- * deactivate it (status → withdrawn, owner emailed) or dismiss the request
- * after talking to them. The owner was told this happens within 24 hours.
+ * The owner asked to take the listing down. New requests archive it at once
+ * (off the public site); staff then confirm the withdrawal (status → withdrawn,
+ * owner emailed) or restore it to the status it had after talking to them.
+ * Older requests left the listing up: staff deactivate it or dismiss the request.
  */
 function WithdrawalRequest({
   submission,
   onDeactivate,
   deactivating,
   busy,
+  canConfirm,
+  canRestore,
 }: {
   submission: ReviewSubmission;
   onDeactivate: () => void;
   deactivating: boolean;
   busy: boolean;
+  canConfirm: boolean;
+  canRestore: boolean;
 }) {
   const feedback = useStudioFeedback();
   const dismiss = useDismissWithdrawal(submission.id);
   const requestedAt = submission.withdrawalRequestedAt;
-  // Read the clock once per mount; a lazy initializer keeps render pure.
-  const [now] = useState(() => Date.now());
-  const overdue = requestedAt ? now - new Date(requestedAt).getTime() > 24 * 60 * 60 * 1000 : false;
+  const archived = submission.archivedForWithdrawal;
+  const restoreTo = restoreStatusLabel(submission);
 
   async function onDismiss() {
-    const accepted = await feedback.confirm({
-      title: "Dismiss this withdrawal request?",
-      message: "The listing stays as it is and the request leaves the queue. The owner will be emailed that their listing is staying up, so contact them first: they were told we would deactivate it within 24 hours.",
-      confirmLabel: "Dismiss request",
-    });
+    const accepted = await feedback.confirm(
+      archived
+        ? {
+            title: "Restore this listing?",
+            message: `It goes back to ${restoreTo}${submission.statusBeforeArchive === "approved" ? " and is shown on the public site again, with its original listed date" : ""}. The request leaves the queue and the owner is emailed that their listing was restored, so contact them first.`,
+            confirmLabel: "Restore listing",
+          }
+        : {
+            title: "Dismiss this withdrawal request?",
+            message: "The listing stays as it is and the request leaves the queue. The owner will be emailed that their listing is staying up, so contact them first.",
+            confirmLabel: "Dismiss request",
+          },
+    );
     if (!accepted) return;
     dismiss.mutate(undefined, {
-      onSuccess: () => feedback.toast("Withdrawal request dismissed."),
+      onSuccess: () => feedback.toast(archived ? "Listing restored." : "Withdrawal request dismissed."),
       onError: (error) =>
         feedback.toast(error instanceof Error ? error.message : "Could not dismiss the request.", { error: true }),
     });
@@ -230,8 +268,12 @@ function WithdrawalRequest({
       <CardHeader
         headingLevel={3}
         title="Withdrawal requested"
-        description="The owner asked us to take this listing down. They were told we'd deactivate it within 24 hours or contact them."
-        actions={<StatusBadge tone={overdue ? "danger" : "warning"}>{overdue ? "Over 24h" : "Pending"}</StatusBadge>}
+        description={
+          archived
+            ? `The owner asked us to take this listing down, so it was archived at once and is off the public site. Confirm the withdrawal, or restore it to ${restoreTo}.`
+            : "The owner asked us to take this listing down. It is still up: deactivate it, or contact them and dismiss the request."
+        }
+        actions={<StatusBadge tone="warning">{archived ? "Archived" : "Pending"}</StatusBadge>}
       />
       {requestedAt && (
         <p className="text-small text-studio-muted" title={formatDate(requestedAt)}>
@@ -245,17 +287,27 @@ function WithdrawalRequest({
           {submission.withdrawalReason || <span className="text-studio-subtle">No reason given</span>}
         </p>
       </div>
-      <div className="flex flex-col gap-2 border-t border-studio-line-soft pt-3">
-        <StudioButton variant="danger" size="md" block onClick={onDeactivate} loading={deactivating} disabled={busy || dismiss.isPending}>
-          {DECISION_LABELS.withdrawn}
-        </StudioButton>
-        <StudioButton variant="ghost" size="md" block onClick={() => void onDismiss()} loading={dismiss.isPending} disabled={busy}>
-          Dismiss request
-        </StudioButton>
-      </div>
-      <p className="text-caption text-studio-muted">
-        Deactivating uses the note and email setting in Decision below.
-      </p>
+      {canConfirm || canRestore ? (
+        <>
+          <div className="flex flex-col gap-2 border-t border-studio-line-soft pt-3">
+            {canConfirm ? (
+              <StudioButton variant="danger" size="md" block onClick={onDeactivate} loading={deactivating} disabled={busy || dismiss.isPending}>
+                {DECISION_LABELS.withdrawn}
+              </StudioButton>
+            ) : null}
+            {canRestore ? (
+              <StudioButton variant="ghost" size="md" block onClick={() => void onDismiss()} loading={dismiss.isPending} disabled={busy}>
+                {archived ? `Restore to ${restoreTo}` : "Dismiss request"}
+              </StudioButton>
+            ) : null}
+          </div>
+          {canConfirm ? (
+            <p className="text-caption text-studio-muted">
+              Confirming uses the note in Decision below. The owner is always emailed.
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </Card>
   );
 }
@@ -337,7 +389,7 @@ function HomepagePin({ submission }: { submission: ReviewSubmission }) {
   );
 }
 
-function PreconLink({ submission }: { submission: ReviewSubmission }) {
+function PreconLink({ submission, canEdit }: { submission: ReviewSubmission; canEdit: boolean }) {
   const id = useId();
   const feedback = useStudioFeedback();
   const link = useLinkSubmissionPrecon(submission.id);
@@ -350,7 +402,7 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
   useEffect(() => {
     const term = query.trim();
     // Short queries show nothing (see `visible`), so there is nothing to fetch.
-    if (term.length < 2) return;
+    if (!canEdit || term.length < 2) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       setSearching(true);
@@ -368,7 +420,7 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, canEdit]);
 
   const visible = query.trim().length >= 2 ? options : [];
 
@@ -405,47 +457,53 @@ function PreconLink({ submission }: { submission: ReviewSubmission }) {
       {submission.preconId ? (
         <div className="flex items-center justify-between gap-3 rounded-[10px] border border-studio-line bg-studio-soft px-3 py-2">
           <span className="min-w-0 truncate text-small font-medium text-studio-ink">{submission.preconTitle ?? `Project #${submission.preconId}`}</span>
-          <StudioButton size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
-            Unlink
-          </StudioButton>
+          {canEdit ? (
+            <StudioButton size="sm" variant="ghost" onClick={() => void unlink()} loading={link.isPending}>
+              Unlink
+            </StudioButton>
+          ) : null}
         </div>
       ) : null}
-      <Field label="Find a project" htmlFor={`${id}-search`} hint={`Submitted as “${submission.projectName || "—"}” by ${submission.builderName || "unknown builder"}.`}>
-        <Input id={`${id}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Project name or ID" />
-      </Field>
-      {searching && <p className="text-caption text-studio-muted">Searching…</p>}
-      {searchError && <p className="text-caption text-studio-danger">{searchError}</p>}
-      {visible.length > 0 && (
-        <ul className="max-h-60 divide-y divide-studio-line-soft overflow-y-auto rounded-[10px] border border-studio-line">
-          {visible.map((option) => (
-            <li
-              key={option.id}
-              className={
-                option.id === submission.preconId
-                  ? "flex items-center justify-between gap-3 bg-studio-accent-soft px-3 py-2"
-                  : "flex items-center justify-between gap-3 px-3 py-2 hover:bg-studio-hover"
-              }
-            >
-              <div className="min-w-0">
-                <p className="truncate text-small font-medium text-studio-ink">{option.title}</p>
-                <p className="truncate text-caption text-studio-muted">
-                  #{option.id}
-                  {option.developer ? ` · ${option.developer}` : ""}
-                  {option.status !== "publish" ? ` · ${option.status}` : ""}
-                </p>
-              </div>
-              <StudioButton
-                size="xs"
-                variant="secondary"
-                onClick={() => link.mutate(option.id)}
-                disabled={link.isPending || option.id === submission.preconId}
-              >
-                {option.id === submission.preconId ? "Linked" : "Link"}
-              </StudioButton>
-            </li>
-          ))}
-        </ul>
-      )}
+      {canEdit ? (
+        <>
+          <Field label="Find a project" htmlFor={`${id}-search`} hint={`Submitted as “${submission.projectName || "—"}” by ${submission.builderName || "unknown builder"}.`}>
+            <Input id={`${id}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Project name or ID" />
+          </Field>
+          {searching && <p className="text-caption text-studio-muted">Searching…</p>}
+          {searchError && <p className="text-caption text-studio-danger">{searchError}</p>}
+          {visible.length > 0 && (
+            <ul className="max-h-60 divide-y divide-studio-line-soft overflow-y-auto rounded-[10px] border border-studio-line">
+              {visible.map((option) => (
+                <li
+                  key={option.id}
+                  className={
+                    option.id === submission.preconId
+                      ? "flex items-center justify-between gap-3 bg-studio-accent-soft px-3 py-2"
+                      : "flex items-center justify-between gap-3 px-3 py-2 hover:bg-studio-hover"
+                  }
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-small font-medium text-studio-ink">{option.title}</p>
+                    <p className="truncate text-caption text-studio-muted">
+                      #{option.id}
+                      {option.developer ? ` · ${option.developer}` : ""}
+                      {option.status !== "publish" ? ` · ${option.status}` : ""}
+                    </p>
+                  </div>
+                  <StudioButton
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => link.mutate(option.id)}
+                    disabled={link.isPending || option.id === submission.preconId}
+                  >
+                    {option.id === submission.preconId ? "Linked" : "Link"}
+                  </StudioButton>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
       {link.error && (
         <p role="alert" className="text-caption text-studio-danger">
           {link.error.message}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ExternalLink, FileText, ImageOff, Lock } from "lucide-react";
 import { StudioBack } from "@/components/studio/chrome";
 import { SubmissionReviewPanel } from "@/components/studio/SubmissionReviewPanel";
+import { ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { DetailList } from "@/components/studio/assignments/DetailList";
 import { SubmissionEditSheet } from "@/components/studio/assignments/SubmissionEditSheet";
@@ -16,6 +17,7 @@ import { ApiError } from "@/lib/api/client";
 import { isCondoApartment } from "@/components/sell/form";
 import { getReviewSubmission, type ReviewSubmission } from "@/lib/api/studioAdmin";
 import { requireStudioPermission } from "@/lib/auth/session";
+import { submissionReviewControls } from "@/lib/studio/actionGates";
 import { formatDate, formatPrice } from "@/lib/utils/format";
 
 export const metadata: Metadata = { title: "Review submission" };
@@ -44,6 +46,8 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
     );
   }
 
+  // What this viewer may change; hidden controls are refused by the server too.
+  const controls = submissionReviewControls(session.user, submission.status, submission.allowedDecisions);
   const photos = submission.media.filter((m) => m.type === "photo");
   const documents = submission.media.filter((m) => m.type !== "photo");
   const isAssignment = submission.purpose === "assignment";
@@ -54,7 +58,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
     { label: isAssignment ? "Asking (to buyer)" : "Asking price", value: money(submission.askingPrice) },
     ...(isAssignment
       ? [
-          { label: "Assignment fee", value: money(submission.assignmentFee), hint: "Private" },
+          { label: "Assignment fee", value: money(submission.assignmentFee), hint: "Shown publicly" },
           { label: "Occupancy", value: dateOrDash(submission.occupancyDate) },
         ]
       : [{ label: "Available from", value: dateOrDash(submission.availableFrom) }]),
@@ -80,7 +84,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
           .join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
-            <SubmissionEditSheet key={submission.id} submission={submission} />
+            {controls.edit ? <SubmissionEditSheet key={submission.id} submission={submission} /> : null}
             {submission.status === "approved" && isAssignment ? (
               <StudioLinkButton href={`/assignments/${submission.id}`} target="_blank" variant="secondary" size="md">
                 <ExternalLink className="h-4 w-4" aria-hidden />
@@ -90,6 +94,10 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
           </div>
         }
       />
+
+      {controls.readOnly ? (
+        <ViewOnlyBanner>You can look at this submission, but your role can&apos;t review, edit or delete it.</ViewOnlyBanner>
+      ) : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
         <div className="min-w-0 space-y-5">
@@ -141,7 +149,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
           {documents.length > 0 ? (
             <CardSection
               title="Floor plans and documents"
-              description={<PrivateNote>Never shown on the public page.</PrivateNote>}
+              description="Floor plans, features & finishes and the site plan are shown on the public page, view-only, to signed-in visitors with a verified phone. Other (private) documents are never shown."
               actions={<CountPill value={documents.length} />}
             >
               <ul className="divide-y divide-studio-line-soft overflow-hidden rounded-[10px] border border-studio-line">
@@ -154,6 +162,13 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
                       <span className="block truncate font-medium text-studio-ink">{doc.name || "file"}</span>
                       <span className="block truncate text-caption text-studio-muted">{doc.typeLabel}</span>
                     </span>
+                    {doc.type === "supporting_document" ? (
+                      <span className="shrink-0 text-caption text-studio-muted">
+                        <PrivateNote>Private</PrivateNote>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-caption text-studio-muted">Public, phone check</span>
+                    )}
                     <StudioLinkButton href={doc.url} target="_blank" rel="noreferrer" variant="secondary" size="xs">
                       Open
                     </StudioLinkButton>
@@ -163,7 +178,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/studi
             </CardSection>
           ) : null}
 
-          <CardSection title="Property" description="Buyer-facing details. Use Edit details to correct them.">
+          <CardSection title="Property" description={controls.edit ? "Buyer-facing details. Use Edit details to correct them." : "Buyer-facing details."}>
             <DetailList
               rows={[
                 { label: "Address", value: [submission.address, submission.addressLine2].filter(Boolean).join(", ") },

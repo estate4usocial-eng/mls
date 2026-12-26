@@ -4,10 +4,10 @@ import { API_BASE_URL } from "@/lib/api/client";
 import { apiErrorCode } from "@/lib/auth/errorCodes";
 import { errorDetail } from "@/lib/studio/access";
 
-const FORWARDED_PARAMS = ["q", "segment", "sort"] as const;
+const FORWARDED_PARAMS = ["status", "q", "segment", "sort"] as const;
 
 /**
- * GET /api/studio/users/export?q=&segment=&sort= — the Studio user list as a
+ * GET /api/studio/users/export?status=&q=&segment=&sort= — the Studio user list as a
  * CSV download (backend `studio/users/export/`), with the same filters as the
  * list. Staff only. The file is streamed through, not buffered, so a large
  * user base does not sit in memory here.

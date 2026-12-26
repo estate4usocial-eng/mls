@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarClock, CheckCircle2, ExternalLink, Eye, FilePen, FileText, Pencil, Plus } from "lucide-react";
 import { ClientPager, FilterTabs, ListEmpty, ListSearch, Thumb } from "@/components/studio/editorial/ListParts";
-import { useCan } from "@/components/studio/StudioAccessProvider";
+import { useStudioAccess } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioRowMenu, type StudioRowAction } from "@/components/studio/StudioRowMenu";
 import { StudioToolbarSelect } from "@/components/studio/StudioSelect";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { StatusBadge, type StudioTone } from "@/components/studio/ui/Badge";
+import { moduleGates, postRowActions } from "@/lib/studio/actionGates";
 import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { ConfirmDialog } from "@/components/ui/Dialogs";
 import type { StudioPost } from "@/lib/api/studio";
@@ -50,8 +51,10 @@ const FILTER_LABEL: Record<StatusFilter, string> = {
 export function PostListTable({ posts }: { posts: StudioPost[] }) {
   const feedback = useStudioFeedback();
   const deletePost = useDeletePost();
-  // Without blog.delete the row menus drop Delete.
-  const canDelete = useCan("blog.delete");
+  // Readers get "Open" instead of "Edit"; Delete and "New post" need their codes.
+  const access = useStudioAccess();
+  const canAdd = moduleGates(access, "blog").add;
+  const canEdit = moduleGates(access, "blog").edit;
   // Captured once so render stays pure; good enough for "is this scheduled?".
   const [now] = useState(() => Date.now());
   const [filter, setFilter] = useState<StatusFilter>("all");
@@ -139,12 +142,13 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
 
   function actionsFor(post: StudioPost): StudioRowAction[] {
     const live = post.status === "published" && !isScheduled(post, now);
-    return [
-      { type: "link", label: "Edit", href: editHref(post) },
-      { type: "link", label: "Preview", href: `${editHref(post)}/preview` },
-      ...(live ? [{ type: "link" as const, label: "View live", href: liveHref(post) }] : []),
-      ...(canDelete ? [{ type: "button" as const, label: "Delete", tone: "danger" as const, onClick: () => setPendingDelete(post) }] : []),
-    ];
+    return postRowActions(access, { live }).map((action): StudioRowAction => {
+      if (action === "edit") return { type: "link", label: "Edit", href: editHref(post) };
+      if (action === "open") return { type: "link", label: "Open", href: editHref(post) };
+      if (action === "preview") return { type: "link", label: "Preview", href: `${editHref(post)}/preview` };
+      if (action === "view-live") return { type: "link", label: "View live", href: liveHref(post) };
+      return { type: "button", label: "Delete", tone: "danger", onClick: () => setPendingDelete(post) };
+    });
   }
 
   const share = (n: number) => (counts.all ? `${Math.round((n / counts.all) * 100)}% of all posts` : undefined);
@@ -224,10 +228,12 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
             title="No posts yet"
             className="border-t border-studio-line-soft"
             actions={
-              <StudioLinkButton href="/studio/posts/new">
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                New post
-              </StudioLinkButton>
+              canAdd ? (
+                <StudioLinkButton href="/studio/posts/new">
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  New post
+                </StudioLinkButton>
+              ) : undefined
             }
           >
             Write your first draft. It stays private until you publish it.
@@ -314,7 +320,7 @@ export function PostListTable({ posts }: { posts: StudioPost[] }) {
                               className="hidden h-8 items-center gap-1.5 rounded-lg border border-studio-line bg-white px-2.5 text-caption font-semibold text-studio-ink opacity-0 transition-opacity hover:bg-studio-hover focus-visible:opacity-100 group-hover:opacity-100 lg:inline-flex"
                             >
                               <Pencil className="h-3 w-3" aria-hidden />
-                              Edit
+                              {canEdit ? "Edit" : "Open"}
                             </Link>
                             <Link
                               href={`${editHref(post)}/preview`}

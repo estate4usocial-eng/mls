@@ -175,9 +175,10 @@ export default async function StudioAssignmentsPage({ searchParams }: PageProps<
         <Banner tone="warning">
           <span className="font-semibold">
             {counts.withdrawals.toLocaleString("en-CA")} withdrawal{" "}
-            {counts.withdrawals === 1 ? "request" : "requests"} waiting.
+            {counts.withdrawals === 1 ? "request" : "requests"} to review.
           </span>{" "}
-          Owners were told we&apos;d deactivate within 24 hours or contact them.{" "}
+          These listings were archived (taken off the site) when the owner asked. Confirm each withdrawal or
+          restore the listing.{" "}
           <Link href={goTo("withdrawals")} className="font-semibold underline">
             Review requests
           </Link>
@@ -397,7 +398,7 @@ function Thumb({ src, className }: { src: string | null; className?: string }) {
   );
 }
 
-/** The owner asked to take this listing down and no one has acted on it yet. */
+/** The owner asked to take this listing down (archived at once) and no one has settled it yet. */
 function WithdrawalChip({ item }: { item: ReviewSubmissionSummary }) {
   if (!hasPendingWithdrawal(item) || !item.withdrawalRequestedAt) return null;
   return (
@@ -406,7 +407,8 @@ function WithdrawalChip({ item }: { item: ReviewSubmissionSummary }) {
       className="inline-flex items-center gap-1 rounded-md bg-studio-warning-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold text-studio-warning"
     >
       <LogOut className="h-3 w-3" aria-hidden />
-      Withdrawal requested {formatRelativeTime(item.withdrawalRequestedAt)}
+      {item.archivedForWithdrawal ? "Archived on withdrawal request" : "Withdrawal requested"}{" "}
+      {formatRelativeTime(item.withdrawalRequestedAt)}
     </span>
   );
 }

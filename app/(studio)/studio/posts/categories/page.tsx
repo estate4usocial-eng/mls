@@ -14,6 +14,7 @@ export default async function StudioCategoriesPage() {
   if (!session) notFound();
 
   const categories = await getBlogCategories({ cache: "no-store" });
+  const canEdit = can(session.user, "blog.edit");
   const canDelete = can(session.user, "blog.delete");
 
   return (
@@ -23,7 +24,7 @@ export default async function StudioCategoriesPage() {
         title="Blog categories"
         description="Fix a category's name and every post and link updates with it. Old category links keep working: they redirect to the corrected one."
       />
-      <CategoryManager initial={categories} canDelete={canDelete} />
+      <CategoryManager initial={categories} canEdit={canEdit} canDelete={canDelete} />
     </div>
   );
 }

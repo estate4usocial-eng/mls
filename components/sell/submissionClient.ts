@@ -23,7 +23,7 @@ export { HttpError as SubmissionRequestError };
 
 function request<T>(
   path: string,
-  init?: { method?: "GET" | "POST" | "PATCH"; body?: unknown },
+  init?: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown },
 ): Promise<T> {
   return fetchJson<T>(`${BASE}${path}`, { method: init?.method, body: init?.body });
 }
@@ -39,6 +39,10 @@ export const submissionsApi = {
   withdraw: (id: number, reason = "") =>
     request<ListingSubmission>(`/${id}/withdraw`, { method: "POST", body: { reason } }),
   cancelWithdrawal: (id: number) => request<ListingSubmission>(`/${id}/withdraw/cancel`, { method: "POST" }),
+  /** Removes an uploaded file (draft or needs changes only). */
+  deleteMedia: (id: number, mediaId: number) => request<void>(`/${id}/media/${mediaId}`, { method: "DELETE" }),
+  /** New draft from a rejected or withdrawn listing; resolves to the draft. */
+  copyToDraft: (id: number) => request<ListingSubmission & { media_skipped?: number }>(`/${id}/copy`, { method: "POST" }),
 };
 
 /**

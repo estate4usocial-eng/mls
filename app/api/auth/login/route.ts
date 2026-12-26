@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api/client";
-import { ACCOUNT_SUSPENDED, apiErrorCode } from "@/lib/auth/errorCodes";
+import { ACCOUNT_ARCHIVED, ACCOUNT_SUSPENDED, apiErrorCode } from "@/lib/auth/errorCodes";
 import type { MfaChallenge } from "@/lib/auth/mfa";
 import { clientHeaders, toSignInOutcome } from "@/lib/auth/signIn";
 import type { BackendTokenPair } from "@/lib/types/backend";
@@ -51,9 +51,11 @@ export async function POST(request: Request) {
         {
           error: error.message,
           // Lets the UI surface a "resend verification email" action. A
-          // suspended account is also refused with 403, but verifying won't help.
+          // suspended or archived account is also refused with 403, but
+          // verifying won't help.
           needsVerification:
-            error.status === 403 && apiErrorCode(error.payload) !== ACCOUNT_SUSPENDED,
+            error.status === 403 &&
+            ![ACCOUNT_SUSPENDED, ACCOUNT_ARCHIVED].includes(apiErrorCode(error.payload) ?? ""),
         },
         { status: error.status || 500 },
       );

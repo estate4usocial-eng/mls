@@ -6,6 +6,7 @@ import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { Banner } from "@/components/studio/ui/Banner";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { listStudioPosts, type StudioPost } from "@/lib/api/studio";
+import { can } from "@/lib/auth/permissions";
 import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Posts" };
@@ -33,10 +34,12 @@ export default async function StudioPostsPage() {
         title="Blog posts"
         description="Write, schedule and publish articles. Drafts stay private until you publish."
         actions={
-          <StudioLinkButton href="/studio/posts/new" size="md">
-            <Plus className="h-4 w-4" aria-hidden />
-            New post
-          </StudioLinkButton>
+          can(session.user, "blog.add") ? (
+            <StudioLinkButton href="/studio/posts/new" size="md">
+              <Plus className="h-4 w-4" aria-hidden />
+              New post
+            </StudioLinkButton>
+          ) : undefined
         }
       />
       {error ? <Banner tone="critical">{error}</Banner> : <PostListTable posts={posts} />}

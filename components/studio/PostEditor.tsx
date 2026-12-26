@@ -19,7 +19,9 @@ import {
   Wand2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArticleBody } from "@/components/studio/ArticleBody";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
+import { useStudioAccess, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
@@ -44,6 +46,7 @@ import type { FaqItem, StudioPost, StudioPostInput } from "@/lib/api/studio";
 import type { BlogCategory } from "@/lib/api/blog";
 import { useCreateCategory, useSavePost, useUploadStudioImage } from "@/lib/queries/studio";
 import { slugify } from "@/lib/seo/urls";
+import { postEditorControls } from "@/lib/studio/actionGates";
 import { cn } from "@/lib/utils/cn";
 import { toArticleHtml, toPlainText } from "@/lib/utils/markdown";
 
@@ -171,6 +174,10 @@ export function PostEditor({ post, categories }: PostEditorProps) {
   const isNew = post === null;
 
   const [form, setForm] = useState<FormState>(() => toFormState(post));
+  // Save / Publish / Unpublish show only with their codes; without blog.edit
+  // (blog.add for a new post) the editor is view-only.
+  const controls = postEditorControls(useStudioAccess(), { isNew, published: form.status === "published" });
+  const readOnly = controls.readOnly;
   const [categoryList, setCategoryList] = useState(categories);
   const [slug, setSlug] = useState(post?.slug ?? "");
   const [updatedAt, setUpdatedAt] = useState(post?.updatedAt ?? null);
@@ -210,6 +217,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
       overrides: Partial<StudioPostInput> = {},
       { silent = false }: { silent?: boolean } = {},
     ): Promise<StudioPost | null> => {
+      if (readOnly) return null;
       const payload = { ...buildPayload(form, thumbnailDirty), ...overrides };
       if (!payload.title) {
         setError("Give the post a title before saving.");
@@ -245,7 +253,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
         return null;
       }
     },
-    [form, isNew, router, slug, thumbnailDirty, updatedAt, savePost],
+    [form, isNew, readOnly, router, slug, thumbnailDirty, updatedAt, savePost],
   );
 
   async function handleFeaturedImage(file: File) {
@@ -534,22 +542,30 @@ export function PostEditor({ post, categories }: PostEditorProps) {
               <span className="hidden sm:inline">View live</span>
             </StudioLinkButton>
           ) : null}
-          <StudioButton variant="secondary" onClick={() => void persist()} loading={saving} title="Save (Ctrl+S)">
-            {form.status === "published" ? "Save changes" : "Save draft"}
-          </StudioButton>
-          {form.status === "published" ? (
+          {controls.save ? (
+            <StudioButton variant="secondary" onClick={() => void persist()} loading={saving} title="Save (Ctrl+S)">
+              {form.status === "published" ? "Save changes" : "Save draft"}
+            </StudioButton>
+          ) : null}
+          {controls.unpublish ? (
             <StudioButton variant="danger-outline" onClick={() => setConfirmUnpublish(true)} disabled={saving}>
               Unpublish
             </StudioButton>
-          ) : (
+          ) : null}
+          {controls.publish ? (
             <StudioButton onClick={() => setConfirmPublish(true)} disabled={saving}>
               {isFuture ? <CalendarClock className="h-3.5 w-3.5" aria-hidden /> : null}
               {isFuture ? "Schedule" : "Publish"}
             </StudioButton>
-          )}
+          ) : null}
         </div>
       </div>
 
+      {readOnly ? (
+        <div className="mb-4">
+          <ViewOnlyBanner>You can read this post, but your role can&apos;t change it.</ViewOnlyBanner>
+        </div>
+      ) : null}
       {error || notice ? (
         <div className="mb-4 space-y-2">
           {error ? (
@@ -596,7 +612,9 @@ export function PostEditor({ post, categories }: PostEditorProps) {
         {/* Writing canvas                                                    */}
         {/* ---------------------------------------------------------------- */}
         <article className="min-w-0 rounded-studio-card border border-studio-line bg-white shadow-studio">
+          <fieldset disabled={readOnly} className="min-w-0">
           <CoverImage
+            readOnly={readOnly}
             url={form.thumbnailUrl}
             alt={form.title.trim() || "Cover image preview"}
             uploading={uploadingFeatured}
@@ -654,7 +672,13 @@ export function PostEditor({ post, categories }: PostEditorProps) {
           </div>
 
           <span id="post-body-anchor" tabIndex={-1} className="block outline-none" />
-          <RichTextEditor bare value={form.content} onChange={(html) => set("content", html)} onUploadError={setError} />
+          {readOnly ? (
+            <div className="px-5 pb-6 sm:px-8">
+              <ArticleBody html={form.content} />
+            </div>
+          ) : (
+            <RichTextEditor bare value={form.content} onChange={(html) => set("content", html)} onUploadError={setError} />
+          )}
 
           <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-b-studio-card border-t border-studio-line-soft bg-studio-soft px-5 py-2.5 text-caption tabular-nums text-studio-muted sm:px-8">
             <span>{words.toLocaleString("en-CA")} words</span>
@@ -668,6 +692,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
               {form.status === "draft" && slug ? " · drafts autosave" : ""}
             </span>
           </footer>
+          </fieldset>
         </article>
 
         {/* ---------------------------------------------------------------- */}
@@ -720,6 +745,7 @@ export function PostEditor({ post, categories }: PostEditorProps) {
 
           {/* ------------------------------ Post ------------------------------ */}
           <div role="tabpanel" id="post-panel-post" aria-labelledby="post-tab-post" hidden={tab !== "post"} className="space-y-3">
+          <fieldset disabled={readOnly} className="min-w-0 space-y-3">
             <Panel title="Publishing" description={isLive ? "Live on the blog." : isScheduled ? "Scheduled — hidden until the date below." : "Draft — not visible publicly."}>
               <FieldRow
                 label="Publish date"
@@ -872,10 +898,12 @@ export function PostEditor({ post, categories }: PostEditorProps) {
             >
               <CheckList items={readiness} />
             </Panel>
+          </fieldset>
           </div>
 
           {/* ------------------------------ SEO ------------------------------- */}
           <div role="tabpanel" id="post-panel-seo" aria-labelledby="post-tab-seo" hidden={tab !== "seo"} className="space-y-3">
+          <fieldset disabled={readOnly} className="min-w-0 space-y-3">
             <Panel title="Search preview" description="Roughly how Google shows this post.">
               <div className="rounded-[10px] border border-studio-line-soft bg-studio-soft p-3">
                 <p className="truncate text-[0.75rem] text-studio-muted">
@@ -977,11 +1005,12 @@ export function PostEditor({ post, categories }: PostEditorProps) {
             >
               <CheckList items={seoChecks} />
             </Panel>
+          </fieldset>
           </div>
 
           {/* ------------------------------ FAQ ------------------------------- */}
           <div role="tabpanel" id="post-panel-faq" aria-labelledby="post-tab-faq" hidden={tab !== "faq"} className="space-y-3">
-            <FaqPanel items={form.faqItems} onChange={(items) => set("faqItems", items)} />
+            <FaqPanel items={form.faqItems} onChange={(items) => set("faqItems", items)} readOnly={readOnly} />
           </div>
         </aside>
       </div>
@@ -1059,7 +1088,15 @@ function Count({ n }: { n: number }) {
   return n ? <span className="text-[0.6875rem] tabular-nums text-studio-subtle">{n}</span> : null;
 }
 
-function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: FaqItem[]) => void }) {
+function FaqPanel({
+  items,
+  onChange,
+  readOnly = false,
+}: {
+  items: FaqItem[];
+  onChange: (items: FaqItem[]) => void;
+  readOnly?: boolean;
+}) {
   function update(index: number, patch: Partial<FaqItem>) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
@@ -1074,7 +1111,7 @@ function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: Faq
       title="FAQ"
       description="Optional Q&A shown with the article. Helps it appear as rich results in search."
       actions={
-        items.length ? (
+        items.length && !readOnly ? (
           <StudioButton size="xs" variant="secondary" onClick={add}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add
@@ -1087,10 +1124,12 @@ function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: Faq
           <HelpCircle className="mx-auto h-5 w-5 text-studio-subtle" aria-hidden />
           <p className="mt-2 text-small font-medium text-studio-ink">No questions yet</p>
           <p className="mt-0.5 text-caption text-studio-muted">Answer what readers commonly ask about this topic.</p>
-          <StudioButton size="sm" variant="secondary" onClick={add} className="mt-3">
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Add a question
-          </StudioButton>
+          {readOnly ? null : (
+            <StudioButton size="sm" variant="secondary" onClick={add} className="mt-3">
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Add a question
+            </StudioButton>
+          )}
         </div>
       ) : (
         <ol className="space-y-2.5">
@@ -1101,15 +1140,17 @@ function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: Faq
                   {index + 1}
                 </span>
                 <span className="text-caption font-semibold text-studio-muted">Question {index + 1}</span>
-                <button
-                  type="button"
-                  onClick={() => onChange(items.filter((_, i) => i !== index))}
-                  aria-label={`Remove question ${index + 1}`}
-                  title="Remove"
-                  className="ml-auto grid h-7 w-7 place-items-center rounded-md text-studio-muted hover:bg-studio-danger-soft hover:text-studio-danger"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                </button>
+                {readOnly ? null : (
+                  <button
+                    type="button"
+                    onClick={() => onChange(items.filter((_, i) => i !== index))}
+                    aria-label={`Remove question ${index + 1}`}
+                    title="Remove"
+                    className="ml-auto grid h-7 w-7 place-items-center rounded-md text-studio-muted hover:bg-studio-danger-soft hover:text-studio-danger"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
               </div>
               <label htmlFor={`faq-q-${index}`} className="sr-only">
                 Question {index + 1}
@@ -1118,6 +1159,7 @@ function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: Faq
                 id={`faq-q-${index}`}
                 value={item.question}
                 onChange={(event) => update(index, { question: event.target.value })}
+                readOnly={readOnly}
                 placeholder="Question"
                 className={cn(inputClass, "font-medium")}
               />
@@ -1128,6 +1170,7 @@ function FaqPanel({ items, onChange }: { items: FaqItem[]; onChange: (items: Faq
                 id={`faq-a-${index}`}
                 value={item.answer}
                 onChange={(event) => update(index, { answer: event.target.value })}
+                readOnly={readOnly}
                 placeholder="Answer"
                 className={cn(textareaClass, "mt-2 min-h-[4.5rem]")}
               />

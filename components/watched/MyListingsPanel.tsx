@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArchiveX, Clock } from "lucide-react";
+import { ArchiveX, Clock, Copy } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import {
+  canCopyToDraft,
   canWithdraw,
   hasPendingWithdrawal,
   isEditable,
@@ -38,11 +40,13 @@ const STATUS_TONES: Record<SubmissionStatus, BadgeTone> = {
  */
 export function MyListingsPanel() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const query = useMySubmissions();
   const keys = useUserKeys();
   const [confirming, setConfirming] = useState<ListingSubmission | null>(null);
   const [reason, setReason] = useState("");
-  // A draft is withdrawn at once; anything submitted becomes a request our team acts on.
+  // A draft is withdrawn at once; anything submitted is taken off the site at once
+  // and our team confirms the withdrawal (or restores it).
   const isDraft = confirming?.status === "draft";
 
   // Patch the row in place, then revalidate in the background.
@@ -63,14 +67,29 @@ export function MyListingsPanel() {
     },
   });
 
-  // Take back a pending request before our team acts on it.
+  // Take back a pending request before our team acts on it: the listing goes back as it was.
   const cancelRequest = useMutation({
     mutationFn: (id: number) => submissionsApi.cancelWithdrawal(id),
     onSuccess: (updated) => {
       applyUpdate(updated);
-      toast.success("Withdrawal request cancelled.");
+      toast.success("Withdrawal request cancelled. Your listing is back as it was.");
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not cancel the request."),
+  });
+
+  // Rejected or withdrawn: start again from a copy, then open it in the form.
+  const copyToDraft = useMutation({
+    mutationFn: (id: number) => submissionsApi.copyToDraft(id),
+    onSuccess: (draft) => {
+      if (keys) void queryClient.invalidateQueries({ queryKey: keys.submissions });
+      if (draft.media_skipped) {
+        toast.error(`${draft.media_skipped} file(s) couldn't be copied. Add them again in the form.`);
+      } else {
+        toast.success("Copied to a new draft.");
+      }
+      router.push(`/sell/list?id=${draft.id}`);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not copy this listing."),
   });
 
   if (query.isPending) {
@@ -126,6 +145,8 @@ export function MyListingsPanel() {
             }}
             onCancelRequest={() => cancelRequest.mutate(submission.id)}
             cancelling={cancelRequest.isPending && cancelRequest.variables === submission.id}
+            onCopy={() => copyToDraft.mutate(submission.id)}
+            copying={copyToDraft.isPending && copyToDraft.variables === submission.id}
           />
         ))}
       </ul>
@@ -133,7 +154,7 @@ export function MyListingsPanel() {
       <Modal
         open={confirming !== null}
         onClose={() => setConfirming(null)}
-        title={isDraft ? "Withdraw this draft?" : "Request withdrawal?"}
+        title={isDraft ? "Withdraw this draft?" : "Withdraw this listing?"}
         description={
           confirming
             ? `${confirming.address_line_1}, ${confirming.city}`
@@ -150,7 +171,7 @@ export function MyListingsPanel() {
               loading={withdraw.isPending}
               onClick={() => confirming && withdraw.mutate({ id: confirming.id, reason: reason.trim() })}
             >
-              {isDraft ? "Withdraw draft" : "Send request"}
+              {isDraft ? "Withdraw draft" : "Withdraw listing"}
             </Button>
           </div>
         }
@@ -162,12 +183,12 @@ export function MyListingsPanel() {
         ) : (
           <div className="space-y-3">
             <p className="text-small text-ink-muted">
-              We&rsquo;ll send your request to our team. Your listing isn&rsquo;t deleted:{" "}
               {confirming?.status === "approved"
-                ? "it stays on the site until we deactivate it"
-                : "it stays with us until we deactivate it"}
-              , within 24 hours. If we have any concerns, we&rsquo;ll contact you first. We&rsquo;ll email you a
-              confirmation, and you can cancel the request until we act on it.
+                ? "We’ll take your listing off the site right away. "
+                : "We’ll archive it right away, so it won’t be published. "}
+              Nothing is deleted: our team reviews your request and confirms the withdrawal, or contacts you if
+              there are any questions. We&rsquo;ll email you a confirmation, and you can cancel the request until
+              we&rsquo;ve reviewed it, which puts your listing back as it was.
             </p>
             <div>
               <label htmlFor="withdraw-reason" className="text-caption font-medium text-ink">
@@ -200,11 +221,15 @@ function SubmissionRow({
   onWithdraw,
   onCancelRequest,
   cancelling,
+  onCopy,
+  copying,
 }: {
   submission: ListingSubmission;
   onWithdraw: () => void;
   onCancelRequest: () => void;
   cancelling: boolean;
+  onCopy: () => void;
+  copying: boolean;
 }) {
   const price = toNumber(submission.asking_price);
   const photo = submission.media.find((media) => media.media_type === "photo")?.file_url;
@@ -228,7 +253,9 @@ function SubmissionRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={STATUS_TONES[submission.status]}>{submission.status_label}</Badge>
+          <Badge tone={STATUS_TONES[submission.status]}>
+            {requested && submission.status === "archived" ? "Off the site" : submission.status_label}
+          </Badge>
           <span className="text-caption font-medium text-ink-muted">{submission.purpose_label}</span>
         </div>
         <p className="mt-1.5 truncate text-small font-semibold text-ink">
@@ -263,7 +290,9 @@ function SubmissionRow({
                   Withdrawal requested
                   {submission.withdrawal_requested_at ? ` ${formatDate(submission.withdrawal_requested_at)}` : ""}.
                 </span>{" "}
-                We&rsquo;ll deactivate this listing within 24 hours, or contact you if there are any concerns.
+                {submission.status === "archived"
+                  ? "We’ve taken it off the site. Our team will confirm the withdrawal, or contact you if there are any questions."
+                  : "Our team will deactivate this listing, or contact you if there are any concerns."}
               </p>
               <button
                 type="button"
@@ -285,6 +314,12 @@ function SubmissionRow({
             Continue editing
           </LinkButton>
         )}
+        {canCopyToDraft(submission.status) && (
+          <Button variant="secondary" size="sm" onClick={onCopy} loading={copying}>
+            <Copy className="h-4 w-4" aria-hidden />
+            Copy to a new draft
+          </Button>
+        )}
         {canWithdraw(submission.status) && !requested && (
           <Button
             variant="secondary"
@@ -293,7 +328,7 @@ function SubmissionRow({
             className="border-negative/40 text-negative hover:border-negative hover:bg-negative-soft hover:text-negative"
           >
             <ArchiveX className="h-4 w-4" aria-hidden />
-            {submission.status === "draft" ? "Withdraw" : "Request withdrawal"}
+            {submission.status === "draft" ? "Withdraw" : "Withdraw listing"}
           </Button>
         )}
       </div>

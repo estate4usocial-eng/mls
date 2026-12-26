@@ -3,6 +3,7 @@
 import { ExternalLink, ImageOff, Pin, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
+import { useCan, useModuleGates, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { Banner, Card, CardHeader, Chip, PageHeader, StatusBadge } from "@/components/studio/ui";
 import { Field, Input, Textarea } from "@/components/ui/Field";
@@ -67,6 +68,10 @@ function sameSettings(a: SponsoredSettings, b: SponsoredSettings) {
  */
 export function SponsoredManager({ initial, loadError }: { initial: SponsoredStudioBody | null; loadError: string | null }) {
   const feedback = useStudioFeedback();
+  // Saving needs promotions.edit; without it the settings are view-only.
+  const canEdit = useModuleGates("promotions").edit;
+  // "Pin listings" opens the listings pin board (listings.view).
+  const canSeePins = useCan("listings.view");
   const empty: SponsoredSettings = {
     brokerages: [],
     agents: [],
@@ -135,23 +140,29 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <StudioLinkButton href="/studio/pins/sponsored" variant="secondary" size="md">
-              <Pin className="h-3.5 w-3.5" aria-hidden />
-              Pin listings
-            </StudioLinkButton>
+            {canSeePins ? (
+              <StudioLinkButton href="/studio/pins/sponsored" variant="secondary" size="md">
+                <Pin className="h-3.5 w-3.5" aria-hidden />
+                Pin listings
+              </StudioLinkButton>
+            ) : null}
             <StudioLinkButton href="/sponsored-listings" target="_blank" rel="noopener" variant="secondary" size="md">
               View on site
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </StudioLinkButton>
-            <StudioButton onClick={() => void save()} disabled={!dirty || saving} loading={saving} size="md">
-              {dirty ? "Save changes" : "Saved"}
-            </StudioButton>
+            {canEdit ? (
+              <StudioButton onClick={() => void save()} disabled={!dirty || saving} loading={saving} size="md">
+                {dirty ? "Save changes" : "Saved"}
+              </StudioButton>
+            ) : null}
           </div>
         }
       />
 
       {error ? <Banner tone="critical">{error}</Banner> : null}
+      {canEdit ? null : <ViewOnlyBanner />}
 
+      <fieldset disabled={!canEdit} className="min-w-0">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
           <Card>
@@ -285,6 +296,7 @@ export function SponsoredManager({ initial, loadError }: { initial: SponsoredStu
           </Card>
         </aside>
       </div>
+      </fieldset>
     </div>
   );
 }

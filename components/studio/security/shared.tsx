@@ -3,8 +3,9 @@ import { AlertTriangle, RefreshCw, Search, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Banner, StatusBadge } from "@/components/studio/ui";
 import { StudioButton } from "@/components/studio/StudioButton";
-import { ACTION_LABELS, can, type ActionKey, type PermissionSubject } from "@/lib/auth/permissions";
+import { ACTION_LABELS, type ActionKey, type PermissionSubject } from "@/lib/auth/permissions";
 import { OWNER_ROLE_KEY, outcomeTone, type AccessMember, type AccessRole } from "@/lib/studio/access";
+import { securityTabs } from "@/lib/studio/actionGates";
 import type { StaffViewer } from "@/lib/studio/staffRules";
 import type { AuthUser } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
@@ -28,16 +29,10 @@ export function toSecurityViewer(user: AuthUser): SecurityViewer {
   };
 }
 
-const SECTIONS = [
-  { href: "/studio/security", label: "Overview", allowed: (v: PermissionSubject) => can(v, "team.view") || can(v, "audit.view") },
-  { href: "/studio/security/team", label: "Team", allowed: (v: PermissionSubject) => can(v, "team.view") },
-  { href: "/studio/security/roles", label: "Roles and permissions", allowed: (v: PermissionSubject) => can(v, "team.view") },
-  { href: "/studio/security/audit", label: "Audit log", allowed: (v: PermissionSubject) => can(v, "audit.view") },
-] as const;
 
 /** Tabs across the Security section, filtered to what the viewer may open. */
 export function SecurityTabs({ viewer, active }: { viewer: PermissionSubject; active: string }) {
-  const items = SECTIONS.filter((section) => section.allowed(viewer));
+  const items = securityTabs(viewer);
   if (items.length < 2) return null;
   return (
     <nav aria-label="Security sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-studio-line">

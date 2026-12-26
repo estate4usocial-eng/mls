@@ -5,6 +5,7 @@ import { ImageOff, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { useModuleGates } from "@/components/studio/StudioAccessProvider";
 import { Banner, PageHeader, StatusBadge, type StudioTone } from "@/components/studio/ui";
 import { UploadZone } from "@/components/studio/ui/UploadZone";
 import { Spinner } from "@/components/ui/Button";
@@ -107,6 +108,10 @@ export function CommunityPhotosManager({
   const keys = useUserKeys();
   const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
+  // Replacing a photo saves with media.edit; removing a curated one needs media.delete.
+  const gates = useModuleGates("media");
+  const canEdit = gates.edit;
+  const canRemove = gates.delete;
   const list = useEditorialList("community-images", initialRows);
   const serverRows = list.data?.results ?? initialRows;
   const [items, setItems] = useState(() => mergeRows(initialRows));
@@ -419,9 +424,10 @@ export function CommunityPhotosManager({
                   >
                     <button
                       type="button"
-                      onClick={() => setOpenKey(row.cityKey)}
-                      aria-label={`Edit photo for ${row.cityLabel}`}
-                      className="group relative block aspect-[16/10] w-full overflow-hidden bg-studio-soft"
+                      onClick={canEdit ? () => setOpenKey(row.cityKey) : undefined}
+                      disabled={!canEdit}
+                      aria-label={canEdit ? `Edit photo for ${row.cityLabel}` : `Photo for ${row.cityLabel}`}
+                      className="group relative block aspect-[16/10] w-full overflow-hidden bg-studio-soft disabled:cursor-default"
                     >
                       {src ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -450,17 +456,19 @@ export function CommunityPhotosManager({
                       <p className="mt-0.5 truncate text-caption text-studio-muted">
                         {row.credit ? `Photo: ${row.credit}` : row.exists ? "No credit" : "Using the default image"}
                       </p>
-                      <div className="mt-auto flex items-center gap-2 pt-3">
-                        <StudioButton
-                          variant="secondary"
-                          size="xs"
-                          disabled={rowBusy}
-                          onClick={() => setOpenKey(row.cityKey)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden />
-                          Replace
-                        </StudioButton>
-                        {row.exists ? (
+                      <div className="mt-auto flex items-center gap-2 pt-3 empty:hidden">
+                        {canEdit ? (
+                          <StudioButton
+                            variant="secondary"
+                            size="xs"
+                            disabled={rowBusy}
+                            onClick={() => setOpenKey(row.cityKey)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden />
+                            Replace
+                          </StudioButton>
+                        ) : null}
+                        {row.exists && canRemove ? (
                           <StudioButton
                             variant="danger-outline"
                             size="xs"
@@ -471,7 +479,7 @@ export function CommunityPhotosManager({
                             <Trash2 className="h-3.5 w-3.5" aria-hidden />
                             Remove
                           </StudioButton>
-                        ) : row.dirty ? (
+                        ) : row.dirty && !row.exists ? (
                           <StudioButton
                             variant="ghost"
                             size="xs"
@@ -504,12 +512,16 @@ export function CommunityPhotosManager({
         onPrimary={() => {
           if (openRow) void save(openRow);
         }}
-        secondaryLabel={openRow?.exists ? "Remove" : "Reset"}
+        secondaryLabel={openRow?.exists ? (canRemove ? "Remove" : undefined) : "Reset"}
         secondaryTone="danger"
         secondaryDisabled={busyKey === openRow?.cityKey}
-        onSecondary={() => {
-          if (openRow) void remove(openRow);
-        }}
+        onSecondary={
+          openRow?.exists && !canRemove
+            ? undefined
+            : () => {
+                if (openRow) void remove(openRow);
+              }
+        }
         error={error}
         size="md"
       >

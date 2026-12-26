@@ -355,7 +355,7 @@ export async function bulkUploadPrecon(token: string, form: FormData): Promise<B
 
 export const REVIEW_QUEUES = [
   { key: "open", label: "To review" },
-  { key: "withdrawals", label: "Withdrawal requests" },
+  { key: "withdrawals", label: "Withdrawals" },
   { key: "needs_changes", label: "Needs changes" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
@@ -367,8 +367,11 @@ export type ReviewQueue = (typeof REVIEW_QUEUES)[number]["key"];
 /**
  * `withdrawn` is only offered while the owner has asked to take the listing down.
  * `archived` takes any listing off the site but keeps the record (restorable).
+ * `submitted` is only a restore: a listing archived for a withdrawal request
+ * goes back to the status it had.
  */
 export type ReviewDecision =
+  | "submitted"
   | "under_review"
   | "needs_changes"
   | "approved"
@@ -377,11 +380,12 @@ export type ReviewDecision =
   | "archived";
 
 export const DECISION_LABELS: Record<ReviewDecision, string> = {
+  submitted: "Restore to submitted",
   under_review: "Start review",
   needs_changes: "Request changes",
   approved: "Approve and publish",
   rejected: "Reject",
-  withdrawn: "Deactivate listing",
+  withdrawn: "Confirm withdrawal",
   archived: "Archive listing",
 };
 
@@ -415,11 +419,36 @@ export interface ReviewSubmissionSummary {
   /** When the owner asked us to take the listing down; null when no request is open. */
   withdrawalRequestedAt: string | null;
   withdrawalReason: string;
+  /** Archived at once because of the owner's withdrawal request (not by staff). */
+  archivedForWithdrawal: boolean;
+  /** The status before it was archived: where a restore puts it back. Empty when not archived. */
+  statusBeforeArchive: string;
+  /** The latest status change by anyone. `reviewedAt` stays the first publish date. */
+  statusChangedAt: string | null;
 }
 
-/** The owner asked to withdraw and staff haven't deactivated or dismissed it yet. */
-export function hasPendingWithdrawal(item: Pick<ReviewSubmissionSummary, "withdrawalRequestedAt" | "status">) {
-  return Boolean(item.withdrawalRequestedAt) && item.status !== "withdrawn" && item.status !== "archived";
+/**
+ * The owner asked to withdraw and staff haven't confirmed, restored or dismissed it.
+ * New requests archive the listing at once; older ones left it up until staff acted.
+ */
+export function hasPendingWithdrawal(
+  item: Pick<ReviewSubmissionSummary, "withdrawalRequestedAt" | "status" | "archivedForWithdrawal">,
+) {
+  if (!item.withdrawalRequestedAt) return false;
+  if (item.status === "archived") return item.archivedForWithdrawal;
+  return item.status !== "withdrawn";
+}
+
+const STATUS_WORDS: Record<string, string> = {
+  submitted: "submitted",
+  under_review: "under review",
+  needs_changes: "needs changes",
+  approved: "approved (live)",
+};
+
+/** "approved (live)", "under review"…: where a withdrawal restore puts the listing back. */
+export function restoreStatusLabel(item: Pick<ReviewSubmissionSummary, "statusBeforeArchive">): string {
+  return STATUS_WORDS[item.statusBeforeArchive] ?? "under review";
 }
 
 export interface ReviewMedia {
@@ -505,6 +534,9 @@ export function mapReviewSummary(raw: RawSubmission): ReviewSubmissionSummary {
     featuredOrder: typeof raw.featured_order === "number" ? raw.featured_order : null,
     withdrawalRequestedAt: orNull(raw.withdrawal_requested_at),
     withdrawalReason: text(raw.withdrawal_reason),
+    archivedForWithdrawal: raw.archived_for_withdrawal === true,
+    statusBeforeArchive: text(raw.status_before_archive),
+    statusChangedAt: orNull(raw.status_changed_at),
   };
 }
 
@@ -620,7 +652,10 @@ export async function decideSubmission(
   return { ...mapReviewSubmission(raw), emailed: Boolean(raw.emailed) };
 }
 
-/** Keep the listing as it is and close the owner's withdrawal request. */
+/**
+ * Keep the listing and close the owner's withdrawal request. A listing archived
+ * for the request goes back to the status it had (statusBeforeArchive).
+ */
 export async function dismissWithdrawal(token: string, id: number): Promise<ReviewSubmission> {
   return mapReviewSubmission(
     await apiFetch<RawSubmission>(`${STUDIO}/submissions/${id}/withdrawal/dismiss/`, { method: "POST", token }),

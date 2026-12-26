@@ -4,8 +4,12 @@
  * agents and builders submit them through /sell/list and staff approve them —
  * so they get their own pages rather than /property/<key>.
  *
- * The public serializer never includes the seller's contact details, purchase
- * price, deposit or assignment fee.
+ * The public serializer never includes the seller's contact details or their
+ * original purchase price. The deposit paid, assignment fee and signing amount
+ * are public (buyers compare them). Floor plans, features & finishes and the
+ * site plan are listed here only as counts; the files are released behind the
+ * phone check (requestAssignmentDocuments). "Other (private)" documents are
+ * never public.
  */
 
 import { assignmentKeyPath } from "@/lib/seo/urls";

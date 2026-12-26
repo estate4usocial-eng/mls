@@ -265,9 +265,9 @@ function span(low: unknown, high: unknown, unit = ""): string | null {
   return `${a ?? b}${unit}`;
 }
 
-/** Beds/baths: always the top of the range, never "1–3" or a "Max" label. */
-function maxOnly(low: unknown, high: unknown, fallback?: unknown): string | null {
-  return text(high) ?? text(low) ?? text(fallback);
+/** Beds/baths as entered in the Studio form: "3–4", or one value when only one is set. */
+function bedBathRange(low: unknown, high: unknown, fallback?: unknown): string | null {
+  return span(low, high) ?? text(fallback);
 }
 
 function listOf(value: unknown): string[] {
@@ -285,8 +285,8 @@ export function parseHomeCollections(value: string | null | undefined): HomeColl
       return {
         name,
         homeType: text(row.home_type),
-        bedrooms: maxOnly(row.bedrooms_min, row.bedrooms_max, row.bedrooms),
-        bathrooms: maxOnly(row.bathrooms_min, row.bathrooms_max, row.bathrooms),
+        bedrooms: bedBathRange(row.bedrooms_min, row.bedrooms_max, row.bedrooms),
+        bathrooms: bedBathRange(row.bathrooms_min, row.bathrooms_max, row.bathrooms),
         area: span(row.area_min, row.area_max, " sq ft") ?? text(row.area),
         startingPrice: text(row.starting_price),
         priceNotes: text(row.price_notes),

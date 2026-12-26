@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils/cn";
 import { StudioFormSection } from "@/components/studio/StudioFormSection";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { useStudioAccess, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { SiteEditorSkeleton } from "@/components/studio/StudioSkeletons";
 import { PreviewFrame } from "@/components/studio/site/PreviewFrame";
 import { useUserKeys } from "@/components/providers/AuthProvider";
@@ -19,6 +20,10 @@ import { fillSiteDefaults } from "@/lib/site/fillDefaults";
 import type { SiteKey } from "@/lib/site/types";
 import type { FieldErrors } from "@/lib/site/validate";
 import { describeDropped, droppedChanges } from "@/lib/site/droppedFields";
+import { siteContentControls } from "@/lib/studio/actionGates";
+
+/** The `update` handed to a view-only editor's fields: nothing changes. */
+function ignoreChange() {}
 
 export function DocumentEditor({
   siteKey,
@@ -46,6 +51,9 @@ export function DocumentEditor({
   const keys = useUserKeys();
   const feedback = useStudioFeedback();
   const queryClient = useQueryClient();
+  // Save / Discard / Restore need site_content.edit, Publish site_content.publish;
+  // without edit the page is view-only.
+  const controls = siteContentControls(useStudioAccess());
   const cacheKeys = keys ?? qk.me(-1);
   const documentQuery = useSiteDocument(siteKey);
   const revisionQuery = useSiteRevisions(siteKey);
@@ -232,7 +240,7 @@ export function DocumentEditor({
 
   useEffect(() => {
     saveRef.current = () => {
-      if (!busy && unsaved) void save();
+      if (!busy && unsaved && controls.saveDraft) void save();
     };
   });
 
@@ -273,18 +281,24 @@ export function DocumentEditor({
                   {busyLabel}
                 </span>
               ) : null}
-              <StudioButton type="button" variant="ghost" size="sm" disabled={busy || (!unsaved && !record.dirty)} onClick={() => void discardDraft()}>
-                Discard draft
-              </StudioButton>
+              {controls.discard ? (
+                <StudioButton type="button" variant="ghost" size="sm" disabled={busy || (!unsaved && !record.dirty)} onClick={() => void discardDraft()}>
+                  Discard draft
+                </StudioButton>
+              ) : null}
               <StudioButton type="button" variant="secondary" size="sm" aria-haspopup="dialog" aria-expanded={previewOpen} disabled={busy} onClick={() => setPreviewOpen(true)}>
                 Preview
               </StudioButton>
-              <StudioButton type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()} title="Save draft (Ctrl+S)">
-                {busyLabel === "Saving draft…" ? "Saving…" : "Save draft"}
-              </StudioButton>
-              <StudioButton type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
-                {busyLabel === "Publishing…" ? "Publishing…" : "Publish to the site"}
-              </StudioButton>
+              {controls.saveDraft ? (
+                <StudioButton type="button" variant="secondary" size="sm" disabled={busy || !unsaved} onClick={() => void save()} title="Save draft (Ctrl+S)">
+                  {busyLabel === "Saving draft…" ? "Saving…" : "Save draft"}
+                </StudioButton>
+              ) : null}
+              {controls.publish && controls.saveDraft ? (
+                <StudioButton type="button" variant="primary" size="sm" disabled={busy || invalid} onClick={() => void publish()}>
+                  {busyLabel === "Publishing…" ? "Publishing…" : "Publish to the site"}
+                </StudioButton>
+              ) : null}
             </>
           }
         />
@@ -297,6 +311,7 @@ export function DocumentEditor({
           {invalid ? <span className="text-studio-danger"> Fix the notes in red before you publish.</span> : null}
         </p>
       </div>
+      {controls.readOnly ? <ViewOnlyBanner /> : null}
       <div aria-live="polite" className="space-y-3">
         {notice ? (
           <p className="rounded-control border border-positive/30 bg-positive-soft px-3.5 py-2.5 text-small text-positive">
@@ -306,10 +321,12 @@ export function DocumentEditor({
         {error ? <StudioAlert>{error}</StudioAlert> : null}
       </div>
       <div className={busy ? "pointer-events-none min-w-0 opacity-60" : "min-w-0"}>
-        {children(draft, setDraft, errors, setPreviewExtra, () => setPreviewOpen(true))}
+        {/* View-only: the section switchers and tabs still work, but changes go nowhere
+            (a disabled fieldset would lock the navigation buttons too). */}
+        {children(draft, controls.readOnly ? ignoreChange : setDraft, errors, setPreviewExtra, () => setPreviewOpen(true))}
       </div>
       <PreviewFrame payload={previewOf(draft, previewExtra)} open={previewOpen} onClose={() => setPreviewOpen(false)} />
-      {revisions.length > 0 ? (
+      {revisions.length > 0 && controls.restore ? (
         <StudioFormSection
           title="Bring back an older version"
           description="This copies that version into your draft. Visitors do not see it until you publish."

@@ -102,10 +102,15 @@ export interface ListingSubmission extends ListingSubmissionInput {
   media: SubmissionMedia[];
   /**
    * Set when the owner asked us to take a submitted or live listing down. The
-   * listing stays as it is until staff deactivate it (status → withdrawn) or
-   * dismiss the request (back to null). Missing on older API responses.
+   * listing is archived at once (off the site) until staff confirm the
+   * withdrawal (status → withdrawn) or restore it (back to null). Missing on
+   * older API responses.
    */
   withdrawal_requested_at?: string | null;
+  /** Archived because of the owner's withdrawal request (cancelling restores it). */
+  archived_for_withdrawal?: boolean;
+  /** The status it had before it was archived. */
+  status_before_archive?: string;
 }
 
 /** Statuses in which the backend accepts PATCH and media uploads. */
@@ -132,9 +137,19 @@ export function canWithdraw(status: SubmissionStatus): boolean {
   return !FINAL_STATUSES.has(status);
 }
 
-/** The owner has asked to withdraw and our team hasn't acted on it yet. */
+/** Rejected and withdrawn listings can start again as a new draft (copy). */
+export function canCopyToDraft(status: SubmissionStatus): boolean {
+  return status === "rejected" || status === "withdrawn";
+}
+
+/**
+ * The owner has asked to withdraw and our team hasn't settled it yet. New
+ * requests archive the listing at once; older ones left it up until staff acted.
+ */
 export function hasPendingWithdrawal(submission: ListingSubmission): boolean {
-  return Boolean(submission.withdrawal_requested_at) && !FINAL_STATUSES.has(submission.status);
+  if (!submission.withdrawal_requested_at) return false;
+  if (submission.status === "archived") return Boolean(submission.archived_for_withdrawal);
+  return !FINAL_STATUSES.has(submission.status);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -175,14 +190,25 @@ export function uploadSubmissionMedia(token: string, id: number, form: FormData)
   });
 }
 
+/** Removes one uploaded file (and its stored object). Draft or needs-changes only. */
+export function deleteSubmissionMedia(token: string, id: number, mediaId: number) {
+  return apiFetch<void>(`${BASE}/${id}/media/${mediaId}/`, { method: "DELETE", token });
+}
+
+/** Starts a new draft from a rejected or withdrawn listing, with copies of its files. */
+export function copySubmissionToDraft(token: string, id: number) {
+  return apiFetch<ListingSubmission & { media_skipped?: number }>(`${BASE}/${id}/copy/`, { method: "POST", token });
+}
+
 /** `headers`: the visitor's forwarded IP/user agent, recorded with the submission. */
 export function submitSubmission(token: string, id: number, headers?: Record<string, string>) {
   return apiFetch<ListingSubmission>(`${BASE}/${id}/submit/`, { method: "POST", token, headers });
 }
 
 /**
- * A draft is withdrawn at once. Anything already submitted only records a
- * withdrawal request: staff deactivate it (or get in touch) within 24 hours.
+ * A draft is withdrawn at once. Anything already submitted is archived at once
+ * (off the site, nothing deleted) and our team confirms the withdrawal or
+ * restores it; the owner can cancel until then, which restores it.
  */
 export function withdrawSubmission(token: string, id: number, reason = "") {
   return apiFetch<ListingSubmission>(`${BASE}/${id}/withdraw/`, {
@@ -192,7 +218,7 @@ export function withdrawSubmission(token: string, id: number, reason = "") {
   });
 }
 
-/** Take back a pending withdrawal request (the team is told). */
+/** Take back a pending withdrawal request: the listing goes back as it was (the team is told). */
 export function cancelWithdrawalRequest(token: string, id: number) {
   return apiFetch<ListingSubmission>(`${BASE}/${id}/withdraw/cancel/`, { method: "POST", token });
 }

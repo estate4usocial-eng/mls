@@ -25,6 +25,7 @@ import { KeywordsListingFilters } from "@/components/studio/site/KeywordsListing
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioSelect } from "@/components/studio/StudioSelect";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { useModuleGates } from "@/components/studio/StudioAccessProvider";
 import { StatusBadge } from "@/components/studio/ui/Badge";
 import { ConfirmDialog, FormDialog } from "@/components/ui/Dialogs";
 import { Switch } from "@/components/ui/Switch";
@@ -99,6 +100,8 @@ function KeywordsForm({
   openCreateOnMount?: boolean;
 }) {
   const feedback = useStudioFeedback();
+  // Adding, duplicating and removing keyword searches need site_content.edit.
+  const canEdit = useModuleGates("site_content").edit;
   const pages = Array.isArray(document.pages) ? document.pages : [];
   /**
    * Stable list keys — never derive from slug or the row remounts on first
@@ -134,11 +137,11 @@ function KeywordsForm({
   const openedFromQuery = useRef(false);
 
   useEffect(() => {
-    if (openCreateOnMount && !openedFromQuery.current) {
+    if (openCreateOnMount && canEdit && !openedFromQuery.current) {
       openedFromQuery.current = true;
       setCreateOpen(true);
     }
-  }, [openCreateOnMount]);
+  }, [openCreateOnMount, canEdit]);
 
   function setPages(next: CuratedPage[]) {
     onChange({ ...document, pages: next });
@@ -342,10 +345,12 @@ function KeywordsForm({
                 <MiniStat label="Hidden" value={stats.hidden} />
                 <MiniStat label="Pinned" value={stats.pinned} />
               </div>
-              <StudioButton size="md" onClick={openCreate} className="shrink-0">
-                <Plus className="h-4 w-4" aria-hidden />
-                Add
-              </StudioButton>
+              {canEdit ? (
+                <StudioButton size="md" onClick={openCreate} className="shrink-0">
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add
+                </StudioButton>
+              ) : null}
             </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-studio-subtle" aria-hidden />
@@ -402,10 +407,12 @@ function KeywordsForm({
               </span>
               <p className="mt-3 text-small font-semibold text-studio-ink">No keyword searches yet</p>
               <p className="mt-1 text-caption text-studio-muted">They appear as chips on the homepage, each with its own page.</p>
-              <StudioButton onClick={openCreate} className="mt-4">
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Add the first search
-              </StudioButton>
+              {canEdit ? (
+                <StudioButton onClick={openCreate} className="mt-4">
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  Add the first search
+                </StudioButton>
+              ) : null}
             </div>
           ) : visible.length === 0 ? (
             <p className="px-5 py-10 text-center text-small text-studio-muted">No searches match. Try another word or group.</p>
@@ -523,8 +530,8 @@ function KeywordsForm({
             }}
             onPatch={(p) => patch(selected, p)}
             onQuery={(p) => patchQuery(selected, p)}
-            onDuplicate={() => duplicate(selected)}
-            onRemove={() => removePage(selected)}
+            onDuplicate={canEdit ? () => duplicate(selected) : undefined}
+            onRemove={canEdit ? () => removePage(selected) : undefined}
             onSelectGroupChip={(index) => setSelected(index)}
           />
         ) : pages.length ? (
@@ -670,8 +677,9 @@ function KeywordDetail({
   onSlug: (slug: string) => void;
   onPatch: (patch: Partial<CuratedPage>) => void;
   onQuery: (patch: Partial<ListingQuery>) => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
+  /** Absent for viewers without site_content.edit: the button is not shown. */
+  onDuplicate?: () => void;
+  onRemove?: () => void;
   onSelectGroupChip: (index: number) => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -745,14 +753,18 @@ function KeywordDetail({
             ) : null}
           </div>
           <div className="flex items-center gap-1.5">
-            <StudioButton variant="secondary" size="sm" onClick={onDuplicate}>
-              <Copy className="h-3.5 w-3.5" aria-hidden />
-              Duplicate
-            </StudioButton>
-            <StudioButton variant="danger-outline" size="sm" onClick={onRemove}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-              Remove
-            </StudioButton>
+            {onDuplicate ? (
+              <StudioButton variant="secondary" size="sm" onClick={onDuplicate}>
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                Duplicate
+              </StudioButton>
+            ) : null}
+            {onRemove ? (
+              <StudioButton variant="danger-outline" size="sm" onClick={onRemove}>
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                Remove
+              </StudioButton>
+            ) : null}
           </div>
         </div>
 

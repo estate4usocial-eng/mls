@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, ExternalLink, Home, Pin, PinOff, Search } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { RailTabs } from "@/components/studio/pins/RailTabs";
+import { useModuleGates, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { Banner, Card, CardHeader, PageHeader, StatusBadge } from "@/components/studio/ui";
 import { HOMEPAGE_RAIL_SIZE, railConfig, type RailId } from "@/lib/studio/rails";
@@ -83,6 +84,8 @@ export function ListingPinBoard<T extends BoardListing>({
   onMove: (index: number, direction: -1 | 1) => void;
 }) {
   const config = railConfig(rail);
+  // Pinning, unpinning and reordering save with listings.edit; without it the board is view-only.
+  const canEdit = useModuleGates("listings").edit;
   const busy = busyKey !== null;
   const slots = Array.from({ length: HOMEPAGE_RAIL_SIZE }, (_, i) => pins[i] ?? null);
   const overflow = pins.slice(HOMEPAGE_RAIL_SIZE);
@@ -105,6 +108,7 @@ export function ListingPinBoard<T extends BoardListing>({
       </PageHeader>
 
       {error ? <Banner tone="critical">{error}</Banner> : null}
+      {canEdit ? null : <ViewOnlyBanner>You can see what is pinned, but your role can&apos;t change it.</ViewOnlyBanner>}
 
       <Card>
         <CardHeader
@@ -116,6 +120,8 @@ export function ListingPinBoard<T extends BoardListing>({
             <li key={row?.listing_key ?? `empty-${index}`} className="min-w-0">
               {row ? (
                 <PinCard row={row} position={index + 1} busy={busyKey === row.listing_key}>
+                  {canEdit ? (
+                  <>
                   <IconBtn
                     label={`Move ${listingLabel(row)} earlier`}
                     disabled={busy || index === 0}
@@ -141,6 +147,8 @@ export function ListingPinBoard<T extends BoardListing>({
                     <PinOff className="h-3.5 w-3.5" aria-hidden />
                     Unpin
                   </StudioButton>
+                  </>
+                  ) : null}
                 </PinCard>
               ) : (
                 <div className="flex h-full min-h-[11rem] flex-col items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-studio-input bg-studio-soft px-4 py-6 text-center">
@@ -175,6 +183,8 @@ export function ListingPinBoard<T extends BoardListing>({
                       <span className="block truncate text-small font-semibold text-studio-ink">{listingLabel(row)}</span>
                       <span className="block truncate text-caption text-studio-muted">{listingMeta(row)}</span>
                     </span>
+                    {canEdit ? (
+                    <>
                     <IconBtn label={`Move ${listingLabel(row)} up`} disabled={busy} onClick={() => onMove(index, -1)}>
                       <ArrowUp className="h-3.5 w-3.5" />
                     </IconBtn>
@@ -188,6 +198,8 @@ export function ListingPinBoard<T extends BoardListing>({
                     <StudioButton variant="ghost" size="xs" disabled={busy} onClick={() => onRemove(row)}>
                       Unpin
                     </StudioButton>
+                    </>
+                    ) : null}
                   </li>
                 );
               })}
@@ -196,6 +208,7 @@ export function ListingPinBoard<T extends BoardListing>({
         ) : null}
       </Card>
 
+      {canEdit ? (
       <Card>
         <CardHeader
           title="Add a listing"
@@ -273,6 +286,7 @@ export function ListingPinBoard<T extends BoardListing>({
           </ul>
         )}
       </Card>
+      ) : null}
     </div>
   );
 }

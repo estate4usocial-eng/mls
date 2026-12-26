@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Save } from "lucide-react";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { useModuleGates, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { Banner, PageHeader, StatusBadge, type StudioTone } from "@/components/studio/ui";
 import { Field, Input, PasswordInput, Textarea } from "@/components/ui/Field";
 import { cn } from "@/lib/utils/cn";
@@ -111,6 +112,8 @@ const LAYOUT: Record<string, { note: string; blocks: Block[] }> = {
 
 export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) {
   const feedback = useStudioFeedback();
+  // Saving or removing a value needs integrations.edit; without it the settings are view-only.
+  const canEdit = useModuleGates("integrations").edit;
   const [doc, setDoc] = useState(initial);
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(initial.fields.map((field) => [field.key, field.value])),
@@ -193,19 +196,19 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
     setError("");
   }
 
-  const saveButton = (
+  const saveButton = canEdit ? (
     <StudioButton type="submit" size="md" loading={saving}>
       <Save className="h-3.5 w-3.5" aria-hidden />
       {saving ? "Saving…" : "Save changes"}
     </StudioButton>
-  );
+  ) : null;
 
   return (
     <form
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
-        void persist(draft);
+        if (canEdit) void persist(draft);
       }}
     >
       <PageHeader
@@ -222,6 +225,7 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
         actions={saveButton}
       />
 
+      {canEdit ? null : <ViewOnlyBanner />}
       <div aria-live="polite" className="space-y-3 empty:hidden">
         {error ? <Banner tone="critical">{error}</Banner> : null}
         {message ? <Banner tone="success">{message}</Banner> : null}
@@ -313,15 +317,16 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
                     key={field.key}
                     field={field}
                     value={draft[field.key] ?? ""}
-                    disabled={saving}
+                    disabled={saving || !canEdit}
                     onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
-                    onClear={() => void clearField(field)}
+                    onClear={canEdit ? () => void clearField(field) : undefined}
                   />
                 ))}
               </div>
             </DetailCard>
           ))}
 
+          {canEdit ? (
           <div className="sticky bottom-0 z-10 -mx-1 px-1 pb-1">
             <div className="flex flex-col gap-3 rounded-studio-card border border-studio-line bg-white/95 p-3 shadow-studio backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-4">
               <p className="text-caption text-studio-muted">
@@ -337,6 +342,7 @@ export function ConnectionsEditor({ initial }: { initial: ConnectionDocument }) 
               {saveButton}
             </div>
           </div>
+          ) : null}
         </div>
       </div>
     </form>
@@ -426,7 +432,8 @@ function ConnectionControl({
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
-  onClear: () => void;
+  /** Absent for viewers who can't change settings: no Remove button. */
+  onClear?: () => void;
 }) {
   const id = `connection-${field.key}`;
   const wide = LONG.has(field.key) || value.length > 80;
@@ -461,7 +468,7 @@ function ConnectionControl({
             {field.env}
           </code>
         ) : null}
-        {field.status === "console" ? (
+        {field.status === "console" && onClear ? (
           <button
             type="button"
             className="ml-auto text-caption font-semibold text-studio-danger hover:underline disabled:opacity-50"

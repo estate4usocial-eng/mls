@@ -21,6 +21,11 @@ const EMPTY_PAGE: PublicListingPage = {
  * "Assignments in this project" rail for a pre-con page (scope #2e): approved
  * assignment sales linked to this project. Renders nothing when there are none.
  * Fetches in the browser via `/api/mls/…`.
+ *
+ * The cards skip listings without a photo, but `count` is every public
+ * assignment in the project (the backend uses the same publish rules as the
+ * /assignments page, which lists photo-less ones too), so "See all N" opens a
+ * page showing exactly N.
  */
 export function ProjectAssignments({
   projectId,
@@ -37,7 +42,8 @@ export function ProjectAssignments({
   );
 
   const results = data.results.filter(listingHasPhoto);
-  if (results.length === 0) return null;
+  if (data.count === 0) return null;
+  const seeAllHref = projectAssignmentsHref(projectId);
 
   return (
     <section className="mt-16" aria-labelledby="project-assignments-heading">
@@ -46,18 +52,30 @@ export function ProjectAssignments({
           Assignments in {projectTitle}
         </h2>
         {data.count > results.length && (
-          <Link href="/assignments?transaction_type=assignment" className="text-small font-medium text-navy hover:underline">
+          <Link href={seeAllHref} className="text-small font-medium text-navy hover:underline">
             See all {data.count}
           </Link>
         )}
       </div>
-      <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {results.map((listing) => (
-          <li key={listing.id}>
-            <AssignmentCard listing={listing} />
-          </li>
-        ))}
-      </ul>
+      {results.length > 0 ? (
+        <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {results.map((listing) => (
+            <li key={listing.id}>
+              <AssignmentCard listing={listing} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-small text-ink-muted">
+          {data.count === 1 ? "There is 1 assignment" : `There are ${data.count} assignments`} for sale in this
+          project.
+        </p>
+      )}
     </section>
   );
+}
+
+/** The /assignments page filtered to one pre-con project. */
+export function projectAssignmentsHref(projectId: number): string {
+  return `/assignments?transaction_type=assignment&precon_property=${projectId}`;
 }

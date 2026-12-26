@@ -130,7 +130,6 @@ export type StudioCreateLink = { href: string; label: string; permission?: NavPe
 
 export const STUDIO_CREATE_LINKS: StudioCreateLink[] = [
   { href: "/studio/precon/new", label: "New pre-con project", permission: "precon.add" },
-  { href: "/studio/listings/new", label: "New listing", permission: "submissions.add" },
   { href: "/studio/posts/new", label: "New blog post", permission: "blog.add" },
   { href: "/studio/incentives/new", label: "New incentive", permission: "promotions.add" },
   { href: "/studio/partners/new", label: "New partner", permission: "promotions.add" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { FileDropzone, type DropzoneItem } from "@/components/ui/FileDropzone";
 import type { SubmissionMedia, SubmissionMediaType } from "@/lib/api/listingSubmissions";
 import { ACCEPTED_TYPES, RAW_MAX_BYTES } from "@/lib/utils/imageResize";
@@ -25,11 +26,17 @@ export function PhotosStep({
   set,
   queue,
   existing,
+  onRemoveExisting,
+  removingId,
   uploading,
   photoError,
 }: StepProps & {
   queue: MediaQueue;
   existing: SubmissionMedia[];
+  /** Deletes a file uploaded on an earlier save. Omit to hide the remove buttons. */
+  onRemoveExisting?: (mediaId: number) => void;
+  /** The file being removed right now, if any. */
+  removingId?: number | null;
   uploading: boolean;
   /** Set when an assignment is submitted without a photo. */
   photoError?: string;
@@ -55,6 +62,23 @@ export function PhotosStep({
                 ) : (
                   <span className="flex h-full items-center justify-center text-eyebrow text-ink-muted">PDF</span>
                 )}
+                {onRemoveExisting && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveExisting(media.id)}
+                    disabled={uploading || removingId != null}
+                    aria-label={`Remove ${KIND_LABELS[media.media_type].toLowerCase()}`}
+                    title="Remove"
+                    className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-ink/70 text-white hover:bg-negative disabled:opacity-50"
+                  >
+                    <X className="h-3 w-3" aria-hidden />
+                  </button>
+                )}
+                {removingId === media.id && (
+                  <span className="absolute inset-0 grid place-items-center bg-surface/70 text-caption text-ink" role="status">
+                    Removing…
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -69,7 +93,7 @@ export function PhotosStep({
       >
       <FileDropzone
         label={photoRequired ? "Add photos, floor plans and documents (at least one photo)" : "Add photos, floor plans and documents"}
-        hint="JPEG, PNG, WebP or PDF. Choose what each file is: buyers can request floor plans, features & finishes and the site plan; other documents stay private to our team. Large photos are resized automatically; PDFs up to 4 MB."
+        hint="JPEG, PNG, WebP or PDF. Choose what each file is. Floor plans, features & finishes and the site plan are shown on your listing, view-only, to signed-in buyers who verify their phone. Other documents (private) are seen only by our team. Large photos are resized automatically; PDFs up to 4 MB."
         accept={ACCEPTED_TYPES}
         maxBytes={RAW_MAX_BYTES}
         maxFiles={room}

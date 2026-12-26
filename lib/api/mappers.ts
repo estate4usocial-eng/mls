@@ -629,7 +629,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     latitude: toNumber(raw.latitude),
     longitude: toNumber(raw.longitude),
     postalCode: raw.postal_code?.trim() || null,
-    yearBuilt: raw.year_built ?? null,
+    yearBuilt: validYearBuilt(raw.year_built),
     description: raw.public_remarks?.trim() || null,
     statusChangedAt: raw.status_change_timestamp ?? null,
     listedAt: raw.original_entry_timestamp ?? null,
@@ -1021,6 +1021,16 @@ export function approximateAgeLabel(raw: string | null | undefined): string | nu
 }
 
 /**
+ * A feed year built worth showing: a whole year from 1800 up to two years
+ * ahead (new builds list their completion year). Anything else is dropped.
+ */
+export function validYearBuilt(value: unknown, now = new Date()): number | null {
+  const year = typeof value === "string" ? Number(value.trim()) : value;
+  if (typeof year !== "number" || !Number.isInteger(year)) return null;
+  return year >= 1800 && year <= now.getFullYear() + 2 ? year : null;
+}
+
+/**
  * Year built read from an age band when the feed has no YearBuilt: "6-15" in
  * 2026 → "2011-2020 (approx.)". Shown as a range, never as one exact year.
  */
@@ -1176,13 +1186,12 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
           ));
   const stories = raw.stories ?? null;
   const ownership = titleCase(raw.common_interest);
-  const yearBuilt =
-    raw.year_built ??
-    summary.yearBuilt ??
-    deriveYearBuiltFromRemarks(raw.public_remarks ?? summary.description);
+  // Only the year the feed publishes. No guessing from the description or the
+  // age band: a wrong year is worse than none (the age band has its own row).
+  const yearBuilt = validYearBuilt(raw.year_built) ?? summary.yearBuilt;
   // TRREB sends an age band ("6-15") instead of YearBuilt for most homes.
   const approximateAge = approximateAgeLabel(raw.approximate_age);
-  const yearBuiltLabel = yearBuilt ?? yearBuiltFromAgeBand(raw.approximate_age);
+  const yearBuiltLabel = yearBuilt;
   const propertyAge =
     yearBuilt != null && yearBuilt > 1800
       ? Math.max(0, new Date().getFullYear() - yearBuilt)

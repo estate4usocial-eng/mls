@@ -110,6 +110,7 @@ export function CoverImage({
   onFile,
   onRemove,
   onReject,
+  readOnly = false,
 }: {
   url: string | null;
   alt: string;
@@ -117,6 +118,8 @@ export function CoverImage({
   onFile: (file: File) => void;
   onRemove: () => void;
   onReject: (message: string) => void;
+  /** View only: the image without the add / replace / remove controls. */
+  readOnly?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -158,6 +161,14 @@ export function CoverImage({
       }}
     />
   );
+
+  if (readOnly) {
+    if (!url) return null;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={url} alt={alt} className="aspect-[21/9] w-full rounded-t-studio-card bg-studio-soft object-cover" />
+    );
+  }
 
   if (!url) {
     return (

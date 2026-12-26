@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Eye, EyeOff, ExternalLink, ImageOff } from "lucide-react";
 import { StudioButton } from "@/components/studio/StudioButton";
+import { useModuleGates } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StatusBadge } from "@/components/studio/ui/Badge";
 import { Card, CardHeader } from "@/components/studio/ui/Card";
@@ -67,6 +68,9 @@ export function NewsFeedManager({
   initialSources?: NewsSource[];
 }) {
   const { toast } = useStudioFeedback();
+  // Hiding needs news.edit + news.unpublish, showing news.edit + news.publish.
+  const gates = useModuleGates("news");
+  const canToggle = (hidden: boolean) => gates.edit && (hidden ? gates.publish : gates.unpublish);
   const [stories, setStories] = useState(initial);
   const [sources, setSources] = useState(initialSources);
   const [filter, setFilter] = useState<Filter>("all");
@@ -144,6 +148,7 @@ export function NewsFeedManager({
                     {!source.isActive ? " · not being checked" : source.lastError ? " · last check failed" : ""}
                   </p>
                 </div>
+                {canToggle(source.isHidden) ? (
                 <StudioButton
                   variant={source.isHidden ? "secondary" : "ghost"}
                   size="sm"
@@ -154,6 +159,7 @@ export function NewsFeedManager({
                   {source.isHidden ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
                   {source.isHidden ? "Show source" : "Hide source"}
                 </StudioButton>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -230,7 +236,7 @@ export function NewsFeedManager({
                   {story.sourceHidden ? (
                     // The source decides while it is hidden; "Show source" above brings it back.
                     <span className="shrink-0 text-caption text-studio-subtle">Source hidden</span>
-                  ) : (
+                  ) : !canToggle(story.isHidden) ? null : (
                     <StudioButton
                       variant={story.isHidden ? "secondary" : "ghost"}
                       size="sm"

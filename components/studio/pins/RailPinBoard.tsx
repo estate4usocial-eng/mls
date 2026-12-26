@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, ExternalLink, ImageOff, Pin, PinOff, Search } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { RailTabs } from "@/components/studio/pins/RailTabs";
+import { useModuleGates, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
 import { Banner, Card, CardHeader, PageHeader, StatusBadge } from "@/components/studio/ui";
@@ -21,6 +22,8 @@ function sortPins(pins: RailPinRow[]) {
 export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; initial: RailPinBody; loadError?: string | null }) {
   const config = railConfig(rail);
   const feedback = useStudioFeedback();
+  // Pinning, unpinning and reordering save with listings.edit; without it the board is view-only.
+  const canEdit = useModuleGates("listings").edit;
   const [pins, setPins] = useState(() => sortPins(initial.pins));
   const [results, setResults] = useState(initial.results);
   const [query, setQuery] = useState("");
@@ -123,6 +126,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
       </PageHeader>
 
       {error ? <Banner tone="critical">{error}</Banner> : null}
+      {canEdit ? null : <ViewOnlyBanner>You can see what is pinned, but your role can&apos;t change it.</ViewOnlyBanner>}
 
       <Card>
         <CardHeader
@@ -134,6 +138,8 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
             <li key={row?.key ?? `empty-${index}`} className="min-w-0">
               {row ? (
                 <PinCard row={row} position={index + 1} busy={busyKey === row.key}>
+                  {canEdit ? (
+                  <>
                   <IconBtn label={`Move ${row.title} earlier`} disabled={busy || index === 0} onClick={() => move(index, -1)}>
                     <ArrowUp className="h-3.5 w-3.5 min-[700px]:-rotate-90" />
                   </IconBtn>
@@ -148,6 +154,8 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
                     <PinOff className="h-3.5 w-3.5" aria-hidden />
                     Unpin
                   </StudioButton>
+                  </>
+                  ) : null}
                 </PinCard>
               ) : (
                 <div className="flex h-full min-h-[11rem] flex-col items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-[#d3d0c9] bg-studio-soft px-4 py-6 text-center">
@@ -177,6 +185,8 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
                       <span className="block truncate text-small font-semibold text-studio-ink">{row.title}</span>
                       <span className="block truncate text-caption text-studio-muted">{row.subtitle}</span>
                     </span>
+                    {canEdit ? (
+                    <>
                     <IconBtn label={`Move ${row.title} up`} disabled={busy} onClick={() => move(index, -1)}>
                       <ArrowUp className="h-3.5 w-3.5" />
                     </IconBtn>
@@ -186,6 +196,8 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
                     <StudioButton variant="ghost" size="xs" disabled={busy} onClick={() => void unpin(row)}>
                       Unpin
                     </StudioButton>
+                    </>
+                    ) : null}
                   </li>
                 );
               })}
@@ -194,6 +206,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
         ) : null}
       </Card>
 
+      {canEdit ? (
       <Card>
         <CardHeader
           title={`Add a ${config.noun}`}
@@ -264,6 +277,7 @@ export function RailPinBoard({ rail, initial, loadError }: { rail: PinRailId; in
           </ul>
         )}
       </Card>
+      ) : null}
     </div>
   );
 }

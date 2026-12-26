@@ -5,7 +5,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Link2, Plus, Printer, Trash2 } from "lucide-react";
 import { RichTextEditor } from "@/components/studio/RichTextEditor";
 import { StudioBack } from "@/components/studio/chrome";
-import { useCan } from "@/components/studio/StudioAccessProvider";
+import { ArticleBody } from "@/components/studio/ArticleBody";
+import { useStudioAccess, ViewOnlyBanner } from "@/components/studio/StudioAccessProvider";
 import { useStudioFeedback } from "@/components/studio/StudioFeedbackProvider";
 import { PreconStatusPill } from "@/components/studio/StudioPills";
 import { StudioButton, StudioLinkButton } from "@/components/studio/StudioButton";
@@ -74,6 +75,7 @@ import { fetchJson } from "@/lib/queries/fetcher";
 import { HttpError } from "@/lib/queries/fetcher";
 import { useDeletePrecon, useSavePrecon } from "@/lib/queries/studioAdmin";
 import { uploadPreconAssetWithProgress } from "@/lib/studio/uploadAsset";
+import { allowedPreconStatuses, preconEditorControls, type PreconStatusValue } from "@/lib/studio/actionGates";
 import { CropDialog } from "@/components/studio/media/CropDialog";
 import { SortablePhotoGrid } from "@/components/studio/media/SortablePhotoGrid";
 import { UploadQueueList } from "@/components/studio/media/UploadQueueList";
@@ -446,10 +448,16 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const feedback = useStudioFeedback();
   const save = useSavePrecon();
   const remove = useDeletePrecon();
-  // The danger zone shows only with precon.delete.
-  const canDelete = useCan("precon.delete");
   const [form, setForm] = useState<FormState>(() => initialState(project));
   const [saved, setSaved] = useState<StudioPrecon | null>(project);
+  // Save / Publish / Delete and each status option show only with their codes;
+  // without precon.edit (precon.add for a new project) the editor is view-only.
+  const access = useStudioAccess();
+  const savedStatus = (PRECON_STATUSES.find((s) => s.value === saved?.status)?.value ?? null) as PreconStatusValue | null;
+  const controls = preconEditorControls(access, { isNew: !saved, status: savedStatus });
+  const readOnly = controls.readOnly;
+  const canDelete = controls.delete;
+  const statusOptions = allowedPreconStatuses(access, savedStatus);
   const [notice, setNotice] = useState<string | null>(null);
   /** Imported files that could not be copied and still point at the website. */
   const [filesLeft, setFilesLeft] = useState<string[]>([]);
@@ -512,6 +520,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
   const setMeta = (key: string, value: string) => setForm((f) => ({ ...f, meta: { ...f.meta, [key]: value } }));
 
   async function submit(statusOverride?: PreconStatus) {
+    if (readOnly) return;
     setNotice(null);
     setFilesLeft([]);
     setTriedSave(true);
@@ -790,9 +799,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
                 <span className="sm:hidden">Print</span>
               </StudioButton>
             )}
-            <StudioButton variant="danger-outline" size="md" onClick={() => void resetAll()} disabled={!dirty || save.isPending}>
-              Reset all
-            </StudioButton>
+            {controls.save ? (
+              <StudioButton variant="danger-outline" size="md" onClick={() => void resetAll()} disabled={!dirty || save.isPending}>
+                Reset all
+              </StudioButton>
+            ) : null}
+            {controls.save ? (
             <StudioButton
               type="submit"
               variant={form.status === "publish" ? "primary" : "secondary"}
@@ -801,7 +813,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             >
               {copying ? `Copying files ${Math.min(copying.done + 1, copying.total)} of ${copying.total}…` : form.status === "draft" ? "Save draft" : "Save changes"}
             </StudioButton>
-            {form.status !== "publish" ? (
+            ) : null}
+            {form.status !== "publish" && controls.publish ? (
               <StudioButton
                 size="md"
                 onClick={() => {
@@ -829,6 +842,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
         }
         progress={progress}
       >
+        {readOnly ? <ViewOnlyBanner>You can look at this project, but your role can&apos;t change it.</ViewOnlyBanner> : null}
         <div aria-live="polite" className="space-y-3 empty:hidden">
           {save.error ? (
             <Banner tone="critical" title="Not saved">
@@ -882,7 +896,8 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             {(
               [
                 ["ours", "Our projects"],
-                ["website", "From the website"],
+                // Importing fills the form for saving, so readers only get "Our projects".
+                ...(readOnly ? [] : ([["website", "From the website"]] as const)),
               ] as const
             ).map(([value, label]) => (
               <button
@@ -911,6 +926,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           </div>
         </Card>
 
+        <fieldset disabled={readOnly} className="min-w-0 space-y-[17px]">
         {/* 01 Project overview -------------------------------------------- */}
         <CardSection
           id="overview"
@@ -975,7 +991,11 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             <FieldCell span="full">
               <div className="space-y-1.5">
                 <p className="text-small font-medium text-ink">Overview / project description</p>
-                <RichTextEditor value={form.body} onChange={(html) => set("body", html)} onUploadError={setUploadError} />
+                {readOnly ? (
+                  <ArticleBody html={form.body} emptyMessage="No description yet." />
+                ) : (
+                  <RichTextEditor value={form.body} onChange={(html) => set("body", html)} onUploadError={setUploadError} />
+                )}
               </div>
             </FieldCell>
             <FieldCell span="full">
@@ -1135,6 +1155,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
           description="Add as many photos as you need. Give each a label (cover image, rendering, lifestyle…) and upload a file or paste a URL. The first photo is the cover; drag to reorder."
           actions={images ? <StatusBadge tone="neutral" dot={false}>{images} photo{images === 1 ? "" : "s"}</StatusBadge> : null}
         >
+          {readOnly ? null : (
           <UploadZone
             title="Upload project images"
             description="JPG, PNG or WebP · unlimited images, up to 25 MB each. Drop many at once — they upload in parallel."
@@ -1152,12 +1173,15 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
               Resize large photos to 2560px before upload
             </label>
           </UploadZone>
+          )}
+          {readOnly ? null : (
           <PhotoUrlAdder
             id={fid("photo-url")}
             onAdd={(url, label) =>
               setForm((f) => ({ ...f, attachments: [...f.attachments, { url, title: label, mimeType: imageMimeOf(url) }] }))
             }
           />
+          )}
           <UploadQueueList
             items={photoQueue.items}
             onCancel={photoQueue.cancel}
@@ -1237,7 +1261,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             </FieldCell>
             <Field label="Listing visibility" htmlFor={fid("status")} hint="Only Published projects appear on the site." error={errors.status}>
               <StudioSelect id={fid("status")} value={form.status} onChange={(e) => set("status", e.target.value as PreconStatus)}>
-                {PRECON_STATUSES.map((option) => (
+                {PRECON_STATUSES.filter((option) => statusOptions.includes(option.value)).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -1365,10 +1389,12 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             </div>
           )}
           {errors.meta ? <p className="text-caption text-negative">{errors.meta}</p> : null}
-          <StudioButton size="sm" variant="secondary" onClick={() => set("extra", [...form.extra, { key: "", value: "" }])}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Add detail
-          </StudioButton>
+          {readOnly ? null : (
+            <StudioButton size="sm" variant="secondary" onClick={() => set("extra", [...form.extra, { key: "", value: "" }])}>
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Add detail
+            </StudioButton>
+          )}
           {saved ? (
             <p className="text-caption text-studio-subtle">
               Project #{saved.id}
@@ -1377,6 +1403,7 @@ export function PreconEditor({ project }: { project: StudioPrecon | null }) {
             </p>
           ) : null}
         </CardSection>
+        </fieldset>
       </EditorLayout>
 
       <ConfirmDialog

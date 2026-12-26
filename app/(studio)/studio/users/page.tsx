@@ -2,19 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Activity, MessageSquare, UserPlus, Users } from "lucide-react";
+import { UserAccountActions } from "@/components/studio/users/AccountActions";
 import { ExportUsersButton } from "@/components/studio/users/ExportUsersButton";
 import { StudioNavSelect } from "@/components/studio/StudioNavSelect";
 import { Banner } from "@/components/studio/ui/Banner";
 import { StatusBadge } from "@/components/studio/ui/Badge";
-import { SearchForm, StatusTabs, hrefWith } from "@/components/studio/ui/ListToolbar";
+import { SearchForm, SegmentedLinks, StatusTabs, hrefWith } from "@/components/studio/ui/ListToolbar";
 import { PageHeader } from "@/components/studio/ui/PageHeader";
 import { StatCard, StatGrid } from "@/components/studio/ui/StatCard";
 import { RecencyDot, UserAvatar } from "@/components/studio/users/UserAvatar";
 import { formatDay, recencyTone, timeAgo } from "@/components/studio/users/format";
 import { Pagination } from "@/components/ui/Pagination";
 import { ApiError } from "@/lib/api/client";
-import { listStudioUsers, type StudioUserDirectory, type UserSegment, type UserSort } from "@/lib/api/studioUsers";
-import { can } from "@/lib/auth/permissions";
+import {
+  listStudioUsers,
+  type StudioUserDirectory,
+  type UserSegment,
+  type UserSort,
+  type UserStatus,
+} from "@/lib/api/studioUsers";
+import { userAccountActions, userDirectoryControls } from "@/lib/studio/actionGates";
 import { requireStudioPermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Users" };
@@ -35,7 +42,7 @@ const SORTS: Array<{ value: UserSort; label: string }> = [
   { value: "joined", label: "Newest accounts" },
 ];
 
-type Search = { q?: string; sort?: string; segment?: string; page?: string };
+type Search = { q?: string; sort?: string; segment?: string; status?: string; page?: string };
 
 export default async function StudioUsersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const session = await requireStudioPermission("customers.view");
@@ -45,12 +52,14 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
   const q = (params.q || "").trim().slice(0, 120);
   const sort = (SORTS.find((s) => s.value === params.sort)?.value ?? "recent") as UserSort;
   const segment = (SEGMENTS.find((s) => s.value === params.segment)?.value ?? "") as UserSegment;
+  // Archived accounts are hidden unless asked for.
+  const status: UserStatus = params.status === "archived" ? "archived" : "active";
   const page = Math.max(1, Number.parseInt(params.page || "1", 10) || 1);
 
   let data: StudioUserDirectory | null = null;
   let error: string | null = null;
   try {
-    data = await listStudioUsers(session.token, { q, sort, segment, page });
+    data = await listStudioUsers(session.token, { q, sort, segment, status, page });
   } catch (err) {
     error =
       err instanceof ApiError && err.isNotFound
@@ -58,7 +67,15 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
         : "We couldn't load users. Refresh to try again.";
   }
 
-  const state = { q: q || undefined, sort: sort !== "recent" ? sort : undefined, segment: segment || undefined };
+  const state = {
+    status: status === "archived" ? status : undefined,
+    q: q || undefined,
+    sort: sort !== "recent" ? sort : undefined,
+    segment: segment || undefined,
+  };
+  const controls = userDirectoryControls(session.user);
+  // The row menu column shows only to viewers who may archive or delete.
+  const showRowMenu = controls.archive || controls.permanentDelete;
   const href = (next: Partial<Record<keyof typeof state | "page", string | number | undefined>>) =>
     hrefWith("/studio/users", { ...state, ...next });
   // Same filters as the list; the export covers every page, not just this one.
@@ -73,8 +90,8 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
         title="Users"
         description="Everyone with an account: when they were last on the site, what they looked at, and the leads they sent."
         actions={
-          data && data.count > 0 && can(session.user, "customers.export") ? (
-            <ExportUsersButton href={exportHref} filtered={Boolean(q || segment)} />
+          data && data.count > 0 && controls.export ? (
+            <ExportUsersButton href={exportHref} filtered={Boolean(q || segment || state.status)} />
           ) : undefined
         }
       />
@@ -103,17 +120,29 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
             value={q}
             placeholder="Name, email, phone or id"
             label="Search users"
-            keep={{ sort: state.sort, segment: state.segment }}
+            keep={{ sort: state.sort, segment: state.segment, status: state.status }}
             clearHref={href({ q: undefined, page: undefined })}
             className="min-w-[14rem] flex-1 sm:max-w-md"
           />
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <SegmentedLinks
+              label="Account status"
+              value={status}
+              items={[
+                { value: "active", label: "Active", href: href({ status: undefined, page: undefined }) },
+                {
+                  value: "archived",
+                  label: data && data.summary.archived > 0 ? `Archived · ${fmt(data.summary.archived)}` : "Archived",
+                  href: href({ status: "archived", page: undefined }),
+                },
+              ]}
+            />
             <StudioNavSelect
               label="Sort"
               name="sort"
               value={sort}
               pathname="/studio/users"
-              keep={{ q: state.q, segment: state.segment }}
+              keep={{ q: state.q, segment: state.segment, status: state.status }}
               options={SORTS}
               allowEmpty={false}
             />
@@ -126,7 +155,11 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
           </div>
         ) : data.results.length === 0 ? (
           <p className="border-t border-studio-line-soft px-5 py-14 text-center text-small text-studio-muted">
-            {q ? `No users match “${q}”.` : "No users in this segment yet."}
+            {q
+              ? `No users match “${q}”.`
+              : status === "archived"
+                ? "No archived accounts."
+                : "No users in this segment yet."}
           </p>
         ) : (
           <>
@@ -142,7 +175,12 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
                     <th scope="col" className="px-3 py-2.5 text-right font-semibold">Searches · 30d</th>
                     <th scope="col" className="px-3 py-2.5 text-right font-semibold">Saved</th>
                     <th scope="col" className="px-3 py-2.5 text-right font-semibold">Inquiries</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">Joined</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">{status === "archived" ? "Archived" : "Joined"}</th>
+                    {showRowMenu ? (
+                      <th scope="col" className="w-12 px-2 py-2.5">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-studio-line-soft">
@@ -166,6 +204,7 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
                           {user.isStaff ? <StatusBadge tone="ink">Staff</StatusBadge> : null}
                           {!user.emailVerified ? <StatusBadge tone="warning">Unverified</StatusBadge> : null}
                           {user.deletionScheduledAt ? <StatusBadge tone="danger">Deleting</StatusBadge> : null}
+                          {user.archivedAt ? <StatusBadge tone="neutral">Archived</StatusBadge> : null}
                         </div>
                       </td>
                       <td className="px-3 py-3">
@@ -187,7 +226,19 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
                           <span className="text-studio-subtle">0</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-studio-muted">{formatDay(user.dateJoined)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-studio-muted">
+                        {formatDay(status === "archived" ? user.archivedAt : user.dateJoined)}
+                      </td>
+                      {showRowMenu ? (
+                        <td className="relative z-10 px-2 py-3">
+                          <UserAccountActions
+                            id={user.id}
+                            name={user.name}
+                            actions={userAccountActions(session.user, { archived: Boolean(user.archivedAt) })}
+                            variant="menu"
+                          />
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -206,6 +257,17 @@ export default async function StudioUsersPage({ searchParams }: { searchParams: 
                       </Link>
                       <p className="truncate text-caption text-studio-muted">{user.email}</p>
                     </div>
+                    {user.archivedAt ? <StatusBadge tone="neutral">Archived</StatusBadge> : null}
+                    {showRowMenu ? (
+                      <div className="relative z-10">
+                        <UserAccountActions
+                          id={user.id}
+                          name={user.name}
+                          actions={userAccountActions(session.user, { archived: Boolean(user.archivedAt) })}
+                          variant="menu"
+                        />
+                      </div>
+                    ) : null}
                   </div>
                   <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-studio-muted">
                     <span className="inline-flex items-center gap-1.5 text-studio-ink">

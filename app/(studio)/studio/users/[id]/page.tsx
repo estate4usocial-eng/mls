@@ -7,7 +7,7 @@ import { StudioBack } from "@/components/studio/chrome";
 import { StudioLinkButton } from "@/components/studio/StudioButton";
 import { SubmissionStatusBadge } from "@/components/studio/assignments/SubmissionStatusBadge";
 import { ActivityChart } from "@/components/studio/users/ActivityChart";
-import { DeleteUserButton } from "@/components/studio/users/DeleteUserButton";
+import { UserAccountActions } from "@/components/studio/users/AccountActions";
 import { RecencyDot, UserAvatar } from "@/components/studio/users/UserAvatar";
 import { UserTimeline } from "@/components/studio/users/UserTimeline";
 import { formatDateTime, formatDay, recencyTone, timeAgo } from "@/components/studio/users/format";
@@ -26,7 +26,7 @@ import {
   type StudioUserProfile,
   type UserTimelinePage,
 } from "@/lib/api/studioUsers";
-import { can } from "@/lib/auth/permissions";
+import { userAccountActions } from "@/lib/studio/actionGates";
 import { requireStudioPermission } from "@/lib/auth/session";
 import { formatPrice, formatPriceCompact } from "@/lib/utils/format";
 
@@ -68,11 +68,19 @@ export default async function StudioUserPage({
     );
   }
 
-  // Whether this viewer may delete the account, and what it would do. Full
-  // admins delete anyone but themselves; other staff delete members only.
+  // Whether this viewer may archive, restore or permanently delete the
+  // account, and what it would do. The Owner acts on anyone but themselves and
+  // the last Owner; other staff on members only.
   const deletion: DeletionPreview | null = await getDeletionPreview(session.token, id).catch(() => null);
 
   const { account, stats, interests } = profile;
+  const archived = Boolean(account.archivedAt);
+  // Hidden unless the viewer holds the code AND the server allows it here.
+  const accountActions = deletion
+    ? userAccountActions(session.user, { archived }).filter((action) =>
+        action === "archive" ? deletion.canArchive : action === "restore" ? deletion.canRestore : deletion.canPermanentlyDelete,
+      )
+    : [];
   const now = new Date();
   const fmt = (n: number) => n.toLocaleString("en-CA");
   const windowLabel = days === 365 ? "12 months" : `${days} days`;
@@ -90,6 +98,7 @@ export default async function StudioUserPage({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-[1.5rem] font-[650] tracking-[-0.03em] text-studio-ink">{account.name}</h1>
+              {archived ? <StatusBadge tone="neutral">Archived {formatDay(account.archivedAt)}</StatusBadge> : null}
               {account.isStaff ? <StatusBadge tone="ink">Staff</StatusBadge> : null}
               <StatusBadge tone={account.emailVerified ? "success" : "warning"}>
                 {account.emailVerified ? "Email verified" : "Email not verified"}
@@ -130,12 +139,26 @@ export default async function StudioUserPage({
                 Call
               </StudioLinkButton>
             ) : null}
-            {deletion?.canDelete && can(session.user, "customers.delete") ? (
-              <DeleteUserButton id={account.id} preview={deletion} />
+            {deletion && accountActions.length > 0 ? (
+              <UserAccountActions
+                id={account.id}
+                name={account.name}
+                actions={accountActions}
+                variant="buttons"
+                preview={deletion}
+                afterDelete="list"
+              />
             ) : null}
           </div>
         </div>
       </section>
+
+      {archived ? (
+        <Banner tone="info">
+          This account is archived: they can&apos;t sign in, their listings are hidden from the site and alerts are off.
+          Nothing has been deleted.
+        </Banner>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-small text-studio-muted">Numbers below cover the last {windowLabel}. Saved items, leads and the timeline are all-time.</p>
