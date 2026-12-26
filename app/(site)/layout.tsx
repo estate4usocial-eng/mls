@@ -6,6 +6,7 @@ import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { getChromeDocument } from "@/lib/site/load";
 import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
 import { CompareTray } from "@/components/property/CompareTray";
+import { ChatlingWidget } from "@/components/assistant/ChatlingWidget";
 import { PdfLinkViewer } from "@/components/documents/PdfLinkViewer";
 
 /** Chrome-wrapped pages. The map search route uses its own full-bleed layout. */
@@ -25,6 +26,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <ScrollToTop />
       {/* Any link to a PDF opens view-only on the page. */}
       <PdfLinkViewer />
+      <ChatlingWidget />
     </>
   );
 }

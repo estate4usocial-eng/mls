@@ -3,6 +3,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { getChromeDocument } from "@/lib/site/load";
 import { LazyAuthModals } from "@/components/auth/LazyAuthModals";
 import { CompareTray } from "@/components/property/CompareTray";
+import { ChatlingWidget } from "@/components/assistant/ChatlingWidget";
 import { PdfLinkViewer } from "@/components/documents/PdfLinkViewer";
 
 /**
@@ -23,6 +24,7 @@ export default async function MapLayout({ children }: { children: ReactNode }) {
       <LazyAuthModals />
       {/* Any link to a PDF opens view-only on the page. */}
       <PdfLinkViewer />
+      <ChatlingWidget />
     </div>
   );
 }
