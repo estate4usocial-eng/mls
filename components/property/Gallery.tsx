@@ -37,6 +37,9 @@ export function Gallery({
   const index = count === 0 ? 0 : Math.min(rawIndex, count - 1);
   const lightbox = lightboxRequested && count > 0;
   useScrollLock(lightbox);
+  // Natural size of the last photo shown, so the arrows sit on its edges. Kept
+  // while the next one loads, so they do not jump.
+  const [photoSize, setPhotoSize] = useState<{ width: number; height: number } | null>(null);
 
   const markFailed = useCallback((url: string) => {
     setFailedUrls((prev) => {
@@ -228,7 +231,7 @@ export function Gallery({
             {/* min-h-0 is required so the flex child can shrink below the image's
                 intrinsic height — otherwise tall flyers push the nav off-screen. */}
             <div
-              className="min-h-0 flex-1 touch-pan-y"
+              className="relative mx-4 mb-[max(1rem,env(safe-area-inset-bottom))] min-h-0 flex-1 touch-pan-y [container-type:size]"
               onTouchStart={onTouchStart}
               onTouchEnd={onTouchEnd}
             >
@@ -237,15 +240,24 @@ export function Gallery({
                 src={current.url}
                 alt={`${address} — photo ${index + 1}`}
                 onUnavailable={() => markFailed(current.url)}
+                onSize={setPhotoSize}
               />
+              {/* Over the photo, halfway up: the bottom corners belong to the
+                  chat bubble. The box is as wide as the photo is drawn. */}
+              {count > 1 && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-1/2 flex min-w-40 max-w-full -translate-x-1/2 items-center justify-between px-3"
+                  style={{
+                    width: photoSize
+                      ? `min(100cqw, ${photoSize.width}px, calc(100cqh * ${photoSize.width / photoSize.height}))`
+                      : "100%",
+                  }}
+                >
+                  <GalleryNav label="Previous photo" onClick={() => go(-1)} direction="left" />
+                  <GalleryNav label="Next photo" onClick={() => go(1)} direction="right" />
+                </div>
+              )}
             </div>
-
-            {count > 1 && (
-              <div className="flex shrink-0 items-center justify-between px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-                <GalleryNav label="Previous photo" onClick={() => go(-1)} direction="left" />
-                <GalleryNav label="Next photo" onClick={() => go(1)} direction="right" />
-              </div>
-            )}
           </div>,
           document.body,
         )}
@@ -279,13 +291,15 @@ function LightboxSlide({
   src,
   alt,
   onUnavailable,
+  onSize,
 }: {
   src: string;
   alt: string;
   onUnavailable?: () => void;
+  onSize?: (size: { width: number; height: number }) => void;
 }) {
   return (
-    <div className="flex h-full min-h-0 w-full items-center justify-center px-4">
+    <div className="flex h-full min-h-0 w-full items-center justify-center">
       {/* eslint-disable-next-line @next/next/no-img-element -- lightbox needs instant src swaps */}
       <img
         key={src}
@@ -295,6 +309,10 @@ function LightboxSlide({
         fetchPriority="high"
         referrerPolicy="no-referrer"
         onError={() => onUnavailable?.()}
+        onLoad={(event) => {
+          const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+          if (width > 0 && height > 0) onSize?.({ width, height });
+        }}
         className="h-auto w-auto max-h-full max-w-full object-contain"
       />
     </div>
@@ -316,8 +334,8 @@ function GalleryNav({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-ink/40 text-white backdrop-blur-sm",
-        "transition-colors hover:bg-white/10",
+        "pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-ink/60 text-white backdrop-blur-sm",
+        "transition-colors hover:bg-ink/80",
       )}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
