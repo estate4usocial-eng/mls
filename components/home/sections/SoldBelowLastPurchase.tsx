@@ -16,6 +16,7 @@ import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { textOf } from "@/lib/site/read";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+import { propertyPath } from "@/lib/seo/urls";
 
 /**
  * Sold-below rail from mls-backend `/api/home/sold-below-purchase/`.
@@ -99,7 +100,7 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
     !locked && row.previousClosePrice > 0
       ? ((row.lossAmount / row.previousClosePrice) * 100).toFixed(1)
       : null;
-  const href = `/property/${encodeURIComponent(row.listingKey)}`;
+  const href = propertyPath(row.listingKey, row.address, row.city);
   const facts = [
     row.city || null,
     row.bedrooms != null ? `${row.bedrooms} bed` : null,

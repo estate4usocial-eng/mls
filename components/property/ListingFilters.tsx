@@ -41,6 +41,7 @@ import {
   type FilterSchema,
 } from "@/lib/search/filterSchema";
 import { useListingFacets } from "@/lib/queries/properties";
+import { searchCopy } from "@/lib/search/searchCopy";
 import { presetTokens, splitKeywords } from "@/components/search/KeywordPicker";
 import { EVENT_OPTIONS } from "@/lib/search/filterGroups";
 import {
@@ -369,14 +370,14 @@ export function ListingFilters({
         >
           <SearchGlyph className="shrink-0 text-ink-muted" />
           <label htmlFor="listing-search-input" className="sr-only">
-            Search by address, city, postal code, MLS number or keyword
+            {searchCopy(transaction).label}
           </label>
           <input
             id="listing-search-input"
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Address, city, postal, MLS…"
+            placeholder={searchCopy(transaction).placeholder}
             className="min-w-0 flex-1 bg-transparent text-small text-ink outline-none placeholder:text-ink-subtle"
             autoComplete="off"
           />

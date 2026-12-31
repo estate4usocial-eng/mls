@@ -29,6 +29,39 @@ export interface AddressSuggestion {
   latitude: number | null;
   longitude: number | null;
   fsa: string | null;
+  /** Set for a home that is not in our listings: the address is all we know. */
+  place?: {
+    address: string;
+    city: string;
+    postalCode: string;
+    /** From the map's building type when it is specific, else "". */
+    propertySubType: string;
+    /** False when only the street was found, so the pin is approximate. */
+    exact: boolean;
+  };
+}
+
+/** The subject for a home we have no record of; the owner fills in the rest. */
+export function subjectFromPlace(suggestion: AddressSuggestion): ValuationSubject | null {
+  if (!suggestion.place) return null;
+  const { address, city, postalCode, propertySubType } = suggestion.place;
+  return {
+    listingKey: null,
+    address,
+    city,
+    cityRegion: "",
+    postalCode,
+    latitude: suggestion.latitude,
+    longitude: suggestion.longitude,
+    bedroomsTotal: null,
+    bathroomsTotal: null,
+    livingArea: null,
+    parkingTotal: null,
+    taxAnnualAmount: null,
+    propertySubType,
+    lotFrontage: null,
+    lotDepth: null,
+  };
 }
 
 /** Subject-property payload returned by `valuation/lookup/`. */

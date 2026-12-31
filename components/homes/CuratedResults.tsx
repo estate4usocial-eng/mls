@@ -130,7 +130,7 @@ export function CuratedResults({
           itemListElement: items.map((item, index) => ({
             "@type": "ListItem",
             position: (pageNumber - 1) * PAGE_SIZE + index + 1,
-            url: absoluteUrl(propertyPath(item.id)),
+            url: absoluteUrl(propertyPath(item.id, item.address, item.community)),
           })),
         }}
       />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LinkButton } from "@/components/ui/Button";
 import { COMPARE_ROWS } from "@/components/property/CompareTable";
 import type { PropertyDetail } from "@/lib/types/domain";
+import { propertyPath } from "@/lib/seo/urls";
 
 /**
  * The one-home state.
@@ -63,7 +64,7 @@ export function CompareSingle({
 
           <div className="p-4">
             <Link
-              href={`/property/${encodeURIComponent(property.id)}`}
+              href={propertyPath(property.id, property.address, property.community)}
               className="block text-small font-medium text-ink hover:text-gold"
             >
               {property.address}

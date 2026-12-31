@@ -25,6 +25,7 @@ import { ApiError } from "@/lib/api/client";
 import { getStudioActivity, type StudioActivity } from "@/lib/api/studioActivity";
 import { requireStudioPermission } from "@/lib/auth/session";
 import { EMPTY } from "@/lib/utils/format";
+import { propertyPath } from "@/lib/seo/urls";
 
 export const metadata: Metadata = { title: "Activity" };
 export const dynamic = "force-dynamic";
@@ -142,7 +143,7 @@ function ActivityBody({
               title: row.address || row.listingKey || EMPTY,
               meta: [row.city, row.listingKey].filter(Boolean).join(" · "),
               value: row.views,
-              href: row.listingKey ? `/property/${row.listingKey}` : null,
+              href: row.listingKey ? propertyPath(row.listingKey, row.address, row.city) : null,
               external: true,
             }))}
           />

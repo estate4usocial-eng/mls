@@ -7,6 +7,7 @@
  */
 
 import { parsePublicId } from "@/lib/precon/publicId";
+import { decodeListingCode, encodeListingKey } from "@/lib/seo/listingCode";
 import type { InventoryKind, PropertySummary } from "@/lib/types/domain";
 
 /** Lowercase, ASCII a-z0-9 words joined by single hyphens. */
@@ -22,7 +23,8 @@ export function slugify(value: string): string {
 }
 
 /**
- * Every listing kind opens under /property/: MLS by listing key, pre-con as
+ * Every listing kind opens under /property/: MLS by its listing key (or
+ * `{address}-{code}`, see ADDRESS_LINKS), pre-con as
  * `precon-{id}-{slug}`, assignments as `assignment-{id}-{slug}`. The detail
  * route resolves by the prefix and leading id; the slug is for readers and
  * search engines. Old /preconstruction/{id} and /assignments/{id} URLs 308
@@ -65,11 +67,52 @@ export function detailKind(key: string): {
   if (lower.startsWith(ASSIGNMENT_KEY_PREFIX)) {
     return { kind: "assignment", segment: value.slice(ASSIGNMENT_KEY_PREFIX.length) };
   }
-  return { kind: "mls", segment: value };
+  const dash = value.lastIndexOf("-");
+  const listingKey = dash > 0 ? decodeListingCode(lower.slice(dash + 1)) : null;
+  return { kind: "mls", segment: listingKey ?? value };
 }
 
-export function propertyPath(listingKey: string): string {
-  return `/property/${encodeURIComponent(listingKey)}`;
+/** "84 Dorset Dr, Brampton, ON L6T 2Y9" + "Brampton" → "84-dorset-dr-brampton". */
+function addressSlug(address: string, city?: string | null): string {
+  const street = address
+    .replace(/[A-Z]\d[A-Z]\s?\d[A-Z]\d/gi, " ")
+    .replace(/,\s*(canada)\s*$/i, "")
+    .replace(/,\s*(on|ontario)\b[\s,]*$/i, "");
+  // "Toronto C01" and "Toronto (Annex)" are both Toronto to a reader.
+  const town = slugify((city ?? "").replace(/\(.*\)/, "").replace(/\s+[CEWN]\d{2}\s*$/i, ""));
+  const slug = slugify(street);
+  if (!town || `-${slug}-`.includes(`-${town}-`)) return slug;
+  return slug ? `${slug}-${town}` : "";
+}
+
+/**
+ * Whether MLS links read as the address instead of the listing key. Off for
+ * now. Address URLs open either way, because some were shared while it was on.
+ */
+const ADDRESS_LINKS: boolean = false;
+
+/** An MLS listing's page. Pass the address wherever it is known (see ADDRESS_LINKS). */
+export function propertyPath(
+  listingKey: string,
+  address?: string | null,
+  city?: string | null,
+): string {
+  return ADDRESS_LINKS ? addressPath(listingKey, address, city) : `/property/${encodeURIComponent(listingKey)}`;
+}
+
+/** The address form of a listing's page; the bare key when there is no usable address. */
+export function addressPath(
+  listingKey: string,
+  address?: string | null,
+  city?: string | null,
+): string {
+  const bare = `/property/${encodeURIComponent(listingKey)}`;
+  const text = address?.trim();
+  if (!text || text === listingKey || /not (disclosed|available)|undisclosed/i.test(text)) return bare;
+  const code = encodeListingKey(listingKey);
+  const slug = addressSlug(text, city);
+  if (!code || !slug || slug.startsWith(PRECON_KEY_PREFIX) || slug.startsWith(ASSIGNMENT_KEY_PREFIX)) return bare;
+  return `/property/${slug}-${code}`;
 }
 
 export function assignmentDetailPath(id: number | string, slugOrTitle?: string | null): string {
@@ -108,7 +151,7 @@ export function propertySummaryHref(
       property.slug || [name, property.community].filter(Boolean).join(" "),
     );
   }
-  return propertyPath(property.id);
+  return propertyPath(property.id, property.address, property.community);
 }
 
 /**

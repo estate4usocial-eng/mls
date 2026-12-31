@@ -31,6 +31,7 @@ import {
 } from "@/lib/site/heroFilters";
 import { useListingFacets } from "@/lib/queries/properties";
 import { homeTypeChoices } from "@/lib/search/facetChoices";
+import { searchCopy } from "@/lib/search/searchCopy";
 import { listOf } from "@/lib/site/read";
 import { matchKnownCity } from "@/lib/constants/cities";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
@@ -364,7 +365,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
             ? "Search by address, city, neighbourhood, project or MLS® number"
             : isMlsTransaction(transaction)
               ? "Search by city, neighbourhood, postal code or MLS® number"
-              : "Search by city, neighbourhood, postal code or project"
+              : searchCopy(transaction).label
         }
         value={query}
         onValueChange={setQuery}
@@ -373,7 +374,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
             ? "Address, city, project or MLS®"
             : isMlsTransaction(transaction)
               ? "City, neighbourhood, postal code or MLS®"
-              : "City, neighbourhood, postal code or project"
+              : searchCopy(transaction).placeholder
         }
       />
 

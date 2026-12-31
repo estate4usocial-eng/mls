@@ -2,7 +2,7 @@
  * Readers for app/sitemap.ts.
  *
  * Listings come from `properties/sitemap-keys/` (mls/views_sitemap.py), which
- * returns only `listing_key` + `modified` for Active listings, 10k per page.
+ * returns only `listing_key`, `modified` and the address for Active listings, 10k per page.
  * Paging the full `properties/filter/` serializer instead costs ~57s per 100
  * rows on the dev DB — far too slow for a crawler-facing route.
  *
@@ -19,7 +19,13 @@ export interface ListingKeysPage {
   count: number;
   page: number;
   pageSize: number;
-  results: Array<{ listingKey: string; modified: string | null }>;
+  results: Array<{
+    listingKey: string;
+    modified: string | null;
+    /** Null from a backend that predates address URLs. */
+    address: string | null;
+    city: string | null;
+  }>;
 }
 
 /** Sitemaps are rebuilt at most hourly; listing churn doesn't need faster. */
@@ -33,7 +39,12 @@ export async function getListingKeysPage(
     count?: number;
     page?: number;
     page_size?: number;
-    results?: Array<{ listing_key?: string | null; modified?: string | null }>;
+    results?: Array<{
+      listing_key?: string | null;
+      modified?: string | null;
+      address?: string | null;
+      city?: string | null;
+    }>;
   }>("/api/mls/properties/sitemap-keys/", {
     revalidate: REVALIDATE,
     params: { page, count_only: options.countOnly ? 1 : undefined },
@@ -43,10 +54,18 @@ export async function getListingKeysPage(
     page: data.page ?? page,
     pageSize: data.page_size ?? LISTING_KEYS_PAGE_SIZE,
     results: (data.results ?? [])
-      .filter((row): row is { listing_key: string; modified?: string | null } =>
-        Boolean(row.listing_key),
-      )
-      .map((row) => ({ listingKey: row.listing_key, modified: row.modified ?? null })),
+      .flatMap((row) =>
+        row.listing_key
+          ? [
+              {
+                listingKey: row.listing_key,
+                modified: row.modified ?? null,
+                address: row.address ?? null,
+                city: row.city ?? null,
+              },
+            ]
+          : [],
+      ),
   };
 }
 

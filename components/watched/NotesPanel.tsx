@@ -10,6 +10,7 @@ import { excerpt } from "@/components/watched/model";
 import { useNotesList } from "@/lib/queries/notes";
 import { usePropertiesByIds } from "@/lib/queries/properties";
 import { formatDate, pluralize } from "@/lib/utils/format";
+import { propertyPath } from "@/lib/seo/urls";
 
 /** The compare proxy hydrates at most 50 ids per request. */
 const HYDRATE_LIMIT = 50;
@@ -57,7 +58,7 @@ export function NotesPanel() {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <Link
-                    href={`/property/${encodeURIComponent(note.listingKey)}`}
+                    href={propertyPath(note.listingKey, property?.address, property?.community)}
                     className="block truncate text-small font-medium text-ink hover:text-gold"
                   >
                     {property?.address ?? note.listingKey}

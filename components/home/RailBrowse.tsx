@@ -34,6 +34,7 @@ import { withoutNewBadge } from "@/lib/api/mappers";
 import type { PropertySummary } from "@/lib/types/domain";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+import { propertyPath } from "@/lib/seo/urls";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 type HighReturnSort = "yield_desc" | "price_asc" | "price_desc";
@@ -394,7 +395,7 @@ function soldBelowPct(row: SoldBelowRow): number {
 
 function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
   const pct = !locked && row.previousClosePrice > 0 ? soldBelowPct(row).toFixed(1) : null;
-  const href = `/property/${encodeURIComponent(row.listingKey)}`;
+  const href = propertyPath(row.listingKey, row.address, row.city);
   const facts = [
     row.city || null,
     row.bedrooms != null ? `${row.bedrooms} bed` : null,

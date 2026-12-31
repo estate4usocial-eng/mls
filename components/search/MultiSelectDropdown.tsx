@@ -29,7 +29,7 @@ export function MultiSelectDropdown({
   const summary = picked.length ? picked.map((option) => option.label).join(", ") : anyLabel;
 
   return (
-    <div>
+    <div className="max-w-xs">
       <button
         type="button"
         aria-expanded={open}

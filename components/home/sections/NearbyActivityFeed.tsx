@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/States";
 import { useNearbyActivity } from "@/lib/queries/home";
 import { daysSince, formatPrice } from "@/lib/utils/format";
 import { NEIGHBOUR_RADIUS_KM, usePickedPlace } from "./NeighbourAlertForm";
+import { propertyPath } from "@/lib/seo/urls";
 
 function listedAgo(value: string | null): string {
   const days = daysSince(value);
@@ -54,7 +55,7 @@ export function NearbyActivityFeed({ sample }: { sample: ReactNode }) {
           {rows.map((row) => (
             <li key={row.listing_key}>
               <Link
-                href={`/property/${encodeURIComponent(row.listing_key)}`}
+                href={propertyPath(row.listing_key, row.address, row.city)}
                 className="flex h-full flex-col rounded-control border border-line bg-surface p-3 transition-shadow hover:shadow-card-hover"
               >
                 <Badge tone="navy" className="self-start px-2 py-0.5">

@@ -5,6 +5,7 @@ import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import type { InvestorPick } from "@/lib/api/homeMappers";
 import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format";
+import { propertyPath } from "@/lib/seo/urls";
 
 function pct(value: number | null): string {
   return value === null ? "—" : `${value.toFixed(1)}%`;
@@ -37,7 +38,7 @@ export function HighReturnCard({
 
   return (
     <Link
-      href={`/property/${encodeURIComponent(pick.listingKey)}`}
+      href={propertyPath(pick.listingKey, pick.address, pick.city)}
       className={cn(
         "group flex h-full flex-col overflow-hidden rounded-surface transition-shadow",
         dark

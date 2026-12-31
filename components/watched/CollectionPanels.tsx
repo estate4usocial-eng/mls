@@ -16,6 +16,7 @@ import type { WatchedPanelProps } from "@/components/watched/types";
 import { useClearCollection, useFollowArea } from "@/lib/queries/watched";
 import { EMPTY, formatDate, formatPrice, pluralize } from "@/lib/utils/format";
 import type { FollowedArea, WatchedEntry } from "@/lib/api/watched";
+import { propertyPath } from "@/lib/seo/urls";
 
 /* -------------------------------------------------------------------------- */
 /* Toured / Recently Viewed                                                    */
@@ -67,7 +68,7 @@ function EntriesPanel({
             <li key={entry.propertyKey} className="flex items-baseline justify-between gap-4 px-5 py-4">
               <div className="min-w-0">
                 <Link
-                  href={`/property/${encodeURIComponent(entry.propertyKey)}`}
+                  href={propertyPath(entry.propertyKey, snapshotAddress(entry), snapshotCity(entry))}
                   className="block truncate text-small font-medium text-ink hover:text-gold"
                 >
                   {snapshotAddress(entry)}

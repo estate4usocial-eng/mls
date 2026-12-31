@@ -13,6 +13,7 @@ import type {
 } from "@/lib/api/valuation";
 import { cn } from "@/lib/utils/cn";
 import { EMPTY, formatNumber, formatPrice } from "@/lib/utils/format";
+import { propertyPath } from "@/lib/seo/urls";
 
 /** WOWA targets at least five sold comps beside the subject. */
 export const AVM_COMP_COLUMNS = 5;
@@ -21,8 +22,11 @@ type Column =
   | { kind: "subject"; details: AvmDetails; listingKey: string | null }
   | { kind: "comp"; comp: ValuationComp; details: AvmDetails };
 
-const propertyHref = (listingKey: string | null | undefined) =>
-  listingKey ? `/property/${encodeURIComponent(listingKey)}` : null;
+const propertyHref = (
+  listingKey: string | null | undefined,
+  address: string | null | undefined,
+  city: string | null | undefined,
+) => (listingKey ? propertyPath(listingKey, address, city) : null);
 
 /** Address cell: links to the property page when the column has a listing. */
 function AddressCell({ column }: { column: Column }) {
@@ -32,6 +36,8 @@ function AddressCell({ column }: { column: Column }) {
   if (!address) return <>{EMPTY}</>;
   const href = propertyHref(
     column.kind === "comp" ? column.comp.listingKey : column.listingKey,
+    address,
+    column.kind === "comp" ? column.comp.city : column.details.city,
   );
   if (!href) return <>{address}</>;
   return (
@@ -683,7 +689,7 @@ export function ReportSection({
 }
 
 function ActiveListingCard({ comp }: { comp: ValuationComp }) {
-  const href = propertyHref(comp.listingKey);
+  const href = propertyHref(comp.listingKey, comp.address, comp.city);
   const facts = [
     comp.beds != null ? `${comp.beds} bed` : null,
     comp.baths != null ? `${comp.baths} bath` : null,

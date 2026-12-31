@@ -232,7 +232,7 @@ function ComparableCard({
 
   return (
     <Link
-      href={propertyPath(property.id)}
+      href={propertyPath(property.id, property.address, property.community)}
       className="group flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-card"
     >
       <div className="relative isolate aspect-[16/11] overflow-hidden bg-surface-alt">

@@ -14,6 +14,7 @@ import { formatPriceCompact } from "@/lib/utils/format";
 import { CheckDot } from "./contentIcons";
 import { NeighbourAlertsCta } from "./NeighbourAlertsCta";
 import { WhatsAppGlyph } from "./sectionIcons";
+import { propertyPath } from "@/lib/seo/urls";
 
 /**
  * "When Your Neighbours Are Selling" — live mixed activity cards prefer the
@@ -116,7 +117,7 @@ function LiveActivity({ items }: { items: NeighbourActivityItem[] }) {
         {items.map((item) => (
           <li key={`${item.event}-${item.listingKey}`}>
             <Link
-              href={`/property/${encodeURIComponent(item.listingKey)}`}
+              href={propertyPath(item.listingKey, item.address, item.city)}
               className="block overflow-hidden rounded-control border border-line bg-surface transition-shadow hover:shadow-card-hover"
             >
               <div className="relative h-24 overflow-hidden bg-surface-alt sm:h-28">

@@ -3,7 +3,6 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import {
   AUTOCOMPLETE_MIN_CHARS,
-  autocompleteAddress,
   estimateValue,
   lookupSubject,
   type AddressSuggestion,
@@ -11,13 +10,15 @@ import {
   type ValuationResult,
   type ValuationSubject,
 } from "@/lib/api/valuation";
+import { fetchJson } from "@/lib/queries/fetcher";
 import { qk } from "@/lib/queries/keys";
 
 export function addressAutocompleteQuery(q: string) {
   const term = q.trim();
   return queryOptions({
     queryKey: qk.valuation.autocomplete(term),
-    queryFn: () => autocompleteAddress(term, { cache: "no-store" }),
+    queryFn: () =>
+      fetchJson<AddressSuggestion[]>(`/api/valuation/autocomplete?q=${encodeURIComponent(term)}`),
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
   });

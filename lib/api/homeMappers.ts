@@ -17,6 +17,7 @@ import {
   formatPriceCompact,
   toNumber,
 } from "@/lib/utils/format";
+import { propertyPath } from "@/lib/seo/urls";
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -203,10 +204,10 @@ export function mapDeals(payload: unknown): PriceDropDeal[] {
  * catalogue) opens a free-text /listings search for its address.
  */
 export function dealHref(
-  deal: Pick<PriceDropDeal, "listingKey" | "address" | "mlsNumber">,
+  deal: Pick<PriceDropDeal, "listingKey" | "address" | "mlsNumber"> & { city?: string | null },
 ): string {
   if (deal.listingKey)
-    return `/property/${encodeURIComponent(deal.listingKey)}`;
+    return propertyPath(deal.listingKey, deal.address, deal.city);
   const q = deal.address || deal.mlsNumber;
   return `/listings?search=${encodeURIComponent(q)}`;
 }

@@ -33,6 +33,7 @@ import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useListingFacets } from "@/lib/queries/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { homeTypeChoices, ownershipChoices } from "@/lib/search/facetChoices";
+import { searchCopy } from "@/lib/search/searchCopy";
 import {
   EVENT_OPTIONS,
   summarizeFilterField,
@@ -449,12 +450,12 @@ export function ListingFilterForm({
         <section className="space-y-3">
           <h3 className="text-h3 text-ink">Keyword search</h3>
           <SearchInput
-            label="Search by address, city, postal code or MLS number"
+            label={searchCopy(draft.transaction).label}
             value={draft.search}
             onValueChange={(value) =>
               setDraft((d) => ({ ...d, search: value }))
             }
-            placeholder="Address, city, postal or MLS…"
+            placeholder={searchCopy(draft.transaction).placeholder}
           />
         </section>
       ) : null}

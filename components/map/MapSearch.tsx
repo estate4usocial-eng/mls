@@ -61,7 +61,7 @@ import {
   hasActiveFilters,
   parseListingSearch,
 } from "@/lib/utils/searchParams";
-import { propertySummaryHref } from "@/lib/seo/urls";
+import { propertyPath, propertySummaryHref } from "@/lib/seo/urls";
 import { EMPTY, formatPriceCompact } from "@/lib/utils/format";
 import type { ListingQuery, PropertySummary } from "@/lib/types/domain";
 import type { GeocodeResult, MapCluster } from "@/lib/api/geo";
@@ -663,7 +663,7 @@ export function MapSearch() {
   const prefetchProperty = useCallback(
     (property: PropertySummary | string) => {
       if (typeof property === "string") {
-        router.prefetch(`/property/${encodeURIComponent(property)}`);
+        router.prefetch(propertyPath(property));
         return;
       }
       router.prefetch(propertySummaryHref(property));

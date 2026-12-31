@@ -8,7 +8,7 @@ import type { PropertyDetail } from "@/lib/types/domain";
  * Built here rather than inline so the page file only gains one element.
  */
 export function propertyJsonLd(property: PropertyDetail): Array<Record<string, unknown>> {
-  const path = propertyPath(property.id);
+  const path = propertyPath(property.id, property.address, property.community);
   const images = [
     ...(property.image ? [property.image] : []),
     ...property.images.map((image) => image.url),

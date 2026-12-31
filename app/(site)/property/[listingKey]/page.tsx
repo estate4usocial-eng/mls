@@ -3,7 +3,7 @@ import { PreconDetail, preconMetadata } from "@/components/detail/PreconDetail";
 import { detailKind } from "@/lib/seo/urls";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache, Suspense } from "react";
 import { BackToListingsLink } from "@/components/property/BackToListingsLink";
 import { OpenHouseBanner } from "@/components/property/OpenHouseBanner";
@@ -45,7 +45,7 @@ import { SimilarHomes } from "@/components/property/SimilarHomes";
 import { TouredButton } from "@/components/property/TouredButton";
 import { ViewTracker } from "@/components/property/ViewTracker";
 import { PropertyGridSkeleton, Skeleton, UnavailableNote } from "@/components/ui/States";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, buildQuery } from "@/lib/api/client";
 import { getProperty } from "@/lib/api/properties";
 import { ACCESS_COOKIE } from "@/lib/auth/session";
 import {
@@ -82,7 +82,7 @@ function openHouseNotOver(event: { start: string; end: string | null }): boolean
 const load = cache(async (listingKey: string): Promise<PropertyDetail | null> => {
   try {
     const token = (await cookies()).get(ACCESS_COOKIE)?.value;
-    return await getProperty(decodeURIComponent(listingKey), {
+    return await getProperty(listingKey, {
       // Auth cookie unlocks sold fields; never cache personalized sold payloads.
       token: token || undefined,
       cache: token ? "no-store" : undefined,
@@ -110,7 +110,7 @@ export async function generateMetadata({
    */
   let property: PropertyDetail | null = null;
   try {
-    property = await load(listingKey);
+    property = await load(detail.segment);
   } catch {
     return { title: "Listing unavailable" };
   }
@@ -128,7 +128,7 @@ export async function generateMetadata({
     description:
       property.description?.slice(0, 155) ??
       `${property.bedsLabel ?? property.beds ?? EMPTY} bed, ${property.bathsLabel ?? property.baths ?? EMPTY} bath home in ${property.community ?? "the GTA"}.`,
-    alternates: { canonical: propertyPath(property.id) },
+    alternates: { canonical: propertyPath(property.id, property.address, property.community) },
     openGraph: property.image
       ? { images: [{ url: property.image }], title: property.address }
       : undefined,
@@ -137,14 +137,24 @@ export async function generateMetadata({
 
 export default async function PropertyPage({
   params,
+  searchParams,
 }: PageProps<"/property/[listingKey]">) {
   const { listingKey } = await params;
   // Pre-con and assignments share the /property/ URL shape with MLS listings.
   const detail = detailKind(listingKey);
   if (detail.kind === "precon") return <PreconDetail segment={detail.segment} />;
   if (detail.kind === "assignment") return <AssignmentDetail segment={detail.segment} />;
-  const property = await load(listingKey);
+  const property = await load(detail.segment);
   if (!property) notFound();
+
+  // Old links, emails and MLS® number searches open by the listing number:
+  // move them to the address URL. An address URL whose wording has since
+  // changed is served as is; its canonical tag names the current one.
+  const canonicalPath = propertyPath(property.id, property.address, property.community);
+  const openedByKey = `/property/${encodeURIComponent(detail.segment)}` === `/property/${listingKey}`;
+  if (openedByKey && canonicalPath !== `/property/${listingKey}`) {
+    permanentRedirect(`${canonicalPath}${buildQuery(await searchParams)}`);
+  }
 
   const location = [
     ...new Set(
@@ -152,7 +162,7 @@ export default async function PropertyPage({
     ),
   ].join(", ");
 
-  const shareUrl = absoluteUrl(propertyPath(property.id));
+  const shareUrl = absoluteUrl(canonicalPath);
   // Active listings, and sold ones the viewer may see, open on map search.
   const mapHref =
     property.status === "active" || (property.status === "sold" && !property.soldLocked)

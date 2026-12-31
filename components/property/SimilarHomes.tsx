@@ -61,7 +61,7 @@ function CompactSimilar({ property }: { property: PropertySummary }) {
         ? formatLeasePrice(property.price)
         : formatPrice(property.price);
   return (
-    <Link href={propertyPath(property.id)} className="-mx-2 flex gap-3 rounded-xl p-2 hover:bg-surface-alt">
+    <Link href={propertyPath(property.id, property.address, property.community)} className="-mx-2 flex gap-3 rounded-xl p-2 hover:bg-surface-alt">
       <SafeImage
         src={property.image}
         alt=""

@@ -107,7 +107,7 @@ export async function buildSitemap(id: string): Promise<SitemapEntry[]> {
     try {
       const { results } = await getListingKeysPage(page);
       return results.map((row) => ({
-        url: absoluteUrl(propertyPath(row.listingKey)),
+        url: absoluteUrl(propertyPath(row.listingKey, row.address, row.city)),
         lastModified: toDate(row.modified),
         changeFrequency: "daily" as const,
         priority: 0.7,

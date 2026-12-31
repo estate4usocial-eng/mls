@@ -24,6 +24,7 @@ import {
   formatPrice,
 } from "@/lib/utils/format";
 import type { PropertyDetail } from "@/lib/types/domain";
+import { propertyPath } from "@/lib/seo/urls";
 
 /**
  * Rows rendered in the comparison matrix, in display order (the order the
@@ -416,7 +417,7 @@ function HomeCard({
   property: PropertyDetail;
   onRemove?: (listingKey: string) => void;
 }) {
-  const href = `/property/${encodeURIComponent(property.id)}`;
+  const href = propertyPath(property.id, property.address, property.community);
   return (
     <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-surface border border-line bg-surface shadow-card">
       <div className="relative aspect-[4/3] w-full bg-surface-alt">

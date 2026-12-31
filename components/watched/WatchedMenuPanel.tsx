@@ -31,6 +31,7 @@ import { usePropertiesByIds } from "@/lib/queries/properties";
 import { useWatchedOverview } from "@/lib/queries/watched";
 import { EMPTY, formatDate, formatPrice } from "@/lib/utils/format";
 import type { WatchedEntry } from "@/lib/api/watched";
+import { propertyPath } from "@/lib/seo/urls";
 
 /**
  * Body of the navbar Watched dropdown (HomeAtlasUI Navbar L150-204).
@@ -171,7 +172,7 @@ function PropertiesPreview({
             {inGroup.slice(0, PREVIEW).map((property) => (
               <PreviewRow
                 key={property.id}
-                href={`/property/${encodeURIComponent(property.id)}`}
+                href={propertyPath(property.id, property.address, property.community)}
                 title={property.address}
                 meta={property.community ?? property.neighbourhood}
                 trailing={property.price === null ? EMPTY : formatPrice(property.price)}
@@ -210,7 +211,11 @@ function NotesPreview({ close }: { close: () => void }) {
         {visible.map((note) => (
           <PreviewRow
             key={note.listingKey}
-            href={`/property/${encodeURIComponent(note.listingKey)}`}
+            href={propertyPath(
+              note.listingKey,
+              byId.get(note.listingKey)?.address,
+              byId.get(note.listingKey)?.community,
+            )}
             title={byId.get(note.listingKey)?.address ?? note.listingKey}
             meta={excerpt(note.body, 70)}
             icon="note"
@@ -280,7 +285,7 @@ function OverviewPreview({
           return (
             <PreviewRow
               key={entry.propertyKey}
-              href={`/property/${encodeURIComponent(entry.propertyKey)}`}
+              href={propertyPath(entry.propertyKey, snapshotAddress(entry), snapshotCity(entry))}
               title={snapshotAddress(entry)}
               meta={[snapshotCity(entry), entry.timestamp && formatDate(entry.timestamp)]
                 .filter(Boolean)

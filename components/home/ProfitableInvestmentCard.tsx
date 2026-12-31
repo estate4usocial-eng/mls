@@ -8,6 +8,7 @@ import { SoldLockedOverlay } from "@/components/sold/SoldLockedOverlay";
 import type { ProfitableInvestmentRow } from "@/lib/api/homeMappers";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+import { propertyPath } from "@/lib/seo/urls";
 
 function compactGain(amount: number): string {
   const abs = Math.abs(amount);
@@ -50,7 +51,7 @@ export function ProfitableInvestmentCard({
 
   return (
     <Link
-      href={`/property/${encodeURIComponent(row.listingKey)}`}
+      href={propertyPath(row.listingKey, row.address, row.city)}
       className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">

@@ -18,11 +18,11 @@ import {
   saveReport,
   subscribeReport,
 } from "@/components/valuation/reportStore";
-import { Input, NumericInput } from "@/components/ui/Field";
+import { Input, NumericInput, Select } from "@/components/ui/Field";
 import { Eyebrow } from "@/components/ui/Badge";
 import { formatDate, formatPrice, formatPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
-import { AUTOCOMPLETE_MIN_CHARS } from "@/lib/api/valuation";
+import { AUTOCOMPLETE_MIN_CHARS, subjectFromPlace } from "@/lib/api/valuation";
 import type {
   AddressSuggestion,
   ValuationResult,
@@ -71,6 +71,14 @@ export function ValuationWizard() {
     estimate.reset();
     clearReport();
     setFieldErrors({});
+    // Not in our listings: the address is the record, the owner adds the rest.
+    const place = subjectFromPlace(suggestion);
+    if (place) {
+      lookup.reset();
+      setSubject(place);
+      toast.success("Address found.", "Tell us a little about the home, then get your estimate.");
+      return;
+    }
     lookup.mutate(suggestion, {
       onSuccess: async (data) => {
         let next: ValuationSubject = {
@@ -124,6 +132,9 @@ export function ValuationWizard() {
     }
 
     const data = new FormData(event.currentTarget);
+    // Asked only when no listing record says what kind of home it is.
+    const homeType = String(data.get("homeType") ?? "") || subject?.propertySubType || "";
+    if (subject && !subject.listingKey && !homeType) nextErrors.homeType = "Choose the home type.";
     const beds = parseRequiredNumber(data.get("beds"), "bedrooms", 20);
     const baths = parseRequiredNumber(data.get("baths"), "bathrooms", 20);
     const livingArea = parseRequiredNumber(data.get("livingArea"), "interior area", 100_000);
@@ -138,6 +149,7 @@ export function ValuationWizard() {
       setFieldErrors(nextErrors);
       toastFormErrors(nextErrors);
       if (nextErrors.address) document.getElementById("val-address")?.focus();
+      else if (nextErrors.homeType) document.getElementById("val-type")?.focus();
       else if (nextErrors.beds) document.getElementById("val-beds")?.focus();
       else if (nextErrors.baths) document.getElementById("val-baths")?.focus();
       else if (nextErrors.livingArea) document.getElementById("val-area")?.focus();
@@ -149,6 +161,15 @@ export function ValuationWizard() {
     }
     setFieldErrors({});
 
+    // What the owner confirmed is what the report and any enquiry describe.
+    const confirmed: ValuationSubject = {
+      ...subject,
+      propertySubType: homeType,
+      bedroomsTotal: beds.value,
+      bathroomsTotal: baths.value,
+      livingArea: livingArea.value,
+      parkingTotal: parking.value,
+    };
     lookup.reset();
     estimate.mutate(
       {
@@ -158,7 +179,7 @@ export function ValuationWizard() {
         longitude: subject.longitude,
         postalCode: subject.postalCode,
         city: subject.city,
-        propertySubType: subject.propertySubType,
+        propertySubType: confirmed.propertySubType,
         bedroomsTotal: beds.value,
         bathroomsTotal: baths.value,
         livingArea: livingArea.value,
@@ -166,7 +187,15 @@ export function ValuationWizard() {
       },
       {
         onSuccess: (estimated) => {
-          saveReport(subject, estimated);
+          saveReport(confirmed, {
+            ...estimated,
+            // Without a listing the backend has no address to echo back.
+            subjectDetails: {
+              ...estimated.subjectDetails,
+              address: estimated.subjectDetails.address ?? confirmed.address,
+              city: estimated.subjectDetails.city ?? confirmed.city,
+            },
+          });
           window.scrollTo({ top: 0 });
           toast.success("Estimate ready.");
         },
@@ -274,14 +303,37 @@ export function ValuationWizard() {
                 <StepLegend number={2} title="Confirm the details" done={false} muted={!subject} />
                 <p id="val-details-hint" className="mt-1 text-[13px] text-ink-muted">
                   {subject
-                    ? "We filled in what the listing records show. Correct anything that has changed."
+                    ? subject.listingKey
+                      ? "We filled in what the listing records show. Correct anything that has changed."
+                      : "We don't have a past listing for this home, so tell us about it."
                     : "Choose your address first. We'll fill in what we know about the home."}
                 </p>
 
                 <div
                   className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 lg:grid-cols-4"
-                  key={subject?.listingKey ?? "empty"}
+                  key={subject ? (subject.listingKey ?? `${subject.address}|${subject.city}`) : "empty"}
                 >
+                  {subject && !subject.listingKey ? (
+                    <div className="col-span-2 lg:col-span-4">
+                      <SpecField label="Home type" htmlFor="val-type" required error={fieldErrors.homeType}>
+                        <Select
+                          id="val-type"
+                          name="homeType"
+                          required
+                          defaultValue={subject.propertySubType}
+                          disabled={detailsLocked}
+                          aria-invalid={fieldErrors.homeType ? true : undefined}
+                        >
+                          <option value="">Choose a home type</option>
+                          {HOME_TYPES.map((type) => (
+                            <option key={type.value} value={type.value}>
+                              {type.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </SpecField>
+                    </div>
+                  ) : null}
                   <SpecField label="Bedrooms" htmlFor="val-beds" required error={fieldErrors.beds}>
                     <NumericInput
                       id="val-beds"
@@ -383,8 +435,21 @@ export function ValuationWizard() {
   );
 }
 
+/** TRREB property types: the comparable search matches sold homes on these. */
+const HOME_TYPES = [
+  { value: "Detached", label: "Detached house" },
+  { value: "Semi-Detached", label: "Semi-detached house" },
+  { value: "Att/Row/Townhouse", label: "Freehold townhouse" },
+  { value: "Condo Townhouse", label: "Condo townhouse" },
+  { value: "Condo Apartment", label: "Condo apartment" },
+  { value: "Duplex", label: "Duplex or multiplex" },
+];
+
+const homeTypeLabel = (value: string | null | undefined) =>
+  HOME_TYPES.find((type) => type.value === value)?.label ?? value;
+
 const HOW_IT_WORKS = [
-  { title: "Find your home", body: "Search your address and pick it from the list." },
+  { title: "Find your home", body: "Search your address and pick it from the list. It doesn't need to have been listed before." },
   { title: "Confirm a few details", body: "Bedrooms, bathrooms, size and parking. We prefill what we can." },
   { title: "See your estimate", body: "Value, likely range and the nearby sales behind it." },
 ];
@@ -541,7 +606,7 @@ function AddressStep({
     }
   }
 
-  let status = "Choose an address from the suggestions — typed addresses are not accepted.";
+  let status = "Start with your street number, then pick your address from the list.";
   let statusTone: "muted" | "subtle" | "negative" | "positive" = "subtle";
   if (error) {
     status = error;
@@ -567,7 +632,7 @@ function AddressStep({
     query.trim().length >= AUTOCOMPLETE_MIN_CHARS &&
     suggestions.length === 0
   ) {
-    status = "No matching address found. Choose a home from the MLS® catalogue.";
+    status = "No matching address yet. Try the street number, street name and city.";
     statusTone = "muted";
   }
 
@@ -619,7 +684,7 @@ function AddressStep({
             className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-auto rounded-control border border-line bg-surface shadow-pop"
           >
             {suggestions.map((suggestion, index) => (
-              <li key={`${suggestion.listingKey}-${index}`} role="none">
+              <li key={`${suggestion.listingKey ?? suggestion.label}-${index}`} role="none">
                 <button
                   type="button"
                   id={`${listId}-option-${index}`}
@@ -636,6 +701,11 @@ function AddressStep({
                 </button>
               </li>
             ))}
+            {suggestions.some((suggestion) => suggestion.place) ? (
+              <li role="presentation" className="border-t border-line px-4 py-1.5 text-[11px] text-ink-muted">
+                Some addresses © OpenStreetMap contributors
+              </li>
+            ) : null}
           </ul>
         )}
       </div>
@@ -812,7 +882,7 @@ function ResultCard({
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const soldLocked = !user || result.soldLocked;
   const address = subject?.address ?? "";
-  const meta = [[subject?.city, subject?.postalCode].filter(Boolean).join(", "), subject?.propertySubType]
+  const meta = [[subject?.city, subject?.postalCode].filter(Boolean).join(", "), homeTypeLabel(subject?.propertySubType)]
     .filter(Boolean)
     .join(" · ");
   const hasEstimate = result.market > 0;

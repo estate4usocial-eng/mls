@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { FooterBannerCta } from "@/components/layout/FooterBannerCta";
 import { Logo } from "@/components/layout/Logo";
 import { SocialIcon } from "@/components/layout/SocialIcon";
@@ -158,7 +159,8 @@ export function Footer({
             © {new Date().getFullYear()} HomeAtlas. All rights reserved.{" "}
             <Link href="/cookies" className="hover:text-gold">
               Cookies
-            </Link>
+            </Link>{" "}
+            <CookieSettingsButton className="ml-2 hover:text-gold" />
           </p>
           <p className="max-w-2xl sm:text-right">
             MLS®, REALTOR® and associated logos are trademarks of The Canadian
