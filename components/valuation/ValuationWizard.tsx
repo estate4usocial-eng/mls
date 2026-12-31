@@ -22,7 +22,7 @@ import { Input, NumericInput, Select } from "@/components/ui/Field";
 import { Eyebrow } from "@/components/ui/Badge";
 import { formatDate, formatPrice, formatPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
-import { AUTOCOMPLETE_MIN_CHARS, subjectFromPlace } from "@/lib/api/valuation";
+import { AUTOCOMPLETE_MIN_CHARS, fullAddress, subjectFromPlace } from "@/lib/api/valuation";
 import type {
   AddressSuggestion,
   ValuationResult,
@@ -37,16 +37,21 @@ import {
 } from "@/lib/queries/valuation";
 import { toast, toastFormErrors } from "@/lib/ui/toast";
 
+/** Below this a "home" is a typo; the smallest condos are around 250 sq ft. */
+const MIN_AREA_SQFT = 100;
+
 function parseRequiredNumber(
   raw: FormDataEntryValue | null,
   label: string,
   max: number,
+  min = 0,
 ): { value: number | null; error?: string } {
   const text = String(raw ?? "").trim();
   if (!text) return { value: null, error: `Enter ${label}.` };
   const parsed = Number(text);
   if (!Number.isFinite(parsed)) return { value: null, error: `Enter a valid ${label}.` };
   if (parsed < 0) return { value: null, error: `${label} can't be negative.` };
+  if (parsed < min) return { value: null, error: `That ${label} looks too low.` };
   if (parsed > max) return { value: null, error: `That ${label} looks too high.` };
   return { value: parsed };
 }
@@ -137,8 +142,11 @@ export function ValuationWizard() {
     if (subject && !subject.listingKey && !homeType) nextErrors.homeType = "Choose the home type.";
     const beds = parseRequiredNumber(data.get("beds"), "bedrooms", 20);
     const baths = parseRequiredNumber(data.get("baths"), "bathrooms", 20);
-    const livingArea = parseRequiredNumber(data.get("livingArea"), "interior area", 100_000);
+    const livingArea = parseRequiredNumber(data.get("livingArea"), "interior area", 100_000, MIN_AREA_SQFT);
     const parking = parseRequiredNumber(data.get("parking"), "parking", 20);
+
+    // A half bath counts as a room in the sold records: 2.5 is three.
+    if (baths.value != null) baths.value = Math.ceil(baths.value);
 
     if (beds.error) nextErrors.beds = beds.error;
     if (baths.error) nextErrors.baths = baths.error;
@@ -206,6 +214,7 @@ export function ValuationWizard() {
     );
   }
 
+  /** The address text changed: whatever was matched, or wrong with it, no longer applies. */
   function clearSubject() {
     if (subject) setSubject(null);
     if (fieldErrors.address) {
@@ -292,6 +301,7 @@ export function ValuationWizard() {
                     onSelect={handleSelectAddress}
                     onClear={clearSubject}
                     busy={busy}
+                    estimating={estimate.isPending}
                     selected={subject}
                     error={fieldErrors.address}
                   />
@@ -354,6 +364,7 @@ export function ValuationWizard() {
                       name="baths"
                       min={0}
                       max={20}
+                      decimals={1}
                       required
                       placeholder="Baths"
                       defaultValue={subject?.bathroomsTotal ?? ""}
@@ -366,7 +377,6 @@ export function ValuationWizard() {
                     <NumericInput
                       id="val-area"
                       name="livingArea"
-                      min={0}
                       max={100000}
                       required
                       placeholder="Sq ft"
@@ -512,12 +522,14 @@ function AddressStep({
   onSelect,
   onClear,
   busy,
+  estimating,
   selected,
   error,
 }: {
   onSelect: (suggestion: AddressSuggestion) => void;
   onClear: () => void;
   busy: boolean;
+  estimating: boolean;
   selected: ValuationSubject | null;
   error?: string;
 }) {
@@ -528,7 +540,7 @@ function AddressStep({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selectedLabel = selected
-    ? [selected.address, selected.city, selected.postalCode].filter(Boolean).join(", ")
+    ? fullAddress(selected)
     : null;
 
   // Keep the input in sync after a successful lookup.
@@ -612,7 +624,7 @@ function AddressStep({
     status = error;
     statusTone = "negative";
   } else if (busy) {
-    status = "Looking up property details…";
+    status = estimating ? "Working out your estimate…" : "Looking up property details…";
     statusTone = "muted";
   } else if (selectedLabel) {
     status = `Matched: ${selectedLabel}`;
@@ -656,7 +668,7 @@ function AddressStep({
           onChange={(event) => {
             const next = event.target.value;
             setQuery(next);
-            if (selected) onClear();
+            if (selected || error) onClear();
             setOpen(next.trim().length >= AUTOCOMPLETE_MIN_CHARS);
           }}
           onKeyDown={onKeyDown}
@@ -892,7 +904,7 @@ function ResultCard({
       kind="cma"
       onClose={() => setEnquiryOpen(false)}
       prefill={{
-        address: [subject?.address, subject?.city, subject?.postalCode].filter(Boolean).join(", "),
+        address: subject ? fullAddress(subject) : "",
         propertyType: subject?.propertySubType ?? undefined,
         beds: subject?.bedroomsTotal != null ? String(subject.bedroomsTotal) : undefined,
         baths: subject?.bathroomsTotal != null ? String(subject.bathroomsTotal) : undefined,

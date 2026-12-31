@@ -64,6 +64,17 @@ export function subjectFromPlace(suggestion: AddressSuggestion): ValuationSubjec
   };
 }
 
+/** One line: listing addresses often already carry the city and postal code. */
+export function fullAddress(subject: Pick<ValuationSubject, "address" | "city" | "postalCode">): string {
+  const squash = (text: string) => text.toLowerCase().replace(/\s+/g, "");
+  // "Toronto (Annex)" is Toronto: the feed adds the community to the city.
+  const city = subject.city.replace(/\s*\(.*\)\s*$/, "");
+  return [city, subject.postalCode].reduce(
+    (line, part) => (!part || squash(line).includes(squash(part)) ? line : [line, part].filter(Boolean).join(", ")),
+    subject.address,
+  );
+}
+
 /** Subject-property payload returned by `valuation/lookup/`. */
 export interface ValuationSubject {
   listingKey: string | null;
