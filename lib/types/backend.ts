@@ -251,6 +251,8 @@ export interface BackendPropertyDetail extends Omit<BackendPropertySummary, "med
   bedrooms_below_grade?: number | null;
   /** Freehold / Condo/Strata ownership title from the feed. */
   common_interest?: string | null;
+  /** TRREB's own property type, e.g. "Common Element Condo". */
+  board_property_type?: string | null;
   zoning?: string | null;
   water_source?: string | null;
   sewer?: string | null;

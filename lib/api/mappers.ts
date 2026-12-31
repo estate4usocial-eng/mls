@@ -49,6 +49,9 @@ import {
   formatPrice,
 } from "@/lib/utils/format";
 
+/** Shown when the seller does not allow the address online. */
+export const ADDRESS_NOT_DISCLOSED = "Address not disclosed";
+
 /* -------------------------------------------------------------------------- */
 /* Property type normalization                                                */
 /* -------------------------------------------------------------------------- */
@@ -574,7 +577,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     raw.unparsed_address?.trim() ||
     (typeof raw.address === "string" && raw.address.trim()) ||
     title ||
-    "Address not disclosed";
+    ADDRESS_NOT_DISCLOSED;
 
   return {
     id: listingKey,
@@ -1337,6 +1340,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Status", statusLabel(summary.status, summary.isLease, summary.boardStatus)),
         fact("Property tax/year", taxLabel),
         fact("Property type", summary.type),
+        ...(raw.board_property_type?.trim() ? [fact("Board property type", raw.board_property_type.trim())] : []),
         fact("Municipality", summary.community),
         fact("Community", summary.neighbourhood),
         fact("Listing brokerage", listingBrokerage),

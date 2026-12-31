@@ -1,4 +1,5 @@
 import { absoluteUrl, breadcrumbJsonLd } from "@/components/seo/JsonLd";
+import { ADDRESS_NOT_DISCLOSED } from "@/lib/api/mappers";
 import { propertyPath } from "@/lib/seo/urls";
 import type { PropertyDetail } from "@/lib/types/domain";
 
@@ -43,7 +44,7 @@ export function propertyJsonLd(property: PropertyDetail): Array<Record<string, u
       "@type": "Place",
       address: {
         "@type": "PostalAddress",
-        streetAddress: property.address,
+        streetAddress: property.address === ADDRESS_NOT_DISCLOSED ? undefined : property.address,
         addressLocality: property.community ?? undefined,
         addressRegion: property.stateOrProvince ?? undefined,
         postalCode: property.postalCode ?? undefined,
