@@ -649,7 +649,8 @@ export function isHomeTypeKey(value: string): value is HomeTypeKey {
     value === "stacked_townhouse" ||
     value === "multiplex" ||
     value === "land" ||
-    value === "commercial"
+    value === "commercial" ||
+    value === "other"
   );
 }
 
@@ -698,7 +699,8 @@ export function allowedHomeTypes(
   homeTypes: readonly string[],
 ): HomeTypeKey[] {
   if (!isPropertyTypeApplicable(schema, transaction)) return [];
-  const supported = new Set(supportedPropertyTypesFor(schema, transaction));
+  // "other" is always valid: it holds the listings no listed type fits.
+  const supported = new Set<HomeTypeKey>([...supportedPropertyTypesFor(schema, transaction), "other"]);
   return homeTypes.filter(isHomeTypeKey).filter((type) => supported.has(type));
 }
 

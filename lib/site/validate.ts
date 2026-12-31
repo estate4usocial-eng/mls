@@ -9,11 +9,9 @@ import {
   normalizeListingKeys,
 } from "@/lib/seo/curatedPages";
 import { CITY_ORDER_MAX } from "@/lib/home/communityOrder";
-import { DEFAULT_FILTER_SCHEMA } from "@/lib/search/filterSchema";
 import {
   CURATED_BASEMENT_VALUES,
   BUILDING_OPTIONS,
-  OWNERSHIP_OPTIONS,
 } from "@/lib/search/listingFilterOptions";
 import {
   isHeroCountValue,
@@ -597,14 +595,8 @@ export function validateSeo(document: unknown): FieldErrors {
 const CURATED_GROUP_SET = new Set(["Deals", "By price", "By type", "Rentals", "By city"]);
 const CURATED_TYPE_SET = new Set(["Detached", "Semi-Detached", "Townhome", "Condo", "Luxury"]);
 const CURATED_TRANSACTION_SET = new Set(["sale", "rent", "sold", "precon", "assignment"]);
-/** MLS, precon and assignment ownership titles (the editor offers per transaction). */
-const CURATED_OWNERSHIP_SET = new Set<string>([
-  ...OWNERSHIP_OPTIONS,
-  ...DEFAULT_FILTER_SCHEMA.option_sets.precon_ownership_titles,
-  ...DEFAULT_FILTER_SCHEMA.option_sets.assignment_ownership_titles,
-  // Pre-construction's older "Condo" (now "Condominium"); pages saved with it still filter the same.
-  "Condo",
-]);
+/** Ownership choices come from the listings, so any value fits; the backend stores up to 40. */
+const OWNERSHIP_MAX = 40;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MLS_KEY_RE = /^[A-Z0-9][A-Z0-9._-]{2,39}$/i;
 
@@ -711,7 +703,7 @@ export function validateCurated(document: unknown): FieldErrors {
     if (
       query.ownership != null &&
       query.ownership !== "" &&
-      !CURATED_OWNERSHIP_SET.has(String(query.ownership))
+      (typeof query.ownership !== "string" || query.ownership.length > OWNERSHIP_MAX)
     ) {
       errors[`${path}.query.ownership`] = "Pick an ownership type.";
     }

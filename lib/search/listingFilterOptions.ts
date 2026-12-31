@@ -77,6 +77,13 @@ export const BUILDING_OPTIONS = [
 
 export const OWNERSHIP_OPTIONS = ["Freehold", "Condo/Strata", "Leasehold"] as const;
 
+/** Backend value for listings whose feed gives no ownership. */
+export const OWNERSHIP_UNSPECIFIED = "unspecified";
+
+export function ownershipLabel(value: string): string {
+  return value.toLowerCase() === OWNERSHIP_UNSPECIFIED ? "Not specified" : value;
+}
+
 /**
  * Description-keyword presets for the listings filter sheet. Values are
  * comma-separated phrases OR'ed as substrings against the description,

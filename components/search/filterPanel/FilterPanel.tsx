@@ -22,6 +22,7 @@ import { areaByKey, citiesLabel, splitCities } from "@/lib/constants/areas";
 import { FilterGroups } from "@/components/search/FilterGroups";
 import { KeywordPicker } from "@/components/search/KeywordPicker";
 import { MultiChipField, splitCsv } from "@/components/search/MultiChipField";
+import { MultiSelectDropdown } from "@/components/search/MultiSelectDropdown";
 import { YearBuiltFields } from "@/components/search/YearBuiltFields";
 import { Modal } from "@/components/ui/Modal";
 import { SideSheet } from "@/components/ui/SideSheet";
@@ -31,6 +32,7 @@ import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useListingFacets } from "@/lib/queries/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
+import { homeTypeChoices, ownershipChoices } from "@/lib/search/facetChoices";
 import {
   EVENT_OPTIONS,
   summarizeFilterField,
@@ -70,7 +72,6 @@ import {
 import {
   LISTING_SORTS,
   RELEVANCE_SORT,
-  type HomeTypeKey,
   type ListingQuery,
   type ListingTransaction,
   type TransactionFacets,
@@ -79,7 +80,6 @@ import { cn } from "@/lib/utils/cn";
 import { formatNumber, formatPrice } from "@/lib/utils/format";
 import { parsePostalList } from "@/lib/utils/postal";
 import {
-  HOME_TYPE_TO_UI,
   clearHiddenDraftFields,
   draftFromParams,
   draftToParamChanges,
@@ -416,40 +416,16 @@ export function ListingFilterForm({
     );
   };
 
-  const supportedHomeTypes: HomeTypeKey[] = mls
-    ? [...MLS_HOME_TYPES]
-    : supportedPropertyTypesFor(schema, draft.transaction);
-  const homeTypeChip = (homeType: HomeTypeKey) => {
-    const count = mls
-      ? draftMlsFacets?.homeTypes[homeType]
-      : draftFacets?.propertyTypes[homeType];
-    const active = draft.homeTypes.includes(homeType);
-    return (
-      <ChipToggle
-        key={homeType}
-        active={active}
-        onClick={() =>
-          setDraftHomeTypes(
-            active
-              ? draft.homeTypes.filter((value) => value !== homeType)
-              : [...draft.homeTypes, homeType],
-          )
-        }
-      >
-        {HOME_TYPE_TO_UI[homeType] ?? homeType}
-        {typeof count === "number" ? (
-          <span
-            className={cn(
-              "ml-1 text-caption font-normal",
-              active ? "text-white/80" : "text-ink-muted",
-            )}
-          >
-            ({formatNumber(count)})
-          </span>
-        ) : null}
-      </ChipToggle>
-    );
-  };
+  // Options come from the listings themselves: every type with homes for this
+  // search, plus anything picked. The fixed list only fills in while loading.
+  const homeTypeCounts = mls ? draftMlsFacets?.homeTypes : draftFacets?.propertyTypes;
+  const homeTypeOptions = homeTypeChoices(
+    mls
+      ? [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES, "other"]
+      : supportedPropertyTypesFor(schema, draft.transaction),
+    homeTypeCounts ?? null,
+    draft.homeTypes,
+  );
   const propertyTypeApplicable =
     mls || isPropertyTypeApplicable(schema, draft.transaction);
   const priceOptions = priceOptionsForTransaction(schema, draft.transaction);
@@ -588,21 +564,13 @@ export function ListingFilterForm({
               Narrow results to the kinds of homes you want.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <ChipToggle
-              active={draft.homeTypes.length === 0}
-              onClick={() => setDraftHomeTypes([])}
-            >
-              {mls ? "All homes" : "All"}
-            </ChipToggle>
-            {supportedHomeTypes.map(homeTypeChip)}
-          </div>
-          {mls ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
-              <span className="text-small text-ink-muted">Not homes:</span>
-              {MLS_NON_HOME_TYPES.map(homeTypeChip)}
-            </div>
-          ) : null}
+          <MultiSelectDropdown
+            label="Home type"
+            anyLabel={mls ? "All homes" : "All"}
+            options={homeTypeOptions}
+            value={draft.homeTypes}
+            onChange={setDraftHomeTypes}
+          />
           {mls && draft.homeTypes.length === 0 ? (
             <p className="text-small text-ink-muted">
               Pick a home type for more filters: unit floor for condos, storeys for
@@ -794,13 +762,17 @@ function FilterFields({
   const basementOptions: ReadonlyArray<{ value: string; label: string }> = nonMls
     ? schema.option_sets.precon_basement
     : BASEMENT_OPTIONS;
-  const ownershipOptions: string[] = nonMls
-    ? facets?.ownershipTypes.length
-      ? facets.ownershipTypes.map((bucket) => bucket.value)
+  // Every ownership value these listings have; fixed lists only as a fallback.
+  const ownershipFacets = nonMls ? facets?.ownershipTypes : mlsFacets?.options.ownership;
+  const ownershipOptions = ownershipChoices(
+    ownershipFacets ?? null,
+    !nonMls
+      ? OWNERSHIP_OPTIONS
       : transaction === "assignment"
         ? schema.option_sets.assignment_ownership_titles
-        : schema.option_sets.precon_ownership_titles
-    : [...OWNERSHIP_OPTIONS];
+        : schema.option_sets.precon_ownership_titles,
+    draft.ownership,
+  );
   const salesStageOptions = facets?.salesStages.length
     ? facets.salesStages.map((bucket) => ({
         value: bucket.value,
@@ -1106,9 +1078,11 @@ function FilterFields({
               }
             >
               <option value="">Any</option>
-              {withCurrent(ownershipOptions, draft.ownership).map((option) => (
-                <option key={option} value={option}>
-                  {option}
+              {ownershipOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {typeof option.count === "number"
+                    ? `${option.label} (${formatNumber(option.count)})`
+                    : option.label}
                 </option>
               ))}
             </Select>

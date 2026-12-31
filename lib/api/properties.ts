@@ -20,7 +20,6 @@ import { cityParamFor } from "@/lib/constants/areas";
 import { mapPropertyDetail, mapPropertySummary, mapPropertyTypeFacet, matchesUiType } from "@/lib/api/mappers";
 import {
   DEFAULT_FILTER_SCHEMA,
-  PRECON_HOME_TYPES,
   allowedHomeTypes,
   hasPriceFilter,
   isHomeTypeKey,
@@ -70,6 +69,7 @@ export const HOME_TYPE_PARAM: Readonly<Record<string, string>> = {
   Multiplex: "multiplex",
   Land: "land",
   Commercial: "commercial",
+  Other: "other",
 };
 /**
  * Luxury = effective living area ≥ 3500 sq ft.
@@ -538,9 +538,9 @@ export async function getTransactionFacets(
     const ptRaw = data.property_types;
     const propertyTypes: Partial<Record<HomeTypeKey, number>> = {};
     if (ptRaw && typeof ptRaw === "object") {
-      for (const key of PRECON_HOME_TYPES) {
-        const count = Number((ptRaw as Record<string, unknown>)[key]);
-        if (Number.isFinite(count)) propertyTypes[key] = count;
+      for (const [key, raw] of Object.entries(ptRaw as Record<string, unknown>)) {
+        const count = Number(raw);
+        if (isHomeTypeKey(key) && Number.isFinite(count)) propertyTypes[key] = count;
       }
     }
     const rangesRaw =

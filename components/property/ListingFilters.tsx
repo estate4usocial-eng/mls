@@ -25,6 +25,7 @@ import {
   KEYWORD_OPTIONS,
   matchKeywordOption,
   matchPropertyAgePreset,
+  ownershipLabel,
 } from "@/lib/search/listingFilterOptions";
 import {
   DEFAULT_FILTER_SCHEMA,
@@ -882,7 +883,7 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
     case "structure_type":
       return `Building: ${value}`;
     case "common_interest":
-      return `Ownership: ${value}`;
+      return `Ownership: ${ownershipLabel(value)}`;
     case "keywords":
       return keywordPillLabel(value);
     case "sqft_min":

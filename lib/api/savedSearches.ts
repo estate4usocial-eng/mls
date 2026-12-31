@@ -35,7 +35,7 @@ import {
 } from "@/lib/search/mlsFilters";
 import { apiFetch } from "@/lib/api/client";
 import { SORT_TO_ORDERBY, toBackendParams } from "@/lib/api/properties";
-import { matchPropertyAgePreset } from "@/lib/search/listingFilterOptions";
+import { matchPropertyAgePreset, ownershipLabel } from "@/lib/search/listingFilterOptions";
 import { SALES_STAGE_OPTIONS } from "@/lib/search/filterSchema";
 import type {
   InventoryKind,
@@ -245,6 +245,7 @@ export function fromBackendParams(
     multiplex: "Multiplex",
     land: "Land",
     commercial: "Commercial",
+    other: "Other",
   };
   const parsedHomeTypes = (filters.home_type ?? "")
     .split(",")
@@ -502,7 +503,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   }
   if (query.hasParking) chips.push("Parking");
   if (query.hasLocker) chips.push("Locker");
-  if (query.ownership) chips.push(query.ownership);
+  if (query.ownership) chips.push(ownershipLabel(query.ownership));
   if (query.semantic) chips.push(`Like: ${query.semantic}`);
   return chips;
 }

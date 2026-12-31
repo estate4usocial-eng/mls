@@ -61,7 +61,9 @@ export type HomeTypeKey =
   // MLS only (sale / rent / sold); commercial shows only when picked.
   | "multiplex"
   | "land"
-  | "commercial";
+  | "commercial"
+  // Listings no other type fits.
+  | "other";
 
 export interface PropertyBadge {
   label: string;

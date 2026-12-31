@@ -29,6 +29,8 @@ import {
   type HeroIntentValue,
   type HeroOption,
 } from "@/lib/site/heroFilters";
+import { useListingFacets } from "@/lib/queries/properties";
+import { homeTypeChoices } from "@/lib/search/facetChoices";
 import { listOf } from "@/lib/site/read";
 import { matchKnownCity } from "@/lib/constants/cities";
 import { rememberLastSearch } from "@/lib/personalize/lastSearch";
@@ -157,24 +159,30 @@ function withAllIntents(allSaved: HeroOption[]): HeroOption[] {
 }
 
 /**
- * Property types the chosen transaction accepts, from the same filter schema
- * as /listings: MLS keeps every structure type; precon / assignment follow
- * `property_type_applicable` + `supported_property_types`.
+ * Home types to offer for a transaction, as `home_type` values. With counts:
+ * every type that has listings, Studio's order and labels first. While counts
+ * load (or fail): Studio's list, limited to what the transaction accepts.
  */
 function typeOptionsFor(
   schema: FilterSchema,
   transaction: ListingTransaction,
   options: HeroOption[],
+  counts: Partial<Record<string, number>> | null,
 ): HeroOption[] {
   const mls = isMlsTransaction(transaction);
   if (!mls && !isPropertyTypeApplicable(schema, transaction)) return [];
-  const supported = new Set<HomeTypeKey>(
+  const supported = new Set<string>(
     mls ? ALL_HOME_TYPES : supportedPropertyTypesFor(schema, transaction),
   );
-  return options.filter((row) => {
+  const labels = new Map<string, string>();
+  for (const row of options) {
     const homeType = HOME_TYPE_FOR[row.value];
-    return homeType ? supported.has(homeType) : mls;
-  });
+    if (homeType && (counts || supported.has(homeType))) labels.set(homeType, row.label);
+  }
+  return homeTypeChoices([...labels.keys()], counts, []).map(({ value, label }) => ({
+    value,
+    label: labels.get(value) ?? label,
+  }));
 }
 
 type HeroMode = "ai" | "filters";
@@ -276,7 +284,8 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const [baths, setBaths] = useState("");
 
   const transaction = INTENT_TRANSACTION[intent] ?? "all";
-  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes);
+  const facets = useListingFacets(`transaction_type=${transaction}`, isMlsTransaction(transaction));
+  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes, facets.data?.homeTypes ?? null);
   const priceKey = priceOptionsKeyForTransaction(schema, transaction);
   const prices = priceKey === "price_rent" ? rentPrices : salePrices;
   const priceLabel = priceLabelForTransaction(schema, transaction);
@@ -293,9 +302,6 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
     if (!isHeroIntentValue(value)) return;
     const next = INTENT_TRANSACTION[value];
     if (priceOptionsKeyForTransaction(schema, next) !== priceKey) setPrice("");
-    if (!typeOptionsFor(schema, next, propertyTypes).some((row) => row.value === type)) {
-      setType("");
-    }
     setIntent(value);
   }
 
@@ -312,11 +318,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
       else params.set("search", term);
     }
     if (active.tx) params.set("transaction_type", active.tx);
-    if (activeType) {
-      const homeType = HOME_TYPE_FOR[activeType];
-      if (homeType) params.set("home_type", homeType);
-      else params.set("type", activeType);
-    }
+    if (activeType) params.set("home_type", activeType);
 
     if (activePrice) {
       const [min, max] = activePrice.split("-");

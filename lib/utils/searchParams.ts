@@ -97,6 +97,7 @@ const HOME_TYPE_VALUES = new Set([
   "multiplex",
   "land",
   "commercial",
+  "other",
 ]);
 
 function parseHomeTypes(value: string | string[] | undefined): string[] | undefined {

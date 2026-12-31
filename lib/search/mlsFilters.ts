@@ -55,6 +55,7 @@ export const FACET_GROUP_TO_FIELD: Record<string, SheetFieldKey> = {
   maintenance_fee: "maintenance",
   units: "units",
   lot_acres: "lot_acres",
+  common_interest: "ownership",
 };
 
 /** True when `field` applies to at least one picked home type (rule 1). */
@@ -78,6 +79,7 @@ const TYPE_NOUNS: Record<HomeTypeKey, string> = {
   multiplex: "multiplexes",
   land: "land",
   commercial: "commercial",
+  other: "other",
 };
 
 /**

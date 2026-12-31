@@ -263,6 +263,7 @@ export const UI_TO_HOME_TYPE: Record<string, string> = {
   Multiplex: "multiplex",
   Land: "land",
   Commercial: "commercial",
+  Other: "other",
 };
 
 export const HOME_TYPE_TO_UI: Record<string, string> = {
@@ -276,6 +277,7 @@ export const HOME_TYPE_TO_UI: Record<string, string> = {
   multiplex: "Multiplex",
   land: "Land",
   commercial: "Commercial",
+  other: "Other",
 };
 
 export function resolveHomeTypesFromParams(params: URLSearchParams): string[] {

@@ -6,7 +6,7 @@
  */
 
 import { SALES_STAGE_OPTIONS, type SheetFieldKey } from "@/lib/search/filterSchema";
-import { KEYWORD_OPTIONS, matchPropertyAgePreset } from "@/lib/search/listingFilterOptions";
+import { KEYWORD_OPTIONS, matchPropertyAgePreset, ownershipLabel } from "@/lib/search/listingFilterOptions";
 import {
   lotAcresSummary,
   storeysSummary,
@@ -274,7 +274,7 @@ export function summarizeFilterField(
     case "building_type":
       return text(v.building);
     case "ownership":
-      return text(v.ownership);
+      return v.ownership ? ownershipLabel(v.ownership) : text(v.ownership);
     case "maintenance":
       return withPrefix("Fees ", rangeSummary(v.feeMin, v.feeMax, money));
     case "has_parking":
