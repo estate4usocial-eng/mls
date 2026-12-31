@@ -79,6 +79,13 @@ export function normalizePropertyType(raw: string | null | undefined): {
   return { label: titleCase(value), uiType: null };
 }
 
+const CLASSIFIED_TYPES: Record<string, UiPropertyType> = {
+  detached: "Detached",
+  semi: "Semi-Detached",
+  townhouse: "Townhome",
+  condo: "Condo",
+};
+
 /**
  * Home type from `structure_type` (+ attached flag) when the feed has it, else
  * from `property_sub_type`. Needed because the sub-type is "Single Family" for
@@ -88,10 +95,18 @@ export function resolvePropertyType(
   subType: string | null | undefined,
   structureType: string | null | undefined,
   attached: boolean | null | undefined,
+  homeType?: string | null,
 ): { label: string | null; uiType: UiPropertyType | null } {
   // DDF lists can arrive joined ("House, Row / Townhouse"); the first wins.
   const raw = (structureType ?? "").split(",")[0]?.trim() ?? "";
   const structure = raw.toLowerCase();
+  // "Single Family" with no clear structure says nothing: show the type the
+  // backend worked out, which is also what the home type filter matches.
+  if (/single\s?family/i.test(subType ?? "") && ["", "other", "house"].includes(structure)) {
+    const known = CLASSIFIED_TYPES[homeType ?? ""];
+    if (known) return { label: known, uiType: known };
+    if (homeType === "other") return { label: "Other", uiType: null };
+  }
   if (structure.includes("apartment")) return { label: "Condo", uiType: "Condo" };
   if (structure.startsWith("row") || structure.includes("townhouse")) {
     return { label: "Townhome", uiType: "Townhome" };
@@ -517,6 +532,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     raw.property_sub_type || (raw as { property_type?: string | null }).property_type,
     raw.structure_type,
     raw.property_attached_yn,
+    raw.home_type,
   );
   const { municipality, community } = parseCityAndCommunity(
     raw.city,

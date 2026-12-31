@@ -262,6 +262,14 @@ describe("resolvePropertyType", () => {
     expect(resolvePropertyType("Single Family", "House", true).uiType).toBe("Semi-Detached");
   });
 
+  it("uses the backend's type when Single Family has no clear structure", () => {
+    expect(resolvePropertyType("Single Family", null, null, "condo").uiType).toBe("Condo");
+    expect(resolvePropertyType("Single Family", "Other", null, "semi").uiType).toBe("Semi-Detached");
+    expect(resolvePropertyType("Single Family", "House", false, "condo").uiType).toBe("Condo");
+    expect(resolvePropertyType("Single Family", "", null, "other").label).toBe("Other");
+    expect(resolvePropertyType("Single Family", null, null).uiType).toBe("Detached");
+  });
+
   it("falls back to the sub-type when structure is missing", () => {
     expect(resolvePropertyType("Condo Apartment", null, null).uiType).toBe("Condo");
   });

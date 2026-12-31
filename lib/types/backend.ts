@@ -105,6 +105,8 @@ export interface BackendPropertySummary {
   property_sub_type: string | null;
   /** "House", "Apartment", "Row / Townhouse"… Older backends omit it. */
   structure_type?: string | null;
+  /** Classified type the home type filter matches: "detached", "condo"… Older backends omit it. */
+  home_type?: string | null;
   property_attached_yn?: boolean | null;
   city: string | null;
   city_region: string | null;
