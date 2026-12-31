@@ -137,3 +137,31 @@ describe("askingPriceChanges", () => {
     ).toEqual([]);
   });
 });
+
+describe("feed wording", () => {
+  const base = { listPrice: 500000, listingId: "40880046", status: null, recordedAt: null };
+
+  it("leaves the event blank when the feed gave no final status", () => {
+    const [row] = listingPeriods(
+      [
+        { ...base, dateStart: "2026-11-01", dateEnd: "2026-12-01", event: "Active", state: "on_market" },
+        { ...base, dateStart: "2026-12-01", dateEnd: "2026-12-01", event: null, state: "ended" },
+      ],
+      "40880046",
+    );
+    expect(row.event).toBeNull();
+    expect(row.state).toBe("ended");
+  });
+
+  it("reads asking prices by state, whatever the wording", () => {
+    const changes = askingPriceChanges(
+      [
+        { ...base, dateStart: "2026-11-01", dateEnd: "2026-12-01", event: "Active", state: "on_market" },
+        { ...base, listPrice: 480000, dateStart: "2026-12-01", dateEnd: null, event: "Sold Conditional Escape", state: "on_market" },
+        { ...base, listPrice: 470000, dateStart: "2026-12-20", dateEnd: "2026-12-20", event: "Sold", state: "sold" },
+      ],
+      "40880046",
+    );
+    expect(changes).toEqual([{ date: "2026-12-01", from: 500000, to: 480000 }]);
+  });
+});

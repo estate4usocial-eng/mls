@@ -2,8 +2,8 @@
 
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
-import { statusLabel, normalizeStatus } from "@/lib/api/mappers";
-import type { PriceSnapshot } from "@/lib/api/neighbourhood";
+import { normalizeStatus } from "@/lib/api/mappers";
+import type { HistoryState, PriceSnapshot } from "@/lib/api/neighbourhood";
 import { askingPriceChanges, listingPeriods } from "@/lib/history/listingPeriods";
 import { EMPTY, formatDate, formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -86,9 +86,8 @@ export function PriceHistory({
                   const end = row.dateEnd ? formatDate(row.dateEnd) : EMPTY;
                   const eventText = row.event ?? row.status;
                   const rowListingId = row.listingId || listingId || EMPTY;
-                  const eventStatus = normalizeStatus(eventText ?? "");
-                  const isSoldEvent =
-                    eventStatus === "sold" || eventStatus === "leased";
+                  const state = row.state ?? stateOf(eventText);
+                  const isSoldEvent = state === "sold" || state === "leased";
                   return (
                     <tr key={`${start}-${index}`} className="border-b border-line-soft">
                       <td className="px-4 py-4 sm:px-6">{formatDate(start)}</td>
@@ -99,7 +98,7 @@ export function PriceHistory({
                           : formatPrice(row.listPrice)}
                       </td>
                       <td className="px-4 py-4 sm:px-6">
-                        <EventBadge event={eventText} />
+                        <EventBadge event={eventText} state={state} />
                       </td>
                       <td className="px-4 py-4 text-ink-muted sm:px-6">{rowListingId}</td>
                     </tr>
@@ -140,29 +139,30 @@ export function PriceHistory({
   );
 }
 
-function EventBadge({ event }: { event: string | null }) {
+/** What a row is, for payloads that only carry the event text. */
+function stateOf(event: string | null): HistoryState {
+  const status = normalizeStatus(event);
+  if (status === "sold" || status === "leased") return status;
+  return status === "active" ? "on_market" : "ended";
+}
+
+/** The feed's own wording, never relabelled; only the colour comes from the state. */
+function EventBadge({ event, state }: { event: string | null; state: HistoryState }) {
   if (!event) {
     return <span className="text-ink-muted">{EMPTY}</span>;
   }
-  const normalized = normalizeStatus(event);
-  const label = statusLabel(normalized);
-  // If normalizeStatus collapses unknown strings to "other", keep the feed event text.
-  const display = normalized === "other" && event.trim() ? event.trim() : label;
-  // Board status under a conditional deal ("Sold Conditional", ...).
-  const conditional = /\bconditional\b/i.test(event);
-  // Board statuses of a listing still for sale or lease.
-  const listed = /^(new|price change|extension|deal fell through)$/i.test(event.trim());
+  const conditional = state === "on_market" && /\bconditional\b/i.test(event);
   return (
     <span
       className={cn(
         "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
         conditional && "bg-amber-100 text-amber-800",
-        !conditional && normalized === "sold" && "bg-red-100 text-red-600",
-        !conditional && (normalized === "active" || listed) && "bg-green-100 text-green-700",
-        !conditional && !listed && normalized !== "sold" && normalized !== "active" && "bg-surface-alt text-ink-muted",
+        !conditional && state === "on_market" && "bg-green-100 text-green-700",
+        state === "sold" && "bg-red-100 text-red-600",
+        (state === "leased" || state === "ended") && "bg-surface-alt text-ink-muted",
       )}
     >
-      {display}
+      {event}
     </span>
   );
 }

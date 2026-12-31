@@ -128,6 +128,10 @@ export async function getNearbyAmenities(
   return empty;
 }
 
+export type HistoryState = "on_market" | "sold" | "leased" | "ended";
+
+const HISTORY_STATES: ReadonlySet<string> = new Set(["on_market", "sold", "leased", "ended"]);
+
 /**
  * Listing History row for the Buy/Sell History table.
  * Prefer API `history[]` (date_start / date_end / price / event / listing_id).
@@ -136,7 +140,12 @@ export interface PriceSnapshot {
   dateStart: string | null;
   dateEnd: string | null;
   listPrice: number | null;
+  /** The feed's own wording ("Price Change", "Suspended", ...). Show it as is; null when the feed sent none. */
   event: string | null;
+  /** What the row is, whatever the feed calls it. */
+  state?: HistoryState;
+  /** A rental listing. */
+  lease?: boolean;
   listingId: string | null;
   /** @deprecated Prefer `event` — kept for older snapshot payloads. */
   status: string | null;
@@ -165,6 +174,8 @@ export async function getPropertySnapshots(
       date_end?: string | null;
       price?: number | string | null;
       event?: string | null;
+      state?: string | null;
+      lease?: boolean | null;
       listing_id?: string | null;
       source?: string | null;
     }>;
@@ -202,6 +213,8 @@ export async function getPropertySnapshots(
           dateEnd,
           listPrice: toHistoryPrice(row.price),
           event,
+          ...(HISTORY_STATES.has(row.state ?? "") ? { state: row.state as HistoryState } : {}),
+          ...(typeof row.lease === "boolean" ? { lease: row.lease } : {}),
           listingId,
           status: event,
           recordedAt: dateStart,

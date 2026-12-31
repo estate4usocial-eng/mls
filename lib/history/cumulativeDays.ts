@@ -13,12 +13,14 @@ export const CDOM_RESET_GAP_DAYS = 90;
 const RENT_PRICE_CEILING = 20_000;
 
 function isLeaseListing(row: PriceSnapshot): boolean {
+  if (row.lease !== undefined) return row.lease;
   const event = (row.event ?? row.status ?? "").toLowerCase();
   if (/lease|rent/.test(event)) return true;
   return row.listPrice !== null && row.listPrice > 0 && row.listPrice < RENT_PRICE_CEILING;
 }
 
 function isClosed(row: PriceSnapshot): boolean {
+  if (row.state) return row.state === "sold" || row.state === "leased";
   return /^(sold|leased|rented|closed)$/i.test((row.event ?? row.status ?? "").trim());
 }
 

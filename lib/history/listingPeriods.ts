@@ -35,8 +35,11 @@ export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string)
       merged: {
         ...merged,
         // The latest state of the listing: its event, price and end.
-        event: latest.event ?? merged.event,
-        status: latest.status ?? merged.status,
+        // An ended listing the feed gave no word for stays blank: the word
+        // of an earlier row ("Active") would be wrong.
+        event: latest.state ? latest.event : (latest.event ?? merged.event),
+        status: latest.state ? latest.status : (latest.status ?? merged.status),
+        state: latest.state,
         dateEnd: latest.dateEnd,
         listPrice: latest.listPrice ?? priced?.listPrice ?? null,
         dateStart: earliest(merged.dateStart, row.dateStart),
@@ -49,6 +52,9 @@ export function listingPeriods(rows: PriceSnapshot[], fallbackListingId: string)
 
 /** Asking periods: listed (board status New, Price Change, ...) or under a conditional deal. */
 const ON_MARKET = new Set([
+  "active",
+  "active under contract",
+  "pending",
   "for sale",
   "for lease",
   "new",
@@ -56,12 +62,15 @@ const ON_MARKET = new Set([
   "extension",
   "deal fell through",
   "sold conditional",
+  "sold conditional escape",
   "sold conditional (escape clause)",
   "leased conditional",
+  "leased conditional escape",
   "leased conditional (escape clause)",
 ]);
 
 function isOnMarket(row: PriceSnapshot): boolean {
+  if (row.state) return row.state === "on_market";
   return ON_MARKET.has((row.event ?? row.status ?? "").trim().toLowerCase());
 }
 
@@ -111,7 +120,7 @@ export function askingPriceChanges(rows: PriceSnapshot[], listingId: string): As
     (row) =>
       !row.fromAddress &&
       (!row.listingId || !listingId || row.listingId === listingId) &&
-      ON_MARKET.has((row.event ?? row.status ?? "").trim().toLowerCase()) &&
+      isOnMarket(row) &&
       row.listPrice != null,
   );
   const changes: AskingPriceChange[] = [];
