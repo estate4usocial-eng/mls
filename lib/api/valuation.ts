@@ -241,6 +241,8 @@ export interface ValuationResult {
   quickSaleHigh: number;
   rent: RentEstimate | null;
   yearlyCosts: YearlyCosts | null;
+  /** Where the backend searched from, for a home with no map position. Never a pin. */
+  searchPoint: { latitude: number; longitude: number } | null;
   /** Display percent (e.g. 1.5 for +1.5%). */
   trendPct30d: number;
   trendPct90d: number;
@@ -462,6 +464,7 @@ export async function estimateValue(
     quickSaleHigh: data.estimate?.quick_sale_high ?? 0,
     rent: data.rent && data.rent.monthly > 0 ? data.rent : null,
     yearlyCosts: data.yearly_costs ?? null,
+    searchPoint: data.search_point ?? null,
     // Backend stores fractions (0.012); display as percent.
     trendPct30d: Number(data.trend?.pct_30d ?? 0) * 100,
     trendPct90d: Number(data.trend?.pct_90d ?? 0) * 100,

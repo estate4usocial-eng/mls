@@ -9,6 +9,8 @@ import { canViewSold } from "@/lib/sold/gate";
 import { estimateValue } from "@/lib/api/valuation";
 import type { PropertyDetail } from "@/lib/types/domain";
 import { formatDate, formatPrice } from "@/lib/utils/format";
+import { schoolsQuery, zonedSchoolsQuery } from "@/lib/queries/propertyDetail";
+import { schoolScore } from "@/lib/property/schoolScore";
 import { summarizeEstimates } from "@/lib/property/estimates";
 import { Skeleton } from "@/components/ui/States";
 
@@ -44,7 +46,6 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
   const { query, allowed } = usePropertyEstimate(property);
   const pending = query.isPending || (query.isFetching && query.data === undefined);
   const view = summarizeEstimates(property, query.data ?? null);
-  const listedDays = property.daysOnMarket;
 
   if (!allowed || query.data?.soldLocked) {
     return (
@@ -104,18 +105,22 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
           }
           loading={pending}
         />
-        {view.daysToLease !== null ? (
-          <Tile
-            label="Time to Rent"
-            value={days(view.daysToLease)}
-            note="Typical for similar homes nearby"
-            loading={pending}
-          />
-        ) : (
-          <Tile label="Days on Market" value={listedDays !== null ? days(listedDays) : null} loading={pending} />
-        )}
+        <Tile
+          label="Rental Days on Market"
+          value={view.daysToLease !== null ? `${view.daysToLease} day${view.daysToLease === 1 ? "" : "s"}` : null}
+          note={view.daysToLease !== null ? "Typical for similar homes leased nearby" : "Too few similar leases nearby"}
+          loading={pending}
+        />
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-4">
+        <SchoolCard
+          point={
+            property.latitude !== null && property.longitude !== null
+              ? { latitude: property.latitude, longitude: property.longitude }
+              : (query.data?.searchPoint ?? null)
+          }
+          loading={pending}
+        />
         <RatingCard
           label="Price growth"
           filled={view.growthPct !== null ? trendStars(view.growthPct) : 0}
@@ -148,8 +153,6 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
   );
 }
 
-const days = (count: number) => `${count} day${count === 1 ? "" : "s"}`;
-
 function Tile({
   label,
   value,
@@ -173,6 +176,37 @@ function Tile({
       )}
       {note && !loading ? <p className="mt-1 text-[11px] text-ink-muted">{note}</p> : null}
     </div>
+  );
+}
+
+/** EQAO results of the home's schools. Shares its requests with the Schools tab. */
+function SchoolCard({
+  point,
+  loading,
+}: {
+  point: { latitude: number; longitude: number } | null;
+  loading: boolean;
+}) {
+  const { latitude, longitude } = point ?? { latitude: 0, longitude: 0 };
+  const nearby = useQuery({ ...schoolsQuery(latitude, longitude), enabled: point !== null });
+  const zoned = useQuery({ ...zonedSchoolsQuery(latitude, longitude), enabled: point !== null });
+  const score = nearby.data && !zoned.isPending ? schoolScore(nearby.data, zoned.data ?? null) : null;
+  return (
+    <RatingCard
+      label="School"
+      filled={score?.stars ?? 0}
+      tone="text-gold"
+      loading={point ? nearby.isPending || zoned.isPending : loading}
+      note={
+        score
+          ? `${score.percent}% average EQAO result, ${
+              score.basis === "assigned"
+                ? `${score.schools} assigned school${score.schools === 1 ? "" : "s"}`
+                : `${score.schools} nearest school${score.schools === 1 ? "" : "s"}`
+            }`
+          : "No published results for schools nearby"
+      }
+    />
   );
 }
 

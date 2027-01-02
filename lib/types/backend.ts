@@ -378,6 +378,7 @@ export interface BackendValuationEstimate {
   /** From completed leases of similar homes nearby; null when too few. */
   rent?: { monthly: number; low: number; high: number; count: number; days_to_lease?: number | null; basis?: string } | null;
   yearly_costs?: { property_tax: number | null; condo_fee: number | null } | null;
+  search_point?: { latitude: number; longitude: number } | null;
   breakdown: Array<{
     label?: string;
     feature?: string;
