@@ -339,10 +339,13 @@ function FieldEditor({
             id={path}
             label="Link (fills in from the rules)"
             value={value}
-            max={maxFor(name)}
+            max={Infinity}
             error={errors[path]}
-            hint="Or paste any /listings search link to use its filters."
-            onChange={onChange}
+            hint="Any length. Or paste any /listings search link to use its filters."
+            // A link copied from this site's address bar becomes a site path.
+            onChange={(next) =>
+              onChange(next.startsWith(`${window.location.origin}/`) ? next.slice(window.location.origin.length) : next)
+            }
           />
         </div>
       );
