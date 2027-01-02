@@ -15,13 +15,16 @@ export const DEFAULT_PROPERTY_TILES: readonly PropertyTile[] = [
 ];
 
 /**
- * A link to nothing but one broad type ("/listings?type=Condo"): the tiles
+ * A link to nothing but one broad type ("/listings?type=Condo", with or without "for sale"): the tiles
  * saved before the types came from the database, which now replace them.
  */
 function isBroadTypeLink(href: string): boolean {
   const [path, search = ""] = href.split("?");
   if (path !== "/listings") return false;
-  const keys = [...new URLSearchParams(search).keys()];
+  const params = new URLSearchParams(search);
+  // The tiles are for-sale homes already, so this adds nothing.
+  if (params.get("transaction_type") === "sale") params.delete("transaction_type");
+  const keys = [...params.keys()];
   return keys.length === 1 && (keys[0] === "type" || keys[0] === "home_type");
 }
 

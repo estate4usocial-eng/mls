@@ -7,7 +7,12 @@ describe("extraPropertyTiles", () => {
     const lake = { icon: "lucide:waves", label: "Waterfront", href: "/listings?keywords=lake" };
     expect(
       extraPropertyTiles({
-        items: [{ icon: "condo", label: "Condos", href: "/listings?type=Condo" }, lake, luxury],
+        items: [
+          { icon: "condo", label: "Condos", href: "/listings?type=Condo" },
+          { icon: "detached", label: "Detached", href: "/listings?transaction_type=sale&home_type=detached" },
+          lake,
+          luxury,
+        ],
       }),
     ).toEqual([lake, luxury]);
   });
