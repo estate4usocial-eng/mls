@@ -1,6 +1,7 @@
 import { areaByKey } from "@/lib/constants/areas";
 import { parseBasements } from "@/lib/search/basement";
 import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
+import { homeTypeLabel, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
 import {
   MAX_POLYGON_POINTS,
@@ -86,28 +87,10 @@ const ORDERBY_TO_SORT: Record<string, ListingSort> = {
 const HOME_TYPE_TO_UI: Record<string, string> = Object.fromEntries(
   Object.entries(HOME_TYPE_PARAM).map(([ui, home]) => [home, ui]),
 );
-const HOME_TYPE_VALUES = new Set([
-  "detached",
-  "semi",
-  "townhouse",
-  "condo",
-  "freehold_townhouse",
-  "condo_townhouse",
-  "stacked_townhouse",
-  "multiplex",
-  "land",
-  "commercial",
-  "other",
-]);
 
 function parseHomeTypes(value: string | string[] | undefined): string[] | undefined {
-  const raw = Array.isArray(value) ? value : value ? [value] : [];
-  const values = raw
-    .flatMap((entry) => entry.split(","))
-    .map((entry) => entry.trim().toLowerCase())
-    .filter((entry): entry is string => HOME_TYPE_VALUES.has(entry));
-  if (values.length === 0) return undefined;
-  return Array.from(new Set(values));
+  const values = parseHomeTypeValues(value);
+  return values.length ? values : undefined;
 }
 
 /**
@@ -140,7 +123,7 @@ function parseTransaction(params: RawParams): {
   const raw = pick(params, "transaction_type", "tx")?.toLowerCase();
   const mappedHomeType =
     homeType && !homeType.includes(",")
-      ? HOME_TYPE_TO_UI[homeType.toLowerCase()] ?? homeType
+      ? HOME_TYPE_TO_UI[homeType.toLowerCase()] ?? homeTypeLabel(homeType)
       : undefined;
   const type = legacyRent
     ? undefined

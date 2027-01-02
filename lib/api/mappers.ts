@@ -21,6 +21,7 @@ import type {
 } from "@/lib/types/backend";
 import { salesStageLabel, type PreconSalesStage } from "@/lib/api/preconstruction";
 import { legacyPermissions } from "@/lib/auth/permissions";
+import { propertyTypeName } from "@/lib/search/homeTypeValue";
 import { assignmentPublicId, preconPublicId } from "@/lib/precon/publicId";
 import {
   UI_PROPERTY_TYPES,
@@ -541,6 +542,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     (txnType === "rent" || txnType === "sale"
       ? txnType === "rent"
       : Boolean(leaseAmount && leaseAmount >= 100));
+  const boardType = raw.board_property_type?.trim();
   const { label, uiType } = resolvePropertyType(
     raw.property_sub_type || (raw as { property_type?: string | null }).property_type,
     raw.structure_type,
@@ -628,7 +630,9 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
           ? "Assignment"
           : isLease && !uiType
             ? "Rental"
-            : label,
+            : boardType
+              ? propertyTypeName(boardType)
+              : label,
     propertySubType:
       raw.property_sub_type?.trim() ||
       (typeof (raw as { property_type?: string }).property_type === "string"
@@ -1350,7 +1354,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         fact("Status", statusLabel(summary.status, summary.isLease, summary.boardStatus)),
         fact("Property tax/year", taxLabel),
         fact("Property type", summary.type),
-        ...(raw.board_property_type?.trim() ? [fact("Board property type", raw.board_property_type.trim())] : []),
+        ...(raw.board_property_type?.trim() && propertyTypeName(raw.board_property_type.trim()) !== summary.type ? [fact("Board property type", raw.board_property_type.trim())] : []),
         fact("Municipality", summary.community),
         fact("Community", summary.neighbourhood),
         fact("Listing brokerage", listingBrokerage),

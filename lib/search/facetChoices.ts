@@ -1,5 +1,5 @@
 import { ownershipLabel } from "@/lib/search/listingFilterOptions";
-import { HOME_TYPE_TO_UI } from "@/lib/search/panelDraft";
+import { homeTypeLabel, propertyTypeName } from "@/lib/search/homeTypeValue";
 
 export interface FilterChoice {
   value: string;
@@ -20,7 +20,31 @@ export function homeTypeChoices(
   const values = Array.from(new Set([...order, ...Object.keys(counts ?? {}), ...selected]));
   return values
     .filter((value) => !counts || (counts[value] ?? 0) > 0 || selected.includes(value))
-    .map((value) => ({ value, label: HOME_TYPE_TO_UI[value] ?? value, count: counts?.[value] }));
+    .map((value) => ({ value, label: homeTypeLabel(value), count: counts?.[value] }));
+}
+
+/**
+ * MLS property types, exactly as the database has them (`types`, most homes
+ * first). Picked ones always stay so they can be unpicked. Null while the
+ * types load: `fallback` groups then.
+ */
+export function propertyTypeChoices(
+  types: readonly { value: string; label: string; count: number }[] | null,
+  fallback: readonly string[],
+  selected: readonly string[],
+): FilterChoice[] {
+  const choices: FilterChoice[] = types
+    ? types
+        .filter((type) => type.count > 0 || selected.includes(type.value))
+        .map((type) => ({ value: type.value, label: propertyTypeName(type.label), count: type.count }))
+    : fallback.map((value) => ({ value, label: homeTypeLabel(value) }));
+  const offered = new Set(choices.map((choice) => choice.value));
+  // An older link's group ("condo") is wider than any one type: say so, or
+  // "Detached" would be listed twice.
+  const missing = selected
+    .filter((value) => !offered.has(value))
+    .map((value) => ({ value, label: value.includes(".") ? homeTypeLabel(value) : `${homeTypeLabel(value)} (all)` }));
+  return [...missing, ...choices];
 }
 
 /** Ownership values from the listings; `fallback` when there are no counts. */

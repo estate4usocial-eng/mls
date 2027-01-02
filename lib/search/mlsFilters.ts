@@ -13,6 +13,7 @@
  */
 
 import type { SheetFieldKey } from "@/lib/search/filterSchema";
+import { homeTypeGroup, homeTypeLabel } from "@/lib/search/homeTypeValue";
 import type { HomeTypeKey, ListingQuery } from "@/lib/types/domain";
 
 const HOUSES: readonly HomeTypeKey[] = ["detached", "semi", "townhouse", "multiplex"];
@@ -65,7 +66,7 @@ export function mlsFieldApplies(
 ): boolean {
   const owners = MLS_TYPE_FIELDS[field];
   if (!owners) return true;
-  return homeTypes.some((type) => owners.includes(type as HomeTypeKey));
+  return homeTypes.some((type) => owners.includes(homeTypeGroup(type) as HomeTypeKey));
 }
 
 const TYPE_NOUNS: Record<HomeTypeKey, string> = {
@@ -93,10 +94,10 @@ export function mlsFieldScopeNote(
   const owners = MLS_TYPE_FIELDS[field];
   if (!owners) return null;
   const own = homeTypes.filter((type) =>
-    owners.includes(type as HomeTypeKey),
-  ) as HomeTypeKey[];
+    owners.includes(homeTypeGroup(type) as HomeTypeKey),
+  );
   if (own.length === 0 || own.length === homeTypes.length) return null;
-  return `${own.map((type) => TYPE_NOUNS[type]).join(" & ")} only`;
+  return `${own.map((type) => TYPE_NOUNS[type as HomeTypeKey] ?? homeTypeLabel(type)).join(" & ")} only`;
 }
 
 export const STOREY_OPTIONS = [

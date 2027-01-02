@@ -42,6 +42,7 @@ import {
   type FilterSchema,
 } from "@/lib/search/filterSchema";
 import { useListingFacets } from "@/lib/queries/properties";
+import { homeTypeLabel, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import { searchCopy } from "@/lib/search/searchCopy";
 import { presetTokens, splitKeywords } from "@/components/search/KeywordPicker";
 import { EVENT_OPTIONS } from "@/lib/search/filterGroups";
@@ -79,7 +80,6 @@ import {
   withTabCount,
 } from "@/components/search/filterPanel/FilterPanel";
 import {
-  HOME_TYPE_TO_UI,
   hiddenUrlClears,
   paramGet,
   resolveHomeTypesFromParams,
@@ -612,7 +612,7 @@ export function ListingFilters({
           {activeHomeTypes.map((homeType) => (
             <FilterPill
               key={`home-${homeType}`}
-              label={HOME_TYPE_TO_UI[homeType] ?? homeType}
+              label={homeTypeLabel(homeType)}
               onRemove={() => {
                 const next = activeHomeTypes.filter((value) => value !== homeType);
                 update({
@@ -823,14 +823,8 @@ function pillLabel(key: FilterKey, params: URLSearchParams): string {
     case "precon_property":
       return `Project #${value}`;
     case "home_type": {
-      const types = params
-        .getAll("home_type")
-        .flatMap((entry) => entry.split(","))
-        .map((entry) => entry.trim().toLowerCase())
-        .filter(Boolean);
-      const unique = Array.from(new Set(types));
-      if (!unique.length) return value;
-      return unique.map((entry) => HOME_TYPE_TO_UI[entry] ?? entry).join(", ");
+      const types = parseHomeTypeValues(params.getAll("home_type"));
+      return types.length ? types.map(homeTypeLabel).join(", ") : value;
     }
     case "bedrooms":
     case "beds_min":

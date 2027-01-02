@@ -9,13 +9,13 @@ import { parseTransactionParam } from "@/lib/queries/listingsSearch";
 import {
   ALL_SHEET_FIELDS,
   allowedHomeTypes,
-  isHomeTypeKey,
   isMlsTransaction,
   isPropertyTypeApplicable,
   panelVisibleFields as visibleSheetFields,
   type FilterSchema,
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
+import { parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import { storeysFromRange } from "@/lib/search/mlsFilters";
 import { RELEVANCE_SORT, type ListingTransaction } from "@/lib/types/domain";
 import {
@@ -266,28 +266,10 @@ export const UI_TO_HOME_TYPE: Record<string, string> = {
   Other: "other",
 };
 
-export const HOME_TYPE_TO_UI: Record<string, string> = {
-  detached: "Detached",
-  semi: "Semi-Detached",
-  townhouse: "Townhome",
-  condo: "Condo",
-  freehold_townhouse: "Freehold Townhome",
-  condo_townhouse: "Condo Townhome",
-  stacked_townhouse: "Stacked Townhome",
-  multiplex: "Multiplex",
-  land: "Land",
-  commercial: "Commercial",
-  other: "Other",
-};
-
 export function resolveHomeTypesFromParams(params: URLSearchParams): string[] {
   if (params.get("type") === "Rental") return [];
-  const fromHomeType = params
-    .getAll("home_type")
-    .flatMap((value) => value.split(","))
-    .map((value) => value.trim().toLowerCase())
-    .filter(isHomeTypeKey);
-  if (fromHomeType.length > 0) return Array.from(new Set(fromHomeType));
+  const fromHomeType = parseHomeTypeValues(params.getAll("home_type"));
+  if (fromHomeType.length > 0) return fromHomeType;
   const legacyType = paramGet(params, "type");
   if (!legacyType) return [];
   const mapped = UI_TO_HOME_TYPE[legacyType];

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode, type FormEvent } from "react";
-import { getFilterSchema } from "@/lib/api/properties";
+import { getFilterSchema, type PropertyTypeOption } from "@/lib/api/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import {
   ALL_HOME_TYPES,
@@ -30,7 +30,7 @@ import {
   type HeroOption,
 } from "@/lib/site/heroFilters";
 import { useListingFacets } from "@/lib/queries/properties";
-import { homeTypeChoices } from "@/lib/search/facetChoices";
+import { homeTypeChoices, propertyTypeChoices } from "@/lib/search/facetChoices";
 import { searchCopy } from "@/lib/search/searchCopy";
 import { listOf } from "@/lib/site/read";
 import { matchKnownCity } from "@/lib/constants/cities";
@@ -160,17 +160,18 @@ function withAllIntents(allSaved: HeroOption[]): HeroOption[] {
 }
 
 /**
- * Home types to offer for a transaction, as `home_type` values. With counts:
- * every type that has listings, Studio's order and labels first. While counts
- * load (or fail): Studio's list, limited to what the transaction accepts.
+ * Home types to offer for a transaction, as `home_type` values: every property
+ * type the database has listings of. While those load (or fail), and for
+ * projects: Studio's list, limited to what the transaction accepts.
  */
 function typeOptionsFor(
   schema: FilterSchema,
   transaction: ListingTransaction,
   options: HeroOption[],
-  counts: Partial<Record<string, number>> | null,
+  types: PropertyTypeOption[] | null,
 ): HeroOption[] {
   const mls = isMlsTransaction(transaction);
+  if (mls && types) return propertyTypeChoices(types, [], []).map(({ value, label }) => ({ value, label }));
   if (!mls && !isPropertyTypeApplicable(schema, transaction)) return [];
   const supported = new Set<string>(
     mls ? ALL_HOME_TYPES : supportedPropertyTypesFor(schema, transaction),
@@ -178,9 +179,9 @@ function typeOptionsFor(
   const labels = new Map<string, string>();
   for (const row of options) {
     const homeType = HOME_TYPE_FOR[row.value];
-    if (homeType && (counts || supported.has(homeType))) labels.set(homeType, row.label);
+    if (homeType && supported.has(homeType)) labels.set(homeType, row.label);
   }
-  return homeTypeChoices([...labels.keys()], counts, []).map(({ value, label }) => ({
+  return homeTypeChoices([...labels.keys()], null, []).map(({ value, label }) => ({
     value,
     label: labels.get(value) ?? label,
   }));
@@ -286,7 +287,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
 
   const transaction = INTENT_TRANSACTION[intent] ?? "all";
   const facets = useListingFacets(`transaction_type=${transaction}`, isMlsTransaction(transaction));
-  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes, facets.data?.homeTypes ?? null);
+  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes, facets.data?.propertyTypes ?? null);
   const priceKey = priceOptionsKeyForTransaction(schema, transaction);
   const prices = priceKey === "price_rent" ? rentPrices : salePrices;
   const priceLabel = priceLabelForTransaction(schema, transaction);

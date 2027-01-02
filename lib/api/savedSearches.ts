@@ -36,6 +36,7 @@ import {
 import { apiFetch } from "@/lib/api/client";
 import { SORT_TO_ORDERBY, toBackendParams } from "@/lib/api/properties";
 import { matchPropertyAgePreset, ownershipLabel } from "@/lib/search/listingFilterOptions";
+import { homeTypeLabel, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import { SALES_STAGE_OPTIONS } from "@/lib/search/filterSchema";
 import type {
   InventoryKind,
@@ -234,27 +235,9 @@ export function fromBackendParams(
   const subTypes = (filters.property_sub_type ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   // Rentals were once saved as the UI type "Rental"; they restore as Rent.
   const legacyRent = filters[UI_TYPE_KEY]?.toLowerCase() === "rental";
-  const HOME_TYPE_TO_UI: Record<string, string> = {
-    detached: "Detached",
-    semi: "Semi-Detached",
-    townhouse: "Townhome",
-    condo: "Condo",
-    freehold_townhouse: "Freehold Townhome",
-    condo_townhouse: "Condo Townhome",
-    stacked_townhouse: "Stacked Townhome",
-    multiplex: "Multiplex",
-    land: "Land",
-    commercial: "Commercial",
-    other: "Other",
-  };
-  const parsedHomeTypes = (filters.home_type ?? "")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter((entry) => entry in HOME_TYPE_TO_UI);
-  const homeTypes =
-    parsedHomeTypes.length > 0 ? Array.from(new Set(parsedHomeTypes)) : undefined;
-  const homeTypeUi =
-    homeTypes?.length === 1 ? HOME_TYPE_TO_UI[homeTypes[0]] : undefined;
+  const parsedHomeTypes = parseHomeTypeValues(filters.home_type);
+  const homeTypes = parsedHomeTypes.length > 0 ? parsedHomeTypes : undefined;
+  const homeTypeUi = homeTypes?.length === 1 ? homeTypeLabel(homeTypes[0]) : undefined;
 
   // Prefer API inventory_kind when present; else filters_json.transaction_type.
   const fromKind = transactionFromInventoryKind(options?.inventoryKind);
@@ -451,16 +434,7 @@ export function describeCriteria(query: ListingQuery): string[] {
   if (query.livestream) chips.push("Livestreams only");
   else if (query.openHouse) chips.push("Open houses only");
   if (query.homeTypes?.length) {
-    const labels: Record<string, string> = {
-      detached: "Detached",
-      semi: "Semi-Detached",
-      townhouse: "Townhome",
-      condo: "Condo",
-      multiplex: "Multiplex",
-      land: "Land",
-      commercial: "Commercial",
-    };
-    for (const ht of query.homeTypes) chips.push(labels[ht] ?? ht);
+    for (const ht of query.homeTypes) chips.push(homeTypeLabel(ht));
   } else if (query.type) {
     chips.push(query.type);
   }

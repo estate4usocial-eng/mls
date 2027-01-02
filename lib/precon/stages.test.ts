@@ -8,7 +8,7 @@ import {
   normalizeFilterSchema,
   supportedPropertyTypesFor,
 } from "@/lib/search/filterSchema";
-import { HOME_TYPE_TO_UI } from "@/lib/search/panelDraft";
+import { homeTypeLabel } from "@/lib/search/homeTypeValue";
 import { isPreconSalesStage, salesStageLabel } from "@/lib/precon/stages";
 
 describe("pre-construction form vocabulary", () => {
@@ -38,7 +38,7 @@ describe("pre-construction form vocabulary", () => {
     );
     expect(supportedPropertyTypesFor(DEFAULT_FILTER_SCHEMA, "assignment")).not.toContain("freehold_townhouse");
     expect(allowedHomeTypes(DEFAULT_FILTER_SCHEMA, "assignment", ["freehold_townhouse", "condo"])).toEqual(["condo"]);
-    expect(HOME_TYPE_TO_UI.stacked_townhouse).toBe("Stacked Townhome");
+    expect(homeTypeLabel("stacked_townhouse")).toBe("Stacked Townhome");
   });
 
   it("keeps the backend's precon type list", () => {

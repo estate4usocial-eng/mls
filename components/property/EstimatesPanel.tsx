@@ -204,7 +204,9 @@ function SchoolCard({
                 ? `${score.schools} assigned school${score.schools === 1 ? "" : "s"}`
                 : `${score.schools} nearest school${score.schools === 1 ? "" : "s"}`
             }`
-          : "No published results for schools nearby"
+          : point
+            ? "No published results for schools nearby"
+            : "Exact location not available, so its schools cannot be matched"
       }
     />
   );

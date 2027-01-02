@@ -13,6 +13,7 @@
 import { areaByKey } from "@/lib/constants/areas";
 import { COMMUNITY_CITIES } from "@/lib/constants/cities";
 import { parseBasements } from "@/lib/search/basement";
+import { parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import { STOREY_OPTIONS } from "@/lib/search/mlsFilters";
 import type { ListingQuery, ListingSort } from "@/lib/types/domain";
 import { formatPostal, parsePostalList } from "@/lib/utils/postal";
@@ -334,19 +335,14 @@ export function parseCuratedQuery(queryRaw: Record<string, unknown>): Partial<Li
     query.transaction = queryRaw.transaction;
   }
   if (typeof queryRaw.type === "string" && queryRaw.type.trim()) query.type = queryRaw.type.trim();
-  if (Array.isArray(queryRaw.homeTypes)) {
-    const homeTypes = queryRaw.homeTypes
-      .filter((value): value is string => typeof value === "string")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean);
-    if (homeTypes.length) query.homeTypes = Array.from(new Set(homeTypes));
-  } else if (typeof queryRaw.homeTypes === "string" && queryRaw.homeTypes.trim()) {
-    const homeTypes = queryRaw.homeTypes
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean);
-    if (homeTypes.length) query.homeTypes = Array.from(new Set(homeTypes));
-  }
+  const homeTypes = parseHomeTypeValues(
+    Array.isArray(queryRaw.homeTypes)
+      ? queryRaw.homeTypes.filter((value): value is string => typeof value === "string")
+      : typeof queryRaw.homeTypes === "string"
+        ? queryRaw.homeTypes
+        : null,
+  );
+  if (homeTypes.length) query.homeTypes = homeTypes;
   if (typeof queryRaw.city === "string" && queryRaw.city.trim()) query.city = queryRaw.city.trim();
   // Search region (lib/constants/areas.ts); a city narrows it.
   if (typeof queryRaw.area === "string" && areaByKey(queryRaw.area.trim())) query.area = queryRaw.area.trim();

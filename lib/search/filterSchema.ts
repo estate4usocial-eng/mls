@@ -6,7 +6,10 @@
 
 import { PRECON_OWNERSHIP_VALUES, PRECON_SALES_STAGES } from "@/lib/precon/stages";
 import { MLS_TYPE_FIELDS, mlsFieldApplies } from "@/lib/search/mlsFilters";
+import { homeTypeGroup, isHomeTypeKey } from "@/lib/search/homeTypeValue";
 import type { HomeTypeKey, ListingTransaction } from "@/lib/types/domain";
+
+export { isHomeTypeKey };
 
 export type FilterSchemaPriceOption = { value: number; label: string };
 export type FilterSchemaSelectOption = { value: string; label: string };
@@ -638,22 +641,6 @@ export function mapApiFieldsToSheet(fields: readonly string[]): SheetFieldKey[] 
   return out;
 }
 
-export function isHomeTypeKey(value: string): value is HomeTypeKey {
-  return (
-    value === "detached" ||
-    value === "semi" ||
-    value === "townhouse" ||
-    value === "condo" ||
-    value === "freehold_townhouse" ||
-    value === "condo_townhouse" ||
-    value === "stacked_townhouse" ||
-    value === "multiplex" ||
-    value === "land" ||
-    value === "commercial" ||
-    value === "other"
-  );
-}
-
 export function isPropertyTypeApplicable(
   schema: FilterSchema,
   transaction: ListingTransaction,
@@ -691,7 +678,9 @@ export const NON_MLS_ONLY_FIELDS: ReadonlySet<SheetFieldKey> = new Set<SheetFiel
 
 /**
  * Home types a transaction accepts, or [] when Level 2 is not applicable.
- * Used to drop stale `home_type` values on transaction change.
+ * Used to drop stale `home_type` values on transaction change. Projects know
+ * groups only, so an MLS property type ("condo.Condo Apartment") becomes its
+ * group ("condo").
  */
 export function allowedHomeTypes(
   schema: FilterSchema,
@@ -701,7 +690,8 @@ export function allowedHomeTypes(
   if (!isPropertyTypeApplicable(schema, transaction)) return [];
   // "other" is always valid: it holds the listings no listed type fits.
   const supported = new Set<HomeTypeKey>([...supportedPropertyTypesFor(schema, transaction), "other"]);
-  return homeTypes.filter(isHomeTypeKey).filter((type) => supported.has(type));
+  const groups = homeTypes.map(homeTypeGroup).filter((type): type is HomeTypeKey => type !== null);
+  return Array.from(new Set(groups)).filter((type) => supported.has(type));
 }
 
 /**

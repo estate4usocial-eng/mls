@@ -33,7 +33,7 @@ import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useListingFacets } from "@/lib/queries/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
-import { homeTypeChoices, ownershipChoices } from "@/lib/search/facetChoices";
+import { homeTypeChoices, ownershipChoices, propertyTypeChoices } from "@/lib/search/facetChoices";
 import { searchCopy } from "@/lib/search/searchCopy";
 import {
   EVENT_OPTIONS,
@@ -418,16 +418,20 @@ export function ListingFilterForm({
     );
   };
 
-  // Options come from the listings themselves: every type with homes for this
-  // search, plus anything picked. The fixed list only fills in while loading.
-  const homeTypeCounts = mls ? draftMlsFacets?.homeTypes : draftFacets?.propertyTypes;
-  const homeTypeOptions = homeTypeChoices(
-    mls
-      ? [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES, "other"]
-      : supportedPropertyTypesFor(schema, draft.transaction),
-    homeTypeCounts ?? null,
-    draft.homeTypes,
-  );
+  // Options come from the listings themselves: every property type with homes
+  // for this search, plus anything picked. The fixed list only fills in while
+  // loading.
+  const homeTypeOptions = mls
+    ? propertyTypeChoices(
+        draftMlsFacets?.propertyTypes ?? null,
+        [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES, "other"],
+        draft.homeTypes,
+      )
+    : homeTypeChoices(
+        supportedPropertyTypesFor(schema, draft.transaction),
+        draftFacets?.propertyTypes ?? null,
+        draft.homeTypes,
+      );
   const propertyTypeApplicable =
     mls || isPropertyTypeApplicable(schema, draft.transaction);
   const priceOptions = priceOptionsForTransaction(schema, draft.transaction);
@@ -577,7 +581,7 @@ export function ListingFilterForm({
             <p className="text-small text-ink-muted">
               Pick a home type for more filters: unit floor for condos, storeys for
               houses, units for multiplexes, lot size for land. Shops, offices and
-              businesses show only when you pick Commercial.
+              businesses show only when you pick them here.
             </p>
           ) : null}
         </section>

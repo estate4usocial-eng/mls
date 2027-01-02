@@ -28,6 +28,7 @@ import {
   type FilterSchema,
   type SheetFieldKey,
 } from "@/lib/search/filterSchema";
+import { parseHomeTypeValue } from "@/lib/search/homeTypeValue";
 import { FACET_GROUP_TO_FIELD } from "@/lib/search/mlsFilters";
 import { backendStatusGroup } from "@/lib/utils/status";
 import type {
@@ -140,10 +141,10 @@ export function toBackendParams(
   const orderby =
     sortKey === "newest" ? undefined : SORT_TO_ORDERBY[sortKey];
 
-  const resolvedHomeTypes: HomeTypeKey[] = query.homeTypes?.length
-    ? query.homeTypes.filter(isHomeTypeKey)
+  const resolvedHomeTypes: string[] = query.homeTypes?.length
+    ? query.homeTypes
     : query.type && HOME_TYPE_PARAM[query.type] && isHomeTypeKey(HOME_TYPE_PARAM[query.type])
-      ? [HOME_TYPE_PARAM[query.type] as HomeTypeKey]
+      ? [HOME_TYPE_PARAM[query.type]]
       : [];
   // Level 2 for non-MLS: only home types the schema accepts for this
   // transaction (none when `property_type_applicable` is false).
@@ -588,6 +589,23 @@ export interface FacetOption {
   count: number;
 }
 
+/** One property type in the database; `value` goes in the `home_type` param. */
+export interface PropertyTypeOption extends FacetOption {
+  label: string;
+}
+
+function asPropertyTypes(raw: unknown): PropertyTypeOption[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.flatMap((item) => {
+    const option = (item ?? {}) as { value?: unknown; label?: unknown; count?: unknown };
+    const value = typeof option.value === "string" ? parseHomeTypeValue(option.value) : null;
+    const count = Number(option.count);
+    return value && typeof option.label === "string" && Number.isFinite(count)
+      ? [{ value, label: option.label, count }]
+      : [];
+  });
+}
+
 /** GET facets?v=2 — the listings page's tab counts and option counts. */
 export interface ListingFacets {
   /** Result count per transaction tab for the current filters (sold null when locked). */
@@ -595,6 +613,8 @@ export interface ListingFacets {
   /** Same number as the results count. */
   total: number;
   homeTypes: Partial<Record<HomeTypeKey, number>>;
+  /** Every property type these listings have, most homes first; null from an older backend. */
+  propertyTypes: PropertyTypeOption[] | null;
   /** Option counts by sheet field: beds, baths, storeys, unit_floor, basement, garages, has_parking, has_locker. */
   options: Partial<Record<string, FacetOption[]>>;
   /** Sheet fields with data for this search (home-type fields only). */
@@ -675,6 +695,7 @@ export async function getListingFacets(
       },
       total: num(data.total),
       homeTypes,
+      propertyTypes: asPropertyTypes(data.property_types),
       options: optionsByField,
       visibleFields,
       emptyHint:

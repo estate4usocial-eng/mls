@@ -107,6 +107,8 @@ export interface BackendPropertySummary {
   structure_type?: string | null;
   /** Classified type the home type filter matches: "detached", "condo"… Older backends omit it. */
   home_type?: string | null;
+  /** The board's exact type ("Modular Home"), what a picked property type matches. */
+  board_property_type?: string | null;
   property_attached_yn?: boolean | null;
   city: string | null;
   city_region: string | null;
