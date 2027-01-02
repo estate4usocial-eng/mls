@@ -1,6 +1,23 @@
 import type { NextConfig } from "next";
 
+/**
+ * Browser protections, sent with every response. Framing is allowed from our
+ * own site only, because Studio previews drafts in a frame.
+ */
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), usb=(), payment=(), geolocation=(self)" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Cloud Run runs the app from a Docker image; standalone output copies only
   // the files the server needs into .next/standalone (see Dockerfile).
   output: "standalone",
