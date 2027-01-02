@@ -291,8 +291,10 @@ export interface PropertyDetail extends PropertySummary {
   }>;
   /** http(s) virtual-tour link from the feed. Absent when the listing has none. */
   virtualTourUrl: string | null;
-  /** The listing's REALTOR.ca page (DDF `ListingURL`), for attribution. */
+  /** The listing's REALTOR.ca page (DDF `ListingURL`), for attribution. Null once sold. */
   realtorUrl?: string | null;
+  /** CREA sent this home's details, so its notice stays on the page even once sold. */
+  creaContent?: boolean;
 }
 
 export interface CommunitySummary {

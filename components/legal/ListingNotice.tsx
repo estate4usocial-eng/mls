@@ -26,11 +26,14 @@ export function ListingNotice({
   mls,
   brokerage,
   realtorUrl,
+  creaContent = false,
 }: {
   mls: string;
   brokerage: string | null;
   /** Set for listings from CREA's DDF®; the others come from PropTx / TRREB. */
   realtorUrl: string | null;
+  /** CREA sent the details of a home that has since sold: its notice stays. */
+  creaContent?: boolean;
 }) {
   return (
     <section aria-label="Listing source and disclaimer" className="mt-10 space-y-3 border-t border-line pt-5 text-caption leading-relaxed text-ink-muted">
@@ -42,7 +45,7 @@ export function ListingNotice({
           {realtorUrl ? "CREA Data Distribution Facility (DDF®)" : "PropTx MLS® / TRREB"}
         </p>
       </div>
-      {realtorUrl ? (
+      {realtorUrl || creaContent ? (
         <p>
           {CREA_ACCURACY} {CREA_COPYRIGHT}
         </p>

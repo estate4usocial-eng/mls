@@ -295,7 +295,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
           lossAmount: 0,
           imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
-        realtorUrl: realtorListingUrl(r.listing_url),
+        realtorUrl: null, // Sold data is TRREB's.
           soldLocked: true,
         },
       ];
@@ -331,7 +331,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
         lossAmount,
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
-        realtorUrl: realtorListingUrl(r.listing_url),
+        realtorUrl: null, // Sold data is TRREB's.
         soldLocked: false,
       },
     ];
@@ -417,7 +417,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
           gainAmount: 0,
           imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
-        realtorUrl: realtorListingUrl(r.listing_url),
+        realtorUrl: null, // Sold data is TRREB's.
           soldLocked: true,
         },
       ];
@@ -453,7 +453,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
         gainAmount,
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
-        realtorUrl: realtorListingUrl(r.listing_url),
+        realtorUrl: null, // Sold data is TRREB's.
         soldLocked: false,
       },
     ];
@@ -780,7 +780,7 @@ export function mapNeighbourActivity(payload: unknown): NeighbourActivityItem[] 
         occurredAt: str(r.occurred_at),
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
-        realtorUrl: realtorListingUrl(r.listing_url),
+        realtorUrl: eventRaw === "Just Sold" ? null : realtorListingUrl(r.listing_url),
       },
     ];
   });

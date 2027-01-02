@@ -148,6 +148,12 @@ export function normalizeStatus(raw: string | null | undefined): PropertyStatus 
   return "other";
 }
 
+/** Sold or leased: the record is the board's, no longer CREA's. */
+function isClosed(raw: string | null | undefined): boolean {
+  const status = normalizeStatus(raw);
+  return status === "sold" || status === "leased";
+}
+
 /**
  * TRREB's own statuses for a listing still on the market, as the board shows
  * them (New, PC, Ext, DFT, SC, SCE, LC, LCE). Anything else the feed sends
@@ -668,7 +674,8 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     listedAt: raw.original_entry_timestamp ?? null,
     closePrice: toNumber(raw.close_price),
     closeDate: raw.close_date ?? null,
-    realtorUrl: inventoryKind === "mls" ? realtorListingUrl(raw.listing_url) : null,
+    // Sold and leased data is TRREB's, whichever feed first sent the home.
+    realtorUrl: inventoryKind === "mls" && !isClosed(raw.standard_status) ? realtorListingUrl(raw.listing_url) : null,
     soldLocked: raw.sold_locked === true,
     previousListPrice: toNumber(raw.previous_list_price),
     priceChangedAt: raw.price_change_timestamp ?? null,
@@ -1103,6 +1110,8 @@ export function yearBuiltFromAgeBand(raw: string | null | undefined, now = new D
  * starts with a letter. A home TRREB sent first keeps its board key once CREA
  * sends it too, but then shows CREA's data and REALTOR.ca link, so the link
  * decides, as it does for the card's credit and the page's footnote.
+ * A sold or leased home is TRREB's: CREA's feed only has homes on the market,
+ * so the sold price and date always come from TRREB.
  * Anything else keeps the board name from the feed.
  */
 export function listingDataSource(
@@ -1110,8 +1119,10 @@ export function listingDataSource(
   inventoryKind: string,
   boardFallback: string | null,
   realtorUrl: string | null = null,
+  closed = false,
 ): string | null {
   if (inventoryKind === "mls") {
+    if (closed) return "TRREB (PropTx)";
     if (realtorUrl) return "CREA DDF";
     const key = listingKey.trim();
     if (/^\d+$/.test(key)) return "CREA DDF";
@@ -1328,6 +1339,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     summary.inventoryKind,
     titleCase(raw.origin_system_name) || titleCase(raw.list_aor),
     summary.realtorUrl,
+    isClosed(raw.standard_status),
   );
   const aboveGradeSqftResolved =
     (sqftAboveFromAlias && sqftAboveFromAlias > 0 ? sqftAboveFromAlias : null) ??
@@ -1500,7 +1512,10 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     features,
     factGroups,
     virtualTourUrl: httpUrl(raw.virtual_tour_url),
-    realtorUrl: realtorListingUrl(raw.listing_url),
+    realtorUrl: summary.realtorUrl,
+    creaContent:
+      summary.inventoryKind === "mls" &&
+      (/^\d+$/.test(summary.id.trim()) || realtorListingUrl(raw.listing_url) !== null),
   };
 }
 

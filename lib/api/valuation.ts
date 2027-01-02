@@ -380,7 +380,8 @@ function mapComp(comp: Record<string, unknown>): ValuationComp {
     // Optional for sold table rows; used mainly by active suggestion cards.
     imageUrl: typeof comp.image_url === "string" ? comp.image_url.trim() || null : null,
     listingBrokerage: brokerageName(typeof comp.listing_brokerage === "string" ? comp.listing_brokerage : null),
-    realtorUrl: realtorListingUrl(comp.listing_url),
+    // A sold comparable is TRREB data.
+    realtorUrl: source === "sold" ? null : realtorListingUrl(comp.listing_url),
     details,
     analysis: mapCompAnalysis(comp.analysis),
   };

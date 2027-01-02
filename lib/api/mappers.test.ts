@@ -971,6 +971,13 @@ describe("listingDataSource", () => {
     const url = "https://www.realtor.ca/real-estate/30613340/some-home";
     expect(listingDataSource("W14275048", "mls", null, url)).toBe("CREA DDF");
   });
+
+  it("names TRREB for a sold home, on its card too", () => {
+    const url = "https://www.realtor.ca/real-estate/30613340/some-home";
+    expect(listingDataSource("30613340", "mls", null, null, true)).toBe("TRREB (PropTx)");
+    expect(mapPropertySummary(row({ standard_status: "Closed", listing_url: url })).realtorUrl).toBeNull();
+    expect(mapPropertySummary(row({ standard_status: "Active", listing_url: url })).realtorUrl).toBe(url);
+  });
 });
 
 describe("statusLabel", () => {

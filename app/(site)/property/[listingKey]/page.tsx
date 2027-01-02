@@ -432,7 +432,7 @@ export default async function PropertyPage({
           </div>
         }
         footnote={
-          <ListingNotice mls={property.mls} brokerage={property.listingBrokerage ?? null} realtorUrl={property.realtorUrl ?? null} />
+          <ListingNotice mls={property.mls} brokerage={property.listingBrokerage ?? null} realtorUrl={property.realtorUrl ?? null} creaContent={property.creaContent} />
         }
         tabs={[
                 {
