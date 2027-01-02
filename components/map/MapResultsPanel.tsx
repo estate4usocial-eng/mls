@@ -16,7 +16,7 @@ import {
 } from "@/components/map/MapListingCard";
 import { MapFilters } from "@/components/map/MapFilters";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { clearListingFilters } from "@/lib/map/mapChips";
 import { DEFAULT_SCHOOL_RADIUS_KM } from "@/lib/api/schools";
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
 import { MAP_PAGE_SIZE } from "@/lib/queries/map";
+import { useOtherTypes } from "@/lib/queries/properties";
 import { buildListingHref } from "@/lib/utils/searchParams";
 
 export type SheetSnap = "peek" | "mid" | "full";
@@ -553,9 +554,28 @@ function MapEmptyState({
   onClearFilters: () => void;
   onClearArea: () => void;
 }) {
+  // The typed home may be listed under another tab (sold, for rent, for sale).
+  const { message: otherTypes } = useOtherTypes(query, !error && !clustered);
+
   if (error) {
     return (
       <li className="px-5 py-10 text-center text-small text-ink-muted">{error}</li>
+    );
+  }
+
+  if (otherTypes) {
+    return (
+      <li className="flex flex-col items-center gap-3 px-5 py-10 text-center" role="status">
+        <p className="text-small font-semibold text-ink">{otherTypes.title}</p>
+        <p className="text-small text-ink-muted">{otherTypes.description}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {otherTypes.links.map((link) => (
+            <LinkButton key={link.href} href={link.href} variant="secondary" size="sm">
+              {link.label}
+            </LinkButton>
+          ))}
+        </div>
+      </li>
     );
   }
 

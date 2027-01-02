@@ -20,6 +20,7 @@ import {
   listingsSearchQuery,
   useListingFacets,
   useListingsSearch,
+  useOtherTypes,
 } from "@/lib/queries/properties";
 import { isMlsTransaction } from "@/lib/search/filterSchema";
 import { FILTER_GROUP_REMOVAL, queryWithoutGroup } from "@/lib/search/mlsFilters";
@@ -83,6 +84,8 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
   const { data: emptyFacets } = useListingFacets(search, emptyMls && hasActiveFilters(query));
   const hint = emptyMls ? emptyFacets?.emptyHint : null;
   const hintQuery = hint ? queryWithoutGroup(query, hint.group) : null;
+  // The typed home may be listed under another tab (sold, for rent, for sale).
+  const otherTypes = useOtherTypes(query, emptyMls);
 
   // Prefetch the next page while the user scans this one.
   useEffect(() => {
@@ -108,6 +111,31 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
         title="Listings unavailable"
         description={`${error?.message ?? "We couldn't load listings right now."} Please try again in a moment.`}
       />
+    );
+  }
+
+  if (result.items.length === 0 && otherTypes.message) {
+    const { title, description, links } = otherTypes.message;
+    return (
+      <div role="status">
+        <EmptyState
+          title={title}
+          description={description}
+          action={links[0]}
+          secondaryAction={links[1]}
+        />
+      </div>
+    );
+  }
+
+  if (result.items.length === 0 && otherTypes.checking) {
+    return (
+      <div role="status">
+        <EmptyState
+          title={`Looking for “${query.search}”`}
+          description="Nothing under this tab. Checking our other listings."
+        />
+      </div>
     );
   }
 

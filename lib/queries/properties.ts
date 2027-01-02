@@ -15,8 +15,9 @@ import {
   type ListingFacets,
   type ListingsResult,
 } from "@/lib/api/properties";
-import type { PropertyDetail } from "@/lib/types/domain";
+import type { ListingQuery, PropertyDetail } from "@/lib/types/domain";
 import { qk } from "@/lib/queries/keys";
+import { otherTypesMessage, otherTypesSearch } from "@/lib/search/otherTypes";
 import { listingQueryFromSearch, listingsSearchKey } from "@/lib/queries/listingsSearch";
 
 const LISTINGS_STALE_TIME = 3 * 60_000;
@@ -60,6 +61,20 @@ export function useListingFacets(search: string | URLSearchParams, enabled = tru
     placeholderData: keepPreviousData,
     enabled,
   });
+}
+
+/**
+ * For a search that came back empty: the message saying which other tab (For
+ * sale, For rent, Sold) has the home that was typed. `checking` while asking.
+ */
+export function useOtherTypes(query: ListingQuery, empty: boolean) {
+  const search = empty ? otherTypesSearch(query) : null;
+  const { data, isPlaceholderData, isFetching } = useListingFacets(search ?? "", search !== null);
+  const ready = search !== null && !isPlaceholderData && Boolean(data);
+  return {
+    message: ready ? otherTypesMessage(query, data?.tabs) : null,
+    checking: search !== null && !ready && isFetching,
+  };
 }
 
 /** Params that never change which property types a search has. */
