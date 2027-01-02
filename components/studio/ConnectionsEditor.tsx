@@ -59,7 +59,7 @@ const LAYOUT: Record<string, { note: string; blocks: Block[] }> = {
   },
   CRM: {
     note: "GoHighLevel account the site writes new contacts into.",
-    blocks: [{ title: "Account", keys: ["ghlApiKey", "ghlLocationId", "ghlUserId"] }],
+    blocks: [{ title: "Account", keys: ["ghlApiKey", "ghlLocationId", "ghlUserId", "ghlWorkflowId"] }],
   },
   "Phone verification": {
     note: "Twilio Verify. Codes are sent only when the account, token, and service are all set.",
