@@ -198,6 +198,9 @@ export function statusLabel(status: PropertyStatus, isLease = false, boardStatus
   }
 }
 
+/** Smaller than any home: the figure is in another unit. */
+const MIN_HOME_SQFT = 100;
+
 /**
  * Exact sqft, else the DDF/TRREB min/max band, else a number mentioned in
  * remarks ("560 Sqft"). Returns null rather than inventing a value.
@@ -224,11 +227,13 @@ export function resolveSqft(raw: {
   const living = toNumber(raw.living_area);
   const livingIsBandFloor = isBand && living !== null && living === min;
 
-  const exact =
-    toNumber(raw.building_area_total) ??
-    (livingIsBandFloor ? null : living) ??
-    toNumber(raw.above_grade_finished_area);
-  if (exact && exact > 0) {
+  // Land listings put the lot's acres in the building area ("0.41").
+  const exact = [
+    toNumber(raw.building_area_total),
+    livingIsBandFloor ? null : living,
+    toNumber(raw.above_grade_finished_area),
+  ].find((value) => value !== null && value >= MIN_HOME_SQFT);
+  if (exact) {
     return { sqft: exact, sqftLabel: `${formatNumber(exact)} sq ft`, isRange: false };
   }
 

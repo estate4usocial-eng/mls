@@ -276,6 +276,11 @@ describe("resolvePropertyType", () => {
 });
 
 describe("resolveSqft", () => {
+  it("ignores a building size that is really the lot in acres", () => {
+    expect(resolveSqft({ building_area_total: "0.41", living_area: "0.00" }).sqft).toBeNull();
+    expect(resolveSqft({ building_area_total: "0.41", living_area: "1200" }).sqft).toBe(1200);
+  });
+
   it("uses the DDF living-area band when exact sqft is missing", () => {
     expect(
       resolveSqft({ living_area_minimum: "800", living_area_maximum: "899" }),
