@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchSchoolBoundary } from "@/lib/api/schoolBoundaries";
 import { DEFAULT_SCHOOL_RADIUS_KM, homesNearSchoolHref } from "@/lib/api/schools";
+import { visitorOrigin } from "@/lib/utils/visitorOrigin";
 import { MAX_SCHOOL_POLYGON_POINTS, serializePolygonParam } from "@/lib/map/polygon";
 
 export const runtime = "nodejs";
@@ -36,9 +37,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     location = homesNearSchoolHref(lat, lng, { km, name: name || undefined });
   }
 
-  // Absolute target on the host the visitor used (Next resolves request.url
-  // from the Host header). A bare relative Location is not followed by Next.
-  const response = NextResponse.redirect(new URL(location, request.url), 307);
+  // A bare relative Location is not followed by Next, so send an absolute one.
+  const response = NextResponse.redirect(new URL(location, visitorOrigin(request)), 307);
   response.headers.set("Cache-Control", "public, s-maxage=3600");
   return response;
 }
