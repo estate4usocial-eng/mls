@@ -227,26 +227,6 @@
           "title": "Explore by Property Type",
           "items": [
             {
-              "icon": "detached",
-              "label": "Detached",
-              "href": "/listings?type=Detached"
-            },
-            {
-              "icon": "semiDetached",
-              "label": "Semi-Detached",
-              "href": "/listings?type=Semi-Detached"
-            },
-            {
-              "icon": "townhome",
-              "label": "Townhomes",
-              "href": "/listings?type=Townhome"
-            },
-            {
-              "icon": "condo",
-              "label": "Condos",
-              "href": "/listings?type=Condo"
-            },
-            {
               "icon": "luxury",
               "label": "Luxury",
               "href": "/listings?type=Detached&sqft_min=3500&garages_min=2"

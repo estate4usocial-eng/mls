@@ -247,7 +247,7 @@ function validateSection(id: SectionId, content: Record<string, unknown>, errors
   }
   if (id === "propertyTypes") {
     text(errors, `${path}.title`, content.title, 60);
-    const items = count(errors, `${path}.items`, content.items, 2, 6);
+    const items = count(errors, `${path}.items`, content.items, 0, 6);
     items.forEach((item, index) => {
       const row = isRecord(item) ? item : {};
       if (!TYPES.has(String(row.icon)) && !isLibraryIcon(row.icon)) errors[`${path}.items.${index}.icon`] = "Choose one of the available icons.";

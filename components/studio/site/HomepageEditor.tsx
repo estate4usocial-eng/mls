@@ -245,8 +245,11 @@ function HomepageForm({
   );
 }
 
-/** Keys edited by a dedicated panel above the generic form (not shown twice). */
-const OWN_PANEL_KEYS = ["cityOrder"];
+/**
+ * Keys kept out of the generic form: edited by a panel above it, or (the
+ * hero's home types) only a backup for when the database's types cannot load.
+ */
+const OWN_PANEL_KEYS = ["cityOrder", "propertyTypes"];
 
 function withoutOwnPanels(content: Record<string, unknown>) {
   const rest = { ...content };
