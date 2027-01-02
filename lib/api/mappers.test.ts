@@ -67,6 +67,29 @@ describe("mapPropertySummary rent", () => {
   });
 });
 
+describe("mapPropertySummary lot and garage", () => {
+  const lot = (dimensions: string | null, area: string | null = null, units: string | null = null) =>
+    mapPropertySummary(
+      row({ lot_size_dimensions: dimensions, lot_size_area: area, lot_size_units: units }),
+    ).lotSizeLabel;
+
+  it("reads the lot size the way boards write it", () => {
+    expect(lot("49.2 x 101.7 FT")).toBe("49.2 x 101.7 ft");
+    expect(lot("50 x 114.8 FT ; Premium lot backing  onto wooded area")).toBe("50 x 114.8 ft");
+    expect(lot("144 X 253 / 0.52 AC")).toBe("144 x 253 / 0.52 acres");
+    expect(lot(null, "0.41", "acres")).toBe("0.41 acres");
+    expect(lot(null)).toBeNull();
+    expect(lot("0 x 0 FT")).toBeNull();
+  });
+
+  it("counts garages, never parking spots", () => {
+    expect(mapPropertySummary(row({ garages: 2, garage_yn: true })).garageSpaces).toBe(2);
+    expect(mapPropertySummary(row({ garages: 0, garage_yn: false })).garageSpaces).toBe(0);
+    expect(mapPropertySummary(row({ garages: 0, garage_yn: true })).garageSpaces).toBeNull();
+    expect(mapPropertySummary(row({ parking_total: 4 })).garageSpaces).toBeNull();
+  });
+});
+
 describe("mapPropertySummary inventory kinds", () => {
   it("maps precon rows to project cards", () => {
     const summary = mapPropertySummary(

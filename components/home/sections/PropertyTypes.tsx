@@ -133,6 +133,9 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
       count,
     }),
   );
+  // Homes first: businesses and offices follow every type people live in.
+  const isCommercial = (tile: Tile) => homeTypeGroup(tile.key) === "commercial";
+  const ordered = [...typeTiles.filter((tile) => !isCommercial(tile)), ...typeTiles.filter(isCommercial)];
   const extraTiles: Tile[] = extras.map((tile) => ({
     key: `${tile.href}|${tile.label}`,
     label: tile.label,
@@ -143,7 +146,7 @@ export function PropertyTypes({ content }: { content?: Record<string, unknown> }
   }));
   const room = Math.max(0, FIRST_TILES - extraTiles.length);
   const hidden = typeTiles.length > room;
-  const tiles = [...(showAll ? typeTiles : typeTiles.slice(0, room)), ...extraTiles];
+  const tiles = [...(showAll ? ordered : ordered.slice(0, room)), ...extraTiles];
 
   return (
     <Section

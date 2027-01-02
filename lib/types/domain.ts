@@ -173,8 +173,10 @@ export interface PropertySummary {
   } | null;
   /** True when an upcoming open house has a livestream URL. */
   hasLivestream: boolean;
-  /** Garage / covered parking count when the list payload carries it. */
+  /** Garage spaces; 0 is "no garage", null is not stated. */
   garageSpaces?: number | null;
+  /** "49.2 x 101.7 ft" or "0.52 acres", when the board gives a lot size. */
+  lotSizeLabel?: string | null;
   /** Listing office / brokerage when present on the row. */
   listingBrokerage?: string | null;
 }

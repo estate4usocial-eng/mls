@@ -284,7 +284,7 @@ function ComparableCard({
           />
           <SpecOverlay
             icon={<GarageIcon />}
-            label={garage != null ? `${formatNumber(garage)} Garage` : "Garage"}
+            label={garage == null ? "Garage" : garage === 0 ? "No garage" : `${formatNumber(garage)} Garage`}
             delta={delta(garage, subject.garageSpaces)}
           />
         </div>
@@ -294,10 +294,10 @@ function ComparableCard({
         <div className="flex items-start justify-between gap-3 text-[12px]">
           <p className="min-w-0 text-ink">
             <span className="text-ink-muted">Size: </span>
-            {property.sqft != null ? (
+            {property.sqftLabel ? (
               <>
                 <SizeDelta delta={delta(property.sqft, subject.sqft)} />
-                <span className="font-medium">{formatNumber(property.sqft)} feet²</span>
+                <span className="font-medium">{property.sqftLabel}</span>
               </>
             ) : (
               <span className="text-ink-muted">{EMPTY}</span>
@@ -307,6 +307,19 @@ function ComparableCard({
             <p className="shrink-0 font-medium text-ink-muted">{distance.toFixed(2)}KM</p>
           ) : null}
         </div>
+
+        {property.lotSizeLabel ? (
+          <p className="text-[12px] text-ink">
+            <span className="text-ink-muted">Lot size: </span>
+            <span className="font-medium">{property.lotSizeLabel}</span>
+          </p>
+        ) : null}
+        {property.neighbourhood && property.neighbourhood !== property.community ? (
+          <p className="text-[12px] text-ink">
+            <span className="text-ink-muted">Community: </span>
+            <span className="font-medium">{property.neighbourhood}</span>
+          </p>
+        ) : null}
 
         {property.type ? (
           <p className="text-right text-[12px] font-medium text-navy">{property.type}</p>

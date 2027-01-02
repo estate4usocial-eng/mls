@@ -685,8 +685,9 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
       Boolean(raw.next_open_house?.livestream_url?.trim()),
     garageSpaces:
       toNumber(raw.garage_spaces) ??
-      toNumber(raw.garages) ??
-      (typeof raw.parking_total === "number" ? raw.parking_total : null),
+      // "0 garages" beside "has a garage" means the count was not given.
+      (toNumber(raw.garages) === 0 && raw.garage_yn === true ? null : toNumber(raw.garages)),
+    lotSizeLabel: lotSizeLabel(raw),
     listingBrokerage:
       (typeof raw.listing_brokerage === "string" && raw.listing_brokerage.trim()) ||
       (typeof raw.list_office_name === "string" && raw.list_office_name.trim()) ||
@@ -697,6 +698,30 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
 /* -------------------------------------------------------------------------- */
 /* Detail                                                                      */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Lot size for a card. The boards send "49.2 x 101.7 FT", sometimes with a
+ * note after ";" ("50 x 114.8 FT ; Premium lot"), or only an area in acres.
+ */
+export function lotSizeLabel(raw: {
+  lot_size_dimensions?: string | null;
+  lot_size_area?: string | number | null;
+  lot_size_units?: string | null;
+}): string | null {
+  const text = (raw.lot_size_dimensions ?? "")
+    .split(";")[0]
+    .replace(/^unit\s*=\s*/i, "")
+    .replace(/\s*[x×]\s*/gi, " x ")
+    .replace(/\bft\b\.?/gi, "ft")
+    .replace(/\bac\b\.?/gi, "acres")
+    .replace(/\birr\b\.?/gi, "irregular")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/[1-9]/.test(text)) return text.length <= 60 ? text : null;
+  const area = toNumber(raw.lot_size_area == null ? null : String(raw.lot_size_area));
+  const units = raw.lot_size_units?.trim();
+  return area && area > 0 && units ? `${formatNumber(area)} ${units.toLowerCase()}` : null;
+}
 
 /** Second measure in "35 x 110 ft". The feed stores both in one string. */
 function lotDepthLabel(dimensions: string | null | undefined): string | null {
@@ -1193,9 +1218,10 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
       : roomSignals.familyRoom;
   // Prefer detail aliases (garage_spaces / garage_type), then legacy columns.
   const parkingFeatures = (raw.parking_features || "").toLowerCase();
+  const statedGarages = toNumber(raw.garage_spaces) ?? toNumber(raw.garages);
   const garageSpaces =
-    toNumber(raw.garage_spaces) ??
-    toNumber(raw.garages) ??
+    // "0 garages" beside "has a garage" means the count was not given.
+    (statedGarages === 0 && raw.garage_yn === true ? null : statedGarages) ??
     (/(garage|carport)/.test(parkingFeatures) ? raw.parking_total ?? null : null);
   const garageTypeLabel =
     (typeof raw.garage_type === "string" && raw.garage_type.trim()) ||

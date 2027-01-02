@@ -192,6 +192,10 @@ export interface BackendPropertySummary {
   parking_total?: number | null;
   garages?: number | null;
   garage_spaces?: number | null;
+  garage_yn?: boolean | null;
+  lot_size_dimensions?: string | null;
+  lot_size_area?: string | null;
+  lot_size_units?: string | null;
   listing_brokerage?: string | null;
   list_office_name?: string | null;
 }
