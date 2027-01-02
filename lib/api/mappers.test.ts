@@ -943,6 +943,11 @@ describe("listingDataSource", () => {
     expect(listingDataSource("W14235618", "mls", "Toronto Regional Real Estate Board")).toBe("TRREB (PropTx)");
     expect(listingDataSource("some-project", "precon", null)).toBeNull();
   });
+
+  it("names CREA for a board-numbered home that CREA's feed also carries", () => {
+    const url = "https://www.realtor.ca/real-estate/30613340/some-home";
+    expect(listingDataSource("W14275048", "mls", null, url)).toBe("CREA DDF");
+  });
 });
 
 describe("statusLabel", () => {

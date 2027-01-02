@@ -6,6 +6,14 @@
 const ENDPOINT = "https://analytics.crea.ca/LogEvents.svc/LogEvents";
 const DEVICE_KEY = "ha_crea_device";
 
+/**
+ * The DDF id CREA counts views by. It is the number in the REALTOR.ca link;
+ * our own key can be the board number when TRREB sent the home first.
+ */
+export function creaListingId(realtorUrl: string | null | undefined): string | null {
+  return realtorUrl?.match(/\/real-estate\/(\d+)(?:\/|$)/)?.[1] ?? null;
+}
+
 export function creaViewUrl(input: {
   listingId: string;
   destinationId: string;

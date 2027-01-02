@@ -3,7 +3,7 @@ import { IDLE_LIMIT_MS, IDLE_WARNING_MS, KEEP_ALIVE_MS, idleAction } from "@/lib
 import { PRIVACY, TERMS } from "@/lib/content/company";
 import { canViewSold } from "@/lib/sold/gate";
 import type { AuthUser } from "@/lib/types/domain";
-import { creaViewUrl } from "./creaAnalytics";
+import { creaListingId, creaViewUrl } from "./creaAnalytics";
 import { CREA_ACCURACY, CREA_COPYRIGHT, CREA_OPERATOR, CREA_TRADEMARKS, realtorListingUrl } from "./notices";
 
 describe("realtorListingUrl", () => {
@@ -77,5 +77,13 @@ describe("legal pages", () => {
     expect(bold).toMatch(/PropTx/);
     expect(bold).toMatch(/consent/);
     expect(bold).toMatch(/audit/);
+  });
+});
+
+describe("creaListingId", () => {
+  it("reads the DDF id from the REALTOR.ca link", () => {
+    expect(creaListingId("https://www.realtor.ca/real-estate/30613340/some-home")).toBe("30613340");
+    expect(creaListingId("https://www.realtor.ca/")).toBeNull();
+    expect(creaListingId(null)).toBeNull();
   });
 });

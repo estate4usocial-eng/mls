@@ -260,6 +260,7 @@ export default async function PropertyPage({
       <ViewTracker
         listingKey={property.id}
         creaDestinationId={property.realtorUrl ? process.env.CREA_DESTINATION_ID : undefined}
+        realtorUrl={property.realtorUrl}
         snapshot={{
           address: property.address,
           price: property.price,

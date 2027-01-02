@@ -1071,14 +1071,19 @@ export function yearBuiltFromAgeBand(raw: string | null | undefined, now = new D
 /**
  * Data source by the feed the listing came from. DDF (CREA) listing keys are
  * all digits; AMPRE (TRREB / PropTx) keys are the board MLS number, which
- * starts with a letter. Anything else keeps the board name from the feed.
+ * starts with a letter. A home TRREB sent first keeps its board key once CREA
+ * sends it too, but then shows CREA's data and REALTOR.ca link, so the link
+ * decides, as it does for the card's credit and the page's footnote.
+ * Anything else keeps the board name from the feed.
  */
 export function listingDataSource(
   listingKey: string,
   inventoryKind: string,
   boardFallback: string | null,
+  realtorUrl: string | null = null,
 ): string | null {
   if (inventoryKind === "mls") {
+    if (realtorUrl) return "CREA DDF";
     const key = listingKey.trim();
     if (/^\d+$/.test(key)) return "CREA DDF";
     if (/^[A-Za-z]/.test(key)) return "TRREB (PropTx)";
@@ -1292,6 +1297,7 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
     summary.id,
     summary.inventoryKind,
     titleCase(raw.origin_system_name) || titleCase(raw.list_aor),
+    summary.realtorUrl,
   );
   const aboveGradeSqftResolved =
     (sqftAboveFromAlias && sqftAboveFromAlias > 0 ? sqftAboveFromAlias : null) ??

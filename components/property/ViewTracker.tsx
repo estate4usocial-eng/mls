@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { reportCreaView } from "@/lib/legal/creaAnalytics";
+import { creaListingId, reportCreaView } from "@/lib/legal/creaAnalytics";
 import { browserSessionKey } from "@/lib/activity/client";
 
 /**
@@ -18,11 +18,14 @@ import { browserSessionKey } from "@/lib/activity/client";
 export function ViewTracker({
   listingKey,
   creaDestinationId,
+  realtorUrl,
   snapshot,
 }: {
   listingKey: string;
   /** Our CREA DDF® feed's id; set for DDF listings, whose views CREA counts. */
   creaDestinationId?: string;
+  /** The listing on REALTOR.ca, which carries its DDF® id. */
+  realtorUrl?: string | null;
   snapshot?: Record<string, unknown>;
 }) {
   const sent = useRef<string | null>(null);
@@ -31,7 +34,7 @@ export function ViewTracker({
     if (sent.current === listingKey) return;
     sent.current = listingKey;
 
-    if (creaDestinationId) reportCreaView(listingKey, creaDestinationId);
+    if (creaDestinationId) reportCreaView(creaListingId(realtorUrl) ?? listingKey, creaDestinationId);
 
     const sessionKey = browserSessionKey();
 
@@ -51,7 +54,7 @@ export function ViewTracker({
       property_key: listingKey,
       snapshot: snapshot ?? {},
     });
-  }, [listingKey, creaDestinationId, snapshot]);
+  }, [listingKey, creaDestinationId, realtorUrl, snapshot]);
 
   return null;
 }
