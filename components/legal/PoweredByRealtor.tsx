@@ -6,19 +6,16 @@ import { cn } from "@/lib/utils/cn";
 
 /**
  * CREA's "Powered by: REALTOR.ca" mark, linked to this listing there. Required
- * on every display of a DDF® listing: at least 90 px wide, never recoloured or
+ * with a DDF® listing (shown on the property page): at least 90 px wide, never recoloured or
  * stretched. z-10 keeps it clickable above a card's stretched link. Should
  * REALTOR.ca not serve the file, the same words show as text.
  */
 export function PoweredByRealtor({
   href,
-  onDark = false,
   width = 92,
   className,
 }: {
   href: string;
-  /** The mark is dark artwork: give it a light plate on a dark card. */
-  onDark?: boolean;
   width?: number;
   className?: string;
 }) {
@@ -37,10 +34,10 @@ export function PoweredByRealtor({
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Powered by: REALTOR.ca. See this listing on REALTOR.ca"
-      className={cn("relative z-10 inline-block shrink-0", onDark && "rounded bg-white px-1.5 py-1", className)}
+      className={cn("relative z-10 inline-block shrink-0", className)}
     >
       {failed ? (
-        <span className={cn("whitespace-nowrap", onDark ? "text-ink" : "text-inherit")}>
+        <span className="whitespace-nowrap">
           Powered by: <strong className="font-semibold">REALTOR.ca</strong>
         </span>
       ) : (

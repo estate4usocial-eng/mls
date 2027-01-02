@@ -6,8 +6,10 @@ import { StudioSelect } from "@/components/studio/StudioSelect";
 import { NumberBadge } from "@/components/studio/ui";
 import { ImageControl, TextControl } from "@/components/studio/site/fields";
 import { builtInIconsFor } from "@/components/studio/site/iconBuiltIns";
+import { TileRulesEditor } from "@/components/studio/site/TileRulesEditor";
 import { IconPicker } from "@/components/studio/ui/IconPicker";
 import { Switch } from "@/components/ui/Switch";
+import { MAX_PROPERTY_TILES } from "@/lib/site/propertyTiles";
 import type { FieldErrors } from "@/lib/site/validate";
 import { cn } from "@/lib/utils/cn";
 
@@ -53,6 +55,9 @@ const LABELS: Record<string, string> = {
   display_order: "Position",
   value: "Value (do not invent new codes)",
 };
+
+/** The homepage's property type cards, whose links are searches. */
+const PROPERTY_TILES = "sections.propertyTypes.items";
 
 const HINTS: Record<string, string> = {
   href: "A page on this site, such as /listings, or a full https link.",
@@ -121,10 +126,11 @@ function labelFor(key: string): string {
 const MULTILINE = new Set(["description", "blurb", "title", "whatsappMessage"]);
 
 /** Fields that take the full row; short ones pair up two per row on wide containers. */
-function isWide(key: string, value: unknown): boolean {
+function isWide(key: string, value: unknown, path: string): boolean {
   if (Array.isArray(value) || (value && typeof value === "object")) return true;
   if (typeof value === "boolean") return true;
   if (key === "imageUrl" || key === "shareImageUrl") return true;
+  if (key === "href" && path.startsWith(PROPERTY_TILES)) return true;
   if (typeof value === "string" && MULTILINE.has(key)) return true;
   return false;
 }
@@ -225,7 +231,7 @@ export function TreeForm({
           {keys.map((key) => {
             if (key === "imageAlt" || key === "shareImageAlt") return null;
             return (
-              <div key={key} className={cn("min-w-0", isWide(key, record[key]) && "@lg:col-span-2")}>
+              <div key={key} className={cn("min-w-0", isWide(key, record[key], path) && "@lg:col-span-2")}>
                 {renderField(key)}
               </div>
             );
@@ -323,6 +329,22 @@ function FieldEditor({
             <option value="linkedin">LinkedIn</option>
           </StudioSelect>
         </label>
+      );
+    }
+    if (name === "href" && path.startsWith(PROPERTY_TILES)) {
+      return (
+        <div className="@container space-y-4">
+          <TileRulesEditor href={value} onChange={onChange} />
+          <TextControl
+            id={path}
+            label="Link (fills in from the rules)"
+            value={value}
+            max={maxFor(name)}
+            error={errors[path]}
+            hint="Or paste any /listings search link to use its filters."
+            onChange={onChange}
+          />
+        </div>
       );
     }
     const multiline = MULTILINE.has(name);
@@ -433,12 +455,13 @@ function ListEditor({
       )}
       <button
         type="button"
-        className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-studio-input bg-white px-4 py-3 text-small font-semibold text-studio-ink-soft transition-colors hover:border-studio-ink hover:bg-studio-hover hover:text-studio-ink"
+        disabled={path === PROPERTY_TILES && value.length >= MAX_PROPERTY_TILES}
+        className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-studio-input bg-white px-4 py-3 text-small font-semibold text-studio-ink-soft transition-colors hover:border-studio-ink hover:bg-studio-hover hover:text-studio-ink disabled:pointer-events-none disabled:opacity-50"
         onClick={() => onChange([...value, blankLike(value[0])])}
       >
         <Plus className="h-4 w-4" aria-hidden />
         Add {noun.toLowerCase()}
-        {value.length > 0 ? <span className="font-normal text-studio-subtle">· {value.length} now</span> : null}
+        {value.length > 0 ? <span className="font-normal text-studio-subtle">· {value.length}{path === PROPERTY_TILES ? ` of ${MAX_PROPERTY_TILES}` : ""} now</span> : null}
       </button>
     </div>
   );

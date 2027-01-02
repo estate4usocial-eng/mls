@@ -155,7 +155,7 @@ export const SECTION_META: Record<SectionId, { label: string; summary: string; c
   propertyTypes: {
     label: "Property types",
     summary:
-      "Every property type in the listings database shows by itself, with live counts, most homes first. The cards below are the extra tiles after them (Luxury, Open Houses).",
+      "Up to 6 cards, in this order. For each one choose the name, the icon and which homes it shows; the count and the page it opens follow those rules.",
     canHide: true,
   },
   newPrecon: {

@@ -1,27 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PROPERTY_TILES, extraPropertyTiles } from "./propertyTiles";
+import { DEFAULT_PROPERTY_TILES, propertyTiles, readTileRules, writeTileRules } from "./propertyTiles";
 
-describe("extraPropertyTiles", () => {
-  it("drops the old broad type tiles and keeps the others in Studio's order", () => {
-    const luxury = { icon: "luxury", label: "Luxury", href: "/listings?type=Detached&sqft_min=3500" };
+describe("propertyTiles", () => {
+  it("shows Studio's cards in Studio's order, six at most", () => {
+    const condo = { icon: "condo", label: "Condos", href: "/listings?home_type=condo" };
     const lake = { icon: "lucide:waves", label: "Waterfront", href: "/listings?keywords=lake" };
-    expect(
-      extraPropertyTiles({
-        items: [
-          { icon: "condo", label: "Condos", href: "/listings?type=Condo" },
-          { icon: "detached", label: "Detached", href: "/listings?transaction_type=sale&home_type=detached" },
-          lake,
-          luxury,
-        ],
-      }),
-    ).toEqual([lake, luxury]);
+    expect(propertyTiles({ items: [lake, condo] })).toEqual([lake, condo]);
+    expect(propertyTiles({ items: Array.from({ length: 9 }, () => condo) })).toHaveLength(6);
   });
 
-  it("falls back to the usual tiles, and fills a blank label or link", () => {
-    expect(extraPropertyTiles({})).toEqual(DEFAULT_PROPERTY_TILES);
-    expect(extraPropertyTiles({ items: [{ icon: "openHouse", label: "", href: "" }, null] })).toEqual([
-      DEFAULT_PROPERTY_TILES[1],
+  it("falls back to the usual six, and fills a blank label or link", () => {
+    expect(propertyTiles({}).map((tile) => tile.label)).toEqual([
+      "Detached", "Semi-Detached", "Townhouse", "Condo", "Luxury", "Open House",
     ]);
-    expect(extraPropertyTiles({ items: [] })).toEqual([]);
+    expect(propertyTiles({ items: [{ icon: "openHouse", label: "", href: "" }, null] })).toEqual([
+      DEFAULT_PROPERTY_TILES[5],
+    ]);
+    expect(propertyTiles({ items: [] })).toEqual([]);
+  });
+});
+
+describe("tile rules", () => {
+  it("reads and changes one rule, keeping the rest", () => {
+    const luxury = DEFAULT_PROPERTY_TILES[4].href;
+    expect(readTileRules(luxury)).toMatchObject({ homeTypes: ["detached"], sqftMin: 3500, garagesMin: 2 });
+    const next = writeTileRules(luxury, { priceMin: 3_000_000, garagesMin: undefined });
+    expect(readTileRules(next)).toMatchObject({ homeTypes: ["detached"], sqftMin: 3500, priceMin: 3_000_000 });
+    expect(next).not.toContain("garages");
+  });
+
+  it("leaves every default link as it is when nothing changes", () => {
+    for (const { href } of DEFAULT_PROPERTY_TILES) expect(writeTileRules(href, {})).toBe(href);
+  });
+
+  it("reads older links and ignores other pages", () => {
+    expect(readTileRules("/listings?type=Detached&sqft_min=3500")?.homeTypes).toEqual(["detached"]);
+    expect(readTileRules("/listings?openHouse=1")?.openHouse).toBe(true);
+    expect(readTileRules("/blog")).toBeNull();
+    expect(writeTileRules("/blog", { homeTypes: ["condo"] })).toBe("/listings?transaction_type=sale&home_type=condo");
   });
 });

@@ -1,12 +1,10 @@
-import { PoweredByRealtor } from "@/components/legal/PoweredByRealtor";
 import { brokerageName } from "@/lib/utils/brokerageName";
 import { cn } from "@/lib/utils/cn";
 
 /**
  * The credit every listing card carries: "Listed by …" in full and in the
- * card's own text colour, and where the listing comes from. A CREA DDF®
- * listing shows the "Powered by REALTOR.ca" mark linked to it there; any other
- * names PropTx / TRREB.
+ * card's own text colour, and where the listing comes from, in words. The
+ * "Powered by REALTOR.ca" mark is on the property page only (ListingNotice).
  *
  * - `variant="line"`: a plain line, for rows.
  * - `variant="panel"`: the card's footer, under a hairline, with the MLS®
@@ -38,10 +36,10 @@ export function ListingBrokerage({
   const brokerage = brokerageName(name);
   const mlsNumber = mls?.trim();
   const inverse = tone === "inverse";
-  const source = realtorUrl ? (
-    <PoweredByRealtor href={realtorUrl} onDark={inverse} />
-  ) : (
-    <span className={inverse ? "text-white/70" : "text-ink-muted"}>Source: PropTx MLS® / TRREB</span>
+  const source = (
+    <span className={inverse ? "text-white/70" : "text-ink-muted"}>
+      Source: {realtorUrl ? "CREA DDF®" : "PropTx MLS® / TRREB"}
+    </span>
   );
 
   if (variant === "panel") {
