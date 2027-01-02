@@ -29,7 +29,7 @@ import {
   type HeroIntentValue,
   type HeroOption,
 } from "@/lib/site/heroFilters";
-import { useListingFacets } from "@/lib/queries/properties";
+import { usePropertyTypes } from "@/lib/queries/properties";
 import { homeTypeChoices, propertyTypeChoices } from "@/lib/search/facetChoices";
 import { searchCopy } from "@/lib/search/searchCopy";
 import { listOf } from "@/lib/site/read";
@@ -161,7 +161,7 @@ function withAllIntents(allSaved: HeroOption[]): HeroOption[] {
 
 /**
  * Home types to offer for a transaction, as `home_type` values: every property
- * type the database has listings of. While those load (or fail), and for
+ * type the database has listings of. When those cannot be loaded, and for
  * projects: Studio's list, limited to what the transaction accepts.
  */
 function typeOptionsFor(
@@ -286,8 +286,10 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const [baths, setBaths] = useState("");
 
   const transaction = INTENT_TRANSACTION[intent] ?? "all";
-  const facets = useListingFacets(`transaction_type=${transaction}`, isMlsTransaction(transaction));
-  const typeOptions = typeOptionsFor(schema, transaction, propertyTypes, facets.data?.propertyTypes ?? null);
+  const types = usePropertyTypes(`transaction_type=${transaction}`, isMlsTransaction(transaction));
+  const typesLoading = isMlsTransaction(transaction) && types.isPending;
+  const typeOptions = typesLoading ? [] : typeOptionsFor(schema, transaction, propertyTypes, types.data ?? null);
+  const showTypes = typesLoading || typeOptions.length > 0;
   const priceKey = priceOptionsKeyForTransaction(schema, transaction);
   const prices = priceKey === "price_rent" ? rentPrices : salePrices;
   const priceLabel = priceLabelForTransaction(schema, transaction);
@@ -298,7 +300,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
   const activePrice = showPrice && prices.some((row) => row.value === price) ? price : "";
   // Transaction, type, price, beds, baths and "More filters": an odd count
   // lets "More filters" take the full last row.
-  const controlCount = 4 + (typeOptions.length > 0 ? 1 : 0) + (showPrice ? 1 : 0);
+  const controlCount = 4 + (showTypes ? 1 : 0) + (showPrice ? 1 : 0);
 
   function changeIntent(value: string) {
     if (!isHeroIntentValue(value)) return;
@@ -388,7 +390,7 @@ function FilterSearch({ content }: { content?: Record<string, unknown> }) {
           ))}
         </HeroSelect>
 
-        {typeOptions.length > 0 && (
+        {showTypes && (
           <HeroSelect label="Property type" value={activeType} onChange={setType}>
             <option value="">Property Type</option>
             {typeOptions.map((item) => (

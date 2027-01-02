@@ -38,6 +38,11 @@ describe("a picked property type", () => {
     expect(resolveHomeTypesFromParams(new URLSearchParams(url))).toEqual([MODULAR, ROW]);
     expect(toBackendParams(query).home_type).toEqual([MODULAR, ROW]);
   });
+  it("is filtered by the backend, never again in the browser", () => {
+    // `type` would match card labels in the browser and lose homes.
+    expect(parseListingSearch(`home_type=${encodeURIComponent(MODULAR)}`).type).toBeUndefined();
+    expect(fromBackendParams({ home_type: MODULAR }).type).toBeUndefined();
+  });
   it("is restored from a saved search", () => {
     expect(fromBackendParams({ home_type: `${MODULAR},condo` }).homeTypes).toEqual([MODULAR, "condo"]);
   });

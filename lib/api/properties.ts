@@ -103,7 +103,8 @@ export const SORT_TO_ORDERBY: Record<ListingSort, string> = {
 
 /** True when the query uses a filter the backend cannot express. */
 function needsClientFiltering(query: ListingQuery): boolean {
-  return Boolean(query.type) && !typeIsServerSide(query.type!);
+  // Picked home types are always filtered by the backend, `type` or not.
+  return !query.homeTypes?.length && Boolean(query.type) && !typeIsServerSide(query.type!);
 }
 
 function applyClientFilters(items: PropertySummary[], query: ListingQuery): PropertySummary[] {
@@ -613,8 +614,6 @@ export interface ListingFacets {
   /** Same number as the results count. */
   total: number;
   homeTypes: Partial<Record<HomeTypeKey, number>>;
-  /** Every property type these listings have, most homes first; null from an older backend. */
-  propertyTypes: PropertyTypeOption[] | null;
   /** Option counts by sheet field: beds, baths, storeys, unit_floor, basement, garages, has_parking, has_locker. */
   options: Partial<Record<string, FacetOption[]>>;
   /** Sheet fields with data for this search (home-type fields only). */
@@ -631,6 +630,27 @@ function asFacetOptions(raw: unknown): FacetOption[] {
     const count = Number((item as { count?: unknown }).count);
     return value && Number.isFinite(count) ? [{ value, count }] : [];
   });
+}
+
+/**
+ * Every property type the listings of an MLS search have, most homes first.
+ * Its own small request: the full facets can take many seconds the first time
+ * a search is run. Throws on failure so callers can tell it from loading.
+ */
+export async function getSearchPropertyTypes(
+  query: ListingQuery,
+  options: RequestOptions = {},
+): Promise<PropertyTypeOption[]> {
+  const params: Record<string, unknown> = { ...toBackendParams(query) };
+  for (const key of ["limit", "offset", "orderby", "semantic", "allow_fallback"]) delete params[key];
+  const data = await apiFetch<Record<string, unknown>>(`${MLS}/properties/facets/`, {
+    revalidate: 300,
+    ...options,
+    params: { ...(params as NonNullable<RequestOptions["params"]>), v: "2", part: "property_types" },
+  });
+  const types = asPropertyTypes(data?.property_types);
+  if (!types) throw new Error("No property types in the response");
+  return types;
 }
 
 /**
@@ -695,7 +715,6 @@ export async function getListingFacets(
       },
       total: num(data.total),
       homeTypes,
-      propertyTypes: asPropertyTypes(data.property_types),
       options: optionsByField,
       visibleFields,
       emptyHint:

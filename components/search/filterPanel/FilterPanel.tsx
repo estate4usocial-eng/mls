@@ -31,7 +31,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { getTransactionFacets, type ListingFacets } from "@/lib/api/properties";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { useListingFacets } from "@/lib/queries/properties";
+import { useListingFacets, usePropertyTypes } from "@/lib/queries/properties";
 import { useMlsQuery } from "@/lib/queries/useMlsQuery";
 import { homeTypeChoices, ownershipChoices, propertyTypeChoices } from "@/lib/search/facetChoices";
 import { searchCopy } from "@/lib/search/searchCopy";
@@ -350,6 +350,7 @@ export function ListingFilterForm({
     300,
   );
   const draftMlsFacets = useListingFacets(draftSearch, open).data ?? null;
+  const propertyTypes = usePropertyTypes(draftSearch, open && mls);
 
   const setDraftTransaction = (next: ListingTransaction) => {
     if (next === "sold" && !canViewSold(user)) {
@@ -419,12 +420,12 @@ export function ListingFilterForm({
   };
 
   // Options come from the listings themselves: every property type with homes
-  // for this search, plus anything picked. The fixed list only fills in while
-  // loading.
+  // for this search, plus anything picked. The fixed list is only for when they
+  // cannot be loaded.
   const homeTypeOptions = mls
     ? propertyTypeChoices(
-        draftMlsFacets?.propertyTypes ?? null,
-        [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES, "other"],
+        propertyTypes.data ?? null,
+        propertyTypes.isError ? [...MLS_HOME_TYPES, ...MLS_NON_HOME_TYPES, "other"] : [],
         draft.homeTypes,
       )
     : homeTypeChoices(
@@ -574,6 +575,7 @@ export function ListingFilterForm({
             label="Home type"
             anyLabel={mls ? "All homes" : "All"}
             options={homeTypeOptions}
+            loading={mls && propertyTypes.isPending}
             value={draft.homeTypes}
             onChange={setDraftHomeTypes}
           />

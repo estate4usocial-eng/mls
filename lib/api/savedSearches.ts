@@ -36,7 +36,7 @@ import {
 import { apiFetch } from "@/lib/api/client";
 import { SORT_TO_ORDERBY, toBackendParams } from "@/lib/api/properties";
 import { matchPropertyAgePreset, ownershipLabel } from "@/lib/search/listingFilterOptions";
-import { homeTypeLabel, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
+import { homeTypeLabel, isHomeTypeKey, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import { SALES_STAGE_OPTIONS } from "@/lib/search/filterSchema";
 import type {
   InventoryKind,
@@ -237,7 +237,7 @@ export function fromBackendParams(
   const legacyRent = filters[UI_TYPE_KEY]?.toLowerCase() === "rental";
   const parsedHomeTypes = parseHomeTypeValues(filters.home_type);
   const homeTypes = parsedHomeTypes.length > 0 ? parsedHomeTypes : undefined;
-  const homeTypeUi = homeTypes?.length === 1 ? homeTypeLabel(homeTypes[0]) : undefined;
+  const homeTypeUi = homeTypes?.length === 1 && isHomeTypeKey(homeTypes[0]) ? homeTypeLabel(homeTypes[0]) : undefined;
 
   // Prefer API inventory_kind when present; else filters_json.transaction_type.
   const fromKind = transactionFromInventoryKind(options?.inventoryKind);

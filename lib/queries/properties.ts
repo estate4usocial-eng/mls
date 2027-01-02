@@ -10,6 +10,7 @@ import {
 import {
   compareProperties,
   getListingFacets,
+  getSearchPropertyTypes,
   searchProperties,
   type ListingFacets,
   type ListingsResult,
@@ -55,6 +56,27 @@ export function useListingFacets(search: string | URLSearchParams, enabled = tru
   return useQuery<ListingFacets | null>({
     queryKey: ["listings", "facets-v2", filters],
     queryFn: () => getListingFacets(listingQueryFromSearch(filters), { cache: "no-store" }),
+    staleTime: LISTINGS_STALE_TIME,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Params that never change which property types a search has. */
+const NOT_FOR_TYPES = [
+  "page", "sort", "orderby", "home_type", "type",
+  "storeys", "stories_min", "stories_max", "basement", "garages_min", "unit_floor", "parking_min", "has_parking",
+  "has_locker", "maintenance_fee_min", "maintenance_fee_max", "units", "lot_acres",
+];
+
+/** Property types in the database for an MLS search (the Home type dropdowns). */
+export function usePropertyTypes(search: string | URLSearchParams, enabled = true) {
+  const params = new URLSearchParams(listingsSearchKey(search));
+  for (const key of NOT_FOR_TYPES) params.delete(key);
+  const filters = params.toString();
+  return useQuery({
+    queryKey: ["listings", "property-types", filters],
+    queryFn: () => getSearchPropertyTypes(listingQueryFromSearch(filters), { cache: "no-store" }),
     staleTime: LISTINGS_STALE_TIME,
     placeholderData: keepPreviousData,
     enabled,

@@ -15,6 +15,7 @@ export function MultiSelectDropdown({
   options,
   value,
   onChange,
+  loading = false,
 }: {
   label: string;
   /** The "no filter" choice, e.g. "All homes". */
@@ -22,6 +23,8 @@ export function MultiSelectDropdown({
   options: readonly { value: string; label: string; count?: number }[];
   value: readonly string[];
   onChange: (next: string[]) => void;
+  /** The options are still on their way. */
+  loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -63,6 +66,7 @@ export function MultiSelectDropdown({
               />
             );
           })}
+          {loading ? <p role="status" className="px-2.5 py-2 text-small text-ink-muted">Loading…</p> : null}
         </div>
       ) : null}
     </div>

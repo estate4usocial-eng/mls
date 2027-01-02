@@ -1,7 +1,7 @@
 import { areaByKey } from "@/lib/constants/areas";
 import { parseBasements } from "@/lib/search/basement";
 import { HOME_TYPE_PARAM, LUXURY_MIN_SQFT } from "@/lib/api/properties";
-import { homeTypeLabel, parseHomeTypeValues } from "@/lib/search/homeTypeValue";
+import { parseHomeTypeValues } from "@/lib/search/homeTypeValue";
 import type { ListingQuery, ListingSort, ListingTransaction } from "@/lib/types/domain";
 import {
   MAX_POLYGON_POINTS,
@@ -123,7 +123,7 @@ function parseTransaction(params: RawParams): {
   const raw = pick(params, "transaction_type", "tx")?.toLowerCase();
   const mappedHomeType =
     homeType && !homeType.includes(",")
-      ? HOME_TYPE_TO_UI[homeType.toLowerCase()] ?? homeTypeLabel(homeType)
+      ? HOME_TYPE_TO_UI[homeType.toLowerCase()]
       : undefined;
   const type = legacyRent
     ? undefined
