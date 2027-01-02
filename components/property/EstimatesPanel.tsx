@@ -8,7 +8,7 @@ import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { canViewSold } from "@/lib/sold/gate";
 import { estimateValue } from "@/lib/api/valuation";
 import type { PropertyDetail } from "@/lib/types/domain";
-import { formatPrice } from "@/lib/utils/format";
+import { formatDate, formatPrice } from "@/lib/utils/format";
 import { summarizeEstimates } from "@/lib/property/estimates";
 import { Skeleton } from "@/components/ui/States";
 
@@ -73,8 +73,12 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
           value={view.value ? formatPrice(view.value.amount) : null}
           note={
             view.value
-              ? `${formatPrice(view.value.low)} – ${formatPrice(view.value.high)} · ${view.value.confidence} confidence`
-              : null
+              ? `${formatPrice(view.value.low)} – ${formatPrice(view.value.high)} · ${view.value.confidence} confidence${
+                  view.sold ? `. Sold for ${formatPrice(view.sold.amount)} on ${formatDate(view.sold.date)}` : ""
+                }`
+              : view.sold
+                ? `Sold for ${formatPrice(view.sold.amount)} on ${formatDate(view.sold.date)}`
+                : null
           }
           loading={pending}
         />
@@ -93,13 +97,23 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
         <Tile
           label="Rental Yield"
           value={view.yieldPct !== null ? `${view.yieldPct.toFixed(1)}%` : null}
-          note={view.yieldPct !== null ? `Before costs, on the ${view.yieldBasis}` : null}
+          note={
+            view.yieldPct !== null
+              ? `${view.yieldNet ? "After property tax and condo fees" : "Before tax and fees"}, on the ${view.yieldBasis}`
+              : null
+          }
           loading={pending}
         />
-        <Tile
-          label="Days on market"
-          value={listedDays !== null ? `${listedDays} day${listedDays === 1 ? "" : "s"}` : null}
-        />
+        {view.daysToLease !== null ? (
+          <Tile
+            label="Time to Rent"
+            value={days(view.daysToLease)}
+            note="Typical for similar homes nearby"
+            loading={pending}
+          />
+        ) : (
+          <Tile label="Days on Market" value={listedDays !== null ? days(listedDays) : null} loading={pending} />
+        )}
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4">
         <RatingCard
@@ -115,10 +129,10 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
         />
         <RatingCard
           label="Rental"
-          filled={view.yieldPct !== null ? yieldStars(view.yieldPct) : 0}
+          filled={view.yieldPct !== null ? yieldStars(view.yieldPct, view.yieldNet) : 0}
           tone="text-purple-500"
           loading={pending}
-          note={view.yieldPct !== null ? `${view.yieldPct.toFixed(1)}% gross yield` : "Not enough data"}
+          note={view.yieldPct !== null ? `${view.yieldPct.toFixed(1)}% a year ${view.yieldNet ? "after" : "before"} tax and fees` : "Not enough data"}
         />
       </div>
       {query.isFetched && !view.value && !property.isLease ? (
@@ -133,6 +147,8 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
     </div>
   );
 }
+
+const days = (count: number) => `${count} day${count === 1 ? "" : "s"}`;
 
 function Tile({
   label,
@@ -206,10 +222,8 @@ function trendStars(pct: number): number {
   return 5;
 }
 
-function yieldStars(pct: number): number {
-  if (pct < 2) return 1;
-  if (pct < 3) return 2;
-  if (pct < 4) return 3;
-  if (pct < 5) return 4;
-  return 5;
+/** Tax and fees take about a point off a typical home's yield, so the net scale sits lower. */
+function yieldStars(pct: number, net: boolean): number {
+  const steps = net ? [3, 3.75, 4.5, 5.5] : [4, 4.75, 5.5, 6.5];
+  return 1 + steps.filter((step) => pct >= step).length;
 }

@@ -23,8 +23,8 @@ export function slugify(value: string): string {
 }
 
 /**
- * Every listing kind opens under /property/: MLS by its listing key (or
- * `{address}-{code}`, see ADDRESS_LINKS), pre-con as
+ * Every listing kind opens under /property/: MLS as `{address}-{code}` (the
+ * bare listing key also opens it), pre-con as
  * `precon-{id}-{slug}`, assignments as `assignment-{id}-{slug}`. The detail
  * route resolves by the prefix and leading id; the slug is for readers and
  * search engines. Old /preconstruction/{id} and /assignments/{id} URLs 308
@@ -86,22 +86,11 @@ function addressSlug(address: string, city?: string | null): string {
 }
 
 /**
- * Whether MLS links read as the address instead of the listing key. Off for
- * now. Address URLs open either way, because some were shared while it was on.
+ * An MLS listing's page: `/property/84-dorset-drive-brampton-{code}`. Pass the
+ * address wherever it is known; without one (or when the seller hides it) this
+ * is the bare key, which the page moves to the address form if it can.
  */
-const ADDRESS_LINKS: boolean = false;
-
-/** An MLS listing's page. Pass the address wherever it is known (see ADDRESS_LINKS). */
 export function propertyPath(
-  listingKey: string,
-  address?: string | null,
-  city?: string | null,
-): string {
-  return ADDRESS_LINKS ? addressPath(listingKey, address, city) : `/property/${encodeURIComponent(listingKey)}`;
-}
-
-/** The address form of a listing's page; the bare key when there is no usable address. */
-export function addressPath(
   listingKey: string,
   address?: string | null,
   city?: string | null,

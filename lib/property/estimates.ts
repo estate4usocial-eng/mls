@@ -1,15 +1,21 @@
 import type { RentEstimate, ValuationResult } from "@/lib/api/valuation";
 import type { PropertyDetail } from "@/lib/types/domain";
 
-type Listing = Pick<PropertyDetail, "isLease" | "price">;
-type Estimate = Pick<ValuationResult, "sparse" | "market" | "low" | "high" | "rent" | "valuation" | "confidence">;
+type Listing = Pick<PropertyDetail, "isLease" | "price"> & { status?: PropertyDetail["status"] };
+type Estimate = Pick<ValuationResult, "sparse" | "market" | "low" | "high" | "rent" | "valuation" | "confidence"> &
+  Partial<Pick<ValuationResult, "yearlyCosts">>;
 
 export interface EstimatesView {
   value: { amount: number; low: number; high: number; sales: number; confidence: string } | null;
   rent: { amount: number; low: number; high: number; leases: number } | null;
-  /** Gross: a year's rent over the value. */
+  /** What the home itself sold for, when that sale is recent. */
+  sold: { amount: number; date: string } | null;
+  /** Typical days to lease a similar home. */
+  daysToLease: number | null;
+  /** A year's rent, less property tax and condo fee when `yieldNet`, over what a buyer pays. */
   yieldPct: number | null;
-  yieldBasis: "estimated value" | "asking price";
+  yieldNet: boolean;
+  yieldBasis: "sold price" | "asking price" | "estimated value";
   /** Sold prices of this kind of home in the city against a year earlier. */
   growthPct: number | null;
 }
@@ -19,6 +25,8 @@ export interface EstimatesView {
  * not say; only these are leased whole often enough to put a value on.
  */
 const LEASED_WHOLE = new Set(["Condo apartment", "Condo townhouse"]);
+
+const RECENT_SALE_MS = 365 * 24 * 60 * 60 * 1000;
 
 const roundTo = (amount: number, step: number) => Math.round(amount / step) * step;
 
@@ -56,12 +64,31 @@ export function summarizeEstimates(listing: Listing, estimate: Estimate | null):
     ? asking && { amount: asking, low: asking, high: asking, leases: 0 }
     : modelRent(estimate?.rent ?? null);
 
-  const base = value?.amount ?? (listing.isLease ? null : asking);
+  const history = model?.historical;
+  const sold =
+    listing.status === "sold" &&
+    !listing.isLease &&
+    history?.purchasePrice &&
+    history.purchaseDate &&
+    Date.now() - Date.parse(history.purchaseDate) < RECENT_SALE_MS
+      ? { amount: history.purchasePrice, date: history.purchaseDate }
+      : null;
+
+  // The return is on what a buyer pays: the real price first, our estimate last.
+  const salePrice = listing.isLease ? null : asking;
+  const base = sold?.amount ?? salePrice ?? value?.amount ?? null;
+  const tax = estimate?.yearlyCosts?.property_tax ?? null;
+  const fee = estimate?.yearlyCosts?.condo_fee ?? null;
+  const yieldNet = tax !== null && fee !== null;
+  const income = rent ? rent.amount * 12 - (yieldNet ? tax + fee : 0) : null;
   return {
     value,
     rent: rent || null,
-    yieldPct: rent && base ? ((rent.amount * 12) / base) * 100 : null,
-    yieldBasis: value ? "estimated value" : "asking price",
+    sold,
+    daysToLease: listing.isLease ? null : (estimate?.rent?.days_to_lease ?? null),
+    yieldPct: income !== null && base ? (income / base) * 100 : null,
+    yieldNet,
+    yieldBasis: sold ? "sold price" : salePrice ? "asking price" : "estimated value",
     growthPct: model?.marketMovementPct ?? null,
   };
 }

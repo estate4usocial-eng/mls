@@ -150,10 +150,13 @@ export default async function PropertyPage({
 
   // Old links, emails and MLS® number searches open by the listing number:
   // move them to the address URL. An address URL whose wording has since
-  // changed is served as is; its canonical tag names the current one.
+  // changed is served as is; its canonical tag names the current one. Except
+  // when the seller has hidden the address since: then it leaves the URL too.
   const canonicalPath = propertyPath(property.id, property.address, property.community);
   const openedByKey = `/property/${encodeURIComponent(detail.segment)}` === `/property/${listingKey}`;
-  if (openedByKey && canonicalPath !== `/property/${listingKey}`) {
+  const addressHidden =
+    detail.segment !== listingKey && canonicalPath === `/property/${encodeURIComponent(property.id)}`;
+  if ((openedByKey || addressHidden) && canonicalPath !== `/property/${listingKey}`) {
     permanentRedirect(`${canonicalPath}${buildQuery(await searchParams)}`);
   }
 

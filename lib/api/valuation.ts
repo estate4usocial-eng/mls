@@ -223,6 +223,14 @@ export interface RentEstimate {
   high: number;
   /** Leases it is based on. */
   count: number;
+  /** Typical days those homes were listed before they were leased. */
+  days_to_lease?: number | null;
+}
+
+/** What an owner pays each year; null when the feed does not say. */
+export interface YearlyCosts {
+  property_tax: number | null;
+  condo_fee: number | null;
 }
 
 export interface ValuationResult {
@@ -232,6 +240,7 @@ export interface ValuationResult {
   quickSaleLow: number;
   quickSaleHigh: number;
   rent: RentEstimate | null;
+  yearlyCosts: YearlyCosts | null;
   /** Display percent (e.g. 1.5 for +1.5%). */
   trendPct30d: number;
   trendPct90d: number;
@@ -452,6 +461,7 @@ export async function estimateValue(
     quickSaleLow: data.estimate?.quick_sale_low ?? 0,
     quickSaleHigh: data.estimate?.quick_sale_high ?? 0,
     rent: data.rent && data.rent.monthly > 0 ? data.rent : null,
+    yearlyCosts: data.yearly_costs ?? null,
     // Backend stores fractions (0.012); display as percent.
     trendPct30d: Number(data.trend?.pct_30d ?? 0) * 100,
     trendPct90d: Number(data.trend?.pct_90d ?? 0) * 100,
