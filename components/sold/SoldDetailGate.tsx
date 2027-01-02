@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useAuth } from "@/components/providers/AuthProvider";
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
 import { useSoldLock } from "@/components/sold/useSoldLock";
 import type { PropertyStatus } from "@/lib/types/domain";
 import { cn } from "@/lib/utils/cn";
@@ -21,7 +21,6 @@ export function SoldDetailGate({
   children: ReactNode;
   className?: string;
 }) {
-  const { openAuth } = useAuth();
   const { locked } = useSoldLock({ status, soldLocked });
 
   if (!locked) return <>{children}</>;
@@ -40,22 +39,7 @@ export function SoldDetailGate({
               buy/sell history can be shown.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openAuth("login")}
-              className="rounded-control bg-navy px-4 py-2 text-caption font-semibold text-white transition hover:bg-navy-deep"
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuth("signup")}
-              className="rounded-control border border-line bg-surface px-4 py-2 text-caption font-semibold text-ink transition hover:bg-surface-alt"
-            >
-              Register
-            </button>
-          </div>
+          <SoldUnlockButtons />
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import "leaflet/dist/leaflet.css";
 
 import L from "leaflet";
@@ -250,7 +251,7 @@ export function MapSearch() {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const { user } = useAuth();
   const { isComparing } = useWatched();
-  const hideSoldPrices = !user;
+  const hideSoldPrices = !canViewSold(user);
   const [map, setMap] = useState<L.Map | null>(null);
   // `?focus=precon-7` (a project page's "View on map") opens that pin's card
   // as soon as it loads; until then nothing is shown.
@@ -409,7 +410,7 @@ export function MapSearch() {
 
   // Signed out, sold listings still load as locked pins and cards (no prices).
   // Area aggregates stay off for them: those can carry sold price figures.
-  const soldLockedView = query.transaction === "sold" && !user;
+  const soldLockedView = query.transaction === "sold" && !canViewSold(user);
   const aggregatesEnabled = view !== null && !soldLockedView && !polyKey && !filtered;
   const aggregates = useQuery({
     ...mapAggregatesQuery(view ?? EMPTY_VIEW),
@@ -687,6 +688,10 @@ export function MapSearch() {
       return `${clusters.reduce((sum, cell) => sum + cell.count, 0).toLocaleString("en-CA")} homes — zoom in to see them`;
     }
     const all = total ?? properties.length;
+    const found = clustered ? 0 : (listings.data?.matches ?? 0);
+    if (found > all && !soldLockedView) {
+      return `${all.toLocaleString("en-CA")} of ${found.toLocaleString("en-CA")} sold homes ${schoolNear} (the MLS® limit for one search). Zoom in to see others`;
+    }
     return `${all.toLocaleString("en-CA")} ${all === 1 ? "home" : "homes"} ${schoolNear}`;
   })();
 

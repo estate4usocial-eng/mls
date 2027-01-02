@@ -21,6 +21,7 @@ export function SoldPropertyLeadPrice({
   mls,
   address,
   location,
+  brokerage,
 }: {
   status: PropertyStatus;
   soldLocked?: boolean;
@@ -32,6 +33,8 @@ export function SoldPropertyLeadPrice({
   mls: string;
   address: string;
   location: string;
+  /** Board rules: the listing brokerage is shown with the listing's main details. */
+  brokerage: string | null | undefined;
 }) {
   const { locked, closePrice: revealedClose } = useSoldLock({
     soldLocked,
@@ -82,6 +85,7 @@ export function SoldPropertyLeadPrice({
             {status === "sold" && locked ? statusLabel("sold", isLease) : statusLabel(status, isLease, boardStatus)}
           </span>
         </p>
+        {brokerage ? <p className="mt-1 text-[14px] text-ink">Listed by {brokerage}</p> : null}
       </div>
       <div className="sm:shrink-0 sm:text-right">
         <p className="text-[12px] text-ink-muted">{priceCaption}</p>

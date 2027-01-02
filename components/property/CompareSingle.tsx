@@ -1,5 +1,6 @@
 "use client";
 
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { SafeImage } from "@/components/ui/SafeImage";
 import Link from "next/link";
 import { LinkButton } from "@/components/ui/Button";
@@ -69,6 +70,7 @@ export function CompareSingle({
             >
               {property.address}
             </Link>
+            <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-1" />
 
             {/* Same field set the matrix uses, so nothing disappears when the
                 comparison drops to one home. */}

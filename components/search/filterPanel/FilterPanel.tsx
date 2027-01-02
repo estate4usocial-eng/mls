@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import {
   useState,
   type Dispatch,
@@ -157,7 +158,7 @@ export function FilterPanel({
 
 
   const apply = () => {
-    if (draft.transaction === "sold" && !user) {
+    if (draft.transaction === "sold" && !canViewSold(user)) {
       openAuth("login", apply);
       return;
     }
@@ -351,7 +352,7 @@ export function ListingFilterForm({
   const draftMlsFacets = useListingFacets(draftSearch, open).data ?? null;
 
   const setDraftTransaction = (next: ListingTransaction) => {
-    if (next === "sold" && !user) {
+    if (next === "sold" && !canViewSold(user)) {
       openAuth("login", () => {
         setDraft((current) =>
           clearHiddenDraftFields(
@@ -501,7 +502,7 @@ export function ListingFilterForm({
           </Field>
 
           {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
-          {hasPriceFilter(draft.transaction) && !(draft.transaction === "sold" && !user) ? (
+          {hasPriceFilter(draft.transaction) && !(draft.transaction === "sold" && !canViewSold(user)) ? (
             <>
               <PanelPriceField
                 id={id("sheet-price-min")}

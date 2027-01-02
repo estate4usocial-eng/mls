@@ -1,5 +1,8 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
+import { canViewSold } from "@/lib/sold/gate";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -105,6 +108,10 @@ const ROWS: Row[] = [
   },
   { label: "Community", value: (c) => dash(c.details.community) },
   { label: "Address", value: (c) => <AddressCell column={c} /> },
+  {
+    label: "Listed by",
+    value: (c) => (c.kind === "comp" ? dash(c.comp.listingBrokerage) : EMPTY),
+  },
   { label: "Ownership / Title", value: (c) => dash(c.details.ownership) },
   { label: "Property Type", value: (c) => dash(c.details.propertyType) },
   { label: "Style", value: (c) => dash(c.details.propertyStyle) },
@@ -453,7 +460,7 @@ export function AvmReport({
   subjectListingKey?: string | null;
 }) {
   const { user } = useAuth();
-  const soldLocked = !user || result.soldLocked;
+  const soldLocked = !canViewSold(user) || result.soldLocked;
   // Sold table from estimate comps only (sold + sold_proxy). Never use active_comps.
   // Keep rows without photos / with null source — comps[] is the sold feed.
   const soldComps = soldLocked
@@ -656,6 +663,7 @@ export function AvmReport({
           </ul>
         </ReportSection>
       )}
+      <SoldDataNotice />
     </div>
   );
 }
@@ -728,27 +736,28 @@ function ActiveListingCard({ comp }: { comp: ValuationComp }) {
             ? `${comp.daysOnMarket} days on market`
             : "Active"}
         </p>
+        <ListingBrokerage name={comp.listingBrokerage} realtorUrl={comp.realtorUrl} className="mt-2" />
       </div>
     </>
   );
 
   const className =
-    "group flex h-full flex-col overflow-hidden rounded-control border border-line-strong bg-surface transition-colors hover:border-navy/30";
+    "group relative flex h-full flex-col overflow-hidden rounded-control border border-line-strong bg-surface transition-colors hover:border-navy/30";
 
-  if (href) {
-    return (
-      <Link
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={className}
-      >
-        {body}
-        <span className="sr-only"> (opens in a new tab)</span>
-      </Link>
-    );
-  }
-  return <article className={className}>{body}</article>;
+  return (
+    <article className={className}>
+      {body}
+      {href ? (
+        <Link
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${comp.address || "Nearby listing"} (opens in a new tab)`}
+          className="absolute inset-0 z-[1] rounded-control"
+        />
+      ) : null}
+    </article>
+  );
 }
 
 const CONFIDENCE_LABELS: Record<string, string> = {

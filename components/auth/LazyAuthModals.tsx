@@ -6,9 +6,14 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { AUTH_ERROR_PARAM, MFA_REDIRECT_PARAM } from "@/lib/auth/redirect-errors";
 
 const loadAuthModal = () => import("@/components/auth/AuthModal");
+const loadTermsModal = () => import("@/components/auth/TermsModal");
 const loadPhoneVerifyModal = () => import("@/components/auth/PhoneVerifyModal");
 
 const AuthModal = dynamic(() => loadAuthModal().then((mod) => ({ default: mod.AuthModal })), {
+  ssr: false,
+  loading: () => null,
+});
+const TermsModal = dynamic(() => loadTermsModal().then((mod) => ({ default: mod.TermsModal })), {
   ssr: false,
   loading: () => null,
 });
@@ -37,10 +42,12 @@ const noRedirectError = () => false;
  * still instant.
  */
 export function LazyAuthModals() {
-  const { authDialog, phoneDialogOpen } = useAuth();
+  const { authDialog, termsDialogOpen, phoneDialogOpen } = useAuth();
   const redirectError = useSyncExternalStore(noSubscribe, hasRedirectError, noRedirectError);
   const [authOpened, setAuthOpened] = useState(false);
+  const [termsMounted, setTermsMounted] = useState(false);
   const [phoneMounted, setPhoneMounted] = useState(false);
+  if (termsDialogOpen && !termsMounted) setTermsMounted(true);
   if (authDialog.open && !authOpened) setAuthOpened(true);
   // Once the dialog has stripped the param from the URL it stays mounted via authOpened.
   const authMounted = authOpened || redirectError;
@@ -62,6 +69,7 @@ export function LazyAuthModals() {
   return (
     <>
       {authMounted ? <AuthModal /> : null}
+      {termsMounted ? <TermsModal /> : null}
       {phoneMounted ? <PhoneVerifyModal /> : null}
     </>
   );

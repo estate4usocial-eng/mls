@@ -85,7 +85,7 @@ export function CookieConsent({
   const [configuring, setConfiguring] = useState(false);
   const [draft, setDraft] = useState<CookieChoices>(REJECT_ALL);
   // The policy has to be readable before choosing.
-  const onPolicy = ["/cookies", "/privacy"].includes(usePathname());
+  const onPolicy = ["/cookies", "/privacy", "/terms"].includes(usePathname());
 
   useEffect(() => {
     const stored = readChoices();
@@ -194,6 +194,10 @@ export function CookieConsent({
           settings in the footer. Read our{" "}
           <Link href="/cookies" className="font-medium text-navy hover:underline">
             Cookie Policy
+          </Link>
+          . By using this website you agree to its{" "}
+          <Link href="/terms" className="font-medium text-navy hover:underline">
+            Terms of Use
           </Link>
           .
         </p>

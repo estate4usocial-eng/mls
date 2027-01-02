@@ -95,6 +95,15 @@ export function deleteAccountRequest(confirm: string) {
   });
 }
 
+/** Agree to the Terms of Use, or confirm again after 90 days. Both boxes must be ticked first. */
+export function acceptTermsRequest() {
+  return fetchJson<{ user?: AuthUser | null }>("/api/auth/terms", {
+    method: "POST",
+    body: { agree: true, bonaFide: true },
+    fallback: "We couldn't save your agreement. Please try again.",
+  });
+}
+
 export function logoutRequest() {
   return fetchJson<unknown>("/api/auth/logout", { method: "POST" });
 }

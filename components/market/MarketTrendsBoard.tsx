@@ -1,5 +1,7 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { canViewSold } from "@/lib/sold/gate";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, Info } from "lucide-react";
 import { DaysOnMarketTrend, PriceVolumeChart, SoldNewChart } from "@/components/market/MarketCharts";
@@ -135,7 +137,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
   const compareNames = Array.from(new Set([...GTA_HEATMAP_CITIES, city]));
   const citiesQuery = useMlsQuery<CityCatalogStat[]>(
     ["market", "cities", compareNames.join(","), viewer],
-    () => getBulkCatalogStats({ cities: compareNames, includeSold: Boolean(user) }),
+    () => getBulkCatalogStats({ cities: compareNames, includeSold: canViewSold(user) }),
     [],
   );
   const homeTypesQuery = useMlsQuery<Array<{ name: string; count: number }>>(
@@ -147,7 +149,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
   const activity = activityQuery.data ?? null;
   const sold = soldQuery.data ?? emptySold(city, community);
   const soldLoading = soldQuery.isPending;
-  const soldLocked = !user || sold.soldLocked;
+  const soldLocked = !canViewSold(user) || sold.soldLocked;
   const soldUnavailable = !soldLocked && !soldLoading && sold.unavailable;
   const soldMonths = soldLocked || sold.unavailable ? [] : completeMonths(sold.months, range.months);
   const reading = readMarket({
@@ -501,6 +503,7 @@ export function MarketBoard({ filters, cities: cityOptions }: { filters: MarketF
                 <li>Monthly figures include whole months only; the current month is added once it ends.</li>
               </ul>
             </details>
+            <SoldDataNotice />
           </div>
         </PendingContent>
       </div>

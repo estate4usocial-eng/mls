@@ -1,5 +1,6 @@
 "use client";
 
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
 import Link from "next/link";
 import {
   useEffect,
@@ -784,29 +785,13 @@ function CollapseIcon({ collapsed }: { collapsed: boolean }) {
 
 /** Above locked sold results for signed-out viewers: why prices are hidden. */
 function SoldSignInNote() {
-  const { openAuth } = useAuth();
   return (
     <div role="status" className="rounded-control border border-line bg-surface-alt px-3 py-2.5">
       <p className="text-caption text-ink">
         <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free account
         before sold prices, dates and details can be shown.
       </p>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          onClick={() => openAuth("login")}
-          className="rounded-control bg-navy px-3 py-1 text-caption font-semibold text-white transition hover:bg-navy-deep"
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => openAuth("signup")}
-          className="rounded-control border border-line px-3 py-1 text-caption font-semibold text-ink transition hover:bg-surface"
-        >
-          Register
-        </button>
-      </div>
+      <SoldUnlockButtons className="mt-2" />
     </div>
   );
 }

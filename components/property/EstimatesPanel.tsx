@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
+import { canViewSold } from "@/lib/sold/gate";
 import { estimateValue } from "@/lib/api/valuation";
 import type { PropertyDetail } from "@/lib/types/domain";
 import { formatPrice } from "@/lib/utils/format";
@@ -17,12 +21,17 @@ import { Skeleton } from "@/components/ui/States";
 const ESTIMATE_STALE_MS = 5 * 60_000;
 
 function usePropertyEstimate(property: PropertyDetail) {
-  return useQuery({
-    queryKey: ["property", "estimates", "avm", property.id] as const,
+  const { user } = useAuth();
+  const allowed = canViewSold(user);
+  const query = useQuery({
+    queryKey: ["property", "estimates", "avm", property.id, user?.id ?? "anon"] as const,
+    // Built on sold prices, so board rules keep it for people who may see those.
+    enabled: allowed,
     // Only the key: the server has exact figures where the page has rounded ones.
-    queryFn: () => estimateValue({ listingKey: property.id }).catch(() => null),
+    queryFn: () => estimateValue({ listingKey: property.id, source: "listing" }).catch(() => null),
     staleTime: ESTIMATE_STALE_MS,
   });
+  return { query, allowed };
 }
 
 /** Warm the estimate as soon as the listing page mounts. */
@@ -32,10 +41,19 @@ export function PrefetchPropertyEstimates({ property }: { property: PropertyDeta
 }
 
 export function EstimatesPanel({ property }: { property: PropertyDetail }) {
-  const query = usePropertyEstimate(property);
+  const { query, allowed } = usePropertyEstimate(property);
   const pending = query.isPending || (query.isFetching && query.data === undefined);
   const view = summarizeEstimates(property, query.data ?? null);
   const listedDays = property.daysOnMarket;
+
+  if (!allowed || query.data?.soldLocked) {
+    return (
+      <SoldLockedEmptyState
+        title="Sign in to see value and rent estimates"
+        description="Our estimates use sold and leased prices, which MLS® rules keep for people with a free account."
+      />
+    );
+  }
 
   const headline = pending
     ? "Calculating from recent sales and leases nearby…"
@@ -43,7 +61,7 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
       ? `Based on ${view.value.sales} completed sales of similar homes nearby. A computer estimate, not an appraisal.`
       : property.isLease
         ? "Rental figures for this listing."
-        : "Too few similar homes sold nearby to estimate this home's value reliably.";
+        : query.data?.message || "Too few similar homes sold nearby to estimate this home's value reliably.";
 
   return (
     <div className="rounded-2xl bg-surface-alt p-4 sm:p-6" aria-busy={pending}>
@@ -111,6 +129,7 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
           Get a free evaluation
         </Link>
       ) : null}
+      <SoldDataNotice className="mt-4" />
     </div>
   );
 }

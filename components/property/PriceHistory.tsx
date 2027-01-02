@@ -2,6 +2,7 @@
 
 import { SoldLockedEmptyState } from "@/components/sold/SoldLockedOverlay";
 import { useSoldLock } from "@/components/sold/useSoldLock";
+import { canViewSold } from "@/lib/sold/gate";
 import { normalizeStatus } from "@/lib/api/mappers";
 import type { HistoryState, PriceSnapshot } from "@/lib/api/neighbourhood";
 import { askingPriceChanges, listingPeriods } from "@/lib/history/listingPeriods";
@@ -31,7 +32,7 @@ export function PriceHistory({
     status,
   });
   // Sold / closed events stay redacted for anonymous users even on active listings.
-  const redactSoldEvents = !user;
+  const redactSoldEvents = !canViewSold(user);
   const ordered = [...snapshots].sort((a, b) =>
     (a.dateStart ?? a.recordedAt ?? "") < (b.dateStart ?? b.recordedAt ?? "") ? -1 : 1,
   );
@@ -113,7 +114,11 @@ export function PriceHistory({
       <div className="rounded-2xl border border-line p-4 sm:p-6">
         <h3 className="mb-2 text-[16px] font-semibold text-ink">Price Changes ({changes.length})</h3>
         {changes.length === 0 ? (
-          <p className="text-[13px] text-ink-muted">No price changes recorded for this listing.</p>
+          <p className="text-[13px] text-ink-muted">
+            {redactSoldEvents
+              ? "Sign in to see earlier prices. MLS® rules require a free account."
+              : "No price changes recorded for this listing."}
+          </p>
         ) : redactSoldEvents && (soldLocked || status === "sold" || status === "leased") ? (
           <SoldLockedEmptyState
             title="Sign in to view price history"

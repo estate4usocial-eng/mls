@@ -1,5 +1,8 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
+import { canViewSold } from "@/lib/sold/gate";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -318,7 +321,7 @@ export function ProfitableInvestmentsBrowse() {
     () => getProfitableInvestments(RAIL_PAGE_LIMIT, { cache: "no-store" }),
     null,
   );
-  const locked = Boolean(!user || feed?.soldLocked);
+  const locked = Boolean(!canViewSold(user) || feed?.soldLocked);
   const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
   const [sort, setSort] = useState<ProfitableSort>("gain_desc");
   const sortedRows = useMemo(() => {
@@ -375,6 +378,7 @@ export function ProfitableInvestmentsBrowse() {
           </ul>
         </>
       )}
+      <SoldDataNotice className="mt-8" />
     </RailPageShell>
   );
 }
@@ -404,10 +408,10 @@ function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) 
   ].filter(Boolean);
 
   return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+    <article
+      className="group relative flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
+      <Link href={href} aria-label={row.address} className="absolute inset-0 z-[1] rounded-surface" />
       <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
@@ -458,8 +462,15 @@ function SoldBelowCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) 
                 : `Sold ${compactLoss(row.lossAmount)} below previous purchase`}
           </p>
         </div>
+        <ListingBrokerage
+          variant="panel"
+          name={row.listingBrokerage}
+          realtorUrl={row.realtorUrl}
+          mls={locked ? null : row.listingKey}
+          className="mt-auto"
+        />
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -486,7 +497,7 @@ export function SoldBelowLastPurchaseBrowse({ content }: { content?: Record<stri
     "Properties that recently sold below their previous purchase price — potential value opportunities",
   );
   const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
-  const locked = Boolean(!user || feed?.soldLocked);
+  const locked = Boolean(!canViewSold(user) || feed?.soldLocked);
   const [sort, setSort] = useState<SoldBelowSort>("loss_desc");
   const sortedRows = useMemo(() => {
     const list = [...displayRows];
@@ -561,6 +572,7 @@ export function SoldBelowLastPurchaseBrowse({ content }: { content?: Record<stri
           </ul>
         </>
       )}
+      <SoldDataNotice className="mt-8" />
     </RailPageShell>
   );
 }

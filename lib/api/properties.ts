@@ -328,6 +328,8 @@ export interface ListingsResult extends Paginated<PropertySummary> {
   truncated: boolean;
   /** Top-level sold gate from filter/ — anonymous sold search. */
   soldLocked: boolean;
+  /** Homes found; more than `total` when the 100-sold-per-search limit applies. */
+  matches: number;
 }
 
 /** Listings filter often needs >15s from Vercel when the feed is under load. */
@@ -416,6 +418,7 @@ export async function searchProperties(
       approximate: false,
       truncated: false,
       soldLocked,
+      matches: data.total_matches ?? data.count ?? 0,
     };
   }
 
@@ -457,6 +460,7 @@ export async function searchProperties(
     previousOffset: offset > 0 ? Math.max(0, offset - pageSize) : null,
     approximate: true,
     truncated: (data.count ?? 0) > fetched,
+    matches: filtered.length,
     soldLocked:
       data.sold_locked === true || data.sold_login_required === true,
   };

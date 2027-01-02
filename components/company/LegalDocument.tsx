@@ -38,7 +38,11 @@ export function LegalDocument({
             <section key={section.title}>
               <h2 className="text-h3 text-ink">{section.title}</h2>
               {section.aside && <p className="mt-1 text-caption text-ink-muted">{section.aside}</p>}
-              <p className="mt-2 text-small leading-relaxed text-ink-muted">{section.body}</p>
+              <p
+                className={`mt-2 whitespace-pre-line text-small leading-relaxed ${section.strong ? "font-bold text-ink" : "text-ink-muted"}`}
+              >
+                {section.body}
+              </p>
             </section>
           ))}
         </div>

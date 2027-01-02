@@ -1,5 +1,7 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/SafeImage";
@@ -145,6 +147,8 @@ export function ComparablesBoard({
         )}
       </div>
 
+      {sold.length > 0 ? <SoldDataNotice /> : null}
+
       {heat !== null && (
         <div className="rounded-2xl border border-line p-4 sm:p-6">
           <h3 className="mb-2 text-[16px] font-semibold text-ink">Listing Popularity</h3>
@@ -231,11 +235,13 @@ function ComparableCard({
   const cityLine = [property.address, property.community].filter(Boolean).join(" , ");
 
   return (
-    <Link
-      href={propertyPath(property.id, property.address, property.community)}
-      className="group flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-card"
-    >
-      <div className="relative isolate aspect-[16/11] overflow-hidden bg-surface-alt">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-card">
+      <Link
+        href={propertyPath(property.id, property.address, property.community)}
+        aria-label={cityLine}
+        className="absolute inset-0 z-[1] rounded-xl"
+      />
+      <div className="relative aspect-[16/11] overflow-hidden bg-surface-alt">
         <SafeImage
           src={property.image}
           alt=""
@@ -308,13 +314,15 @@ function ComparableCard({
 
         <p className="text-[14px] font-semibold leading-snug text-ink">{cityLine}</p>
 
-        <div className="mt-auto border-t border-line pt-2 text-[11px] text-ink-muted">
-          {[property.listingBrokerage, property.mls ? `MLS# ${property.mls}` : null]
-            .filter(Boolean)
-            .join(" · ") || "Listing details"}
-        </div>
+        <ListingBrokerage
+          variant="panel"
+          name={property.listingBrokerage}
+          mls={property.mls}
+          realtorUrl={property.realtorUrl}
+          className="mt-auto"
+        />
       </div>
-    </Link>
+    </article>
   );
 }
 

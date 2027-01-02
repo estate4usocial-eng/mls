@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import {
   useEffect,
   useState,
@@ -328,7 +329,7 @@ export function ListingFilters({
 
   const setTransaction = (next: ListingTransaction) => {
     if (next === transaction) return;
-    if (next === "sold" && !user) {
+    if (next === "sold" && !canViewSold(user)) {
       openAuth("login", () => applyTransaction("sold"));
       return;
     }
@@ -430,7 +431,7 @@ export function ListingFilters({
             </FilterChipMenu>
 
             {/* Signed out, sold prices are hidden, so there is no sold price filter. */}
-            {hasPriceFilter(transaction) && !(transaction === "sold" && !user) ? (
+            {hasPriceFilter(transaction) && !(transaction === "sold" && !canViewSold(user)) ? (
               <PriceRangeChip
                 id="bar-price"
                 priceLabel={priceLabelForTransaction(schema, transaction)}

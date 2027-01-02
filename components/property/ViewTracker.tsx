@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reportCreaView } from "@/lib/legal/creaAnalytics";
 import { browserSessionKey } from "@/lib/activity/client";
 
 /**
@@ -16,9 +17,12 @@ import { browserSessionKey } from "@/lib/activity/client";
  */
 export function ViewTracker({
   listingKey,
+  creaDestinationId,
   snapshot,
 }: {
   listingKey: string;
+  /** Our CREA DDF® feed's id; set for DDF listings, whose views CREA counts. */
+  creaDestinationId?: string;
   snapshot?: Record<string, unknown>;
 }) {
   const sent = useRef<string | null>(null);
@@ -26,6 +30,8 @@ export function ViewTracker({
   useEffect(() => {
     if (sent.current === listingKey) return;
     sent.current = listingKey;
+
+    if (creaDestinationId) reportCreaView(listingKey, creaDestinationId);
 
     const sessionKey = browserSessionKey();
 
@@ -45,7 +51,7 @@ export function ViewTracker({
       property_key: listingKey,
       snapshot: snapshot ?? {},
     });
-  }, [listingKey, snapshot]);
+  }, [listingKey, creaDestinationId, snapshot]);
 
   return null;
 }

@@ -216,7 +216,8 @@ async function fetchProfile(token: string): Promise<AuthUser> {
   const cached = cachedProfile(token);
   if (cached) return cached;
   const user = mapUser(await apiFetch<BackendUserProfile>("/api/auth/profile/", { token }));
-  rememberProfile(token, user);
+  // Another server must not keep answering "terms" after they are accepted.
+  if (user.soldAccess === "ok") rememberProfile(token, user);
   return user;
 }
 

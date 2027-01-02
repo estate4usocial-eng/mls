@@ -1,5 +1,6 @@
 "use client";
 
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
 import { useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpDown, ArrowUpRight, Check, Lock, Sparkles } from "lucide-react";
 import { PendingLink } from "@/components/navigation/PendingNavigation";
@@ -304,7 +305,6 @@ function GaugeStat({ label, value }: { label: string; value: string }) {
 /* -------------------------------------------------------------------------- */
 
 export function SoldGate({ place }: { place: string }) {
-  const { openAuth } = useAuth();
   const perks = [
     "Median sold price, month by month",
     "Days on market and sale-to-list ratio",
@@ -340,22 +340,7 @@ export function SoldGate({ place }: { place: string }) {
           <p className="mt-1.5 text-[13px] text-ink-muted">
             Board rules let us show sold prices to signed-in members only. It takes a few seconds.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => openAuth("signup")}
-              className="rounded-control bg-ink px-5 py-2.5 text-small font-semibold text-white transition hover:bg-ink/85"
-            >
-              Create free account
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuth("login")}
-              className="rounded-control border border-line bg-surface px-5 py-2.5 text-small font-semibold text-ink transition hover:bg-surface-alt"
-            >
-              Sign in
-            </button>
-          </div>
+          <SoldUnlockButtons size="md" className="mt-5" />
         </div>
         <ul className="space-y-2.5">
           {perks.map((perk) => (

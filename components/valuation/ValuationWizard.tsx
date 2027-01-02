@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SellEnquiryDialog } from "@/components/sell/SellEnquiryDialog";
@@ -892,7 +893,7 @@ function ResultCard({
 }) {
   const { user } = useAuth();
   const [enquiryOpen, setEnquiryOpen] = useState(false);
-  const soldLocked = !user || result.soldLocked;
+  const soldLocked = !canViewSold(user) || result.soldLocked;
   const address = subject?.address ?? "";
   const meta = [[subject?.city, subject?.postalCode].filter(Boolean).join(", "), homeTypeLabel(subject?.propertySubType)]
     .filter(Boolean)

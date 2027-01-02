@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ComparablesBoard } from "@/components/property/ComparablesBoard";
 import { PanelError } from "@/components/property/PanelStates";
@@ -48,7 +49,7 @@ export function ComparablesSection({
       annualTax={property.taxAnnualAmount}
       lockSoldComps={
         lockSoldComps ||
-        !user ||
+        !canViewSold(user) ||
         property.soldLocked ||
         property.status === "sold" ||
         property.status === "leased"

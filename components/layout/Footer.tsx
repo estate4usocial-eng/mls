@@ -1,3 +1,4 @@
+import { SiteNotices } from "@/components/legal/SiteNotices";
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { FooterBannerCta } from "@/components/layout/FooterBannerCta";
@@ -154,18 +155,14 @@ export function Footer({
       </div>
 
       <div className="border-t border-white/10 py-5 sm:py-6">
-        <div className="container-page flex flex-col gap-3 text-caption text-white/40 sm:flex-row sm:items-start sm:justify-between">
-          <p className="shrink-0">
+        <div className="container-page space-y-5 text-caption text-white/70">
+          <SiteNotices />
+          <p>
             © {new Date().getFullYear()} HomeAtlas. All rights reserved.{" "}
             <Link href="/cookies" className="hover:text-gold">
               Cookies
             </Link>{" "}
             <CookieSettingsButton className="ml-2 hover:text-gold" />
-          </p>
-          <p className="max-w-2xl sm:text-right">
-            MLS®, REALTOR® and associated logos are trademarks of The Canadian
-            Real Estate Association. Listing data is provided for
-            consumers&rsquo; personal, non-commercial use.
           </p>
         </div>
       </div>

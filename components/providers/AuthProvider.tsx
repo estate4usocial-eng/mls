@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
   type Query,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -30,6 +31,7 @@ import {
 } from "@/lib/queries/auth";
 import { HttpError } from "@/lib/queries/fetcher";
 import { qk } from "@/lib/queries/keys";
+import { canViewSold } from "@/lib/sold/gate";
 import { toast } from "@/lib/ui/toast";
 
 export type AuthMode = "login" | "signup";
@@ -56,9 +58,15 @@ interface AuthContextValue {
    * Opens the sign-in dialog. `afterAuth` runs once, as soon as a user is
    * signed in by any route (password, Google, Facebook) — so a gated action
    * the visitor clicked continues instead of being lost behind the dialog.
+   * Someone signed in who has not accepted the Terms gets those instead.
    */
   openAuth: (mode?: AuthMode, afterAuth?: () => void, message?: string | null) => void;
   closeAuth: () => void;
+  /** The Terms of Use a signed-in person must accept before seeing sold data. */
+  termsDialogOpen: boolean;
+  closeTerms: () => void;
+  /** Adopts the user the terms route returned and reloads what was locked. */
+  finishTerms: (user: AuthUser) => void;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   signUp: (input: {
     name: string;
@@ -115,6 +123,7 @@ function parseUserSnapshot(raw: string | null): AuthUser | null {
       avatar: typeof value.avatar === "string" ? value.avatar : null,
       canUseStudio: Boolean(value.canUseStudio),
       isStaff: Boolean(value.isStaff),
+      soldAccess: value.soldAccess === "terms" || value.soldAccess === "reconfirm" ? value.soldAccess : "ok",
       // Not kept in the snapshot; /me fills them in.
       pendingEmail: null,
       hasPassword: true,
@@ -155,15 +164,28 @@ function writeUserSnapshot(user: AuthUser | null) {
       window.localStorage.removeItem(USER_SNAPSHOT_KEY);
       return;
     }
-    const { id, name, avatar, phoneVerified, canUseStudio, isStaff } = user;
+    const { id, name, avatar, phoneVerified, canUseStudio, isStaff, soldAccess } = user;
     window.localStorage.setItem(
       USER_SNAPSHOT_KEY,
-      JSON.stringify({ id, name, avatar, phoneVerified, canUseStudio, isStaff }),
+      JSON.stringify({ id, name, avatar, phoneVerified, canUseStudio, isStaff, soldAccess }),
     );
   } catch {
     // Private mode / quota: the snapshot is only a paint hint.
   }
 }
+
+/** Everything whose answer depends on whether the person may see sold data. */
+const SOLD_QUERY_ROOTS = ["map", "home", "rail", "property", "listings", "market", "communities", "valuation", "estimates"];
+
+function refetchSoldData(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: qk.properties.all });
+  for (const root of SOLD_QUERY_ROOTS) void queryClient.invalidateQueries({ queryKey: [root] });
+}
+
+/** Set once the Terms opened by themselves, so that happens once per visit. */
+const TERMS_SHOWN_KEY = "ha_terms_shown";
+/** The Terms can be read, and the Studio used, without the dialog in the way. */
+const NO_TERMS_PROMPT = /^\/(terms|privacy|cookies|studio)(\/|$)/;
 
 /** One auth-recovery attempt per window, however many queries 401 at once. */
 const AUTH_RECHECK_MS = 10_000;
@@ -209,6 +231,8 @@ export function AuthProvider({
     mode: "signup",
     message: null,
   });
+  const [termsDialogOpen, setTermsDialogOpen] = useState(false);
+  const afterTermsRef = useRef<(() => void) | null>(null);
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
   const [phonePrefill, setPhonePrefill] = useState<string | null>(null);
 
@@ -241,14 +265,7 @@ export function AuthProvider({
     queryClient.removeQueries({ queryKey: qk.meRoot, predicate: (q) => !keep(q) });
     // Anonymous sold caches must not stick after sign-in — refetch list/map/rails.
     if (previous === null && userId !== null) {
-      void queryClient.invalidateQueries({ queryKey: qk.properties.all });
-      void queryClient.invalidateQueries({ queryKey: ["map"] });
-      void queryClient.invalidateQueries({ queryKey: ["home"] });
-      void queryClient.invalidateQueries({ queryKey: ["property"] });
-      void queryClient.invalidateQueries({ queryKey: ["listings"] });
-      void queryClient.invalidateQueries({ queryKey: ["market"] });
-      void queryClient.invalidateQueries({ queryKey: ["valuation"] });
-      void queryClient.invalidateQueries({ queryKey: ["estimates"] });
+      refetchSoldData(queryClient);
     }
   }, [userId, resolved, queryClient]);
 
@@ -262,12 +279,53 @@ export function AuthProvider({
     next();
   }, [user]);
 
+  const needsTerms = Boolean(user) && !canViewSold(user);
+
+  // Ask once per visit, as soon as the account is known to need it.
+  useEffect(() => {
+    if (!resolved || !needsTerms || NO_TERMS_PROMPT.test(pathname)) return;
+    const timer = window.setTimeout(() => {
+      try {
+        if (window.sessionStorage.getItem(TERMS_SHOWN_KEY)) return;
+        window.sessionStorage.setItem(TERMS_SHOWN_KEY, "1");
+      } catch {
+        // Storage blocked: ask on each page load.
+      }
+      setTermsDialogOpen(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [resolved, needsTerms, pathname]);
+
+  const closeTerms = useCallback(() => {
+    afterTermsRef.current = null;
+    setTermsDialogOpen(false);
+  }, []);
+
+  const finishTerms = useCallback(
+    (next: AuthUser) => {
+      const after = afterTermsRef.current;
+      afterTermsRef.current = null;
+      setTermsDialogOpen(false);
+      setUser(next);
+      refetchSoldData(queryClient);
+      router.refresh();
+      after?.();
+    },
+    [setUser, queryClient, router],
+  );
+
   const openAuth = useCallback(
     (mode: AuthMode = "signup", afterAuth?: () => void, message: string | null = null) => {
+      // A message means a real sign-in is needed (an ended session).
+      if (needsTerms && !message) {
+        afterTermsRef.current = afterAuth ?? null;
+        setTermsDialogOpen(true);
+        return;
+      }
       afterAuthRef.current = afterAuth ?? null;
       setAuthDialog({ open: true, mode, message });
     },
-    [],
+    [needsTerms],
   );
 
   const closeAuth = useCallback(() => {
@@ -454,6 +512,9 @@ export function AuthProvider({
       authDialog,
       openAuth,
       closeAuth,
+      termsDialogOpen,
+      closeTerms,
+      finishTerms,
       signIn,
       signUp,
       signOut,
@@ -471,6 +532,9 @@ export function AuthProvider({
       authDialog,
       openAuth,
       closeAuth,
+      termsDialogOpen,
+      closeTerms,
+      finishTerms,
       signIn,
       signUp,
       signOut,

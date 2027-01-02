@@ -1,6 +1,8 @@
 "use client";
 
 import { useAuth } from "@/components/providers/AuthProvider";
+import { canViewSold } from "@/lib/sold/gate";
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -21,7 +23,7 @@ export function SoldLockedOverlay({
   /** Runs after a successful sign-in (refetch is usually handled globally). */
   onUnlocked?: () => void;
 }) {
-  const { openAuth } = useAuth();
+  const needsTerms = useNeedsTerms();
 
   return (
     <div
@@ -45,37 +47,17 @@ export function SoldLockedOverlay({
           dense ? "px-0.5 text-[10px] leading-tight" : "text-small",
         )}
       >
-        {message}
+        {needsTerms ? "Accept the Terms to see sold data" : message}
       </p>
-      <div
-        className={cn(
-          "flex max-w-full flex-wrap items-center justify-center",
-          dense ? "gap-1" : "gap-2",
-        )}
-      >
-        <button
-          type="button"
-          onClick={() => openAuth("login", onUnlocked)}
-          className={cn(
-            "rounded-control bg-white font-semibold text-navy transition hover:bg-surface-alt",
-            dense ? "px-2 py-0.5 text-[10px]" : "px-3.5 py-1.5 text-caption",
-          )}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => openAuth("signup", onUnlocked)}
-          className={cn(
-            "rounded-control border border-white/80 font-semibold text-white transition hover:bg-white/10",
-            dense ? "px-2 py-0.5 text-[10px]" : "px-3.5 py-1.5 text-caption",
-          )}
-        >
-          Register
-        </button>
-      </div>
+      <SoldUnlockButtons onUnlocked={onUnlocked} size={dense ? "xs" : "sm"} onDark className="justify-center" />
     </div>
   );
+}
+
+/** Signed in, but the Terms of Use are not accepted or confirmed yet. */
+function useNeedsTerms(): boolean {
+  const { user } = useAuth();
+  return Boolean(user) && !canViewSold(user);
 }
 
 /** Section-level empty/locked state for homepage sold rails. */
@@ -90,7 +72,7 @@ export function SoldLockedEmptyState({
   className?: string;
   onUnlocked?: () => void;
 }) {
-  const { openAuth } = useAuth();
+  const needsTerms = useNeedsTerms();
 
   return (
     <div
@@ -102,24 +84,13 @@ export function SoldLockedEmptyState({
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-alt text-navy">
         <LockIcon className="h-6 w-6" />
       </div>
-      <h3 className="text-body font-semibold text-ink">{title}</h3>
-      <p className="mx-auto mt-1 max-w-md text-small text-ink-muted">{description}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={() => openAuth("login", onUnlocked)}
-          className="rounded-control bg-navy px-5 py-2.5 text-small font-semibold text-white transition hover:bg-navy-deep"
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => openAuth("signup", onUnlocked)}
-          className="rounded-control border border-line px-5 py-2.5 text-small font-semibold text-ink transition hover:bg-surface-alt"
-        >
-          Register
-        </button>
-      </div>
+      <h3 className="text-body font-semibold text-ink">{needsTerms ? "Accept the Terms of Use to see this" : title}</h3>
+      <p className="mx-auto mt-1 max-w-md text-small text-ink-muted">
+        {needsTerms
+          ? "MLS® rules ask you to accept our Terms of Use, and confirm every 90 days, before sold data can be shown."
+          : description}
+      </p>
+      <SoldUnlockButtons onUnlocked={onUnlocked} size="md" className="mt-5 justify-center" />
     </div>
   );
 }

@@ -227,7 +227,7 @@ export function PropertyRow({
           </span>
         </dl>
         {isMls ? (
-          <ListingBrokerage name={property.listingBrokerage} className="mt-1" />
+          <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-1.5" />
         ) : null}
       </div>
     </motion.article>

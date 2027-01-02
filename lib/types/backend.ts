@@ -322,6 +322,8 @@ export interface BackendListResponse<T> {
   results: T[];
   fallback_applied?: boolean;
   /** Anonymous sold search — sold prices redacted on rows. */
+  /** Homes found before the 100-sold-per-search limit. */
+  total_matches?: number;
   sold_locked?: boolean | null;
   sold_login_required?: boolean | null;
 }
@@ -458,6 +460,8 @@ export interface BackendUserProfile {
   pending_email?: string | null;
   /** False for social sign-ups that never set a password. */
   has_password?: boolean;
+  /** "ok", "terms" or "reconfirm"; absent on an older backend. */
+  sold_access?: string;
 }
 
 /** SimpleJWT pair returned by login / verify-email / social auth. */

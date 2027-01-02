@@ -37,15 +37,15 @@ export function HighReturnCard({
   ];
 
   return (
-    <Link
-      href={propertyPath(pick.listingKey, pick.address, pick.city)}
+    <article
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-surface transition-shadow",
+        "group relative flex h-full flex-col overflow-hidden rounded-surface transition-shadow",
         dark
           ? "border border-white/10 bg-white/10 hover:bg-white/15"
           : "border border-line bg-surface shadow-card hover:shadow-card-hover",
       )}
     >
+      <Link href={propertyPath(pick.listingKey, pick.address, pick.city)} aria-label={pick.address} className="absolute inset-0 z-[1] rounded-surface" />
       <div
         className={cn(
           "relative aspect-[16/10] w-full shrink-0 overflow-hidden",
@@ -116,11 +116,12 @@ export function HighReturnCard({
         <ListingBrokerage
           variant="panel"
           name={pick.listingBrokerage}
+          realtorUrl={pick.realtorUrl}
           reserveSpace
           tone={dark ? "inverse" : "default"}
           className="mt-3"
         />
       </div>
-    </Link>
+    </article>
   );
 }

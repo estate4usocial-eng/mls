@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/Badge";
@@ -62,7 +63,7 @@ export function SoldBelowLastPurchase({ content }: { content?: Record<string, un
     );
   }
 
-  const locked = Boolean(!user || feed?.soldLocked);
+  const locked = Boolean(!canViewSold(user) || feed?.soldLocked);
   const displayRows = (feed?.rows ?? []).filter((row) => Boolean(row.imageUrl));
 
   return (
@@ -109,10 +110,10 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
   ].filter(Boolean);
 
   return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+    <article
+      className="group relative flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
+      <Link href={href} aria-label={row.address} className="absolute inset-0 z-[1] rounded-surface" />
       <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
@@ -166,11 +167,12 @@ function SoldCard({ row, locked }: { row: SoldBelowRow; locked: boolean }) {
         <ListingBrokerage
           variant="panel"
           name={row.listingBrokerage}
+          realtorUrl={row.realtorUrl}
           mls={locked ? null : row.listingKey}
           reserveSpace
           className="mt-auto"
         />
       </div>
-    </Link>
+    </article>
   );
 }

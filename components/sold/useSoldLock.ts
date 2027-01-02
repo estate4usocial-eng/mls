@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/providers/AuthProvider";
-import { isSoldDataLocked, safeClosePrice } from "@/lib/sold/gate";
+import { canViewSold, isSoldDataLocked, safeClosePrice } from "@/lib/sold/gate";
 import type { ListingTransaction, PropertyStatus } from "@/lib/types/domain";
 
 /** Hook for sold UI surfaces — lock flag + a close price that never leaks. */
@@ -16,7 +16,7 @@ export function useSoldLock(input: {
 }) {
   const { user } = useAuth();
   const locked = isSoldDataLocked({
-    isAuthenticated: Boolean(user),
+    isAuthenticated: canViewSold(user),
     soldLocked: input.soldLocked,
     responseSoldLocked: input.responseSoldLocked,
     soldLoginRequired: input.soldLoginRequired,

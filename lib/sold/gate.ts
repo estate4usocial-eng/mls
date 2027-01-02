@@ -118,12 +118,13 @@ export function safeClosePrice(
   closePrice: number | null | undefined,
   soldLocked?: boolean | null,
 ): number | null {
-  if (!user || soldLocked) return null;
+  if (!canViewSold(user) || soldLocked) return null;
   return closePrice ?? null;
 }
 
-export function isAuthenticatedUser(user: AuthUser | null | undefined): boolean {
-  return Boolean(user);
+/** Signed in, and the Terms of Use are accepted and confirmed (VOW rules). */
+export function canViewSold(user: AuthUser | null | undefined): boolean {
+  return Boolean(user) && (user?.soldAccess ?? "ok") === "ok";
 }
 
 /** True when a status string is historically / off-market (VOW-sensitive). */

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Inter, Geist } from "next/font/google";
 import "./globals.css";
+import { IdleSignOut } from "@/components/auth/IdleSignOut";
 import { CookieConsent } from "@/components/consent/CookieConsent";
 import { NavigationProgress } from "@/components/navigation/NavigationProgress";
 import { AuthProvider } from "@/components/providers/AuthProvider";
@@ -113,6 +114,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <PublicConnectionsProvider value={connections}>
             <AuthProvider>
+              <IdleSignOut />
               <WhatsappProvider number={whatsappNumber}>
                 <WatchedProvider>
                   <Suspense fallback={null}>

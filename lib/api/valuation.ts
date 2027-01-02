@@ -6,6 +6,8 @@
  * property's own sale history (lib/api/valuationModel.ts).
  */
 
+import { realtorListingUrl } from "@/lib/legal/notices";
+import { brokerageName } from "@/lib/utils/brokerageName";
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
 import { toNumber } from "@/lib/utils/format";
 import type {
@@ -184,6 +186,9 @@ export interface ValuationComp {
   daysOnMarket: number | null;
   /** Primary photo — mainly for active_listing suggestion cards. */
   imageUrl: string | null;
+  listingBrokerage: string | null;
+  /** The listing on REALTOR.ca, for CREA DDF® listings. */
+  realtorUrl: string | null;
   details: AvmDetails;
   /** How the valuation model adjusted and weighted this sale (sold comps only). */
   analysis: CompAnalysis | null;
@@ -310,6 +315,8 @@ export async function lookupSubject(
 
 export interface EstimateInput {
   listingKey?: string | null;
+  /** "listing": the listing page's Estimates tab, which needs sold access. */
+  source?: "listing";
   address?: string;
   latitude?: number | null;
   longitude?: number | null;
@@ -361,6 +368,8 @@ function mapComp(comp: Record<string, unknown>): ValuationComp {
     daysOnMarket: toNumber(comp.days_on_market) ?? details.daysOnMarket,
     // Optional for sold table rows; used mainly by active suggestion cards.
     imageUrl: typeof comp.image_url === "string" ? comp.image_url.trim() || null : null,
+    listingBrokerage: brokerageName(typeof comp.listing_brokerage === "string" ? comp.listing_brokerage : null),
+    realtorUrl: realtorListingUrl(comp.listing_url),
     details,
     analysis: mapCompAnalysis(comp.analysis),
   };
@@ -410,6 +419,7 @@ export async function estimateValue(
       method: "POST",
       body: {
         listing_key: input.listingKey ?? undefined,
+        source: input.source,
         address: input.address || undefined,
         latitude: input.latitude ?? undefined,
         longitude: input.longitude ?? undefined,

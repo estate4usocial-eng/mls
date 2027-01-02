@@ -7,6 +7,7 @@
  * dropped rather than shown half-empty.
  */
 
+import { realtorListingUrl } from "@/lib/legal/notices";
 import type { IncentiveIcon } from "@/lib/home/staticSections";
 import { isLibraryIcon } from "@/lib/icons/library";
 import type { ConnectionIcon } from "@/lib/home/contentSections";
@@ -103,6 +104,8 @@ export interface InvestorPick {
   compsUsed: number | null;
   /** Listing office, from the backend feed. */
   listingBrokerage: string | null;
+  /** This listing on REALTOR.ca, when it comes from CREA's DDF®. */
+  realtorUrl: string | null;
 }
 
 export interface InvestorPicksFeed {
@@ -130,6 +133,7 @@ export function mapInvestorPicks(payload: unknown): InvestorPicksFeed {
         listPrice,
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
         estimatedMonthlyRent: toNumber(r.estimated_monthly_rent),
         grossYieldPct: toNumber(r.gross_yield_pct),
         capRatePct: toNumber(r.cap_rate_pct),
@@ -230,6 +234,8 @@ export interface SoldBelowRow {
   soldLocked: boolean;
   /** Listing office, from the backend feed. */
   listingBrokerage: string | null;
+  /** This listing on REALTOR.ca, when it comes from CREA's DDF®. */
+  realtorUrl: string | null;
 }
 
 export type SoldBelowFeed = {
@@ -289,6 +295,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
           lossAmount: 0,
           imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
           soldLocked: true,
         },
       ];
@@ -324,6 +331,7 @@ export function mapSoldBelow(payload: unknown): SoldBelowFeed {
         lossAmount,
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
         soldLocked: false,
       },
     ];
@@ -350,6 +358,8 @@ export interface ProfitableInvestmentRow {
   soldLocked: boolean;
   /** Listing office, from the backend feed. */
   listingBrokerage: string | null;
+  /** This listing on REALTOR.ca, when it comes from CREA's DDF®. */
+  realtorUrl: string | null;
 }
 
 export type ProfitableInvestmentsFeed = {
@@ -407,6 +417,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
           gainAmount: 0,
           imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
           soldLocked: true,
         },
       ];
@@ -442,6 +453,7 @@ export function mapProfitableInvestments(payload: unknown): ProfitableInvestment
         gainAmount,
         imageUrl: safeUrl(r.image_url),
         listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
         soldLocked: false,
       },
     ];
@@ -739,6 +751,8 @@ export interface NeighbourActivityItem {
   listPrice: number | null;
   occurredAt: string | null;
   imageUrl: string | null;
+  listingBrokerage: string | null;
+  realtorUrl: string | null;
 }
 
 const NEIGHBOUR_EVENTS = new Set<NeighbourActivityEvent>([
@@ -765,6 +779,8 @@ export function mapNeighbourActivity(payload: unknown): NeighbourActivityItem[] 
         listPrice: toNumber(r.list_price),
         occurredAt: str(r.occurred_at),
         imageUrl: safeUrl(r.image_url),
+        listingBrokerage: str(r.listing_brokerage),
+        realtorUrl: realtorListingUrl(r.listing_url),
       },
     ];
   });

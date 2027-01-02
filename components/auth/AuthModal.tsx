@@ -10,6 +10,7 @@ import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Tabs } from "@/components/ui/Tabs";
 import { MfaStep, mfaDialogCopy, newMfaFlow, type MfaFlow } from "@/components/auth/MfaStep";
 import { SocialButtons } from "@/components/auth/SocialButtons";
+import { TermsScrollBox } from "@/components/legal/TermsScrollBox";
 import { useAuth, type AuthMode } from "@/components/providers/AuthProvider";
 import type { MfaChallenge } from "@/lib/auth/mfa";
 import {
@@ -268,7 +269,7 @@ export function AuthModal() {
     }
 
     if (isSignup && !agreeTerms) {
-      setTermsError("Please agree to the Terms & Conditions and Privacy Policy.");
+      setTermsError("Please agree to the Terms of Use and Privacy Policy.");
     } else {
       setTermsError(null);
     }
@@ -594,6 +595,7 @@ export function AuthModal() {
 
             {isSignup && (
               <>
+                <TermsScrollBox className="h-32" />
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     id="auth-agree-terms"
@@ -608,14 +610,14 @@ export function AuthModal() {
                     aria-describedby={termsError ? "auth-agree-terms-error" : undefined}
                   />
                   <span className="text-caption leading-relaxed text-ink-muted">
-                    I agree to the{" "}
+                    I have read and agree to the{" "}
                     <Link
                       href="/terms"
                       target="_blank"
                       className="font-medium text-navy underline underline-offset-2 hover:text-gold"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      Terms &amp; Conditions
+                      Terms of Use
                     </Link>{" "}
                     and{" "}
                     <Link
@@ -626,6 +628,8 @@ export function AuthModal() {
                     >
                       Privacy Policy
                     </Link>
+                    . I have a bona fide interest in buying, selling or leasing real estate and will use this site for
+                    personal, non-commercial purposes only.
                   </span>
                 </label>
                 {termsError && (

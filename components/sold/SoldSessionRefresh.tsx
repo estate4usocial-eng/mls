@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { canViewSold } from "@/lib/sold/gate";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 /**
@@ -18,7 +19,7 @@ export function SoldSessionRefresh({ active }: { active: boolean }) {
   }, [active]);
 
   useEffect(() => {
-    if (!user || !neededRefresh.current) return;
+    if (!canViewSold(user) || !neededRefresh.current) return;
     neededRefresh.current = false;
     router.refresh();
   }, [user, router]);

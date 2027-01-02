@@ -1,5 +1,8 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
+import { canViewSold } from "@/lib/sold/gate";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Badge } from "@/components/ui/Badge";
@@ -18,7 +21,7 @@ import { EMPTY, formatDate, formatNumber, formatPrice } from "@/lib/utils/format
  * market.
  */
 export function RecentSalesList({ city, days, page }: { city: string; days: number; page: number }) {
-  const { user, openAuth } = useAuth();
+  const { user } = useAuth();
   const query = useRecentSales(city, days, page);
 
   if (query.isPending) return <RecentSalesSkeleton />;
@@ -63,7 +66,7 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
 
   return (
     <div className={query.isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
-      {data.soldLocked && !user ? (
+      {data.soldLocked && !canViewSold(user) ? (
         <div
           role="status"
           className="mb-6 flex flex-col gap-3 rounded-control border border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -72,25 +75,10 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
             <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free
             account before sold prices, dates and days on market can be shown.
           </p>
-          <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              onClick={() => openAuth("login")}
-              className="rounded-control bg-navy px-3.5 py-1.5 text-caption font-semibold text-white transition hover:bg-navy-deep"
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuth("signup")}
-              className="rounded-control border border-line px-3.5 py-1.5 text-caption font-semibold text-ink transition hover:bg-surface"
-            >
-              Register
-            </button>
-          </div>
+          <SoldUnlockButtons />
         </div>
       ) : null}
-      <SummaryTiles summary={data.summary} count={data.count} truncated={data.truncated} />
+      <SummaryTiles summary={data.summary} count={data.matches} truncated={data.truncated} />
 
       <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-h3 text-ink">
@@ -99,6 +87,9 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
         <p className="text-small text-ink-muted">
           {formatNumber(first)}–{formatNumber(last)} of {data.truncated ? "more than " : ""}
           {formatNumber(data.count)}, newest first
+          {data.matches > data.count
+            ? `. MLS® rules limit a search to ${formatNumber(data.count)} sales; choose fewer days to see others.`
+            : ""}
         </p>
       </div>
 
@@ -128,6 +119,7 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
                     shortAddress(sale)
                   )}
                   {sale.city ? <span className="block text-caption text-ink-subtle">{sale.city}</span> : null}
+                  {sale.listingBrokerage ? <span className="block">Listed by {sale.listingBrokerage}</span> : null}
                 </td>
                 <td className="px-4 py-3 text-ink-muted">{sale.propertyType ?? EMPTY}</td>
                 <td className="px-4 py-3 text-ink-muted">{bedsBaths(sale)}</td>
@@ -159,6 +151,7 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
                   .filter((part) => part && part !== EMPTY)
                   .join(" · ")}
               </p>
+              {sale.listingBrokerage ? <p className="mt-1 text-small text-ink">Listed by {sale.listingBrokerage}</p> : null}
             </>
           );
           return (
@@ -183,9 +176,10 @@ export function RecentSalesList({ city, days, page }: { city: string; days: numb
           <Pagination page={page} totalPages={totalPages} buildHref={buildHref} />
         </div>
       )}
-      <p className="mt-6 text-caption text-ink-subtle">
-        Source: TRREB MLS® closed sales, residential only. Sold prices are shown to signed-in users only.
+      <p className="mt-6 text-caption text-ink-muted">
+        Source: PropTx MLS® / TRREB closed sales, residential only. Sold prices are shown to signed-in users only.
       </p>
+      <SoldDataNotice className="mt-2" />
     </div>
   );
 }

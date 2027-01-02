@@ -1,3 +1,4 @@
+import { ListingNotice } from "@/components/legal/ListingNotice";
 import { AssignmentDetail, assignmentMetadata } from "@/components/detail/AssignmentDetail";
 import { PreconDetail, preconMetadata } from "@/components/detail/PreconDetail";
 import { detailKind } from "@/lib/seo/urls";
@@ -258,6 +259,7 @@ export default async function PropertyPage({
       />
       <ViewTracker
         listingKey={property.id}
+        creaDestinationId={property.realtorUrl ? process.env.CREA_DESTINATION_ID : undefined}
         snapshot={{
           address: property.address,
           price: property.price,
@@ -296,6 +298,7 @@ export default async function PropertyPage({
           mls={property.mls}
           address={property.address}
           location={location}
+          brokerage={property.listingBrokerage}
         />
         {openHouse ? (
           <OpenHouseBanner
@@ -425,23 +428,7 @@ export default async function PropertyPage({
           </div>
         }
         footnote={
-          <p className="mt-10 text-caption text-ink-subtle">
-            MLS® {property.mls} · Listing data provided by the Canadian Real Estate
-            Association. Information is deemed reliable but not guaranteed.
-            {property.realtorUrl && (
-              <>
-                {" "}
-                <a
-                  href={property.realtorUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:text-ink"
-                >
-                  View this listing on REALTOR.ca
-                </a>
-              </>
-            )}
-          </p>
+          <ListingNotice mls={property.mls} brokerage={property.listingBrokerage ?? null} realtorUrl={property.realtorUrl ?? null} />
         }
         tabs={[
                 {

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +62,12 @@ function CompactSimilar({ property }: { property: PropertySummary }) {
         ? formatLeasePrice(property.price)
         : formatPrice(property.price);
   return (
-    <Link href={propertyPath(property.id, property.address, property.community)} className="-mx-2 flex gap-3 rounded-xl p-2 hover:bg-surface-alt">
+    <div className="relative -mx-2 flex gap-3 rounded-xl p-2 hover:bg-surface-alt">
+      <Link
+        href={propertyPath(property.id, property.address, property.community)}
+        aria-label={property.address}
+        className="absolute inset-0 z-[1] rounded-xl"
+      />
       <SafeImage
         src={property.image}
         alt=""
@@ -69,14 +75,15 @@ function CompactSimilar({ property }: { property: PropertySummary }) {
         height={48}
         className="h-12 w-16 shrink-0 rounded-lg object-cover"
       />
-      <span className="min-w-0">
+      <div className="min-w-0">
         <span className="block text-[13px] font-semibold text-ink">{price}</span>
         <span className="block truncate text-[11px] text-ink-muted">{property.address}</span>
         <span className="block text-[11px] text-ink-muted">
           {property.bedsLabel ?? property.beds ?? EMPTY}bd · {property.bathsLabel ?? property.baths ?? EMPTY}ba
           {property.type ? ` · ${property.type}` : ""}
         </span>
-      </span>
-    </Link>
+        <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-1" />
+      </div>
+    </div>
   );
 }

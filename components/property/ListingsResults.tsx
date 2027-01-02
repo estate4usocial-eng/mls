@@ -1,5 +1,8 @@
 "use client";
 
+import { SoldDataNotice } from "@/components/legal/ListingNotice";
+import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
+import { canViewSold } from "@/lib/sold/gate";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -65,7 +68,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
   const effectiveView = listAllowed ? view : "grid";
   const group = backendStatusGroup(query.status);
   const queryClient = useQueryClient();
-  const { user, openAuth } = useAuth();
+  const { user } = useAuth();
 
   const [dismissTruncation, setDismissTruncation] = useState(false);
   const [dismissSoldNote, setDismissSoldNote] = useState(false);
@@ -257,7 +260,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
         <ViewToggle view={effectiveView} onChange={changeView} />
       </div>
 
-      {result.soldLocked && !user && (
+      {result.soldLocked && !canViewSold(user) && (
         <div
           role="status"
           className="flex flex-col gap-3 rounded-control border border-line bg-surface-alt px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -266,23 +269,15 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
             <span className="font-semibold">Sold prices are hidden.</span> MLS® rules require a free
             account before sold prices, dates and details can be shown.
           </p>
-          <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              onClick={() => openAuth("login", () => void refetch())}
-              className="rounded-control bg-navy px-3.5 py-1.5 text-caption font-semibold text-white transition hover:bg-navy-deep"
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuth("signup", () => void refetch())}
-              className="rounded-control border border-line px-3.5 py-1.5 text-caption font-semibold text-ink transition hover:bg-surface"
-            >
-              Register
-            </button>
-          </div>
+          <SoldUnlockButtons onUnlocked={() => void refetch()} />
         </div>
+      )}
+
+      {result.matches > result.total && !result.soldLocked && (
+        <p role="status" className="rounded-control border border-line bg-surface-alt px-4 py-3 text-caption text-ink">
+          {result.matches.toLocaleString("en-CA")} homes match. MLS® rules limit how many sold homes one search can
+          list, so {result.total.toLocaleString("en-CA")} are shown. Narrow the area, price or dates to see others.
+        </p>
       )}
 
       {result.truncated && !dismissTruncation && (
@@ -349,6 +344,7 @@ export function ListingsResults({ isStaff = false }: { isStaff?: boolean }) {
             buildListingHref({ ...query, page: next, view: undefined })
           }
         />
+        {group === "sold" ? <SoldDataNotice /> : null}
       </div>
     </div>
   );

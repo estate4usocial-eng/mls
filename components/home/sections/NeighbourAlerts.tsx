@@ -1,5 +1,6 @@
 "use client";
 
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import Link from "next/link";
 import { Badge, Eyebrow, type BadgeTone } from "@/components/ui/Badge";
 import { SafeImage } from "@/components/ui/SafeImage";
@@ -116,10 +117,12 @@ function LiveActivity({ items }: { items: NeighbourActivityItem[] }) {
       <ul className={gridClass} aria-label="Recent activity near you">
         {items.map((item) => (
           <li key={`${item.event}-${item.listingKey}`}>
-            <Link
-              href={propertyPath(item.listingKey, item.address, item.city)}
-              className="block overflow-hidden rounded-control border border-line bg-surface transition-shadow hover:shadow-card-hover"
-            >
+            <article className="relative h-full overflow-hidden rounded-control border border-line bg-surface transition-shadow hover:shadow-card-hover">
+              <Link
+                href={propertyPath(item.listingKey, item.address, item.city)}
+                aria-label={`${item.event}: ${item.address}`}
+                className="absolute inset-0 z-[1] rounded-control"
+              />
               <div className="relative h-24 overflow-hidden bg-surface-alt sm:h-28">
                 {item.imageUrl ? (
                   <SafeImage
@@ -147,8 +150,9 @@ function LiveActivity({ items }: { items: NeighbourActivityItem[] }) {
                 <p className="mt-0.5 text-caption text-ink-subtle">
                   {formatActivityWhen(item.occurredAt, item.event)}
                 </p>
+                <ListingBrokerage name={item.listingBrokerage} realtorUrl={item.realtorUrl} className="mt-1.5" />
               </div>
-            </Link>
+            </article>
           </li>
         ))}
       </ul>
@@ -160,6 +164,8 @@ function LiveActivity({ items }: { items: NeighbourActivityItem[] }) {
 }
 
 function formatActivityPrice(item: NeighbourActivityItem): string {
+  // Signed out, a sale comes without its price.
+  if (item.event === "Just Sold" && item.listPrice === null) return "Sold";
   const price = formatPriceCompact(item.listPrice);
   if (item.event === "Price Drop" && price !== "—") return `${price} ↓`;
   return price;

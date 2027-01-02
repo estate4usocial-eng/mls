@@ -15,6 +15,7 @@
  * `stats/platform/` (G13) carries the only sourced platform-wide figures.
  */
 
+import { brokerageName } from "@/lib/utils/brokerageName";
 import { cache } from "react";
 import { apiFetch, type RequestOptions } from "@/lib/api/client";
 import type { BackendCatalogStats } from "@/lib/types/backend";
@@ -1022,6 +1023,7 @@ export interface RecentSale {
   closePrice: number;
   listPrice: number | null;
   closeDate: string;
+  listingBrokerage: string | null;
   daysOnMarket: number | null;
   /** Signed percent: 4.8 = sold 4.8% over asking, -3 = under. */
   overUnderAskingPct: number | null;
@@ -1033,6 +1035,8 @@ export interface RecentSalesPage {
   city: string;
   days: number;
   count: number;
+  /** Sales found; more than `count` when the 100-per-search limit applies. */
+  matches: number;
   page: number;
   pageSize: number;
   /** The backend hit its row cap, so `count` is a floor, not the total. */
@@ -1075,6 +1079,7 @@ export async function getRecentSales(
     count: number;
     page: number;
     page_size: number;
+    total_matches?: number;
     truncated?: boolean;
     summary?: Record<string, unknown> | null;
     results?: Array<Record<string, unknown>>;
@@ -1109,6 +1114,7 @@ export async function getRecentSales(
     closePrice: num(row.close_price ?? row.ClosePrice) ?? 0,
     listPrice: num(row.list_price ?? row.ListPrice),
     closeDate: String(row.close_date ?? row.CloseDate ?? ""),
+    listingBrokerage: brokerageName(typeof row.listing_brokerage === "string" ? row.listing_brokerage : null),
     daysOnMarket: num(row.days_on_market),
     overUnderAskingPct: num(row.over_under_asking_pct),
     soldLocked: row.sold_locked === true,
@@ -1119,6 +1125,7 @@ export async function getRecentSales(
     city: data.city,
     days: data.days,
     count: filtered.length === results.length ? data.count : filtered.length,
+    matches: filtered.length === results.length ? (data.total_matches ?? data.count) : filtered.length,
     page: data.page,
     pageSize: data.page_size,
     truncated: data.truncated === true,

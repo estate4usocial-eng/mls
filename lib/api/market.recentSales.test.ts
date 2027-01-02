@@ -18,6 +18,7 @@ function sale(partial: Partial<RecentSale>): RecentSale {
     closePrice: 1_000_000,
     listPrice: 950_000,
     closeDate: "2026-11-01",
+    listingBrokerage: null,
     daysOnMarket: 20,
     overUnderAskingPct: 5.3,
     ...partial,

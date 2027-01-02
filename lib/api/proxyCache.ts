@@ -86,7 +86,7 @@ export function isCacheableRequest(
 
 /**
  * Cacheable paths whose backend answer depends on who is asking: sold
- * redaction (anonymous vs signed in) and delisted rows (staff). Everything
+ * and price-history redaction (anonymous vs signed in) and delisted rows (staff). Everything
  * else on the allowlist reads no user at all (checked view by view in
  * mls-backend), so it is fetched WITHOUT the session token and shares the
  * anonymous cache with every visitor, signed in or not.
@@ -97,7 +97,7 @@ const VIEWER_DEPENDENT: Record<string, RegExp[]> = {
     /^market\/(sold-trends|recent-sales)$/,
     /^catalog-stats\/bulk$/,
   ],
-  "/api/home": [/^market-snapshot$/],
+  "/api/home": [/^(market-snapshot|deals)$/],
 };
 
 /**

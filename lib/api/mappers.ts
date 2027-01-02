@@ -8,6 +8,7 @@
  * mapper returns null and the UI shows an unavailable state — it never guesses.
  */
 
+import { realtorListingUrl } from "@/lib/legal/notices";
 import type {
   BackendMedia,
   BackendPropertyDetail,
@@ -654,6 +655,7 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
     listedAt: raw.original_entry_timestamp ?? null,
     closePrice: toNumber(raw.close_price),
     closeDate: raw.close_date ?? null,
+    realtorUrl: inventoryKind === "mls" ? realtorListingUrl(raw.listing_url) : null,
     soldLocked: raw.sold_locked === true,
     previousListPrice: toNumber(raw.previous_list_price),
     priceChangedAt: raw.price_change_timestamp ?? null,
@@ -794,13 +796,6 @@ function groupColumns(title: string, left: PropertyFact[], right: PropertyFact[]
     // Only the fields that have a value.
     facts: [...left, ...right].filter((row) => !row.missing),
   };
-}
-
-/** DDF ListingURL arrives without a scheme ("www.realtor.ca/real-estate/…"). */
-function realtorListingUrl(value: string | null | undefined): string | null {
-  const text = value?.trim();
-  if (!text) return null;
-  return httpUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
 }
 
 function trimRoomDim(value: string | null | undefined): string | null {
@@ -1567,6 +1562,7 @@ export function mapUser(raw: BackendUserProfile): AuthUser {
     pendingEmail: raw.pending_email ?? null,
     // An older backend omits it; assume a password so the form asks for it.
     hasPassword: raw.has_password ?? true,
+    soldAccess: raw.sold_access === "terms" || raw.sold_access === "reconfirm" ? raw.sold_access : "ok",
   };
 }
 

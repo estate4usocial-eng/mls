@@ -144,7 +144,7 @@ export const MapListingCard = forwardRef<
         ) : null}
         {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
         {isMls ? (
-          <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />
+          <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-1" />
         ) : null}
       </div>
 
@@ -241,7 +241,7 @@ export function MapPreviewCard({
           ) : null}
           {details && <p className="mt-1 truncate text-caption text-ink-muted">{details}</p>}
           {property.inventoryKind === "mls" ? (
-            <ListingBrokerage name={property.listingBrokerage} className="mt-0.5" />
+            <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-1" />
           ) : null}
           {!ephemeral && (
             <div className="relative z-10 mt-2 flex flex-wrap items-center gap-2">

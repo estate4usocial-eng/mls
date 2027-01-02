@@ -1,5 +1,6 @@
 "use client";
 
+import { ListingBrokerage } from "@/components/property/ListingBrokerage";
 import { useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 import { PropertyBadgePill } from "@/components/ui/Badge";
 import { CompareMortgage } from "@/components/property/CompareMortgage";
 import { statusLabel } from "@/lib/api/mappers";
-import { isSoldDataLocked } from "@/lib/sold/gate";
+import { canViewSold, isSoldDataLocked } from "@/lib/sold/gate";
 import {
   EMPTY,
   formatLeasePrice,
@@ -236,7 +237,7 @@ export function CompareTable({
   const rows = COMPARE_ROWS.map((row) => {
     if (row.label !== LAST_SOLD_LABEL) return row;
     const locked = (p: PropertyDetail) =>
-      isSoldDataLocked({ isAuthenticated: Boolean(user), soldLocked: p.soldLocked, status: p.status });
+      isSoldDataLocked({ isAuthenticated: canViewSold(user), soldLocked: p.soldLocked, status: p.status });
     return {
       ...row,
       value: (p: PropertyDetail) => {
@@ -458,6 +459,7 @@ function HomeCard({
         <p className="mt-0.5 hidden truncate text-caption text-ink-muted sm:block">
           {[property.neighbourhood, property.community].filter(Boolean).join(", ") || EMPTY}
         </p>
+        <ListingBrokerage name={property.listingBrokerage} realtorUrl={property.realtorUrl} className="mt-2" />
         <span
           aria-hidden="true"
           className="mt-auto hidden pt-3 text-caption font-medium text-navy group-hover:underline sm:block"

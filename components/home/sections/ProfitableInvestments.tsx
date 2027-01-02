@@ -1,5 +1,6 @@
 "use client";
 
+import { canViewSold } from "@/lib/sold/gate";
 import { useQueryClient } from "@tanstack/react-query";
 import { ProfitableInvestmentCard } from "@/components/home/ProfitableInvestmentCard";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -49,7 +50,7 @@ export function ProfitableInvestments({ content }: { content?: Record<string, un
     );
   }
 
-  const locked = Boolean(!user || feed?.soldLocked);
+  const locked = Boolean(!canViewSold(user) || feed?.soldLocked);
   const displayRows = (feed?.rows ?? [])
     .filter((row) => Boolean(row.imageUrl))
     .slice(0, HOME_RAIL_LIMIT);

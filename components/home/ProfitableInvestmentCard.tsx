@@ -50,10 +50,10 @@ export function ProfitableInvestmentCard({
   ].filter(Boolean);
 
   return (
-    <Link
-      href={propertyPath(row.listingKey, row.address, row.city)}
-      className="group flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
+    <article
+      className="group relative flex h-full flex-col overflow-hidden rounded-surface border border-line bg-surface transition-shadow hover:shadow-card-hover"
     >
+      <Link href={propertyPath(row.listingKey, row.address, row.city)} aria-label={row.address} className="absolute inset-0 z-[1] rounded-surface" />
       <div className="relative aspect-[16/10] overflow-hidden bg-surface-alt">
         <SafeImage
           src={row.imageUrl}
@@ -108,11 +108,12 @@ export function ProfitableInvestmentCard({
         <ListingBrokerage
           variant="panel"
           name={row.listingBrokerage}
+          realtorUrl={row.realtorUrl}
           mls={locked ? null : row.listingKey}
           reserveSpace
           className="mt-auto"
         />
       </div>
-    </Link>
+    </article>
   );
 }

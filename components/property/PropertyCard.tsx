@@ -256,6 +256,7 @@ export function PropertyCard({
             variant="panel"
             name={property.listingBrokerage}
             mls={mls}
+            realtorUrl={property.realtorUrl}
             reserveSpace
             className="mt-3"
           />

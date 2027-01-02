@@ -55,6 +55,8 @@ const MAP_GC_TIME = 30 * 60_000;
 export interface MapListings {
   items: PropertySummary[];
   total: number;
+  /** Homes found; more than `total` when the 100-sold-per-search limit applies. */
+  matches?: number;
 }
 
 export interface MapAggregatesResponse {
@@ -170,7 +172,8 @@ export function flattenMapPages(data: InfiniteData<MapListings, number>): MapLis
       items.push(item);
     }
   }
-  return { items, total: data.pages.at(-1)?.total ?? 0 };
+  const last = data.pages.at(-1);
+  return { items, total: last?.total ?? 0, ...(last?.matches ? { matches: last.matches } : {}) };
 }
 
 /** @deprecated Test helper — aggregates load via `getMapAggregates`. */
@@ -191,7 +194,7 @@ export function mapListingsQuery(view: MapViewKey) {
       const result = await searchProperties(mapListingsQueryInput(view, pageParam), {
         cache: "no-store",
       });
-      return { items: result.items, total: result.total };
+      return { items: result.items, total: result.total, matches: result.matches };
     },
     initialPageParam: 0,
     getNextPageParam: (last, _all, lastOffset) => nextMapOffset(last, lastOffset),

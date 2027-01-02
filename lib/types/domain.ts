@@ -155,6 +155,8 @@ export interface PropertySummary {
   closePrice: number | null;
   /** close_date — the true close date (G3), preferred over statusChangedAt. */
   closeDate: string | null;
+  /** This listing on REALTOR.ca; only listings from CREA's DDF® have one. */
+  realtorUrl?: string | null;
   /**
    * API sold gate for anonymous users. When true (or when the client has no
    * session on a sold row), UI must not show close prices.
@@ -342,6 +344,11 @@ export interface AuthUser {
   pendingEmail: string | null;
   /** False for Google / Facebook accounts that never set a password. */
   hasPassword: boolean;
+  /**
+   * What stands between this account and sold data: "terms" (accept the Terms
+   * of Use) or "reconfirm" (90 days passed). Undefined counts as "ok".
+   */
+  soldAccess?: "ok" | "terms" | "reconfirm";
 }
 
 /** Normalized list envelope used by every paginated view. */
