@@ -4,6 +4,7 @@ import { SoldUnlockButtons } from "@/components/sold/SoldUnlockButtons";
 import Link from "next/link";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -428,6 +429,7 @@ export function MapResultsPanel({
             polygon={polygon}
             filtered={filtered}
             error={error}
+            onElsewhere={mobile && sheetSnap === "peek" ? () => onSheetSnap("mid") : undefined}
             onZoomIn={onZoomIn}
             onZoomOut={onZoomOut}
             onWidenSchool={onWidenSchool}
@@ -537,6 +539,7 @@ function MapEmptyState({
   polygon,
   filtered,
   error,
+  onElsewhere,
   onZoomIn,
   onZoomOut,
   onWidenSchool,
@@ -548,6 +551,8 @@ function MapEmptyState({
   polygon: boolean;
   filtered: boolean;
   error: string | null;
+  /** The home is under another tab: opens the phone sheet, which starts collapsed. */
+  onElsewhere?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onWidenSchool: () => void;
@@ -556,6 +561,12 @@ function MapEmptyState({
 }) {
   // The typed home may be listed under another tab (sold, for rent, for sale).
   const { message: otherTypes } = useOtherTypes(query, !error && !clustered);
+  const elsewhere = otherTypes?.description;
+  const openSheet = useEffectEvent(() => onElsewhere?.());
+  // Once per message, so a sheet the visitor closes stays closed.
+  useEffect(() => {
+    if (elsewhere) openSheet();
+  }, [elsewhere]);
 
   if (error) {
     return (
