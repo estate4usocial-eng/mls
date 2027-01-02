@@ -1013,3 +1013,22 @@ describe("board status (TRREB MlsStatus)", () => {
     expect(statusLabel("sold", false, "Sold Conditional")).toBe("Sold");
   });
 });
+
+describe("rental property type", () => {
+  const rental = (extra: object) =>
+    mapPropertySummary({
+      listing_key: "K1",
+      list_price: null,
+      lease_amount: "2500",
+      txn_type: "rent",
+      property_sub_type: "Multi-family",
+      ...extra,
+    } as Parameters<typeof mapPropertySummary>[0]);
+
+  it("shows the home's type, never the word Rental", () => {
+    expect(rental({ structure_type: "Duplex", board_property_type: "Duplex" }).type).toBe("Duplex");
+    expect(rental({ structure_type: "Triplex" }).type).toBe("Multi-family");
+    expect(rental({ property_sub_type: "Office" }).type).toBe("Office");
+    expect(rental({ property_sub_type: "Condo Apartment" })).toMatchObject({ type: "Condo", uiType: "Condo", isLease: true });
+  });
+});

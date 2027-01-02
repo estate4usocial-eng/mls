@@ -634,18 +634,16 @@ export function mapPropertySummary(raw: BackendPropertySummary): PropertySummary
         ? "Preconstruction"
         : inventoryKind === "assignment"
           ? "Assignment"
-          : isLease && !uiType
-            ? "Rental"
-            : boardType
-              ? propertyTypeName(boardType)
-              : label,
+          : boardType
+            ? propertyTypeName(boardType)
+            : label,
     propertySubType:
       raw.property_sub_type?.trim() ||
       (typeof (raw as { property_type?: string }).property_type === "string"
         ? (raw as { property_type: string }).property_type.trim()
         : null) ||
       null,
-    uiType: isLease ? "Rental" : uiType,
+    uiType,
     sqft,
     sqftLabel,
     sqftIsRange,
