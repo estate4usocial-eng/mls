@@ -49,7 +49,9 @@ export interface ValuationModel {
   comparableValue: number | null;
   adjustedValue: number | null;
   ppsfValue: number | null;
-  comparableWeights: { adjusted: number; ppsf: number };
+  /** From local sales' price-to-property-tax ratio; null when it could not be used. */
+  taxValue: number | null;
+  comparableWeights: { adjusted: number; ppsf: number; tax: number };
   finalWeights: { comparables: number; historical: number };
   historical: {
     value: number | null;
@@ -134,7 +136,8 @@ export function mapValuationModel(raw: unknown): ValuationModel | null {
     comparableValue: num(data.comparable_value),
     adjustedValue: num(data.adjusted_value),
     ppsfValue: num(data.ppsf_value),
-    comparableWeights: { adjusted: num(cw.adjusted) ?? 1, ppsf: num(cw.ppsf) ?? 0 },
+    taxValue: num(data.tax_value),
+    comparableWeights: { adjusted: num(cw.adjusted) ?? 1, ppsf: num(cw.ppsf) ?? 0, tax: num(cw.tax) ?? 0 },
     finalWeights: { comparables: num(fw.comparables) ?? 1, historical: num(fw.historical) ?? 0 },
     historical: {
       value: num(history.value),

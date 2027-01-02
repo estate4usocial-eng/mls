@@ -373,6 +373,8 @@ export interface BackendValuationEstimate {
     quick_sale_low: number;
     quick_sale_high: number;
   };
+  /** From completed leases of similar homes nearby; null when too few. */
+  rent?: { monthly: number; low: number; high: number; count: number; basis?: string } | null;
   breakdown: Array<{
     label?: string;
     feature?: string;

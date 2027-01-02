@@ -973,18 +973,12 @@ function ResultCard({
     );
   }
 
-  const trendPct =
-    result.trendPct90d !== 0
-      ? result.trendPct90d
-      : result.trendPct12m !== 0
-        ? result.trendPct12m
-        : result.trendPct30d;
+  // The yearly change leads: it compares like months, where 30 and 90 days
+  // mostly reflect which homes happened to sell.
+  const yearly = result.valuation?.marketMovementPct ?? (result.trendPct12m || null);
+  const trendPct = yearly ?? (result.trendPct90d || result.trendPct30d);
   const trendLabel =
-    result.trendPct90d !== 0
-      ? "90-day sold trend"
-      : result.trendPct12m !== 0
-        ? "12-month sold trend"
-        : "30-day trend";
+    yearly !== null ? "12-month sold trend" : result.trendPct90d !== 0 ? "90-day sold trend" : "30-day trend";
   const hasTrendChart =
     result.trendSeries.filter((point) => point.medianSoldPrice != null && point.month).length >= 2;
 

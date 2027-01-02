@@ -90,8 +90,8 @@ export function ValuationMethod({ model }: { model: ValuationModel }) {
             value={model.marketMovementPct === null ? null : signedPct(model.marketMovementPct)}
             note={
               model.indexAvailable
-                ? "Each sale price is brought to today's market with the local price index."
-                : "No local price index was available, so sale prices are not market-adjusted."
+                ? "Sold prices of this kind of home in the city, against the same months last year. Each sale is brought to today's market with it."
+                : "Too few sales to measure it, so sale prices are not market-adjusted."
             }
           />
           {rates && (
@@ -104,7 +104,7 @@ export function ValuationMethod({ model }: { model: ValuationModel }) {
                 label="Value per parking space"
                 value={price(rates.parking)}
                 note={
-                  rates.basis === "regression"
+                  rates.basis === "local_regression"
                     ? `Rates measured from ${rates.sampleSize} recent local sales.`
                     : "Standard rates; too few local sales to measure them."
                 }
@@ -128,6 +128,13 @@ export function ValuationMethod({ model }: { model: ValuationModel }) {
                   ? ` (${price(summary.weightedAdjustedPricePerSqft)}/sq ft)`
                   : ""
               }`}
+            />
+          )}
+          {model.comparableWeights.tax > 0 && (
+            <Fact
+              label="Value from your property tax"
+              value={price(model.taxValue)}
+              note={`${pct(model.comparableWeights.tax)} of the comparable value: what similar local homes sold for per dollar of tax`}
             />
           )}
           <Fact label="Comparable value" value={price(model.comparableValue)} />

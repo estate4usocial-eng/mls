@@ -2,168 +2,108 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { searchProperties } from "@/lib/api/properties";
 import { estimateValue } from "@/lib/api/valuation";
-import type { PropertyDetail, PropertySummary } from "@/lib/types/domain";
+import type { PropertyDetail } from "@/lib/types/domain";
 import { formatPrice } from "@/lib/utils/format";
+import { summarizeEstimates } from "@/lib/property/estimates";
 import { Skeleton } from "@/components/ui/States";
 
 /**
- * Estimates tab — valuation + rent comps fetched in the browser so Network
- * shows `/api/mls/…` JSON.
- *
- * Prefetch via `PrefetchPropertyEstimates` on the property page so the AVM
- * starts before the buyer opens this tab. Queries are split so rent comps can
- * paint while the slower estimate is still running; skeletons replace dashes
- * until each request settles.
+ * Estimates tab: value and rent come from one `/api/mls/valuation/estimate`
+ * call, which reads the listing's own record. `PrefetchPropertyEstimates` on
+ * the property page starts it before the buyer opens this tab.
  */
 
 const ESTIMATE_STALE_MS = 5 * 60_000;
 
-function estimateQueryKey(listingKey: string) {
-  return ["property", "estimates", "avm", listingKey] as const;
-}
-
-function rentsQueryKey(listingKey: string, city: string | null) {
-  return ["property", "estimates", "rents", listingKey, city ?? ""] as const;
-}
-
-function estimateInput(property: PropertyDetail) {
-  return {
-    listingKey: property.id,
-    latitude: property.latitude,
-    longitude: property.longitude,
-    postalCode: property.postalCode ?? undefined,
-    city: property.community ?? undefined,
-    propertySubType: property.propertySubType ?? property.type ?? undefined,
-    bedroomsTotal: property.beds,
-    bathroomsTotal: property.baths,
-    livingArea: property.sqft,
-    parkingTotal: property.parkingTotal,
-    lotFrontage: property.lotFrontage,
-  };
-}
-
 function usePropertyEstimate(property: PropertyDetail) {
   return useQuery({
-    queryKey: estimateQueryKey(property.id),
-    queryFn: () => estimateValue(estimateInput(property)).catch(() => null),
+    queryKey: ["property", "estimates", "avm", property.id] as const,
+    // Only the key: the server has exact figures where the page has rounded ones.
+    queryFn: () => estimateValue({ listingKey: property.id }).catch(() => null),
     staleTime: ESTIMATE_STALE_MS,
   });
 }
 
-function usePropertyRentComps(property: PropertyDetail) {
-  const city = property.community;
-  return useQuery({
-    queryKey: rentsQueryKey(property.id, city),
-    queryFn: async () => {
-      if (!city) return emptyList();
-      return searchProperties({
-        city,
-        transaction: "rent",
-        status: "Active",
-        limit: 12,
-      }).catch(() => emptyList());
-    },
-    staleTime: ESTIMATE_STALE_MS,
-  });
-}
-
-/** Warm the estimate + rent caches as soon as the listing page mounts. */
+/** Warm the estimate as soon as the listing page mounts. */
 export function PrefetchPropertyEstimates({ property }: { property: PropertyDetail }) {
   usePropertyEstimate(property);
-  usePropertyRentComps(property);
   return null;
 }
 
 export function EstimatesPanel({ property }: { property: PropertyDetail }) {
-  const estimateQuery = usePropertyEstimate(property);
-  const rentsQuery = usePropertyRentComps(property);
-
-  const estimatePending =
-    estimateQuery.isPending || (estimateQuery.isFetching && estimateQuery.data === undefined);
-  const rentsPending =
-    rentsQuery.isPending || (rentsQuery.isFetching && rentsQuery.data === undefined);
-  const estimateSettled = estimateQuery.isFetched;
-
-  const estimate = estimateQuery.data ?? null;
-  const rents = rentsQuery.data ?? emptyList();
-  const usable = estimate && !estimate.sparse && estimate.market > 0 ? estimate : null;
-
-  const rentReady = property.isLease
-    ? property.price
-    : rentsPending
-      ? null
-      : medianPrice(rents.items);
-  const rentLoading = !property.isLease && rentsPending;
-
-  const value = usable?.market ?? (property.isLease ? null : property.price);
-  const yieldPct =
-    rentReady && value && value > 0 ? ((rentReady * 12) / value) * 100 : null;
-  const yieldLoading = rentLoading || (estimatePending && !property.isLease && !property.price);
+  const query = usePropertyEstimate(property);
+  const pending = query.isPending || (query.isFetching && query.data === undefined);
+  const view = summarizeEstimates(property, query.data ?? null);
   const listedDays = property.daysOnMarket;
 
-  const headline = estimatePending
-    ? "Calculating a modelled value from recent sales…"
-    : usable
-      ? "Current valuation based on market comparables. This is a beta estimate, not an appraisal."
-      : "A modelled value is not available for this listing yet.";
+  const headline = pending
+    ? "Calculating from recent sales and leases nearby…"
+    : view.value
+      ? `Based on ${view.value.sales} completed sales of similar homes nearby. A computer estimate, not an appraisal.`
+      : property.isLease
+        ? "Rental figures for this listing."
+        : "Too few similar homes sold nearby to estimate this home's value reliably.";
 
   return (
-    <div className="rounded-2xl bg-surface-alt p-4 sm:p-6" aria-busy={estimatePending || rentsPending}>
+    <div className="rounded-2xl bg-surface-alt p-4 sm:p-6" aria-busy={pending}>
       <h2 className="mb-1 text-[20px] font-semibold text-ink">Home Value Estimate</h2>
       <p className="mb-4 text-[13px] text-ink-muted">{headline}</p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Tile
           label="Estimated Value"
-          value={usable ? formatPrice(usable.market) : null}
-          loading={estimatePending}
+          value={view.value ? formatPrice(view.value.amount) : null}
+          note={
+            view.value
+              ? `${formatPrice(view.value.low)} – ${formatPrice(view.value.high)} · ${view.value.confidence} confidence`
+              : null
+          }
+          loading={pending}
         />
         <Tile
-          label="Estimated Rent"
-          value={rentReady ? `${formatPrice(rentReady)}/mo` : null}
-          loading={rentLoading}
+          label={property.isLease ? "Asking Rent" : "Estimated Rent"}
+          value={view.rent ? `${formatPrice(view.rent.amount)}/mo` : null}
+          note={
+            view.rent?.leases
+              ? `${formatPrice(view.rent.low)} – ${formatPrice(view.rent.high)} · ${view.rent.leases} similar leases`
+              : view.rent
+                ? null
+                : "Too few similar leases nearby"
+          }
+          loading={pending && !property.isLease}
         />
         <Tile
           label="Rental Yield"
-          value={yieldPct !== null ? `${yieldPct.toFixed(1)}%` : null}
-          loading={Boolean(yieldLoading)}
+          value={view.yieldPct !== null ? `${view.yieldPct.toFixed(1)}%` : null}
+          note={view.yieldPct !== null ? `Before costs, on the ${view.yieldBasis}` : null}
+          loading={pending}
         />
         <Tile
           label="Days on market"
-          value={listedDays !== null ? `${listedDays} day(s)` : null}
+          value={listedDays !== null ? `${listedDays} day${listedDays === 1 ? "" : "s"}` : null}
         />
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-4">
-        <RatingCard label="School" filled={0} tone="text-line" note="No rating on file" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4">
         <RatingCard
-          label="Growth"
-          filled={usable ? trendStars(usable.trendPct30d) : 0}
+          label="Price growth"
+          filled={view.growthPct !== null ? trendStars(view.growthPct) : 0}
           tone="text-navy"
-          loading={estimatePending}
+          loading={pending}
           note={
-            estimatePending
-              ? "Checking recent price trend…"
-              : usable && Number.isFinite(usable.trendPct30d)
-                ? `${usable.trendPct30d > 0 ? "+" : ""}${usable.trendPct30d.toFixed(1)}% in 30 days`
-                : "No trend yet"
+            view.growthPct !== null
+              ? `${view.growthPct > 0 ? "+" : ""}${view.growthPct.toFixed(1)}% in 12 months, similar homes in the city`
+              : "Too few sales to measure"
           }
         />
         <RatingCard
           label="Rental"
-          filled={yieldPct !== null ? yieldStars(yieldPct) : 0}
+          filled={view.yieldPct !== null ? yieldStars(view.yieldPct) : 0}
           tone="text-purple-500"
-          loading={Boolean(yieldLoading)}
-          note={
-            yieldLoading
-              ? "Gathering local rent comps…"
-              : yieldPct !== null
-                ? `${yieldPct.toFixed(1)}% gross yield`
-                : "No rent comps"
-          }
+          loading={pending}
+          note={view.yieldPct !== null ? `${view.yieldPct.toFixed(1)}% gross yield` : "Not enough data"}
         />
       </div>
-      {estimateSettled && !usable ? (
+      {query.isFetched && !view.value && !property.isLease ? (
         <Link
           href="/home-evaluation"
           className="mt-4 inline-flex rounded-xl bg-navy px-4 py-2.5 text-[13px] font-medium text-white hover:bg-navy-deep"
@@ -178,10 +118,12 @@ export function EstimatesPanel({ property }: { property: PropertyDetail }) {
 function Tile({
   label,
   value,
+  note = null,
   loading = false,
 }: {
   label: string;
   value: string | null;
+  note?: string | null;
   loading?: boolean;
 }) {
   return (
@@ -194,6 +136,7 @@ function Tile({
           {value ?? "—"}
         </div>
       )}
+      {note && !loading ? <p className="mt-1 text-[11px] text-ink-muted">{note}</p> : null}
     </div>
   );
 }
@@ -233,30 +176,6 @@ function RatingCard({
       )}
     </div>
   );
-}
-
-function emptyList() {
-  return {
-    items: [] as PropertySummary[],
-    total: 0,
-    nextOffset: null,
-    previousOffset: null,
-    approximate: false,
-    truncated: false,
-    soldLocked: false,
-  };
-}
-
-function medianPrice(items: PropertySummary[]): number | null {
-  const prices = items
-    .map((item) => item.price)
-    .filter((price): price is number => price !== null && price > 0)
-    .sort((a, b) => a - b);
-  if (prices.length === 0) return null;
-  const mid = Math.floor(prices.length / 2);
-  return prices.length % 2 === 0
-    ? Math.round((prices[mid - 1] + prices[mid]) / 2)
-    : prices[mid];
 }
 
 function trendStars(pct: number): number {

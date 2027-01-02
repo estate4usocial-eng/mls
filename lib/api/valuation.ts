@@ -211,12 +211,22 @@ export interface ValuationAiSuggestion {
   confidence: string | null;
 }
 
+/** Monthly rent from completed leases of similar homes nearby. */
+export interface RentEstimate {
+  monthly: number;
+  low: number;
+  high: number;
+  /** Leases it is based on. */
+  count: number;
+}
+
 export interface ValuationResult {
   low: number;
   market: number;
   high: number;
   quickSaleLow: number;
   quickSaleHigh: number;
+  rent: RentEstimate | null;
   /** Display percent (e.g. 1.5 for +1.5%). */
   trendPct30d: number;
   trendPct90d: number;
@@ -431,6 +441,7 @@ export async function estimateValue(
     high: data.estimate?.high ?? 0,
     quickSaleLow: data.estimate?.quick_sale_low ?? 0,
     quickSaleHigh: data.estimate?.quick_sale_high ?? 0,
+    rent: data.rent && data.rent.monthly > 0 ? data.rent : null,
     // Backend stores fractions (0.012); display as percent.
     trendPct30d: Number(data.trend?.pct_30d ?? 0) * 100,
     trendPct90d: Number(data.trend?.pct_90d ?? 0) * 100,
