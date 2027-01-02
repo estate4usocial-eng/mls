@@ -16,7 +16,15 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // These headers replace the ones a route sets itself, and the last match
+      // wins: outside documents keep their stricter, sandboxed policy.
+      {
+        source: "/api/documents/view",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox" }],
+      },
+    ];
   },
   // Cloud Run runs the app from a Docker image; standalone output copies only
   // the files the server needs into .next/standalone (see Dockerfile).
