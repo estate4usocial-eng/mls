@@ -220,6 +220,7 @@ export function resolveSqft(raw: {
   area_max?: string | number | null;
   above_grade_finished_area?: string | null;
   public_remarks?: string | null;
+  property_sub_type?: string | null;
 }): { sqft: number | null; sqftLabel: string | null; isRange: boolean } {
   const min = toNumber(raw.living_area_minimum) ?? toNumber(raw.area_min);
   const max = toNumber(raw.living_area_maximum) ?? toNumber(raw.area_max);
@@ -252,6 +253,9 @@ export function resolveSqft(raw: {
   if (max && max > 0) {
     return { sqft: max, sqftLabel: `Under ${Math.round(max)} sq ft`, isRange: true };
   }
+
+  // On land, a size in the remarks is what could be built, not what is there.
+  if (/\bland\b/i.test(raw.property_sub_type ?? "")) return { sqft: null, sqftLabel: null, isRange: false };
 
   const fromRemarks = raw.public_remarks?.match(
     /(\d[\d,]*)\s*(?:sq\.?\s*ft|sqft|square\s*feet)/i,
