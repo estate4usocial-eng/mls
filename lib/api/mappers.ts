@@ -1429,7 +1429,8 @@ export function mapPropertyDetail(raw: BackendPropertyDetail): PropertyDetail {
         ),
         fact("Family room", yesNoFromFlag(familyRoom)),
         fact("Number of washrooms", summary.bathsLabel ?? summary.baths),
-        fact("Year built", yearBuiltLabel),
+        // Left out altogether, not "Not provided", when the board gives none.
+        ...(yearBuiltLabel === null ? [] : [fact("Year built", yearBuiltLabel)]),
         fact(
           "POTL monthly fee",
           potlMonthlyFees === null ? null : formatPrice(potlMonthlyFees),
